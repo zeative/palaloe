@@ -32,6 +32,6 @@
     "test:integration": "bun run --cwd apps/api test:integration"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8"
+    "@biomejs/biome": "2.6.11"
   }
 }
