@@ -7,6 +7,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint, which lints apps/web, does not run on TypeScript 7:
+      # https://github.com/typescript-eslint/typescript-eslint/issues/10940
+      - dependency-name: typescript
+        versions: [">=6.1"]
     commit-message: { prefix: "chore(deps)" }
   - package-ecosystem: github-actions
     directory: /
