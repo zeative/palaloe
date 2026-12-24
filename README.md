@@ -31,7 +31,7 @@ a server, read [Self-hosting](docs/self-hosting.md); to receive real messages,
 
 ## Work on it
 
-Needs [Bun](https://bun.sh) 1.3.8, [Node](https://nodejs.org) 22 or newer (Next.js
+Needs [Bun](https://bun.sh) 1.5, [Node](https://nodejs.org) 22 or newer (Next.js
 does not build on Bun) and a Postgres.
 
 ```sh
