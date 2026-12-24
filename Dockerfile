@@ -5,7 +5,7 @@
 #   docker build --target web -t palaloe-web .
 # Nothing about a deployment is built in: everything is read when it starts.
 
-FROM oven/bun:1.3.8-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 WORKDIR /app
 
 # Only the manifests, so editing source does not reinstall everything.
