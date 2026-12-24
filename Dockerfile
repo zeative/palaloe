@@ -35,7 +35,7 @@ CMD ["sh", "-c", "bunx --bun prisma migrate deploy && exec bun src/index.ts"]
 
 # ---- Web ---------------------------------------------------------------------
 # Bun installs and Node builds: `next build` does not run on Bun.
-FROM node:24-slim AS web-build
+FROM node:26-slim AS web-build
 WORKDIR /app
 COPY --from=base /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=manifests /app ./
@@ -46,7 +46,7 @@ COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN cd apps/web && npx --no-install next build
 
-FROM node:24-slim AS web
+FROM node:26-slim AS web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3002 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=web-build --chown=node:node /app/apps/web/.next/standalone ./
