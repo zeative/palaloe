@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "$modules/*": ["./src/modules/*"],
+      "$lib/*": ["./src/lib/*"],
+      "$pkg/*": ["./src/pkg/*"],
+      "$generated/*": ["./generated/*"]
+    },
+    "types": ["bun"]
+  },
+  "include": ["src/**/*", "generated/**/*", "tests/**/*", "prisma/**/*"]
+}

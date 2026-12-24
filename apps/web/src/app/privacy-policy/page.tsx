@@ -1,0 +1,159 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Logo } from "@/components/brand";
+import { APP_NAME } from "@/constants/brand";
+import { operator } from "@/server/operator";
+
+export const metadata: Metadata = { title: "Privacy policy" };
+export const dynamic = "force-dynamic";
+
+/** Change it whenever the text below says something new. */
+const UPDATED = "24 December 2026";
+
+/**
+ * What this app does with customers' data, in the name of whoever runs it.
+ * Meta's app review reads this page. It describes the software as it is:
+ * change it together with the code, and an operator with other practices or
+ * local rules to follow should have it checked.
+ */
+export default function PrivacyPolicyPage() {
+  const us = operator();
+  if (!us) notFound();
+  const contact = (
+    <a
+      href={`mailto:${us.email}`}
+      className="text-foreground font-medium underline underline-offset-4"
+    >
+      {us.email}
+    </a>
+  );
+
+  const sections: { title: string; body: React.ReactNode }[] = [
+    {
+      title: "Who we are",
+      body: (
+        <p>
+          {us.name} answers its customers with {APP_NAME}, an inbox for
+          WhatsApp, Instagram and marketplace chats. We decide what happens to
+          the data described here. Questions go to {contact}.
+        </p>
+      ),
+    },
+    {
+      title: "What we collect",
+      body: (
+        <>
+          <p>When you write to us on one of those channels, we receive:</p>
+          <ul>
+            <li>
+              your name on that channel, and your phone number, username or
+              buyer ID;
+            </li>
+            <li>
+              the messages, photos and files you send us, with their times, and
+              what we answer.
+            </li>
+          </ul>
+          <p>
+            Our team may add your email address, tags and notes. If our shop is
+            connected, the inbox looks up the orders made with your phone number
+            or email. We do not ask the channels for anything else, such as your
+            contacts or friends.
+          </p>
+        </>
+      ),
+    },
+    {
+      title: "Why we use it",
+      body: (
+        <p>
+          To read your messages and answer them, to keep the history so you do
+          not have to repeat yourself, and to tell you about your orders. We may
+          send you offers where the channel allows it, and you can tell us to
+          stop at any time. We do not sell your data or give it to advertisers.
+        </p>
+      ),
+    },
+    {
+      title: "AI assistance",
+      body: (
+        <p>
+          Some answers are written by an AI, or drafted by it for our team. For
+          those, the recent messages of your chat, your name and the order
+          details needed to answer are sent to OpenAI, which processes them for
+          us. You can ask for a person at any time.
+        </p>
+      ),
+    },
+    {
+      title: "Who else handles it",
+      body: (
+        <ul>
+          <li>
+            The channel you write on: Meta for WhatsApp and Instagram, Shopee,
+            or TikTok for Tokopedia and TikTok Shop, under their own policies.
+          </li>
+          <li>OpenAI, for the AI assistance described above.</li>
+          <li>The companies that host our servers and files.</li>
+        </ul>
+      ),
+    },
+    {
+      title: "How long we keep it",
+      body: (
+        <p>
+          For as long as we need it to serve you and to meet our legal duties.
+          After that, or when you ask us to, we delete it.
+        </p>
+      ),
+    },
+    {
+      title: "Your rights, and how to have your data deleted",
+      body: (
+        <p>
+          Write to {contact} to see, correct or delete what we hold about you.
+          Tell us which channel you used and your number or username there, so
+          we can find it. We check that the request comes from you and delete
+          the data within 30 days. What the channel itself stores has to be
+          deleted there.
+        </p>
+      ),
+    },
+    {
+      title: "Security",
+      body: (
+        <p>
+          Only our team can sign in to the inbox. Passwords are stored hashed,
+          and the access we have to marketplace shops is stored encrypted. No
+          system is perfectly secure; if something happens that affects you, we
+          will tell you.
+        </p>
+      ),
+    },
+  ];
+
+  return (
+    <main className="bg-canvas min-h-dvh w-full px-4 py-10 sm:py-14">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-10">
+        <Link href="/" aria-label={`${APP_NAME} home`} className="self-start">
+          <Logo height={26} label="" className="text-foreground" />
+        </Link>
+        <header className="flex flex-col gap-2">
+          <h1 className="font-display text-h1 font-bold">Privacy policy</h1>
+          <p className="text-muted-foreground text-sm">
+            {us.name}. Last updated {UPDATED}.
+          </p>
+        </header>
+        {sections.map(({ title, body }) => (
+          <section key={title} className="flex flex-col gap-3">
+            <h2 className="font-display text-h2 font-bold">{title}</h2>
+            <div className="text-muted-foreground flex flex-col gap-3 text-[15px] leading-7 text-pretty [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1.5 [&_ul]:pl-5">
+              {body}
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@palaloe/api",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch ./src/index.ts",
+    "start": "bun run ./src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/unit",
+    "test:integration": "bun test tests/integration",
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "demo": "bun run src/cli/demo.ts"
+  },
+  "dependencies": {
+    "@palaloe/contracts": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "hono": "^4.13.19",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "ulid": "^3.0.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/pg": "^8.23.1",
+    "typescript": "catalog:",
+    "@types/nodemailer": "^7.0.0"
+  }
+}

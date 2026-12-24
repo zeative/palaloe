@@ -1,0 +1,99 @@
+import "server-only";
+import {
+  type TResponse,
+  type TRole,
+  type TUser,
+  apiUrl,
+} from "@palaloe/contracts";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { NextRequest, NextResponse } from "next/server";
+import { cache } from "react";
+import { serverEnv } from "./env";
+
+/**
+ * The session lives in one httpOnly cookie. Only this server reads it: the
+ * browser calls the API through /api/proxy, so no script on the page can ever
+ * hold the token.
+ */
+const COOKIE = "palaloe_session";
+
+/** Outlives the API's own limit, which decides when a session is over. */
+const COOKIE_MAX_AGE_S = 60 * 24 * 60 * 60;
+
+export const tokenOf = (request: NextRequest) =>
+  request.cookies.get(COOKIE)?.value;
+
+export function keepSession(response: NextResponse, token: string) {
+  response.cookies.set(COOKIE, token, {
+    httpOnly: true,
+    // Localhost is plain HTTP in development.
+    secure: process.env.NODE_ENV === "production" && !allowsPlainHttp(),
+    sameSite: "lax",
+    path: "/",
+    maxAge: COOKIE_MAX_AGE_S,
+  });
+}
+
+/** For a self-hosted install on a local network without TLS. */
+const allowsPlainHttp = () => process.env.INSECURE_COOKIES === "true";
+
+export const dropSession = (response: NextResponse) =>
+  response.cookies.delete(COOKIE);
+
+/** Calls the API from this server, as whoever holds `token`. */
+export function callApi(
+  path: string,
+  { token, ...init }: RequestInit & { token?: string } = {},
+) {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(`${serverEnv().API_URL}${path}`, {
+    cache: "no-store",
+    redirect: "manual",
+    ...init,
+    headers,
+  });
+}
+
+/**
+ * Who is signed in, or null. Asked once per render however many layouts want
+ * to know. An API that cannot be reached throws, and the error page says so:
+ * sending someone to sign in would not help them.
+ */
+export const currentUser = cache(async (): Promise<TUser | null> => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const response = await callApi(apiUrl.auth.session, { token });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`The API answered ${response.status}`);
+  const body = (await response.json()) as TResponse<{ user: TUser }>;
+  return body.content?.user ?? null;
+});
+
+/**
+ * For layouts: the signed-in person, or off to /login. With `roles`, anyone
+ * else goes to the dashboard. This decides what is shown; the API checks the
+ * role again on every request.
+ */
+export async function requireUser(roles?: readonly TRole[]): Promise<TUser> {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  if (roles && !roles.includes(user.role)) redirect("/dashboard");
+  return user;
+}
+
+/**
+ * Whether another website made the browser send this. The cookie travels with
+ * such a request, so nothing that changes anything may act on it.
+ */
+export function isForeign(request: NextRequest): boolean {
+  if (["GET", "HEAD"].includes(request.method)) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site !== "same-origin";
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  return !URL.canParse(origin) || new URL(origin).host !== host;
+}

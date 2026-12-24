@@ -1,0 +1,79 @@
+"use client";
+
+import { forwardRef, useImperativeHandle, useState } from "react";
+import type { ContactRow } from "@/app/(protected)/contacts/_types/contact";
+import type { ContactChannel } from "../contact-shared";
+import DialogAdd from "./add";
+import DialogEdit from "./edit";
+import DialogImport from "./import";
+import ConfirmDeleteContact from "./confirm-delete";
+
+export interface IContactsRef {
+  openDialogAdd: () => void;
+  openDialogEdit: (contact: ContactRow) => void;
+  openDialogImport: () => void;
+  openDialogDelete: (contact: ContactRow) => void;
+}
+
+type Open = "add" | "edit" | "import" | "delete" | null;
+
+const DialogContacts = forwardRef<
+  IContactsRef,
+  {
+    channel?: ContactChannel;
+    onSaved?: (id: string) => void;
+    onDeleted?: (contact: ContactRow) => void;
+  }
+>(function DialogContacts({ channel, onSaved, onDeleted }, ref) {
+  const [open, setOpen] = useState<Open>(null);
+  const [editContact, setEditContact] = useState<ContactRow | null>(null);
+  const [deleteContact, setDeleteContact] = useState<ContactRow | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    openDialogAdd: () => setOpen("add"),
+    openDialogEdit: (contact) => {
+      setEditContact(contact);
+      setOpen("edit");
+    },
+    openDialogImport: () => setOpen("import"),
+    openDialogDelete: (contact) => {
+      setDeleteContact(contact);
+      setOpen("delete");
+    },
+  }));
+
+  const toggle = (which: Exclude<Open, null>) => (next: boolean) =>
+    setOpen(next ? which : null);
+
+  return (
+    <>
+      <DialogAdd
+        open={open === "add"}
+        onOpenChange={toggle("add")}
+        lockedCategory={
+          channel === "INSTAGRAM"
+            ? "Instagram"
+            : channel === "WHATSAPP"
+              ? "WhatsApp"
+              : undefined
+        }
+        onCreated={(id) => id && onSaved?.(id)}
+      />
+      <DialogEdit
+        open={open === "edit"}
+        onOpenChange={toggle("edit")}
+        contact={editContact}
+        onSaved={onSaved}
+      />
+      <DialogImport open={open === "import"} onOpenChange={toggle("import")} />
+      <ConfirmDeleteContact
+        open={open === "delete"}
+        onOpenChange={toggle("delete")}
+        contact={deleteContact}
+        onDeleted={onDeleted}
+      />
+    </>
+  );
+});
+
+export default DialogContacts;

@@ -1,0 +1,101 @@
+import { CRM_REPLY_WINDOW_MS } from "@palaloe/contracts";
+import Link from "next/link";
+import type { TPlatform } from "@/constants/platforms";
+import type { TChat } from "@/services/inbox";
+import type { TSnippetChannel } from "@/services/snippet/types";
+import { UPLOAD_TYPES } from "@/services/upload";
+import { displayBuyerHandle, displayIgHandle } from "./handles";
+import type { TMarkup } from "./message";
+
+/** What a channel's chats can do. Everything else is the same everywhere. */
+type TBehaviour = {
+  markup: TMarkup;
+  /** Bold, italic and so on are drawn by the app the customer uses. */
+  formatting: boolean;
+  quotes: boolean;
+  reactions: boolean;
+  snippets: TSnippetChannel;
+  /** For the file input. */
+  accept: string;
+  /** Only for a day after the customer's last message. */
+  replyWindow: boolean;
+};
+
+const MARKETPLACE: TBehaviour = {
+  markup: "basic",
+  formatting: false,
+  quotes: false,
+  reactions: false,
+  snippets: "ALL",
+  accept: "image/jpeg,image/png",
+  replyWindow: false,
+};
+
+export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
+  WHATSAPP: {
+    markup: "whatsapp",
+    formatting: true,
+    quotes: true,
+    reactions: true,
+    snippets: "WHATSAPP",
+    accept: UPLOAD_TYPES.join(","),
+    replyWindow: true,
+  },
+  INSTAGRAM: {
+    markup: "basic",
+    formatting: false,
+    quotes: true,
+    reactions: true,
+    snippets: "INSTAGRAM",
+    accept: UPLOAD_TYPES.join(","),
+    replyWindow: true,
+  },
+  SHOPEE: MARKETPLACE,
+  TIKTOK_SHOP: MARKETPLACE,
+};
+
+/** The customer's number or handle, when it is one a person can read. */
+export function addressOf({ platform, contact }: TChat): string | undefined {
+  if (platform === "WHATSAPP") return contact?.noWhatsapp ?? undefined;
+  if (platform === "INSTAGRAM") {
+    const handle = displayIgHandle(contact?.instagramUsername);
+    return handle ? `@${handle}` : undefined;
+  }
+  return displayBuyerHandle(contact?.marketplaceUsername);
+}
+
+/** Why a reply cannot be sent, or null. The API refuses the same cases. */
+export function replyLock(chat: TChat, now = Date.now()): React.ReactNode {
+  const { platform, lastInboundAt } = chat;
+  if (platform === "SHOPEE")
+    return "Shopee hasn't opened its reply API to Palaloe yet. Answer this buyer in Seller Centre.";
+  if (!BEHAVIOUR[platform].replyWindow) return null;
+  if (lastInboundAt && now - Date.parse(lastInboundAt) < CRM_REPLY_WINDOW_MS)
+    return null;
+
+  const reason = lastInboundAt
+    ? "The customer last wrote over 24 hours ago, so free replies are closed."
+    : "This customer hasn't written to you yet.";
+  return platform === "WHATSAPP" ? (
+    <>
+      {reason} Reach them with a{" "}
+      <Link
+        href="/whatsapp/campaigns"
+        className="text-foreground font-medium underline-offset-4 hover:underline"
+      >
+        template campaign
+      </Link>
+      .
+    </>
+  ) : (
+    `${reason} Instagram opens replies once they write.`
+  );
+}
+
+/** Why the AI cannot answer here by itself, or undefined. */
+export function aiOff(chat: TChat): string | undefined {
+  if (chat.platform === "SHOPEE") return "Shopee doesn't allow AI replies";
+  if (!chat.channel?.chatbotEnabled)
+    return "AI replies are off for this account. Turn them on under AI configuration.";
+  return undefined;
+}

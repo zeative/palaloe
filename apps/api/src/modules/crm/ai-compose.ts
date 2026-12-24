@@ -1,0 +1,219 @@
+import type { TCrmMessageSource } from "@palaloe/contracts";
+import { log } from "$pkg/logger";
+import * as OpenAi from "$pkg/openai";
+import {
+  buildSystemPrompt,
+  DEFAULT_PERSONA,
+  historyMessages,
+  REPLY_SCHEMA,
+  readReply,
+  type TChatPlatform,
+  type TPersona,
+  type TReplyVerdict,
+} from "./ai-prompt";
+import * as AiSettingsRepository from "./ai-settings.repository";
+import {
+  customerTools,
+  mergeToolConfigs,
+  runTool,
+  type TToolContext,
+} from "./ai-tools";
+import type * as ConversationRepository from "./conversation.repository";
+import type { TConversationForSending } from "./conversation.service";
+import * as KnowledgeIndexer from "./knowledge.indexer";
+
+/**
+ * Writes one answer to a chat: reads the thread, looks up the knowledge base,
+ * lets the model call its tools, and says what the answer was based on. The
+ * auto-reply engine sends what comes back; a draft goes to the composer.
+ * Nothing is stored or sent here.
+ */
+
+const MAX_TOOL_ROUNDS = 4;
+
+export type TAiSettings = {
+  persona: TPersona;
+  welcomeMessage: string | null;
+  fallbackMessage: string | null;
+  escalationMessage: string | null;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  rag: boolean;
+  ragTopK: number;
+  ragMinScore: number;
+  historySize: number;
+  tools: OpenAi.TTool[];
+};
+
+/** The channel's agent over the AI defaults. */
+export async function settingsFor(
+  conversation: TConversationForSending
+): Promise<TAiSettings> {
+  const config = await AiSettingsRepository.getConfig();
+  const assigned = conversation.channel.agentConfigId
+    ? await AiSettingsRepository.findAgent(conversation.channel.agentConfigId)
+    : null;
+  // A switched-off agent stands aside for the defaults.
+  const agent = assigned?.isActive ? assigned : null;
+  return {
+    persona: agent ?? DEFAULT_PERSONA,
+    welcomeMessage: agent?.welcomeMessage ?? null,
+    fallbackMessage: agent?.fallbackMessage ?? null,
+    escalationMessage: agent?.escalationMessage ?? null,
+    model: agent?.modelOverride ?? config.defaultModel,
+    temperature: agent?.temperatureOverride ?? config.defaultTemperature,
+    maxTokens: agent?.maxTokensOverride ?? config.defaultMaxTokens,
+    rag: agent?.ragEnabledOverride ?? config.ragEnabled,
+    ragTopK: config.ragTopK,
+    ragMinScore: config.ragMinScore,
+    historySize: config.maxHistoryMessages,
+    tools: customerTools(mergeToolConfigs(config.toolConfigs)),
+  };
+}
+
+type THistory = Awaited<
+  ReturnType<typeof ConversationRepository.recentMessages>
+>;
+
+export type TComposed = {
+  text: string;
+  verdict: TReplyVerdict;
+  sources: TCrmMessageSource[];
+  /** Set when the model asked for a person to take over. */
+  escalation: { reason: string } | null;
+  /** The best knowledge-base match, even one too weak to use. */
+  topScore: number | null;
+  /** The knowledge base could not be searched. */
+  searchFailed: boolean;
+};
+
+async function searchKnowledge(question: string, settings: TAiSettings) {
+  const nothing = { hits: [], topScore: null, failed: false };
+  if (!settings.rag || !question) return nothing;
+  try {
+    const found = await KnowledgeIndexer.search(question, {
+      topK: settings.ragTopK,
+      minScore: settings.ragMinScore,
+    });
+    return { ...found, failed: false };
+  } catch (error) {
+    log.warn("The knowledge base could not be searched", {
+      reason: OpenAi.describeError(error),
+    });
+    return { ...nothing, failed: true };
+  }
+}
+
+/** The excerpts the model says it used, one entry per document. */
+export function sourcesOf(
+  passages: KnowledgeIndexer.TKnowledgeHit[],
+  used: number[],
+  tools: TToolContext["used"]
+): TCrmMessageSource[] {
+  const documents = new Map<string, TCrmMessageSource & { score: number }>();
+  for (const number of used) {
+    const passage = passages[number - 1];
+    if (!passage) continue;
+    const known = documents.get(passage.documentId);
+    if (known && known.score >= passage.score) continue;
+    documents.set(passage.documentId, {
+      type: "knowledge",
+      documentId: passage.documentId,
+      kind: passage.type,
+      title: passage.title,
+      score: passage.score,
+    });
+  }
+  return [
+    ...documents.values(),
+    ...[...tools].map((name) => ({ type: "tool" as const, name })),
+  ];
+}
+
+export async function compose(input: {
+  conversation: TConversationForSending;
+  platform: TChatPlatform;
+  settings: TAiSettings;
+  history: THistory;
+  /** What the customer is asking, for the knowledge base. */
+  question: string;
+  /** For a draft: what the agent has typed so far, "" when nothing. */
+  draft?: string;
+}): Promise<TComposed> {
+  const { conversation, platform, settings, history, question } = input;
+  const isDraft = input.draft !== undefined;
+  const { contact } = conversation;
+  const knowledge = await searchKnowledge(question, settings);
+  // Whoever asked for the draft is the person it would be handed to.
+  const tools = isDraft
+    ? settings.tools.filter(
+        (tool) => tool.function.name !== "escalate_to_human"
+      )
+    : settings.tools;
+
+  const ctx: TToolContext = {
+    platform,
+    phone: contact.noWhatsapp,
+    escalation: null,
+    used: new Set(),
+  };
+  const messages: OpenAi.TChatMessage[] = [
+    {
+      role: "system",
+      content: buildSystemPrompt({
+        persona: settings.persona,
+        platform,
+        customerName: contact.name || null,
+        passages: knowledge.hits,
+        toolNames: tools.map((tool) => tool.function.name),
+        draft: input.draft,
+        now: new Date(),
+      }),
+    },
+    ...historyMessages(history),
+  ];
+
+  let answer = "";
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const lastRound = round === MAX_TOOL_ROUNDS;
+    const result = await OpenAi.chat({
+      model: settings.model,
+      messages,
+      tools: lastRound ? undefined : tools,
+      temperature: settings.temperature,
+      maxTokens: settings.maxTokens,
+      responseSchema: REPLY_SCHEMA,
+    });
+    if (result.toolCalls.length === 0 || lastRound) {
+      answer = result.content ?? "";
+      break;
+    }
+    messages.push({
+      role: "assistant",
+      content: result.content,
+      tool_calls: result.toolCalls,
+    });
+    for (const call of result.toolCalls) {
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: await runTool(
+          call.function.name,
+          call.function.arguments,
+          ctx
+        ),
+      });
+    }
+  }
+
+  const read = readReply(answer);
+  return {
+    text: read.text,
+    verdict: read.verdict,
+    sources: sourcesOf(knowledge.hits, read.excerpts, ctx.used),
+    escalation: ctx.escalation,
+    topScore: knowledge.topScore,
+    searchFailed: knowledge.failed,
+  };
+}

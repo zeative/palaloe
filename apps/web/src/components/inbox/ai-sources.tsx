@@ -1,0 +1,53 @@
+"use client";
+
+import type { TCrmMessageSource } from "@palaloe/contracts";
+import { Icon } from "@iconify/react";
+import Link from "next/link";
+
+const TOOL_LABEL = {
+  search_products: "Product search",
+  check_order: "Order lookup",
+  escalate_to_human: "Handover",
+} as const;
+
+/** What an AI answer was based on, each entry a click away. */
+export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
+  return (
+    <ul className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      {sources.map((source) => {
+        const isKnowledge = source.type === "knowledge";
+        const icon = !isKnowledge
+          ? "lucide:store"
+          : source.kind === "FAQ"
+            ? "lucide:circle-help"
+            : "lucide:book-open";
+        const label = isKnowledge ? source.title : TOOL_LABEL[source.name];
+        const body = (
+          <>
+            <Icon icon={icon} className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{label}</span>
+          </>
+        );
+        const className =
+          "text-muted-foreground flex max-w-64 min-w-0 items-center gap-1.5";
+        return (
+          <li
+            key={isKnowledge ? source.documentId : source.name}
+            className="min-w-0"
+          >
+            {isKnowledge ? (
+              <Link
+                href={`/knowledgebase/${source.kind === "FAQ" ? "faqs" : "documents"}?q=${encodeURIComponent(source.title)}`}
+                className={`${className} hover:text-foreground transition-colors`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <span className={className}>{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

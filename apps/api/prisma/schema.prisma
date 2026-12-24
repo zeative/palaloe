@@ -1,0 +1,585 @@
+// Palaloe's database. Enums and wire shapes mirror packages/contracts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma/client"
+}
+
+datasource db {
+  provider = "postgres"
+}
+
+/// Mirrors TEAM_ROLES in the contracts.
+enum Role {
+  OWNER
+  ADMIN
+}
+
+/// A person on the team.
+model User {
+  id        String   @id
+  fullName  String
+  /// Always lower case.
+  email     String   @unique
+  /// argon2id hash.
+  password  String
+  role      Role     @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions       Session[]
+  passwordResets PasswordReset[]
+}
+
+/// Someone signed in on one device. The token itself is never stored.
+model Session {
+  id         String   @id
+  tokenHash  String   @unique
+  userId     String
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  /// Moves forward while the session is used.
+  expiresAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A password reset link that was emailed; the row goes when it is used.
+model PasswordReset {
+  id        String   @id
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// The inbox. Meta credentials live in the environment (META_*, WHATSAPP_*,
+// INSTAGRAM_*), never in these tables. Marketplace shops are the exception:
+// their OAuth tokens are per seller and rotate, so they are stored in
+// CrmMarketplaceShop, encrypted with SECRETS_KEY.
+// ---------------------------------------------------------------------------
+
+enum CrmPlatform {
+  WHATSAPP
+  INSTAGRAM
+  WEB
+  /// Shopee seller chat (buyer to shop).
+  SHOPEE
+  /// TikTok Shop buyer chat; shown as "Tokopedia & Shop" in Indonesia.
+  TIKTOK_SHOP
+}
+
+enum CrmSender {
+  USER
+  AI
+  AGENT
+}
+
+enum CrmConversationStatus {
+  AI_HANDLED
+  ESCALATED
+  AGENT_HANDLED
+  RESOLVED
+}
+
+enum CrmContactLabel {
+  NEW_LEAD
+  IN_CONTACT
+  CALL_BOOKED
+  CALL_FINISHED
+  CALL_CANCELED
+  WON
+  LOST
+}
+
+enum CrmDeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum CrmSnippetChannel {
+  ALL
+  WHATSAPP
+  INSTAGRAM
+}
+
+/// Meta's review state of a WhatsApp template. Instagram templates are saved
+/// text and stay DRAFT: Instagram has no template review.
+enum CrmTemplateStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+  DISABLED
+}
+
+enum CrmTemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+enum CrmBroadcastStatus {
+  DRAFT
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  PAUSED
+  CANCELED
+}
+
+enum CrmRecipientStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+}
+
+enum CrmAgentType {
+  KNOWLEDGE
+  CRM
+  SUPPORT
+  CUSTOM
+}
+
+enum CrmKnowledgeType {
+  DOCUMENT
+  FAQ
+}
+
+enum CrmVectorStatus {
+  PENDING
+  INDEXED
+  FAILED
+  DISABLED
+}
+
+enum CrmReplyGuardMode {
+  OFF
+  SHADOW
+  ACTIVE
+}
+
+enum CrmMarketplaceShopStatus {
+  ACTIVE
+  /// The seller has to authorize again: the refresh token is spent or
+  /// expired, or the seller revoked the app.
+  REAUTH_REQUIRED
+  /// Disconnected from Palaloe; the row keeps the shop's history linked.
+  DISCONNECTED
+}
+
+/// One business account messages arrive on: a WhatsApp business phone number,
+/// an Instagram professional account, or a marketplace shop. Meta rows are
+/// synced from the environment at boot; marketplace rows are created when an
+/// admin connects a shop (CrmMarketplaceShop).
+model CrmChannel {
+  id                String            @id
+  name              String
+  type              CrmPlatform
+  /// WhatsApp display number, international digits.
+  phone             String?
+  instagramUsername String?
+  /// WhatsApp phone number ID, the Instagram professional account ID, or
+  /// "shopee:<shop_id>" / "tiktok_shop:<shop_id>" for a marketplace shop.
+  externalChannelId String            @unique
+  lastUpdated       DateTime          @default(now())
+  /// The persona that answers here; null runs the defaults of CrmAiConfig.
+  agentConfigId     String?
+  /// Whether the AI answers new threads on this channel.
+  chatbotEnabled    Boolean           @default(false)
+  replyGuardMode    CrmReplyGuardMode @default(OFF)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  agentConfig     CrmAiAgent?         @relation(fields: [agentConfigId], references: [id], onDelete: SetNull)
+  conversations   CrmConversation[]
+  templates       CrmTemplate[]
+  broadcasts      CrmBroadcast[]
+  replyGuardLogs  CrmReplyGuardLog[]
+  marketplaceShop CrmMarketplaceShop?
+}
+
+/// A Shopee or TikTok Shop store connected through the seller's OAuth
+/// consent. One row per marketplace channel. The tokens are AES-256-GCM
+/// ciphertext (see $pkg/secrets) and never leave the API.
+model CrmMarketplaceShop {
+  id                     String                   @id
+  channelId              String                   @unique
+  platform               CrmPlatform
+  /// Shopee shop_id, or the TikTok Shop shop id.
+  shopId                 String
+  /// TikTok Shop: the shop_cipher shop-scoped calls carry.
+  shopCipher             String?
+  region                 String?
+  accessToken            String
+  refreshToken           String
+  accessTokenExpiresAt   DateTime
+  refreshTokenExpiresAt  DateTime?
+  /// When the seller's authorization of the app ends; reconnecting renews it.
+  authorizationExpiresAt DateTime?
+  status                 CrmMarketplaceShopStatus @default(ACTIVE)
+  /// Why the last refresh or sync failed, for the Accounts page.
+  lastError              String?
+  lastRefreshedAt        DateTime?
+  /// The newest buyer message the reconciliation poll has seen.
+  lastSyncedAt           DateTime?
+  /// User.id of the admin who connected it; no foreign key.
+  connectedById          String?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([platform, shopId])
+}
+
+model CrmContact {
+  id                  String           @id
+  name                String
+  /// The platform the contact talks to us on (`category` on the wire).
+  category            CrmPlatform
+  label               CrmContactLabel?
+  /// International digits ("6281234567890"); null when WhatsApp hides it.
+  noWhatsapp          String?          @unique
+  /// WhatsApp business-scoped user ID (BSUID), always sent by the webhook.
+  waUserId            String?          @unique
+  /// Instagram-scoped user ID (IGSID): what a DM is addressed to.
+  instagramId         String?          @unique
+  instagramUsername   String?
+  /// Shopee buyer user_id.
+  shopeeBuyerId       String?          @unique
+  /// TikTok Shop buyer user id.
+  tiktokBuyerId       String?          @unique
+  /// The buyer's name on the marketplace, as the shop sees it.
+  marketplaceUsername String?
+  email               String?
+  tags                String[]         @default([])
+  avatarUrl           String?
+  /// Moves on channel activity only, unlike updatedAt.
+  lastUpdated         DateTime         @default(now())
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  conversations       CrmConversation[]
+  broadcastRecipients CrmBroadcastRecipient[]
+
+  @@index([category, lastUpdated])
+}
+
+model CrmConversation {
+  id                  String                @id
+  platform            CrmPlatform
+  /// The customer's ID on the platform (BSUID, phone digits or IGSID).
+  externalId          String
+  contactId           String
+  channelId           String
+  status              CrmConversationStatus @default(AGENT_HANDLED)
+  /// User.id of the admin handling it; no foreign key, like publishedById.
+  assignedTo          String?
+  escalationReason    String?
+  escalationResolved  Boolean               @default(false)
+  /// The last message before the AI handed the thread over; no foreign key.
+  escalationMessageId String?
+  escalatedAt         DateTime?
+  lastMessageAt       DateTime              @default(now())
+  /// Last message from the customer: WhatsApp and Instagram only allow free
+  /// replies for 24 hours after it.
+  lastInboundAt       DateTime?
+  /// Customer messages since the team last opened or answered the thread.
+  /// Shared by the team: one person reading it clears it for everyone.
+  unreadCount         Int                   @default(0)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  contact  CrmContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel  CrmChannel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  messages CrmMessage[]
+
+  @@unique([channelId, contactId])
+  @@index([status, lastMessageAt])
+  @@index([lastMessageAt])
+}
+
+model CrmMessage {
+  id                String             @id
+  conversationId    String
+  sender            CrmSender
+  /// User.id of the admin who sent it, for AGENT messages.
+  senderUserId      String?
+  content           String             @default("")
+  mediaUrl          String?
+  /// image, document, video, audio, sticker, location, contacts, unsupported.
+  mediaType         String?
+  mediaFilename     String?
+  mediaMimeType     String?
+  /// Meta media ID of a received WhatsApp attachment, fetched on demand.
+  mediaId           String?
+  /// wamid / Instagram mid, or "shopee:<id>" / "tiktok_shop:<id>" for a
+  /// marketplace message. Unique, so a redelivered webhook is ignored.
+  externalMessageId String?            @unique
+  /// [{ emoji, senderId, senderName? }]
+  reactions         Json?
+  quotedMessageId   String?
+  quotedContent     String?
+  quotedSender      String?
+  isDeleted         Boolean            @default(false)
+  editedAt          DateTime?
+  deliveryStatus    CrmDeliveryStatus?
+  deliveryError     String?
+  /// What an AI reply was based on: TCrmMessageSource[] in the contracts.
+  aiSources         Json?
+  /// The FAQ (CrmKnowledgeDocument.id) holding the team's correction of this
+  /// AI reply; no foreign key, so deleting the FAQ keeps the message.
+  correctedFaqId    String?
+  createdAt         DateTime           @default(now())
+
+  conversation CrmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model CrmSnippet {
+  id          String            @id
+  title       String
+  /// Typed after "/" in the composer.
+  shortcut    String            @unique
+  content     String
+  /// [{ url, type, name, size, mimeType? }]
+  attachments Json              @default("[]")
+  channel     CrmSnippetChannel @default(ALL)
+  /// User.id of the author; no foreign key, so deleting the account keeps it.
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+/// A message saved for campaigns. On WhatsApp it is a Meta template, sent only
+/// once Meta approves it; on Instagram it is plain text with optional media.
+model CrmTemplate {
+  id                  String              @id
+  /// Meta's name for it: lowercase letters, digits and "_".
+  name                String
+  displayName         String
+  category            CrmTemplateCategory
+  /// Meta language code, e.g. "id" or "en_US".
+  language            String              @default("en")
+  status              CrmTemplateStatus   @default(DRAFT)
+  /// TEXT, IMAGE, VIDEO or DOCUMENT; null without a header.
+  headerType          String?
+  headerText          String?
+  /// Public link to the header media: what a sent message points at.
+  headerMediaUrl      String?
+  /// Meta's handle for the same file, required to submit the template.
+  headerMediaHandle   String?
+  bodyText            String
+  /// Variable names in the order of their first {{…}} in the body.
+  bodyVariables       String[]            @default([])
+  /// { variable: example value }, shown to Meta's reviewers.
+  bodySample          Json?
+  footerText          String?
+  /// [{ type: QUICK_REPLY | URL | PHONE_NUMBER, text, url?, phone_number? }]
+  buttons             Json?
+  metaTemplateId      String?
+  metaRejectionReason String?
+  channelId           String
+  /// User.id of the author; no foreign key, so deleting the account keeps it.
+  createdById         String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  channel    CrmChannel     @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  broadcasts CrmBroadcast[]
+
+  @@unique([channelId, name, language])
+  @@index([status])
+}
+
+/// A campaign: one template sent to many contacts, a batch at a time.
+model CrmBroadcast {
+  id              String             @id
+  name            String
+  /// Null once the template is deleted; the campaign keeps its history.
+  templateId      String?
+  channelId       String
+  filterLabels    CrmContactLabel[]  @default([])
+  filterTags      String[]           @default([])
+  /// { variable: "{{contact.name}}" | literal text }
+  variableMapping Json?
+  status          CrmBroadcastStatus @default(DRAFT)
+  totalRecipients Int                @default(0)
+  /// Recipients whose latest status is SENT (not yet delivered).
+  sentCount       Int                @default(0)
+  deliveredCount  Int                @default(0)
+  readCount       Int                @default(0)
+  failedCount     Int                @default(0)
+  skippedCount    Int                @default(0)
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  /// Lease on the next batch: only the process holding it sends. A lease
+  /// older than its lifetime has been abandoned and can be taken over.
+  lockedAt        DateTime?
+  lockedBy        String?
+  /// User.id of the author; no foreign key, so deleting the account keeps it.
+  createdById     String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  template   CrmTemplate?            @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  channel    CrmChannel              @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  recipients CrmBroadcastRecipient[]
+
+  @@index([status, scheduledAt])
+  @@index([createdAt])
+}
+
+model CrmBroadcastRecipient {
+  id                String             @id
+  broadcastId       String
+  contactId         String
+  /// Template variables resolved for this contact when the campaign was made.
+  variables         Json?
+  status            CrmRecipientStatus @default(PENDING)
+  /// wamid / Instagram mid of the sent message: receipts are matched on it.
+  externalMessageId String?
+  errorMessage      String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  /// A batch claims rows before sending, so no row is sent twice; a claim
+  /// older than its lifetime was left by a crash and can be taken over.
+  claimedAt         DateTime?
+  claimedBy         String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  broadcast CrmBroadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  contact   CrmContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([broadcastId, contactId])
+  @@index([broadcastId, status])
+  @@index([externalMessageId])
+}
+
+/// A persona the AI answers customers as; a channel picks one.
+model CrmAiAgent {
+  id                  String       @id
+  name                String
+  description         String?
+  agentType           CrmAgentType @default(CUSTOM)
+  systemPrompt        String
+  /// "id" or "en": the language replies are written in.
+  language            String       @default("en")
+  isFormal            Boolean      @default(false)
+  welcomeMessage      String?
+  fallbackMessage     String?
+  escalationMessage   String?
+  /// Extra facts given to the model on every reply.
+  knowledgeContext    String?
+  forbiddenTopics     String?
+  isActive            Boolean      @default(true)
+  modelOverride       String?
+  temperatureOverride Float?
+  maxTokensOverride   Int?
+  ragEnabledOverride  Boolean?
+  /// User.id of the author; no foreign key, so deleting the account keeps it.
+  createdById         String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  channels CrmChannel[]
+}
+
+/// The AI defaults: a single row, id "default".
+model CrmAiConfig {
+  id                 String   @id
+  defaultModel       String   @default("gpt-4.1-mini")
+  defaultTemperature Float    @default(0.4)
+  defaultMaxTokens   Int      @default(600)
+  ragEnabled         Boolean  @default(true)
+  ragTopK            Int      @default(5)
+  ragMinScore        Float    @default(0.3)
+  maxHistoryMessages Int      @default(12)
+  autoTitleEnabled   Boolean  @default(false)
+  /// [{ name, enabled, accessLevel }] over the tools in ai-tools.ts.
+  toolConfigs        Json     @default("[]")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// What the AI may quote: a document or one FAQ.
+model CrmKnowledgeDocument {
+  id           String           @id
+  type         CrmKnowledgeType
+  title        String
+  /// The question, for an FAQ.
+  question     String?
+  content      String
+  isActive     Boolean          @default(true)
+  vectorStatus CrmVectorStatus  @default(PENDING)
+  /// Why the last indexing failed, for Palaloe.
+  indexError   String?
+  chunkCount   Int              @default(0)
+  charLength   Int              @default(0)
+  /// sha256 of what was embedded: an edit that changes nothing skips it.
+  indexedHash  String?
+  createdById  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  chunks CrmKnowledgeChunk[]
+
+  @@index([type, createdAt])
+  @@index([vectorStatus])
+}
+
+model CrmKnowledgeChunk {
+  id             String   @id
+  documentId     String
+  position       Int
+  content        String
+  /// The embedding, `embeddingModel` at `embedding.length` dimensions.
+  embedding      Float[]
+  embeddingModel String
+  createdAt      DateTime @default(now())
+
+  document CrmKnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, position])
+}
+
+/// What the knowledge guard decided on an AI reply, for review in Palaloe.
+model CrmReplyGuardLog {
+  id             String            @id
+  channelId      String
+  conversationId String
+  platform       CrmPlatform
+  mode           CrmReplyGuardMode
+  /// answer | off_topic | no_knowledge (the model's own verdict),
+  /// no_answer (its reply did not read) | unavailable (search failed)
+  verdict        String
+  silenced       Boolean
+  /// The best knowledge-base match for the message, 0..1.
+  topScore       Float?
+  message        String
+  createdAt      DateTime          @default(now())
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, createdAt])
+}

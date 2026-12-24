@@ -1,0 +1,17 @@
+node_modules/
+.next/
+/apps/api/generated/
+next-env.d.ts
+*.tsbuildinfo
+*.log
+.DS_Store
+*.pem
+
+# Only the examples are committed.
+.env*
+!.env.example
+
+# Local agent and editor settings.
+.agents/
+.claude/
+.vscode/

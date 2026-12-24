@@ -1,0 +1,37 @@
+{
+  "name": "palaloe",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "packageManager": "bun@1.3.8",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@types/bun": "^1.3.14",
+      "typescript": "^5.9.3",
+      "zod": "^4.6.7"
+    }
+  },
+  "scripts": {
+    "dev": "bun run --filter='@palaloe/{api,web}' dev",
+    "dev:api": "bun run --cwd apps/api dev",
+    "dev:web": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "lint": "biome check . && bun run --cwd apps/web lint",
+    "format": "biome check --write . && bun run --cwd apps/web format",
+    "typecheck": "bun run --filter='*' typecheck",
+    "test": "bun run --filter='*' test",
+    "check": "bun run lint && bun run typecheck && bun run test && bun run build",
+    "db:migrate": "bun run --cwd apps/api migrate:dev",
+    "db:deploy": "bun run --cwd apps/api migrate:deploy",
+    "db:generate": "bun run --cwd apps/api generate",
+    "db:demo": "bun run --cwd apps/api demo",
+    "test:integration": "bun run --cwd apps/api test:integration"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8"
+  }
+}

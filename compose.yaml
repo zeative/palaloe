@@ -1,0 +1,58 @@
+# The whole app on one machine:
+#   cp .env.example .env     and fill in the first four values
+#   docker compose up -d --build
+# Then open WEB_URL and sign in with OWNER_EMAIL.
+name: palaloe
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: palaloe
+      POSTGRES_DB: palaloe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "palaloe"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://palaloe:${POSTGRES_PASSWORD}@db:5432/palaloe
+      HOST: 0.0.0.0
+      PORT: 8000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${API_BIND:-127.0.0.1:8000}:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      API_URL: http://api:8000
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:8000}
+      WEB_URL: ${WEB_URL:-http://localhost:3002}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
+      INSECURE_COOKIES: ${INSECURE_COOKIES:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_BIND:-127.0.0.1:3002}:3002"
+    restart: unless-stopped
+
+volumes:
+  db:

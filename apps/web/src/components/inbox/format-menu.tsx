@@ -1,0 +1,92 @@
+"use client";
+
+import type { RefObject } from "react";
+import { Icon } from "@iconify/react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+// WhatsApp's own markup; the customer's app renders it.
+const FORMATS = [
+  { marker: "*", label: "Bold", icon: "lucide:bold", sample: "*text*" },
+  { marker: "_", label: "Italic", icon: "lucide:italic", sample: "_text_" },
+  {
+    marker: "~",
+    label: "Strikethrough",
+    icon: "lucide:strikethrough",
+    sample: "~text~",
+  },
+  {
+    marker: "```",
+    label: "Monospace",
+    icon: "lucide:code",
+    sample: "```text```",
+  },
+] as const;
+
+type FormatMenuProps = {
+  onFormat: (marker: string) => void;
+  disabled?: boolean;
+  returnFocusRef?: RefObject<HTMLTextAreaElement | null>;
+  className?: string;
+};
+
+export function FormatMenu({
+  onFormat,
+  disabled,
+  returnFocusRef,
+  className,
+}: FormatMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={className}
+          title="Format"
+          aria-label="Format text"
+          disabled={disabled}
+        >
+          <Icon icon="lucide:type" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="w-52"
+        onCloseAutoFocus={(e) => {
+          if (!returnFocusRef?.current) return;
+          e.preventDefault();
+          returnFocusRef.current.focus();
+        }}
+      >
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+          Wrap selection
+        </DropdownMenuLabel>
+        {FORMATS.map((f) => (
+          <DropdownMenuItem
+            key={f.label}
+            onSelect={() => onFormat(f.marker)}
+            className="cursor-pointer"
+          >
+            <Icon
+              icon={f.icon}
+              className="text-muted-foreground h-4 w-4"
+              aria-hidden
+            />
+            {f.label}
+            <span className="text-2xs text-subtle-foreground ml-auto font-mono">
+              {f.sample}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

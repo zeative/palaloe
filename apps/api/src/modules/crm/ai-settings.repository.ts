@@ -1,0 +1,195 @@
+import { ulid } from "ulid";
+import type {
+  CrmReplyGuardMode,
+  Prisma,
+} from "$generated/prisma/client/client";
+import { prisma } from "$pkg/prisma";
+import type { TAiPlatform } from "./ai-prompt";
+import type { TAgentListQuery } from "./crm.validation";
+
+export const AI_CONFIG_ID = "default";
+
+// --- Agents ---------------------------------------------------------------
+
+export async function listAgents(query: TAgentListQuery) {
+  const where: Prisma.CrmAiAgentWhereInput = {};
+  if (query.agentType) where.agentType = query.agentType;
+  if (query.isActive !== undefined) where.isActive = query.isActive;
+  if (query.search) {
+    where.OR = [
+      { name: { contains: query.search, mode: "insensitive" } },
+      { description: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
+  const [entries, totalData] = await Promise.all([
+    prisma.crmAiAgent.findMany({
+      where,
+      orderBy: [{ [query.orderKey]: query.orderRule }, { id: "asc" }],
+      skip: (query.page - 1) * query.rows,
+      take: query.rows,
+    }),
+    prisma.crmAiAgent.count({ where }),
+  ]);
+  return {
+    entries,
+    totalData,
+    totalPage: Math.max(1, Math.ceil(totalData / query.rows)),
+  };
+}
+
+export async function findAgent(id: string) {
+  return prisma.crmAiAgent.findUnique({ where: { id } });
+}
+
+export async function createAgent(
+  data: Omit<Prisma.CrmAiAgentCreateInput, "id" | "channels">
+) {
+  return prisma.crmAiAgent.create({ data: { id: ulid(), ...data } });
+}
+
+export async function updateAgent(
+  id: string,
+  data: Prisma.CrmAiAgentUpdateInput
+) {
+  return prisma.crmAiAgent.update({ where: { id }, data });
+}
+
+export async function removeAgent(id: string) {
+  // Channels using it fall back to the defaults (onDelete: SetNull).
+  return prisma.crmAiAgent.delete({ where: { id } });
+}
+
+// --- Defaults -------------------------------------------------------------
+
+/** The single defaults row, created with the schema defaults on first read. */
+export async function getConfig() {
+  return prisma.crmAiConfig.upsert({
+    where: { id: AI_CONFIG_ID },
+    create: { id: AI_CONFIG_ID },
+    update: {},
+  });
+}
+
+export async function updateConfig(
+  data: Omit<Prisma.CrmAiConfigCreateInput, "id">
+) {
+  return prisma.crmAiConfig.upsert({
+    where: { id: AI_CONFIG_ID },
+    create: { id: AI_CONFIG_ID, ...data },
+    update: data,
+  });
+}
+
+// --- Channels -------------------------------------------------------------
+
+const CHANNEL_INCLUDE = {
+  agentConfig: { select: { id: true, name: true } },
+  // Never the tokens: only what the Accounts page shows.
+  marketplaceShop: {
+    select: {
+      platform: true,
+      shopId: true,
+      region: true,
+      status: true,
+      authorizationExpiresAt: true,
+      accessTokenExpiresAt: true,
+      lastError: true,
+      lastRefreshedAt: true,
+      lastSyncedAt: true,
+    },
+  },
+} satisfies Prisma.CrmChannelInclude;
+
+export async function listChannels() {
+  return prisma.crmChannel.findMany({
+    include: CHANNEL_INCLUDE,
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+export async function findChannel(id: string) {
+  return prisma.crmChannel.findUnique({
+    where: { id },
+    include: CHANNEL_INCLUDE,
+  });
+}
+
+export async function setChannelAgent(
+  id: string,
+  agentConfigId: string | null
+) {
+  return prisma.crmChannel.update({
+    where: { id },
+    data: { agentConfigId },
+    include: CHANNEL_INCLUDE,
+  });
+}
+
+export async function setChannelAutomation(
+  id: string,
+  data: { chatbotEnabled?: boolean; replyGuardMode?: CrmReplyGuardMode }
+) {
+  return prisma.$transaction(async (tx) => {
+    const channel = await tx.crmChannel.update({
+      where: { id },
+      data,
+      include: CHANNEL_INCLUDE,
+    });
+    // Threads the AI was answering go to the team when it is switched off,
+    // or they would wait for a reply nobody sends.
+    if (data.chatbotEnabled === false) {
+      await tx.crmConversation.updateMany({
+        where: { channelId: id, status: "AI_HANDLED" },
+        data: { status: "AGENT_HANDLED" },
+      });
+    }
+    return channel;
+  });
+}
+
+// --- Reply guard log ------------------------------------------------------
+
+export async function addGuardLog(data: {
+  channelId: string;
+  conversationId: string;
+  platform: TAiPlatform;
+  mode: CrmReplyGuardMode;
+  verdict: string;
+  silenced: boolean;
+  topScore: number | null;
+  message: string;
+}) {
+  return prisma.crmReplyGuardLog.create({ data: { id: ulid(), ...data } });
+}
+
+export async function guardLogs(channelId: string, since: Date, take: number) {
+  const where = { channelId, createdAt: { gte: since } };
+  const [entries, byVerdict, silenced] = await Promise.all([
+    prisma.crmReplyGuardLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take,
+    }),
+    prisma.crmReplyGuardLog.groupBy({
+      by: ["verdict"],
+      where,
+      _count: { _all: true },
+    }),
+    prisma.crmReplyGuardLog.count({ where: { ...where, silenced: true } }),
+  ]);
+  return {
+    entries,
+    byVerdict: byVerdict.map((row) => ({
+      verdict: row.verdict,
+      count: row._count._all,
+    })),
+    silenced,
+  };
+}
+
+/** Keeps the guard log to a few months. */
+export async function pruneGuardLogs(before: Date) {
+  return prisma.crmReplyGuardLog.deleteMany({
+    where: { createdAt: { lt: before } },
+  });
+}

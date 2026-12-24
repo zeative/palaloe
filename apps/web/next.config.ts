@@ -1,0 +1,25 @@
+import path from "node:path";
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  // A self-contained server for the Docker image, with the workspace packages
+  // it needs from the repository's root.
+  output: "standalone",
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
+  poweredByHeader: false,
+  // `next dev` would write an AGENTS.md into the working tree.
+  agentRules: false,
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        // Nobody else's page may show this one in a frame.
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
+};
+
+export default nextConfig;

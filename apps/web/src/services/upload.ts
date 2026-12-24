@@ -1,0 +1,41 @@
+import {
+  CRM_UPLOAD_MEDIA,
+  type TCrmUpload,
+  type TCrmUploadMediaType,
+  apiUrl,
+} from "@palaloe/contracts";
+import { type TApiError, request } from "@/utils/api";
+
+/** For a file input's `accept`. */
+export const UPLOAD_TYPES = Object.keys(
+  CRM_UPLOAD_MEDIA,
+) as TCrmUploadMediaType[];
+
+const failed = (message: string): TApiError => ({ message, errors: [] });
+
+/**
+ * Puts a file in storage and answers where it is. The API only hands out the
+ * address: the bytes go from the browser straight to the bucket.
+ */
+export async function uploadFile(file: File): Promise<TCrmUpload> {
+  if (!UPLOAD_TYPES.includes(file.type as TCrmUploadMediaType)) {
+    const extension = file.name.includes(".")
+      ? `.${file.name.split(".").pop()}`
+      : "These";
+    throw failed(
+      `${extension} files can't be attached. Use an image, MP4, audio, PDF, Word, Excel or text file.`,
+    );
+  }
+  const upload = await request<TCrmUpload>("post", apiUrl.crm.uploads, {
+    fileName: file.name,
+    contentType: file.type,
+    size: file.size,
+  });
+  const stored = await fetch(upload.uploadUrl, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type },
+  }).catch(() => null);
+  if (!stored?.ok) throw failed("The file could not be uploaded. Try again.");
+  return upload;
+}

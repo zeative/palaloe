@@ -1,0 +1,110 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { TRole, TUser } from "@palaloe/contracts";
+import { ulid } from "ulid";
+import { prisma } from "$pkg/prisma";
+
+/**
+ * A session is a row, and its token is 32 random bytes. Only the token's
+ * SHA-256 is stored, so a copy of the database signs nobody in, and ending a
+ * session is deleting its row.
+ */
+
+/** A session ends after this long without a request. */
+export const SESSION_IDLE_MS = 30 * 24 * 60 * 60_000;
+/** How often a session in use is written back. */
+const TOUCH_EVERY_MS = 60 * 60_000;
+
+export type Caller = {
+  id: string;
+  fullName: string;
+  email: string;
+  role: TRole;
+  sessionId: string;
+  sessionExpiresAt: Date;
+  createdAt: Date;
+};
+
+export const newToken = () => randomBytes(32).toString("base64url");
+export const hashToken = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+
+export async function start(userId: string, userAgent?: string) {
+  const token = newToken();
+  const now = Date.now();
+  const expiresAt = new Date(now + SESSION_IDLE_MS);
+  await prisma.session.create({
+    data: {
+      id: ulid(),
+      tokenHash: hashToken(token),
+      userId,
+      userAgent: userAgent?.slice(0, 300),
+      expiresAt,
+    },
+  });
+  // Nothing else clears a session nobody comes back to.
+  await prisma.session.deleteMany({
+    where: { userId, expiresAt: { lt: new Date(now) } },
+  });
+  return { token, expiresAt };
+}
+
+/** Who a token belongs to, or null when the session is over. */
+export async function find(token: string): Promise<Caller | null> {
+  const session = await prisma.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true },
+  });
+  const now = Date.now();
+  if (!session || session.expiresAt.getTime() <= now) return null;
+
+  let { expiresAt } = session;
+  if (now - session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
+    expiresAt = new Date(now + SESSION_IDLE_MS);
+    // updateMany: signing out in another tab may have just deleted the row.
+    await prisma.session.updateMany({
+      where: { id: session.id },
+      data: { lastSeenAt: new Date(now), expiresAt },
+    });
+  }
+  const { id, fullName, email, role, createdAt } = session.user;
+  return {
+    id,
+    fullName,
+    email,
+    role,
+    createdAt,
+    sessionId: session.id,
+    sessionExpiresAt: expiresAt,
+  };
+}
+
+export const end = (id: string) => prisma.session.deleteMany({ where: { id } });
+
+/** Signs a person out everywhere, except the session named in `keep`. */
+export const endAll = (userId: string, keep?: string) =>
+  prisma.session.deleteMany({
+    where: { userId, ...(keep ? { id: { not: keep } } : {}) },
+  });
+
+/** The given sessions that are still live, for sockets opened with them. */
+export async function stillLive(ids: string[]): Promise<Set<string>> {
+  const rows = await prisma.session.findMany({
+    where: { id: { in: ids }, expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => row.id));
+}
+
+export const userView = (user: {
+  id: string;
+  fullName: string;
+  email: string;
+  role: TRole;
+  createdAt: Date;
+}): TUser => ({
+  id: user.id,
+  fullName: user.fullName,
+  email: user.email,
+  role: user.role,
+  createdAt: user.createdAt.toISOString(),
+});

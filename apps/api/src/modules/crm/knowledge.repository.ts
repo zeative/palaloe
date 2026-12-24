@@ -1,0 +1,204 @@
+import { ulid } from "ulid";
+import type {
+  CrmKnowledgeType,
+  CrmVectorStatus,
+  Prisma,
+} from "$generated/prisma/client/client";
+import { prisma } from "$pkg/prisma";
+import type { TKnowledgeListQuery } from "./crm.validation";
+
+/** Every column Palaloe shows; never the chunks or their vectors. */
+const DOCUMENT_SELECT = {
+  id: true,
+  type: true,
+  title: true,
+  question: true,
+  content: true,
+  isActive: true,
+  vectorStatus: true,
+  indexError: true,
+  chunkCount: true,
+  charLength: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.CrmKnowledgeDocumentSelect;
+
+export async function list(query: TKnowledgeListQuery) {
+  const where: Prisma.CrmKnowledgeDocumentWhereInput = {};
+  if (query.type) where.type = query.type;
+  if (query.vectorStatus) where.vectorStatus = query.vectorStatus;
+  if (query.search) {
+    where.OR = [
+      { title: { contains: query.search, mode: "insensitive" } },
+      { question: { contains: query.search, mode: "insensitive" } },
+      { content: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
+  const [entries, totalData] = await Promise.all([
+    prisma.crmKnowledgeDocument.findMany({
+      where,
+      select: DOCUMENT_SELECT,
+      // The id breaks ties, so a page never repeats or skips a row.
+      orderBy: [{ [query.orderKey]: query.orderRule }, { id: "desc" }],
+      skip: (query.page - 1) * query.rows,
+      take: query.rows,
+    }),
+    prisma.crmKnowledgeDocument.count({ where }),
+  ]);
+  return {
+    entries,
+    totalData,
+    totalPage: Math.max(1, Math.ceil(totalData / query.rows)),
+  };
+}
+
+export async function findById(id: string) {
+  return prisma.crmKnowledgeDocument.findUnique({
+    where: { id },
+    select: { ...DOCUMENT_SELECT, indexedHash: true },
+  });
+}
+
+export async function create(data: {
+  type: CrmKnowledgeType;
+  title: string;
+  question: string | null;
+  content: string;
+  isActive: boolean;
+  createdById: string;
+}) {
+  return prisma.crmKnowledgeDocument.create({
+    data: {
+      id: ulid(),
+      ...data,
+      charLength: data.content.length,
+      vectorStatus: data.isActive ? "PENDING" : "DISABLED",
+    },
+    select: DOCUMENT_SELECT,
+  });
+}
+
+export async function update(
+  id: string,
+  data: Prisma.CrmKnowledgeDocumentUpdateInput
+) {
+  return prisma.crmKnowledgeDocument.update({
+    where: { id },
+    data,
+    select: DOCUMENT_SELECT,
+  });
+}
+
+export async function remove(id: string) {
+  // Its chunks go with it (onDelete: Cascade).
+  return prisma.crmKnowledgeDocument.delete({ where: { id } });
+}
+
+export async function setStatus(
+  id: string,
+  vectorStatus: CrmVectorStatus,
+  indexError: string | null = null
+) {
+  return prisma.crmKnowledgeDocument.updateMany({
+    where: { id },
+    data: { vectorStatus, indexError },
+  });
+}
+
+/** Swaps a document's chunks for new ones and marks it indexed, at once. */
+export async function replaceChunks(
+  id: string,
+  input: {
+    chunks: { content: string; embedding: number[] }[];
+    embeddingModel: string;
+    indexedHash: string;
+  }
+) {
+  await prisma.$transaction([
+    prisma.crmKnowledgeChunk.deleteMany({ where: { documentId: id } }),
+    prisma.crmKnowledgeChunk.createMany({
+      data: input.chunks.map((chunk, position) => ({
+        id: ulid(),
+        documentId: id,
+        position,
+        content: chunk.content,
+        embedding: chunk.embedding,
+        embeddingModel: input.embeddingModel,
+      })),
+    }),
+    prisma.crmKnowledgeDocument.update({
+      where: { id },
+      data: {
+        vectorStatus: "INDEXED",
+        indexError: null,
+        chunkCount: input.chunks.length,
+        indexedHash: input.indexedHash,
+      },
+    }),
+  ]);
+}
+
+/** A switched-off document keeps no vectors: the AI cannot retrieve it. */
+export async function clearChunks(id: string) {
+  await prisma.$transaction([
+    prisma.crmKnowledgeChunk.deleteMany({ where: { documentId: id } }),
+    prisma.crmKnowledgeDocument.update({
+      where: { id },
+      data: {
+        vectorStatus: "DISABLED",
+        indexError: null,
+        chunkCount: 0,
+        indexedHash: null,
+      },
+    }),
+  ]);
+}
+
+/** Documents waiting for the indexer, oldest edit first. */
+export async function pendingIds(limit: number) {
+  const rows = await prisma.crmKnowledgeDocument.findMany({
+    where: { vectorStatus: "PENDING" },
+    select: { id: true },
+    orderBy: { updatedAt: "asc" },
+    take: limit,
+  });
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Queues every active document again; the hash is cleared so each one is
+ * embedded afresh (a changed embedding model, say). Answers how many.
+ */
+export async function requeueAll() {
+  const result = await prisma.crmKnowledgeDocument.updateMany({
+    where: { isActive: true },
+    data: { vectorStatus: "PENDING", indexError: null, indexedHash: null },
+  });
+  return result.count;
+}
+
+/** Sends the entries that failed back to the indexer. */
+export async function retryFailed() {
+  const result = await prisma.crmKnowledgeDocument.updateMany({
+    where: { vectorStatus: "FAILED", isActive: true },
+    data: { vectorStatus: "PENDING", indexError: null },
+  });
+  return result.count;
+}
+
+/** Every retrievable chunk with its document, for the in-memory index. */
+export async function searchableChunks(embeddingModel: string) {
+  return prisma.crmKnowledgeChunk.findMany({
+    where: {
+      embeddingModel,
+      document: { isActive: true, vectorStatus: "INDEXED" },
+    },
+    select: {
+      id: true,
+      documentId: true,
+      content: true,
+      embedding: true,
+      document: { select: { type: true, title: true, question: true } },
+    },
+  });
+}

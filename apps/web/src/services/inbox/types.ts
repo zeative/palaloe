@@ -1,0 +1,60 @@
+import type { TCrmConversation, TCrmMessage } from "@palaloe/contracts";
+import type { TPlatform } from "@/constants/platforms";
+
+/** A message as the thread shows it; an optimistic one is still being sent. */
+export type TChatMessage = TCrmMessage & { isOptimistic?: boolean };
+
+/** In a list, `messages` holds the latest one only. */
+export type TChat = Omit<TCrmConversation, "messages" | "platform"> & {
+  platform: TPlatform;
+  messages: TChatMessage[];
+};
+
+/** The socket names events `<platform>:<event>`, lower case. */
+export type TLiveEvents = {
+  message_received: {
+    conversation: Omit<TChat, "messages">;
+    message: TChatMessage;
+    isNewConversation: boolean;
+  };
+  message_sent: { conversationId: string; message: TChatMessage };
+  message_updated: {
+    conversationId: string;
+    messageId: string;
+    updates: Partial<TChatMessage>;
+  };
+  message_status_update: {
+    conversationId: string;
+    messageId: string;
+    deliveryStatus: TChatMessage["deliveryStatus"];
+    deliveryError?: string | null;
+  };
+  message_reaction: {
+    conversationId: string;
+    messageId: string;
+    reactions: TChatMessage["reactions"];
+  };
+  ai_typing_start: { conversationId: string };
+  ai_typing_stop: { conversationId: string };
+  conversation_updated: { conversationId: string } & Partial<
+    Pick<
+      TChat,
+      | "status"
+      | "assignedTo"
+      | "escalationReason"
+      | "escalationResolved"
+      | "escalationMessageId"
+      | "escalatedAt"
+      | "unreadCount"
+    >
+  >;
+  conversation_read: { conversationId: string };
+};
+
+export type TLiveEvent = {
+  [E in keyof TLiveEvents]: {
+    platform: TPlatform;
+    kind: E;
+    data: TLiveEvents[E];
+  };
+}[keyof TLiveEvents];

@@ -1,0 +1,433 @@
+import { describe, expect, test } from "bun:test";
+import {
+  crmChannelAutomationSchema,
+  crmCreateAiAgentSchema,
+  crmCreateKnowledgeSchema,
+  crmUpdateAiAgentSchema,
+  crmUpdateAiConfigSchema,
+} from "@palaloe/contracts";
+import { sourcesOf } from "$modules/crm/ai-compose";
+import {
+  buildSystemPrompt,
+  DEFAULT_PERSONA,
+  historyMessages,
+  REPLY_SCHEMA,
+  readReply,
+  splitForPlatform,
+} from "$modules/crm/ai-prompt";
+import { customerTools, mergeToolConfigs } from "$modules/crm/ai-tools";
+import { knowledgeListQuerySchema } from "$modules/crm/crm.validation";
+import {
+  chunkText,
+  contentHash,
+  documentChunks,
+  normalize,
+  rank,
+  similarity,
+} from "$modules/crm/knowledge.indexer";
+import { describeError, OpenAiError } from "$pkg/openai";
+
+/** The CRM's AI without OpenAI, Meta or a database. */
+
+const paragraph = (n: number, size = 300) =>
+  `P${n} ${"lorem ipsum dolor sit amet ".repeat(Math.ceil(size / 27))}`
+    .slice(0, size)
+    .trim();
+
+describe("knowledge chunking", () => {
+  test("short text is one chunk", () => {
+    expect(chunkText("Ongkir gratis di atas Rp500.000.")).toEqual([
+      "Ongkir gratis di atas Rp500.000.",
+    ]);
+  });
+
+  test("blank text has no chunks", () => {
+    expect(chunkText("  \n\n  ")).toEqual([]);
+  });
+
+  test("long text is cut at paragraphs, each chunk within the limit", () => {
+    const text = Array.from({ length: 12 }, (_, i) => paragraph(i)).join(
+      "\n\n"
+    );
+    const chunks = chunkText(text, 1000, 350);
+    expect(chunks.length).toBeGreaterThan(3);
+    for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(1000);
+    // Every paragraph is in some chunk.
+    for (let i = 0; i < 12; i++) {
+      expect(chunks.some((chunk) => chunk.includes(`P${i} `))).toBe(true);
+    }
+  });
+
+  test("each chunk repeats the end of the one before", () => {
+    const text = Array.from({ length: 8 }, (_, i) => paragraph(i, 200)).join(
+      "\n\n"
+    );
+    const chunks = chunkText(text, 700, 250);
+    for (let i = 1; i < chunks.length; i++) {
+      const previousLast = (chunks[i - 1] as string).split("\n\n").at(-1);
+      expect((chunks[i] as string).startsWith(previousLast as string)).toBe(
+        true
+      );
+    }
+    // No chunk is only the overlap of the one before.
+    for (let i = 1; i < chunks.length; i++) {
+      expect(chunks[i - 1]?.endsWith(chunks[i] as string)).toBe(false);
+    }
+  });
+
+  test("one huge paragraph is cut at sentences or spaces", () => {
+    const text = "Kalimat yang cukup panjang untuk diuji. ".repeat(200);
+    const chunks = chunkText(text, 500, 0);
+    expect(chunks.length).toBeGreaterThan(10);
+    for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(500);
+  });
+
+  test("chunks carry the FAQ question or the document title", () => {
+    const faq = documentChunks({
+      type: "FAQ",
+      title: "Ongkir",
+      question: "Berapa ongkirnya?",
+      content: "Gratis di atas Rp500.000.",
+    });
+    expect(faq).toEqual(["Q: Berapa ongkirnya?\nA: Gratis di atas Rp500.000."]);
+    const doc = documentChunks({
+      type: "DOCUMENT",
+      title: "Kebijakan retur",
+      question: null,
+      content: "Retur 7 hari.",
+    });
+    expect(doc[0]?.startsWith("# Kebijakan retur")).toBe(true);
+  });
+
+  test("the hash changes with the content and the model, not otherwise", () => {
+    const doc = {
+      type: "FAQ" as const,
+      title: "a",
+      question: "q?",
+      content: "x",
+    };
+    expect(contentHash(doc, "m1")).toBe(contentHash({ ...doc }, "m1"));
+    expect(contentHash(doc, "m1")).not.toBe(contentHash(doc, "m2"));
+    expect(contentHash(doc, "m1")).not.toBe(
+      contentHash({ ...doc, content: "y" }, "m1")
+    );
+  });
+});
+
+describe("vector search", () => {
+  test("cosine of normalized vectors", () => {
+    const a = normalize([3, 4]);
+    expect(similarity(a, normalize([6, 8]))).toBeCloseTo(1, 5);
+    expect(similarity(a, normalize([-4, 3]))).toBeCloseTo(0, 5);
+    expect(similarity(a, normalize([1, 2, 3]))).toBe(0);
+  });
+
+  test("ranks the closest chunks first", () => {
+    const entry = (chunkId: string, vector: number[]) => ({
+      chunkId,
+      documentId: chunkId,
+      type: "FAQ" as const,
+      title: chunkId,
+      content: chunkId,
+      vector: normalize(vector),
+    });
+    const ranked = rank(
+      [entry("far", [0, 1]), entry("near", [1, 0.1]), entry("mid", [1, 1])],
+      normalize([1, 0]),
+      2
+    );
+    expect(ranked.map((r) => r.chunkId)).toEqual(["near", "mid"]);
+  });
+});
+
+describe("the reply prompt", () => {
+  const base = {
+    persona: DEFAULT_PERSONA,
+    platform: "WHATSAPP" as const,
+    customerName: "Sari",
+    passages: [],
+    toolNames: [],
+    now: new Date("2026-12-11T03:00:00Z"),
+  };
+
+  test("carries the persona, language and customer", () => {
+    const prompt = buildSystemPrompt(base);
+    expect(prompt).toContain("customer service of an online shop");
+    expect(prompt).toContain("Reply in English, in a friendly, casual tone.");
+    expect(prompt).toContain("Sari");
+    expect(prompt).not.toContain("draft");
+    expect(prompt).not.toContain("## Tools");
+  });
+
+  test("an English formal persona is told so", () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      persona: { ...DEFAULT_PERSONA, language: "en", isFormal: true },
+    });
+    expect(prompt).toContain("Reply in English, in a polite and formal tone.");
+  });
+
+  test("knowledge and tools are added when given", () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      passages: [
+        {
+          documentId: "d",
+          type: "FAQ",
+          title: "Ongkir",
+          content: "Q: Ongkir?\nA: Gratis.",
+          score: 0.8,
+        },
+      ],
+      toolNames: ["search_products", "check_order"],
+    });
+    expect(prompt).toContain(
+      "<excerpt 1>\nQ: Ongkir?\nA: Gratis.\n</excerpt 1>"
+    );
+    expect(prompt).toContain("search_products");
+    expect(prompt).toContain("check_order");
+    expect(prompt).not.toContain("escalate_to_human");
+    expect(prompt).toContain("## Your answer");
+    expect(prompt).toContain('"no_knowledge"');
+  });
+
+  test("a draft is for the team, and builds on what they typed", () => {
+    const blank = buildSystemPrompt({ ...base, platform: "SHOPEE", draft: "" });
+    expect(blank).toContain("edit it and send it as their own");
+    expect(blank).toContain("[square brackets]");
+    expect(blank).not.toContain("Started by the team member");
+    // A marketplace's rules bind the person as much as the AI.
+    expect(blank).toContain(
+      "Never ask or invite the buyer to continue outside"
+    );
+    const started = buildSystemPrompt({ ...base, draft: "Hi Sari, sorry" });
+    expect(started).toContain("<draft>\nHi Sari, sorry\n</draft>");
+  });
+
+  test("the chat becomes alternating turns", () => {
+    const turns = historyMessages([
+      { sender: "USER", content: "halo", mediaType: null, isDeleted: false },
+      { sender: "USER", content: "", mediaType: "image", isDeleted: false },
+      { sender: "AI", content: "Halo kak!", mediaType: null, isDeleted: false },
+      {
+        sender: "AGENT",
+        content: "Ada yg bisa dibantu?",
+        mediaType: null,
+        isDeleted: false,
+      },
+      { sender: "USER", content: "gone", mediaType: null, isDeleted: true },
+      {
+        sender: "USER",
+        content: "ukuran M ada?",
+        mediaType: null,
+        isDeleted: false,
+      },
+    ]);
+    expect(turns).toEqual([
+      { role: "user", content: "halo\n[sent a photo]" },
+      { role: "assistant", content: "Halo kak!\nAda yg bisa dibantu?" },
+      { role: "user", content: "ukuran M ada?" },
+    ]);
+  });
+
+  test("a reply is read from its JSON, never sent as JSON", () => {
+    expect(
+      readReply('{"verdict":"no_knowledge","reply":" Not sure ","excerpts":[]}')
+    ).toEqual({ verdict: "no_knowledge", text: "Not sure", excerpts: [] });
+    expect(
+      readReply('{"verdict":"answer","reply":"Yes","excerpts":[2,"x",1]}')
+    ).toEqual({ verdict: "answer", text: "Yes", excerpts: [2, 1] });
+    // Broken or unexpected JSON is no answer at all.
+    const nothing = {
+      verdict: "no_answer" as const,
+      text: "",
+      excerpts: [],
+    };
+    expect(readReply('{"verdict":"answer"')).toEqual(nothing);
+    expect(readReply('{"verdict":"maybe","reply":"x"}')).toEqual(nothing);
+    // A model that ignored the format still answered.
+    expect(readReply(" Yes ")).toEqual({
+      verdict: "answer",
+      text: "Yes",
+      excerpts: [],
+    });
+    expect(REPLY_SCHEMA.schema.required).toEqual([
+      "verdict",
+      "reply",
+      "excerpts",
+    ]);
+  });
+
+  test("sources are the excerpts used, once per document", () => {
+    const hit = (documentId: string, score: number) => ({
+      documentId,
+      type: "FAQ" as const,
+      title: `About ${documentId}`,
+      content: "…",
+      score,
+    });
+    const passages = [hit("a", 0.9), hit("b", 0.7), hit("a", 0.6)];
+    expect(sourcesOf(passages, [3, 1, 9], new Set(["check_order"]))).toEqual([
+      {
+        type: "knowledge",
+        documentId: "a",
+        kind: "FAQ",
+        title: "About a",
+        score: 0.9,
+      },
+      { type: "tool", name: "check_order" },
+    ]);
+    expect(sourcesOf(passages, [], new Set())).toEqual([]);
+  });
+
+  test("long replies are split for Instagram, not for WhatsApp", () => {
+    const text = Array.from({ length: 6 }, (_, i) => paragraph(i, 400)).join(
+      "\n\n"
+    );
+    expect(splitForPlatform(text, "WHATSAPP")).toEqual([text]);
+    const parts = splitForPlatform(text, "INSTAGRAM");
+    expect(parts.length).toBeGreaterThan(2);
+    for (const part of parts) expect(part.length).toBeLessThanOrEqual(900);
+    expect(splitForPlatform("  ", "INSTAGRAM")).toEqual([]);
+  });
+});
+
+describe("AI tools", () => {
+  test("every tool is on for customers by default", () => {
+    const configs = mergeToolConfigs([]);
+    expect(configs.map((c) => c.name)).toEqual([
+      "search_products",
+      "check_order",
+      "escalate_to_human",
+    ]);
+    expect(
+      configs.every((c) => c.enabled && c.accessLevel === "EXTERNAL")
+    ).toBe(true);
+    expect(customerTools(configs)).toHaveLength(3);
+  });
+
+  test("disabled, internal and unknown tools are not offered", () => {
+    const configs = mergeToolConfigs([
+      { name: "check_order", enabled: false, accessLevel: "EXTERNAL" },
+      { name: "search_products", enabled: true, accessLevel: "INTERNAL" },
+      { name: "drop_tables", enabled: true, accessLevel: "EXTERNAL" },
+    ]);
+    expect(configs).toHaveLength(3);
+    expect(customerTools(configs).map((t) => t.function.name)).toEqual([
+      "escalate_to_human",
+    ]);
+  });
+});
+
+describe("AI request schemas", () => {
+  test("an agent gets defaults and empty texts become null", () => {
+    const agent = crmCreateAiAgentSchema.parse({
+      name: "CS",
+      systemPrompt: "Kamu CS.",
+      welcomeMessage: "",
+      modelOverride: "",
+    });
+    expect(agent.agentType).toBe("CUSTOM");
+    expect(agent.language).toBe("en");
+    expect(agent.isActive).toBe(true);
+    expect(agent.welcomeMessage).toBeNull();
+    expect(agent.modelOverride).toBeNull();
+  });
+
+  test("types and models outside the list are refused", () => {
+    const bad = (extra: Record<string, unknown>) =>
+      crmCreateAiAgentSchema.safeParse({
+        name: "CS",
+        systemPrompt: "x",
+        ...extra,
+      }).success;
+    expect(bad({ agentType: "ORCHESTRATOR" })).toBe(false);
+    expect(bad({ modelOverride: "gpt-2" })).toBe(false);
+    expect(bad({ strictPersona: true })).toBe(false);
+    expect(bad({ temperatureOverride: 3 })).toBe(false);
+  });
+
+  test("an agent update keeps what it leaves out", () => {
+    expect(crmUpdateAiAgentSchema.parse({ isActive: false })).toEqual({
+      isActive: false,
+    });
+  });
+
+  test("an FAQ needs its question", () => {
+    expect(
+      crmCreateKnowledgeSchema.safeParse({
+        type: "FAQ",
+        title: "Ongkir",
+        content: "Gratis",
+      }).success
+    ).toBe(false);
+    expect(
+      crmCreateKnowledgeSchema.parse({
+        type: "DOCUMENT",
+        title: "Retur",
+        content: "7 hari",
+      }).isActive
+    ).toBe(true);
+  });
+
+  test("channel toggles need something to change", () => {
+    expect(crmChannelAutomationSchema.safeParse({}).success).toBe(false);
+    expect(
+      crmChannelAutomationSchema.safeParse({ commentAutomationEnabled: true })
+        .success
+    ).toBe(false);
+    expect(
+      crmChannelAutomationSchema.parse({ replyGuardMode: "SHADOW" })
+    ).toEqual({ replyGuardMode: "SHADOW" });
+  });
+
+  test("AI defaults stay in range", () => {
+    expect(
+      crmUpdateAiConfigSchema.safeParse({ defaultModel: "gpt-2" }).success
+    ).toBe(false);
+    expect(crmUpdateAiConfigSchema.safeParse({ ragMinScore: 2 }).success).toBe(
+      false
+    );
+    expect(
+      crmUpdateAiConfigSchema.parse({ ragTopK: 3, ragEnabled: false })
+    ).toEqual({ ragTopK: 3, ragEnabled: false });
+  });
+
+  test("the knowledge list reads the CRM's JSON filters", () => {
+    const query = knowledgeListQuerySchema.parse({
+      filters: JSON.stringify({ type: "FAQ", vectorStatus: "FAILED" }),
+      searchFilters: JSON.stringify({ title: " ongkir ", content: " ongkir " }),
+      page: "2",
+      rows: "10",
+    });
+    expect(query).toMatchObject({
+      type: "FAQ",
+      vectorStatus: "FAILED",
+      search: "ongkir",
+      page: 2,
+      rows: 10,
+      orderKey: "createdAt",
+      orderRule: "desc",
+    });
+    const loose = knowledgeListQuerySchema.parse({
+      filters: JSON.stringify({ type: "NOPE" }),
+    });
+    expect(loose.type).toBeUndefined();
+  });
+});
+
+describe("OpenAI errors shown in the CRM", () => {
+  test("a rejected key is not quoted back", () => {
+    const message = describeError(
+      new OpenAiError("Incorrect API key provided: sk-abc***xyz", 401)
+    );
+    expect(message).toBe("OpenAI rejected OPENAI_API_KEY");
+    expect(message).not.toContain("sk-");
+  });
+
+  test("an empty account is named", () => {
+    expect(
+      describeError(new OpenAiError("quota", 429, "insufficient_quota"))
+    ).toBe("The OpenAI account is out of credit");
+  });
+});
