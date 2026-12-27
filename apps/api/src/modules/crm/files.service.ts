@@ -12,6 +12,7 @@ import { prisma } from "$pkg/prisma";
 import { scan, scanBeginning } from "$pkg/scan";
 import * as ConversationRepository from "./conversation.repository";
 import * as Conversations from "./conversation.service";
+import * as Detectors from "./detectors.service";
 import * as Realtime from "./realtime";
 
 /**
@@ -51,7 +52,11 @@ const FINE: TScan = { verdict: "clean" };
 
 async function checks(): Promise<TChecks> {
   const row = await prisma.malwareCheck.findUnique({ where: { id: ID } });
-  return { files: row?.isOn ?? true, links: row?.links ?? true };
+  return {
+    files: row?.isOn ?? true,
+    links: row?.links ?? true,
+    asksAboutLinks: await Detectors.asksAboutLinks(),
+  };
 }
 const isOn = async () => (await checks()).files;
 

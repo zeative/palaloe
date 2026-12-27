@@ -74,6 +74,9 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   messageScan: question("inbox"),
   // Whether to warn is for every inbox to know.
   checks: anyoneSees("app"),
+  detectors: of("app"),
+  detectorById: of("app"),
+  links: question("inbox"),
   messageOriginal: of("inbox"),
   places: of("inbox"),
 

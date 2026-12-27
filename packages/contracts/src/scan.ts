@@ -48,4 +48,7 @@ export const changeChecksSchema = z
   })
   .partial();
 export type TChangeChecks = z.output<typeof changeChecksSchema>;
-export type TChecks = Required<TChangeChecks>;
+export type TChecks = Required<TChangeChecks> & {
+  /** Someone else is asked about links as well (detectors.ts). */
+  asksAboutLinks: boolean;
+};

@@ -12,6 +12,7 @@ export * from "./calls";
 export * from "./changelog";
 export * from "./connections";
 export * from "./crm";
+export * from "./detectors";
 export * from "./domain";
 export * from "./labels";
 export * from "./links";

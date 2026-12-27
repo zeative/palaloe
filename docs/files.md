@@ -46,13 +46,40 @@ and nothing is opened, so nothing leaves the server. Red are tricks without an h
 
 - another address that carries the name of a bank, a marketplace, a courier or an app
   customers here know (`tokopedia-hadiah.com`);
-- letters that only look like others, or a name written before an `@`;
+- letters that only look like others (`sh0pee.com`, `instagrarn.com`), or a name written
+  before an `@`;
+- almost such a name, together with a prize or a sign-in (`tokopedla.com/promo`);
 - a download that is a program (`Undangan.apk`).
+
+A link wrapped in one of Facebook, Instagram, Google, YouTube or Outlook is judged by what is
+inside.
 
 Amber is what some use honestly: a short link that hides where it goes, an address of digits,
 a prize or a sign-in on a free or a very cheap address. Either asks before it opens, says why,
 and shows where it really goes. In "Original", an email as it was laid out, such a link has no
 way out, with its real address beside it.
+
+### Others who can be asked
+
+Settings, Security, "Who checks links". They know sites, where Palaloe knows tricks, and each
+of them is off until you turn it on, because each is told something:
+
+| | What it is told | |
+| --- | --- | --- |
+| **Follow short links** | the shortener learns that someone looked | bit.ly and some thirty like it are asked where a link goes; the page after it is not opened |
+| **Cloudflare** | the domain | what its [1.1.1.2](https://developers.cloudflare.com/1.1.1.1/setup/#1111-for-families) keeps people away from |
+| **PhishDestroy** | the domain | lists of phishing sites |
+| **PhishTank** | the whole link | reported by people and confirmed by others |
+| **Google Web Risk** | the whole link | what Chrome warns of, with a key of your own; Google charges for it past a number a month |
+
+A whole link can be private: one to reset a password, say. A trap Palaloe sees by itself, and
+an address that is really a bank's or a marketplace's, are told to nobody. What one of them
+said is kept for half an hour. When one does not answer, the rest go on, and Security says so.
+
+None of them ever says that a link is safe, and neither does Palaloe: it is not marked, and
+that is all.
+
+### Where it is wrong
 
 It knows the tricks and not the sites, so it can be wrong both ways: a new kind passes, and a
 partner of a marketplace can be marked. The names and their real addresses are in

@@ -147,6 +147,13 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   "/security": {
     words:
       "malware virus scam phishing link file safe keamanan penipuan aman bahaya",
+    parts: [
+      [
+        "links",
+        "Who checks links",
+        "google web risk safe browsing cloudflare phishtank phishdestroy blocklist short bit.ly detector tautan",
+      ],
+    ],
   },
   "/updates": { words: "version upgrade new changelog versi perbarui baru" },
   "/profile": { words: "name email me account nama akun saya" },

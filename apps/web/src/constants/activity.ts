@@ -73,6 +73,8 @@ const SAYS: Record<
   malware_check_off: () => ({ text: "turned off malware detection" }),
   link_check_on: () => ({ text: "turned on scam link warnings" }),
   link_check_off: () => ({ text: "turned off scam link warnings" }),
+  detector_on: ({ about }) => ({ text: `turned on ${about}` }),
+  detector_off: ({ about }) => ({ text: `turned off ${about}` }),
   domain_set: ({ about }) => ({ text: `set the domain to ${about}` }),
   domain_removed: ({ about }) => ({ text: `removed the domain ${about}` }),
   update_asked: ({ note }) => ({ text: "updated Palaloe", more: note }),

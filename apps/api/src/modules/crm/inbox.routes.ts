@@ -1,6 +1,7 @@
 import {
   apiPaths,
   changeChecksSchema,
+  changeDetectorSchema,
   crmChannelTagSchema,
   crmChannelTakesSchema,
   crmCorrectionSchema,
@@ -15,6 +16,7 @@ import {
   crmUpdateContactSchema,
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
+  lookAtLinksSchema,
   placeLinkSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
@@ -37,6 +39,7 @@ import {
   snippetListQuerySchema,
 } from "./crm.validation";
 import * as CustomerLink from "./customer-link.service";
+import * as Detectors from "./detectors.service";
 import * as Files from "./files.service";
 import * as Pictures from "./pictures.service";
 import * as Places from "./places.service";
@@ -289,6 +292,18 @@ router.post(paths.messageScan, async (c) => send(c, await Files.look(idOf(c))));
 router.get(paths.checks, async (c) => send(c, await Files.settings()));
 router.put(paths.checks, withBody(changeChecksSchema), async (c) =>
   send(c, await Files.change(bodyOf(c, changeChecksSchema)), "Saved")
+);
+
+router.get(paths.detectors, async (c) => send(c, await Detectors.list()));
+router.put(paths.detectorById, withBody(changeDetectorSchema), async (c) =>
+  send(
+    c,
+    await Detectors.change(idOf(c), bodyOf(c, changeDetectorSchema)),
+    "Saved"
+  )
+);
+router.post(paths.links, withBody(lookAtLinksSchema), async (c) =>
+  send(c, await Detectors.lookAt(bodyOf(c, lookAtLinksSchema).links))
 );
 
 /** Streams a received attachment; the browser loads it like any image. */

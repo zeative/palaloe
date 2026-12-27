@@ -818,6 +818,16 @@ model MalwareCheck {
   updatedAt DateTime @updatedAt
 }
 
+/// Someone else who is asked about customers' links or files (contracts,
+/// detectors.ts). Without a row it is off.
+model Detector {
+  id           String   @id
+  isOn         Boolean  @default(false)
+  /// Encrypted ($pkg/secrets), where it asks for one.
+  encryptedKey String?
+  updatedAt    DateTime @updatedAt
+}
+
 /// The name this install answers to, given in the app: a single row, id "own".
 model Domain {
   id        String    @id

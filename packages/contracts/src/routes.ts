@@ -143,6 +143,10 @@ export const apiPaths = {
     messageScan: "/messages/:id/scan",
     /** Whether customers' files and links are looked at. */
     checks: "/checks",
+    /** Who else is asked about links and files, and what they say of a link. */
+    detectors: "/detectors",
+    detectorById: "/detectors/:id",
+    links: "/links",
     /** What happens by itself. */
     automations: "/automations",
     automationById: "/automations/:id",
@@ -364,6 +368,10 @@ export const apiUrl = {
       `${apiPaths.crm.base}/messages/${id}/transcript`,
     messageScan: (id: string) => `${apiPaths.crm.base}/messages/${id}/scan`,
     checks: join(apiPaths.crm.base, apiPaths.crm.checks),
+    detectors: join(apiPaths.crm.base, apiPaths.crm.detectors),
+    detectorById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.detectors}/${id}`,
+    links: join(apiPaths.crm.base, apiPaths.crm.links),
     automations: join(apiPaths.crm.base, apiPaths.crm.automations),
     automationById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.automations}/${id}`,
