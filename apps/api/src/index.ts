@@ -3,6 +3,7 @@ import "dotenv/config";
 import { migrate } from "$lib/migrate";
 import { onShutdown, shutdown } from "$lib/shutdown";
 import { invite } from "$modules/auth/setup";
+import * as Links from "$modules/connections/links";
 import * as Connections from "$modules/connections/service";
 import { scheduleAiHousekeeping, stopAiReplies } from "$modules/crm/ai-reply";
 import { scheduleCampaigns, stopCampaigns } from "$modules/crm/broadcast.queue";
@@ -87,6 +88,8 @@ scheduleMarketplaceJobs();
 onShutdown("marketplace jobs", stopMarketplaceJobs);
 Updates.schedule();
 onShutdown("updates", Updates.stop);
+Links.scheduleNames();
+onShutdown("account names", Links.stopNames);
 Connections.scheduleRenewals();
 onShutdown("token renewals", Connections.stopRenewals);
 

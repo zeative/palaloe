@@ -58,7 +58,7 @@ import { useChannels } from "@/services/channels";
 import { useSortContact } from "@/services/labels";
 import { useAiTyping } from "@/services/inbox/live";
 import { useNow } from "@/hooks/use-now";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { BEHAVIOUR, addressOf, aiOff, replyLock } from "./channels";
 import { Composer } from "./composer";
@@ -210,6 +210,9 @@ export function Thread({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const may = useMay();
+  const canReply = may("inbox", "edit");
+  const canSort = may("contacts", "edit");
   const team = useTeam();
   const sortContact = useSortContact();
   const agentName = useAgentName();
@@ -224,7 +227,7 @@ export function Thread({
   const handler = useHandler(chat);
   const { data: channels } = useChannels();
   const channel = channels?.find(({ id }) => id === chat.channelId);
-  const locked = replyLock(chat, channel);
+  const locked = canReply ? replyLock(chat, channel) : true;
   const { label: platformLabel } = PLATFORM_META[platform];
   const logo = logoOf(chat.channel ?? { type: platform });
   const subtitle = addressLine(addressOf(chat), customerName) ?? platformLabel;
@@ -314,6 +317,7 @@ export function Thread({
       behaviour.quotes && !locked && !msg.isDeleted && !msg.isOptimistic,
     canReact:
       behaviour.reactions &&
+      canReply &&
       !msg.isOptimistic &&
       !!msg.externalMessageId &&
       !msg.isDeleted,
@@ -375,27 +379,25 @@ export function Thread({
   };
 
   /** Takes it, ends it or opens it again: whichever it is waiting for. */
-  const handle =
-    handler.kind === "mine" ? (
-      <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
-        <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
-        End chat
-      </Button>
-    ) : (
-      <Button
-        size="sm"
-        variant={
-          handler.kind === "escalated" ||
-          (handler.kind === "nobody" && !isGroup)
-            ? "default"
-            : "outline"
-        }
-        className="rounded-lg max-md:h-9"
-        onClick={takeOver}
-      >
-        {handler.kind === "ended" ? "Reopen" : "Take over"}
-      </Button>
-    );
+  const handle = !canReply ? null : handler.kind === "mine" ? (
+    <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
+      <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
+      End chat
+    </Button>
+  ) : (
+    <Button
+      size="sm"
+      variant={
+        handler.kind === "escalated" || (handler.kind === "nobody" && !isGroup)
+          ? "default"
+          : "outline"
+      }
+      className="rounded-lg max-md:h-9"
+      onClick={takeOver}
+    >
+      {handler.kind === "ended" ? "Reopen" : "Take over"}
+    </Button>
+  );
 
   const details = (
     <>
@@ -436,7 +438,7 @@ export function Thread({
       <DetailsSection
         title={isGroup ? "Chat" : "Contact"}
         action={
-          isGroup ? null : (
+          isGroup || !canSort ? null : (
             <Link
               href={contactsHref}
               className="text-muted-foreground hover:text-foreground touch:-my-3 touch:-mr-3 touch:p-3 text-xs font-medium transition-colors"
@@ -449,6 +451,7 @@ export function Thread({
         <dl className="flex flex-col gap-1">
           <Fact label="Assigned to">
             <Select
+              disabled={!canReply}
               value={chat.assignedTo ?? NOBODY}
               onValueChange={(value) =>
                 setHandling.mutate({
@@ -583,7 +586,7 @@ export function Thread({
             <div className="flex shrink-0 items-center gap-1">
               <span className="mr-1 max-md:hidden">{handle}</span>
 
-              {platform === "WHATSAPP" && !isGroup ? (
+              {platform === "WHATSAPP" && !isGroup && may("calls", "edit") ? (
                 <CallButton
                   chatId={chat.id}
                   name={customerName}
@@ -625,80 +628,82 @@ export function Thread({
                 </SheetContent>
               </Sheet>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground size-7 max-md:rounded-full"
-                    title="More"
-                    aria-label="Conversation options"
-                  >
-                    <Icon
-                      icon="solar:menu-dots-bold"
-                      className="size-4 max-md:size-5.5"
-                    />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  {isGroup ? null : (
-                    <>
-                      <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
-                        Who replies
-                      </DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        value={chat.status === "AI_HANDLED" ? "ai" : "you"}
-                        onValueChange={(value) =>
-                          value === "ai" ? giveToAi() : takeOver()
-                        }
-                      >
-                        <DropdownMenuRadioItem
-                          value="ai"
-                          disabled={!!aiOff(chat)}
-                        >
-                          The AI
-                        </DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="you">
-                          You
-                        </DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <Link href={contactsHref}>
-                          <Icon
-                            icon="solar:user-pen-linear"
-                            className="size-4"
-                            aria-hidden
-                          />
-                          Edit contact
-                        </Link>
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {chat.status !== "RESOLVED" ? (
-                    <DropdownMenuItem onSelect={endChat}>
+              {canReply ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground size-7 max-md:rounded-full"
+                      title="More"
+                      aria-label="Conversation options"
+                    >
                       <Icon
-                        icon="solar:check-linear"
+                        icon="solar:menu-dots-bold"
+                        className="size-4 max-md:size-5.5"
+                      />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    {isGroup ? null : (
+                      <>
+                        <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+                          Who replies
+                        </DropdownMenuLabel>
+                        <DropdownMenuRadioGroup
+                          value={chat.status === "AI_HANDLED" ? "ai" : "you"}
+                          onValueChange={(value) =>
+                            value === "ai" ? giveToAi() : takeOver()
+                          }
+                        >
+                          <DropdownMenuRadioItem
+                            value="ai"
+                            disabled={!!aiOff(chat)}
+                          >
+                            The AI
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem value="you">
+                            You
+                          </DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                          <Link href={contactsHref}>
+                            <Icon
+                              icon="solar:user-pen-linear"
+                              className="size-4"
+                              aria-hidden
+                            />
+                            Edit contact
+                          </Link>
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    {chat.status !== "RESOLVED" ? (
+                      <DropdownMenuItem onSelect={endChat}>
+                        <Icon
+                          icon="solar:check-linear"
+                          className="size-4"
+                          aria-hidden
+                        />
+                        End chat
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:bg-destructive-soft focus:text-destructive"
+                      onSelect={() => setClearing(true)}
+                    >
+                      <Icon
+                        icon="solar:trash-bin-minimalistic-linear"
                         className="size-4"
                         aria-hidden
                       />
-                      End chat
+                      Delete messages
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:bg-destructive-soft focus:text-destructive"
-                    onSelect={() => setClearing(true)}
-                  >
-                    <Icon
-                      icon="solar:trash-bin-minimalistic-linear"
-                      className="size-4"
-                      aria-hidden
-                    />
-                    Delete messages
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
             </div>
           </header>
 
@@ -738,7 +743,9 @@ export function Thread({
                               : undefined
                           }
                           onCorrect={
-                            msg.sender === "AI" && !msg.isDeleted
+                            msg.sender === "AI" &&
+                            !msg.isDeleted &&
+                            may("knowledge", "edit")
                               ? () => setCorrecting(msg)
                               : undefined
                           }
@@ -771,54 +778,58 @@ export function Thread({
                 Latest messages
               </button>
             ) : null}
-            <Composer
-              conversationId={chat.id}
-              platform={platform}
-              placeholder={
-                locked
-                  ? "Replies are closed"
-                  : chat.status === "AI_HANDLED"
-                    ? "Write to take over…"
-                    : isGroup
-                      ? `Message ${customerName}…`
-                      : "Write a reply…"
-              }
-              locked={locked}
-              natives={nativesOf(chat)}
-              handle={handle}
-              envelope={platform === "EMAIL" ? envelopeOf(messages) : undefined}
-              onTyping={typing}
-              aiReplying={chat.status === "AI_HANDLED"}
-              hasAi={!isGroup && platform !== "SHOPEE"}
-              aiOffReason={aiOff(chat)}
-              onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
-              replyingTo={
-                replyingTo && {
-                  name: sideName(
-                    replyingTo.sender,
-                    replyingTo.authorName ?? customerName,
-                    aiName,
-                  ),
-                  text: summaryOf(replyingTo),
+            {canReply ? (
+              <Composer
+                conversationId={chat.id}
+                platform={platform}
+                placeholder={
+                  locked
+                    ? "Replies are closed"
+                    : chat.status === "AI_HANDLED"
+                      ? "Write to take over…"
+                      : isGroup
+                        ? `Message ${customerName}…`
+                        : "Write a reply…"
                 }
-              }
-              onCancelReply={() => setReplyingTo(null)}
-              onSend={(text, media, native, email) => {
-                jumpToEnd();
-                // One file per message: the text and the quote ride on the first.
-                send.mutate({
-                  text,
-                  media: media[0],
-                  native,
-                  quoted: replyingTo ?? undefined,
-                  email,
-                });
-                for (const file of media.slice(1))
-                  send.mutate({ text: "", media: file });
-                setReplyingTo(null);
-              }}
-              textareaRef={textareaRef}
-            />
+                locked={locked}
+                natives={nativesOf(chat)}
+                handle={handle}
+                envelope={
+                  platform === "EMAIL" ? envelopeOf(messages) : undefined
+                }
+                onTyping={typing}
+                aiReplying={chat.status === "AI_HANDLED"}
+                hasAi={!isGroup && platform !== "SHOPEE"}
+                aiOffReason={aiOff(chat)}
+                onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
+                replyingTo={
+                  replyingTo && {
+                    name: sideName(
+                      replyingTo.sender,
+                      replyingTo.authorName ?? customerName,
+                      aiName,
+                    ),
+                    text: summaryOf(replyingTo),
+                  }
+                }
+                onCancelReply={() => setReplyingTo(null)}
+                onSend={(text, media, native, email) => {
+                  jumpToEnd();
+                  // One file per message: the text and the quote ride on the first.
+                  send.mutate({
+                    text,
+                    media: media[0],
+                    native,
+                    quoted: replyingTo ?? undefined,
+                    email,
+                  });
+                  for (const file of media.slice(1))
+                    send.mutate({ text: "", media: file });
+                  setReplyingTo(null);
+                }}
+                textareaRef={textareaRef}
+              />
+            ) : null}
           </div>
         </div>
       </div>

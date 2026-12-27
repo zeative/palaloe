@@ -50,6 +50,7 @@ function whoSaid(
 export function ConversationRow({
   chat,
   showChannel,
+  showAccount,
   agentName = () => "You",
   active,
   onOpen,
@@ -57,6 +58,8 @@ export function ConversationRow({
   chat: TChat;
   /** In the inbox of every channel, each row says which one it is from. */
   showChannel: boolean;
+  /** And which account, unless the list is of one. */
+  showAccount: boolean;
   agentName?: TAgentName;
   active: boolean;
   onOpen: () => void;
@@ -105,7 +108,7 @@ export function ConversationRow({
 
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <AccountTag accountId={chat.channelId} />
+          {showAccount ? <AccountTag accountId={chat.channelId} /> : null}
           <span
             className={cn(
               "truncate text-[0.875rem] leading-5 max-md:text-base max-md:leading-6",

@@ -25,23 +25,52 @@ import { FILL } from "@/utils/colours";
 const PILL =
   "text-2xs inline-flex h-4 min-w-5 shrink-0 items-center justify-center rounded-[5px] px-1 leading-none font-bold tracking-[0.01em] text-[#1a1a19] uppercase";
 
+/** On a logo it is a speck in the corner: which one it is, and no more. */
+const SIZE = {
+  normal: "",
+  mini: "h-[11px] min-w-3 rounded-[3px] px-[2.5px] text-[7.5px] leading-none",
+  micro:
+    "h-2 min-w-[9px] rounded-[2px] px-[1.5px] pt-px text-[6px] leading-none tracking-normal",
+};
+
+/**
+ * Nothing goes in or out of it now, so its colour is only just there. It is not
+ * see-through: the logo it lies on would show.
+ */
+const OFF =
+  "bg-[image:linear-gradient(color-mix(in_srgb,var(--background)_68%,transparent)_0_0)] text-muted-foreground";
+
 /**
  * Which of several accounts on one platform: next to its logo wherever chats of
  * more than one come together. Nothing where there is only one.
  */
 export function AccountTag({
   accountId,
+  size = "normal",
   className,
 }: {
   accountId: string | undefined;
+  size?: keyof typeof SIZE;
   className?: string;
 }) {
   const tag = useAccountTag(accountId);
   if (!tag) return null;
   return (
-    <span className={cn(PILL, FILL[tag.colour], className)} title={tag.name}>
+    <span
+      className={cn(
+        PILL,
+        SIZE[size],
+        FILL[tag.colour],
+        tag.isOff && OFF,
+        className,
+      )}
+      title={tag.isOff ? `${tag.name}, not connected` : tag.name}
+    >
       <span aria-hidden>{tag.text}</span>
-      <span className="sr-only">{tag.name}, </span>
+      <span className="sr-only">
+        {tag.name}
+        {tag.isOff ? ", not connected" : null},{" "}
+      </span>
     </span>
   );
 }
@@ -73,6 +102,7 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
         className={cn(
           PILL,
           FILL[tag.colour],
+          tag.isOff && OFF,
           "focus-visible:ring-ring/50 transition-[box-shadow] hover:shadow-[0_0_0_2px_var(--background),0_0_0_3px_var(--input)] focus-visible:ring-2 focus-visible:outline-none",
         )}
         aria-label={`Label of ${tag.name}: ${tag.text}. Change it`}

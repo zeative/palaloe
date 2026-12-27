@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { Button, type ButtonProps } from "@/components/ui/button";
+import { useCanEdit } from "@/stores/auth";
 
 /** Makes another one of what the page lists. On a phone a round plus. */
 export function AddButton({
@@ -14,6 +15,8 @@ export function AddButton({
   children: string;
   href?: string;
 }) {
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
   const inside = (
     <>
       <Icon icon="solar:add-linear" className="max-md:size-6" aria-hidden />

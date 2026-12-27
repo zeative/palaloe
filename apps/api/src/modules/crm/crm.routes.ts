@@ -6,6 +6,7 @@ import aiRoutes from "./ai.routes";
 import automationRoutes from "./automation.routes";
 import callRoutes from "./call.routes";
 import campaignRoutes from "./campaign.routes";
+import { guard } from "./crm.access";
 import inboxRoutes from "./inbox.routes";
 import marketplaceRoutes from "./marketplace.routes";
 import { mintTicket } from "./realtime-ticket";
@@ -15,7 +16,7 @@ const router = new Hono();
 
 // Public: the platforms sign what they push. Everything after needs a session.
 router.route("/", webhookRoutes);
-router.use(signedIn);
+router.use(signedIn, guard);
 router.route("/", inboxRoutes);
 router.route("/", callRoutes);
 router.route("/", automationRoutes);

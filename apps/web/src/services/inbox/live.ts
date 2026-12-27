@@ -1,5 +1,6 @@
 "use client";
 
+import { useMay } from "@/stores/auth";
 import type { TPage } from "@palaloe/contracts";
 import {
   type InfiniteData,
@@ -220,15 +221,18 @@ function openLive(onEvent: (event: TLiveEvent) => void, onReopen: () => void) {
 /** Keeps every list, chat and count current. Mounted once, around the app. */
 export function useLiveInbox() {
   const client = useQueryClient();
+  const mayListen = useMay()("inbox");
   useEffect(
     () =>
-      openLive(
-        (event) => {
-          apply(client, event);
-          alertAbout(event);
-        },
-        () => void client.invalidateQueries({ queryKey: inboxKeys.all }),
-      ),
-    [client],
+      mayListen
+        ? openLive(
+            (event) => {
+              apply(client, event);
+              alertAbout(event);
+            },
+            () => void client.invalidateQueries({ queryKey: inboxKeys.all }),
+          )
+        : undefined,
+    [client, mayListen],
   );
 }

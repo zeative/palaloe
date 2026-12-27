@@ -10,9 +10,17 @@ datasource db {
 }
 
 /// Mirrors TEAM_ROLES in the contracts.
-enum Role {
-  OWNER
-  ADMIN
+/// Who may see and change what (contracts, roles.ts). An install starts with
+/// DEFAULT_ROLES; the owner's is not read from here.
+model TeamRole {
+  id        String   @id
+  name      String   @unique
+  /// { inbox: "edit", … }: a level for each of FEATURES.
+  access    Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users User[]
 }
 
 /// A person on the team.
@@ -23,10 +31,12 @@ model User {
   email     String   @unique
   /// argon2id hash.
   password  String
-  role      Role     @default(ADMIN)
+  /// TeamRole.id.
+  role      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  teamRole       TeamRole        @relation(fields: [role], references: [id], onDelete: Restrict)
   sessions       Session[]
   passwordResets PasswordReset[]
 }

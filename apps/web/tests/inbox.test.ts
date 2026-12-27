@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { type InfiniteData, QueryClient } from "@tanstack/react-query";
-import type { TCrmChannel, TPage } from "@palaloe/contracts";
+import { FULL_ACCESS, type TCrmChannel, type TPage } from "@palaloe/contracts";
 import { replyLock } from "@/components/inbox/channels";
 import { handlerOf } from "@/components/inbox/handler";
 import {
@@ -161,7 +161,9 @@ describe("who has a chat", () => {
       id: "2",
       fullName: "Budi",
       email: "b@x.test",
-      role: "ADMIN" as const,
+      role: "ADMIN",
+      roleName: "Admin",
+      access: FULL_ACCESS,
       createdAt: "",
     },
   ];

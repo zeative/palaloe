@@ -13,4 +13,8 @@ export const prisma = new PrismaClient({
   }),
 });
 
+/** Someone else has this already, where only one may. */
+export const isUniqueViolation = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === "P2002";
+
 onShutdown("database", () => prisma.$disconnect());

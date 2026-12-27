@@ -1,4 +1,10 @@
-import type { TRole } from "@palaloe/contracts";
+import {
+  can,
+  OWNER,
+  type TAccess,
+  type TFeature,
+  type TLevel,
+} from "@palaloe/contracts";
 import type { Context, MiddlewareHandler } from "hono";
 import * as Sessions from "$modules/auth/sessions";
 import { refuse } from "./http";
@@ -13,9 +19,9 @@ function bearer(c: Context): string | null {
 }
 
 /**
- * Lets a request through only with a live session. The account is read with
- * the session on every request, so a role change or a removed person takes
- * effect at once.
+ * Lets a request through only with a live session. The account and its role are
+ * read with the session on every request, so a change to either, or a removed
+ * person, takes effect at once.
  */
 export const signedIn: MiddlewareHandler = async (c, next) => {
   const token = bearer(c);
@@ -25,12 +31,34 @@ export const signedIn: MiddlewareHandler = async (c, next) => {
   await next();
 };
 
-/** After `signedIn`: only these roles. */
-export const only =
-  (...roles: TRole[]): MiddlewareHandler =>
+const NOT_YOURS = "Your role does not allow this";
+
+/** To read is to see it, and anything else changes it. */
+export const levelOf = (method: string): TLevel =>
+  method === "GET" || method === "HEAD" ? "view" : "edit";
+
+/** After `signedIn`: whose role has this much of one of these. */
+export const allows = (
+  access: TAccess,
+  features: readonly TFeature[],
+  level: TLevel
+) => features.some((feature) => can(access, feature, level));
+
+/** The same as a step on a route. Without a level, by what is asked. */
+export const may =
+  (feature: TFeature, level?: TLevel): MiddlewareHandler =>
   async (c, next) => {
-    if (!roles.includes(callerOf(c).role)) {
-      return refuse(c, 403, "Your role does not allow this");
+    const needed = level ?? levelOf(c.req.method);
+    if (!allows(callerOf(c).access, [feature], needed)) {
+      return refuse(c, 403, NOT_YOURS);
     }
     await next();
   };
+
+export const refuseRole = (c: Context) => refuse(c, 403, NOT_YOURS);
+
+/** What only the owner decides: who may do what. */
+export const ownerOnly: MiddlewareHandler = async (c, next) => {
+  if (callerOf(c).role !== OWNER) return refuseRole(c);
+  await next();
+};

@@ -30,7 +30,7 @@ import {
   isMarketplacePlatform,
 } from "@/constants/platforms";
 import { useAddedChannels } from "@/services/channels";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { CHANNELS } from "@/stores/channel";
 import type { TApiError } from "@/utils/api";
 
@@ -88,7 +88,7 @@ export function AddChannel() {
   const added = useAddedChannels();
   const { data: marketplaces } = useGetMarketplaceStatus();
   const { connect, pendingPlatform } = useMarketplaceConnect();
-  const isOwner = useAuth().user.role === "OWNER";
+  const mayConnect = useMay()("connections", "edit");
 
   return (
     <>
@@ -111,7 +111,7 @@ export function AddChannel() {
                       // still shows the keys, which nothing has proven yet.
                       if (
                         isMarketplacePlatform(platform) &&
-                        isOwner &&
+                        mayConnect &&
                         marketplaces?.[platform].configured &&
                         added.includes(channel)
                       )

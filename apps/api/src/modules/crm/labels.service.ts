@@ -10,9 +10,8 @@ import { STAGES_MAX } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
-import { prisma } from "$pkg/prisma";
+import { isUniqueViolation, prisma } from "$pkg/prisma";
 import * as AutomationRepository from "./automation.repository";
-import { isUniqueViolation } from "./webhook.service";
 
 /** The stages and tags the team sorts its contacts by. */
 

@@ -17,7 +17,7 @@ import {
   placeLinkSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
-import { callerOf, only } from "$lib/access";
+import { callerOf } from "$lib/access";
 import { bodyOf, idOf, refuse, send, withBody, withQuery } from "$lib/http";
 import { ok } from "$lib/result";
 import * as Storage from "$pkg/storage";
@@ -55,16 +55,12 @@ router.put(paths.channelTag, withBody(crmChannelTagSchema), async (c) =>
     "Saved"
   )
 );
-router.put(
-  paths.channelTakes,
-  only("OWNER"),
-  withBody(crmChannelTakesSchema),
-  async (c) =>
-    send(
-      c,
-      await Channels.setTakes(idOf(c), bodyOf(c, crmChannelTakesSchema)),
-      "Saved"
-    )
+router.put(paths.channelTakes, withBody(crmChannelTakesSchema), async (c) =>
+  send(
+    c,
+    await Channels.setTakes(idOf(c), bodyOf(c, crmChannelTakesSchema)),
+    "Saved"
+  )
 );
 router.get(
   paths.analyticsOverview,
@@ -114,12 +110,11 @@ router.post(
     )
 );
 // The phone is the owner's, and so are the people in it.
-router.get(paths.contactsOnPhone, only("OWNER"), async (c) =>
+router.get(paths.contactsOnPhone, async (c) =>
   send(c, await ContactImport.phoneBooks())
 );
 router.post(
   paths.contactsOnPhone,
-  only("OWNER"),
   withBody(crmPhoneContactsSchema),
   async (c) => {
     const { channelId } = bodyOf(c, crmPhoneContactsSchema);
@@ -177,8 +172,8 @@ router.get(
 // Before /:id, or "counts" would be read as an id.
 router.get(
   paths.conversationCounts,
-  withQuery(conversationCountsQuerySchema, async (c, { platform }) =>
-    send(c, await Conversations.counts(callerOf(c).id, platform))
+  withQuery(conversationCountsQuerySchema, async (c, only) =>
+    send(c, await Conversations.counts(callerOf(c).id, only))
   )
 );
 router.get(paths.conversationById, async (c) =>

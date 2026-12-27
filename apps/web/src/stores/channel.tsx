@@ -16,6 +16,9 @@ export type TChannel = (typeof CHANNELS)[number];
 type ChannelStore = {
   channel: TChannel;
   setChannel: (channel: TChannel) => void;
+  /** Which account of each was open last, where there are several. */
+  accounts: Partial<Record<TChannel, string>>;
+  setAccount: (channel: TChannel, id: string) => void;
 };
 
 export const useChannel = create<ChannelStore>()(
@@ -23,15 +26,19 @@ export const useChannel = create<ChannelStore>()(
     (set) => ({
       channel: "whatsapp",
       setChannel: (channel) => set({ channel }),
+      accounts: {},
+      setAccount: (channel, id) =>
+        set(({ accounts }) => ({ accounts: { ...accounts, [channel]: id } })),
     }),
     {
       name: "palaloe.active-channel",
       // A value saved by another build may not be a channel any more.
       merge: (persisted, current) => {
-        const channel = (persisted as Partial<ChannelStore> | undefined)
-          ?.channel;
+        const { channel, accounts } = (persisted ??
+          {}) as Partial<ChannelStore>;
         return {
           ...current,
+          accounts: accounts ?? {},
           channel:
             channel && (CHANNELS as readonly string[]).includes(channel)
               ? channel

@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
-import { signedIn } from "$lib/access";
+import { may, signedIn } from "$lib/access";
 import { refuse, send } from "$lib/http";
 import { ok } from "$lib/result";
 import appearanceRoutes from "$modules/appearance/routes";
@@ -73,7 +73,7 @@ export function createApp() {
   app.route(apiPaths.crm.base, crmRoutes);
   // Issues the live inbox's socket ticket. The WebSocket upgrade on the same
   // path is taken in index.ts, before it gets here.
-  app.get(apiPaths.site.realtime, signedIn, realtimeTicket);
+  app.get(apiPaths.site.realtime, signedIn, may("inbox"), realtimeTicket);
 
   /** The process is up. */
   app.get("/ping", (c) => send(c, ok("pong")));

@@ -4,6 +4,7 @@ import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { AccountTag } from "@/components/account-tag";
 import { AppMark } from "@/components/app-mark";
 import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
@@ -24,6 +25,7 @@ import {
   useOnboarding,
 } from "@/services/onboarding";
 import { useUpdates } from "@/services/updates";
+import { useMay } from "@/stores/auth";
 import { useChannel } from "@/stores/channel";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
@@ -35,10 +37,15 @@ import {
   SETTINGS_AREA,
   WORKSPACE_AREAS,
   findNav,
+  firstPage,
   groupsOf,
+  isOpen,
+  openArea,
+  openAreas,
   type TNavArea,
 } from "../_constants/nav";
 import { AccountMenu } from "./account-menu";
+import { useChannelEntries } from "./channel-entries";
 import { AiTree, PanelLink, SendTree } from "./panel-tree";
 import {
   NOTHING,
@@ -61,23 +68,35 @@ const RAIL_BUTTON_CLASS =
 
 function RailLink({
   area,
+  href = area.items[0].url,
+  title = area.title,
+  phone,
+  accountId,
   active,
   waiting = NOTHING,
   note = "",
 }: {
   area: TNavArea;
+  href?: string;
+  title?: string;
+  phone?: string;
+  /** One of several on its channel: its tag is on the logo. */
+  accountId?: string;
   active: boolean;
   waiting?: TWaiting;
   /** After the name in the tooltip. */
   note?: string;
 }) {
+  const name = accountId
+    ? [`${area.title} ${title}`, phone].filter(Boolean).join(" · ")
+    : title;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
           prefetch={false}
-          href={area.items[0].url}
-          aria-label={area.title}
+          href={href}
+          aria-label={name}
           aria-current={active ? "true" : undefined}
           className={cn(
             RAIL_BUTTON_CLASS,
@@ -89,6 +108,11 @@ function RailLink({
             icon={active ? area.iconOn : area.icon}
             className="size-5"
             aria-hidden
+          />
+          <AccountTag
+            accountId={accountId}
+            size="micro"
+            className="absolute right-[3px] bottom-[5px]"
           />
           {area.id === INBOX_AREA.id ? (
             <WaitingCount
@@ -108,7 +132,7 @@ function RailLink({
         </Link>
       </TooltipTrigger>
       <TooltipContent side="right">
-        {area.title}
+        {name}
         {area.id === SETTINGS_AREA.id ? null : waitingText(waiting)}
         {note}
       </TooltipContent>
@@ -123,24 +147,27 @@ export function AppSidebar() {
   const channel = useChannel((s) => s.channel);
   const setChannel = useChannel((s) => s.setChannel);
   const waitingIn = useWaiting();
+  const may = useMay();
   const current = findNav(pathname);
   const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const guideHidden = useGuide((s) => s.hidden);
   const done = onboarding ? stepsDone(onboarding) : GUIDE_STEPS.length;
-  const showGuide = done < GUIDE_STEPS.length && !guideHidden;
+  const showGuide =
+    done < GUIDE_STEPS.length &&
+    !guideHidden &&
+    isOpen(GUIDE_AREA.items[0], may);
   const onGuide = current?.area.id === GUIDE_AREA.id;
   // Only what someone added, and the one that is open whatever it is.
   const added = useAddedChannels();
-  const channels = CHANNEL_AREAS.filter(
-    (area) =>
-      added.includes(area.channel!) || area.channel === current?.area.channel,
-  );
+  const entries = useChannelEntries().filter(({ area }) => openArea(area, may));
   const pickChannel = useAddChannel((s) => s.pick);
   // Off the map it lists the last channel.
   const panel =
     current?.area ??
-    channels.find((area) => area.channel === channel) ??
+    CHANNEL_AREAS.find(
+      (area) => area.channel === channel && added.includes(channel),
+    ) ??
     INBOX_AREA;
 
   // Pages outside a channel (Accounts) open on the one last visited.
@@ -158,21 +185,32 @@ export function AppSidebar() {
         >
           <Link
             prefetch={false}
-            href="/inbox"
-            aria-label={`${name}, go to the inbox`}
+            href={firstPage(may)}
+            aria-label={`${name}, go to the first page`}
             className="focus-visible:ring-sidebar-ring/50 mb-2.5 max-w-10 shrink-0 rounded-[9px] focus-visible:ring-2 focus-visible:outline-none"
           >
             <AppMark size={32} className="max-w-10!" />
           </Link>
-          {[INBOX_AREA, ...channels].map((area) => (
+          {may("inbox") ? (
             <RailLink
-              key={area.id}
-              area={area}
-              active={area.id === current?.area.id}
-              waiting={waitingIn(area)}
+              area={INBOX_AREA}
+              active={current?.area.id === INBOX_AREA.id}
+              waiting={waitingIn(INBOX_AREA)}
+            />
+          ) : null}
+          {entries.map(({ key, area, ...entry }) => (
+            <RailLink
+              key={key}
+              area={openArea(area, may)!}
+              waiting={waitingIn(area, entry.accountId)}
+              {...entry}
+              // Without its inbox, the first page the role does open.
+              href={
+                may("inbox") ? entry.href : openArea(area, may)!.items[0].url
+              }
             />
           ))}
-          {added.length < CHANNEL_AREAS.length ? (
+          {added.length < CHANNEL_AREAS.length && may("connections", "edit") ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -192,7 +230,7 @@ export function AppSidebar() {
             </Tooltip>
           ) : null}
           <span className="bg-input my-1.5 h-px w-4 shrink-0" />
-          {WORKSPACE_AREAS.map((area) => (
+          {openAreas(WORKSPACE_AREAS, may).map((area) => (
             <RailLink
               key={area.id}
               area={area}
@@ -239,7 +277,7 @@ export function AppSidebar() {
             </button>
           </NotificationSettings>
           <RailLink
-            area={SETTINGS_AREA}
+            area={openAreas([SETTINGS_AREA], may)[0]}
             // Something is out: which version is on its page.
             waiting={updates?.isNew ? { unread: 1, escalated: 0 } : NOTHING}
             note={updates?.isNew ? ` · ${updates.latest} is out` : ""}
@@ -278,7 +316,8 @@ export function AppSidebar() {
                 panel.items
                   // Campaigns and templates list what is on them, below.
                   .filter(({ title }) => !IN_GROUPS.has(title))
-                  .concat(panel.channel ? ACCOUNTS_ITEM : []),
+                  .concat(panel.channel ? ACCOUNTS_ITEM : [])
+                  .filter((item) => isOpen(item, may)),
               ).map(({ name: group, items }) => (
                 <section
                   key={group ?? ""}
@@ -320,7 +359,8 @@ export function AppSidebar() {
                 </section>
               ))
             )}
-            {panel.channel === "whatsapp" || panel.channel === "instagram" ? (
+            {may("campaigns") &&
+            (panel.channel === "whatsapp" || panel.channel === "instagram") ? (
               <SendTree channel={panel.channel} />
             ) : null}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { TUser } from "@palaloe/contracts";
+import { OWNER, type TUser, isWithin } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -18,16 +18,21 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { ROLE_META } from "@/constants/roles";
 import { TEAM_KEY, listTeam, removeMember } from "@/services/account";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { MemberDialog } from "./member-dialog";
 
-/** Everyone who shares the inbox. Owners add, change and remove people here. */
+/** Everyone who shares the inbox, and adding, changing and removing them. */
 export function TeamView() {
   const { user } = useAuth();
-  const isOwner = user.role === "OWNER";
+  const mayChange = useMay()("team", "edit");
+  // The same as the API: not someone who may do more than you.
+  const canHandle = (person: TUser) =>
+    mayChange &&
+    (user.role === OWNER ||
+      person.id === user.id ||
+      (person.role !== OWNER && isWithin(person.access, user.access)));
   const client = useQueryClient();
   const {
     data: team,
@@ -35,7 +40,7 @@ export function TeamView() {
     refetch,
   } = useQuery({ queryKey: TEAM_KEY, queryFn: listTeam });
   // "Get started" links here to add the first person.
-  const adding = useSearchParams().get("add") === "true" && isOwner;
+  const adding = useSearchParams().get("add") === "true" && mayChange;
   const [editing, setEditing] = useState<TUser | "new" | null>(
     adding ? "new" : null,
   );
@@ -55,7 +60,7 @@ export function TeamView() {
     <Page
       count={team?.length}
       actions={
-        isOwner ? (
+        mayChange ? (
           <AddButton onClick={() => setEditing("new")}>Add someone</AddButton>
         ) : null
       }
@@ -90,7 +95,7 @@ export function TeamView() {
                     <ContactAvatar name={person.fullName} size={44} />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <h2 className="font-display flex items-baseline gap-2 text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]">
-                        {isOwner ? (
+                        {canHandle(person) ? (
                           <button
                             type="button"
                             onClick={() => setEditing(person)}
@@ -112,14 +117,12 @@ export function TeamView() {
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end">
-                      <span className="text-sm">
-                        {ROLE_META[person.role].label}
-                      </span>
+                      <span className="text-sm">{person.roleName}</span>
                       <span className="text-subtle-foreground text-xs max-sm:hidden">
                         since <Time value={person.createdAt} as="date" />
                       </span>
                     </div>
-                    {isOwner && !isSelf ? (
+                    {canHandle(person) && !isSelf ? (
                       <span className="relative z-10">
                         <RowMenu label={`Actions for ${person.fullName}`}>
                           <DropdownMenuItem onSelect={() => setEditing(person)}>
@@ -144,7 +147,7 @@ export function TeamView() {
                           </DropdownMenuItem>
                         </RowMenu>
                       </span>
-                    ) : isOwner ? (
+                    ) : mayChange ? (
                       <span aria-hidden className="w-7" />
                     ) : null}
                   </li>

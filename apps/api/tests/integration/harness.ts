@@ -4,6 +4,7 @@ import { apiUrl, type TResponse, type TSession } from "@palaloe/contracts";
 import * as Connections from "$modules/connections/service";
 import { syncChannels } from "$modules/crm/channel.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
+import * as Roles from "$modules/team/roles.service";
 import * as Team from "$modules/team/service";
 import { env } from "$pkg/config";
 import { prisma } from "$pkg/prisma";
@@ -37,14 +38,16 @@ export function useDatabase() {
       WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
     const list = tables.map((row) => `"${row.tablename}"`).join(", ");
     await prisma.$executeRawUnsafe(`TRUNCATE ${list} CASCADE`);
+    await Roles.ensureDefaults();
     KnowledgeIndexer.invalidateIndex();
     await Connections.load();
     await syncChannels();
   });
 }
 
-export async function addPerson(role: "OWNER" | "ADMIN", email: string) {
-  const added = await Team.add({
+/** `role`: the id of one an install starts with. */
+export async function addPerson(role: string, email: string) {
+  const added = await Team.create({
     fullName: email.split("@")[0] ?? email,
     email,
     role,

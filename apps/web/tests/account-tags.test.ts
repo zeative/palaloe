@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accountTags } from "../src/utils/account-tags";
+import { accountTags, besideLogo } from "../src/utils/account-tags";
 
 const account = (
   id: string,
@@ -50,4 +50,10 @@ describe("the tags of accounts", () => {
     expect(after.get("1")).toEqual(tags.get("1"));
     expect(after.get("3")?.text).toBe("KS2");
   });
+});
+
+test("beside a logo, a name stands as it is and a number without the rest", () => {
+  expect(besideLogo("Kopi Senja")).toBe("Kopi Senja");
+  expect(besideLogo("WhatsApp +62 812-3456")).toBe("+62 812-3456");
+  expect(besideLogo("WhatsApp Shop")).toBe("WhatsApp Shop");
 });

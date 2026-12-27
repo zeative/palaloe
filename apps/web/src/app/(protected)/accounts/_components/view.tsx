@@ -25,7 +25,7 @@ import {
 } from "@/constants/platforms";
 import { inboxKeys } from "@/services/inbox/cache";
 import { useNow } from "@/hooks/use-now";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { plural } from "@/utils/format";
 import {
   type MarketplacePlatform,
@@ -100,7 +100,7 @@ export default function AccountsView() {
   const { data: marketplaceStatus } = useGetMarketplaceStatus();
   const { connect: connectMarketplace } = useMarketplaceConnect();
   const setUp = useAddChannel((state) => state.setUp);
-  const isOwner = useAuth().user.role === "OWNER";
+  const mayConnect = useMay()("connections", "edit");
   const accounts: Account[] = useMemo(
     () =>
       ((data as AccountsResponse | undefined)?.content?.entries ?? []).filter(
@@ -237,7 +237,7 @@ export default function AccountsView() {
                     shop={
                       market
                         ? {
-                            owner: isOwner && {
+                            owner: mayConnect && {
                               onReconnect: () =>
                                 void connectMarketplace(market),
                               onDisconnect: () => setDisconnecting(account),

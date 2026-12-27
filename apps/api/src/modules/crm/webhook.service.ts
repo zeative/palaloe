@@ -12,6 +12,7 @@ import type {
 import * as Connections from "$modules/connections/service";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import { isUniqueViolation } from "$pkg/prisma";
 import * as Automations from "./automation.engine";
 import * as BroadcastService from "./broadcast.service";
 import * as CallEvents from "./call-events";
@@ -36,10 +37,6 @@ import { textOf } from "./text-of";
  */
 
 type TJson = Record<string, unknown>;
-
-/** Prisma's unique-constraint violation: a concurrent delivery got there first. */
-export const isUniqueViolation = (error: unknown) =>
-  isObject(error) && error.code === "P2002";
 
 export const MAX_CONTENT = 4096;
 const QUOTE_PREVIEW = 300;

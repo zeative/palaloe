@@ -15,6 +15,7 @@ import type {
   TAiAgentConfigResponse,
 } from "@/services/ai-agent-config/types";
 import type { TPlatform } from "@/constants/platforms";
+import { useMay } from "@/stores/auth";
 
 export type Agent = TAiAgentConfigResponse;
 
@@ -23,11 +24,14 @@ export const AGENT_PARAMS = { rows: 100 };
 export const AGENTS_KEY = ["ai-agent-configs", AGENT_PARAMS] as const;
 export const agentKey = (id: string) => ["ai-agent-config", id] as const;
 
-export const useAgents = () =>
-  useQuery({
+export function useAgents() {
+  const enabled = useMay()("ai");
+  return useQuery({
     queryKey: AGENTS_KEY,
     queryFn: () => getAllAiAgentConfig(AGENT_PARAMS),
+    enabled,
   });
+}
 
 export const useAgent = (id: string | null) =>
   useQuery({

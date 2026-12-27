@@ -121,40 +121,43 @@ async function latestMessages(chats: string[]) {
   return new Map(messages.map((one) => [one.conversationId, one]));
 }
 
-/** Threads per queue, and what each channel has waiting. */
+/** Threads per queue, and what each channel and account has waiting. */
 export async function counts(
   callerId: string,
-  platform?: CrmPlatform
+  only: { platform?: CrmPlatform; channelId?: string } = {}
 ): Promise<TCrmConversationCounts> {
   const filters = queueFilters(callerId);
   const inQueue = (queue: TCrmConversationQueue) =>
-    prisma.crmConversation.count({
-      where: { AND: [filters[queue], platform ? { platform } : {}] },
-    });
-  const perPlatform = async (where: Prisma.CrmConversationWhereInput) => {
-    const rows = await prisma.crmConversation.groupBy({
-      by: ["platform"],
+    prisma.crmConversation.count({ where: { AND: [filters[queue], only] } });
+  const perAccount = (where: Prisma.CrmConversationWhereInput) =>
+    prisma.crmConversation.groupBy({
+      by: ["platform", "channelId"],
       where,
       _count: { _all: true },
     });
-    return new Map(rows.map((row) => [row.platform, row._count._all]));
-  };
   const [mine, unassigned, ai, unread, escalated] = await Promise.all([
     inQueue("mine"),
     inQueue("unassigned"),
     inQueue("ai"),
-    perPlatform({ unreadCount: { gt: 0 } }),
-    perPlatform({ status: "ESCALATED" }),
+    perAccount({ unreadCount: { gt: 0 } }),
+    perAccount({ status: "ESCALATED" }),
   ]);
-  return {
-    queues: { mine, unassigned, ai },
-    platforms: Object.fromEntries(
-      CRM_PLATFORMS.map((name) => [
-        name,
-        { unread: unread.get(name) ?? 0, escalated: escalated.get(name) ?? 0 },
-      ])
-    ) as TCrmConversationCounts["platforms"],
-  };
+  const nothing = () => ({ unread: 0, escalated: 0 });
+  const platforms = Object.fromEntries(
+    CRM_PLATFORMS.map((name) => [name, nothing()])
+  ) as TCrmConversationCounts["platforms"];
+  const accounts: TCrmConversationCounts["accounts"] = {};
+  for (const [kind, rows] of [
+    ["unread", unread],
+    ["escalated", escalated],
+  ] as const) {
+    for (const { platform, channelId, _count } of rows) {
+      platforms[platform][kind] += _count._all;
+      accounts[channelId] ??= nothing();
+      accounts[channelId][kind] += _count._all;
+    }
+  }
+  return { queues: { mine, unassigned, ai }, platforms, accounts };
 }
 
 /** Clears the count; false when there was nothing unread. */

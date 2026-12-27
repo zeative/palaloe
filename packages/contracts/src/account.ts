@@ -1,19 +1,16 @@
 /** Signing in, your own account, and the team that shares the inbox. */
 import { z } from "zod";
-
-/**
- * Everyone on the team works the inbox and its settings. Only an owner adds,
- * changes or removes people.
- */
-export const TEAM_ROLES = ["OWNER", "ADMIN"] as const;
-export type TRole = (typeof TEAM_ROLES)[number];
+import type { TAccess } from "./roles";
 
 /** A person on the team, as every endpoint shows them: never a password. */
 export type TUser = {
   id: string;
   fullName: string;
   email: string;
-  role: TRole;
+  /** The id of a TTeamRole, OWNER for one. */
+  role: string;
+  roleName: string;
+  access: TAccess;
   createdAt: string;
 };
 
@@ -29,6 +26,7 @@ const email = z
   .email("Enter a valid email, like name@company.com")
   .max(254)
   .transform((value) => value.toLowerCase());
+const role = z.string().min(1, "Choose a role").max(40);
 const newPassword = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
@@ -90,7 +88,7 @@ export type TResetPasswordRequest = z.input<typeof resetPasswordSchema>;
 export const addMemberSchema = z.strictObject({
   fullName,
   email,
-  role: z.enum(TEAM_ROLES),
+  role,
   /** The first password, handed over by the owner; they can change it. */
   password: newPassword,
 });
@@ -100,7 +98,7 @@ export const updateMemberSchema = z
   .strictObject({
     fullName,
     email,
-    role: z.enum(TEAM_ROLES),
+    role,
     password: newPassword,
   })
   .partial();

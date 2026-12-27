@@ -1,3 +1,4 @@
+import type { TFeature, TLevel } from "@palaloe/contracts";
 import {
   CHANNEL_PLATFORM,
   PLATFORM_META,
@@ -13,6 +14,10 @@ export type TNavItem = {
   iconOn: string;
   /** What it is listed under, in an area with many pages. */
   group?: string;
+  /** What a role has to open for it to be there. Yours: left out. */
+  feature?: TFeature;
+  /** Seeing it takes this much; "view" when left out. */
+  level?: TLevel;
 };
 
 /** One icon on the rail. An area with several pages also gets the panel beside it. */
@@ -62,6 +67,7 @@ function channelArea(channel: TChannel): TNavArea {
       {
         title: "Inbox",
         url: base,
+        feature: "inbox",
         icon: "solar:inbox-linear",
         iconOn: "solar:inbox-bold",
       },
@@ -73,6 +79,7 @@ function channelArea(channel: TChannel): TNavArea {
             {
               title: "Contacts",
               url: `${base}/contacts`,
+              feature: "contacts" as const,
               icon: "solar:users-group-rounded-linear",
               iconOn: "solar:users-group-rounded-bold",
             },
@@ -82,6 +89,7 @@ function channelArea(channel: TChannel): TNavArea {
             {
               title: "Comments",
               url: `${base}/comments`,
+              feature: "automations" as const,
               icon: "solar:chat-square-like-linear",
               iconOn: "solar:chat-square-like-bold",
             },
@@ -92,6 +100,7 @@ function channelArea(channel: TChannel): TNavArea {
             {
               title: "Calls",
               url: `${base}/calls`,
+              feature: "calls" as const,
               icon: "solar:phone-linear",
               iconOn: "solar:phone-bold",
             },
@@ -102,12 +111,14 @@ function channelArea(channel: TChannel): TNavArea {
             {
               title: "Campaigns",
               url: `${base}/campaigns`,
+              feature: "campaigns" as const,
               icon: "solar:megaphone-linear",
               iconOn: "solar:megaphone-bold",
             },
             {
               title: "Templates",
               url: `${base}/templates`,
+              feature: "campaigns" as const,
               icon: "solar:panels-top-left-linear",
               iconOn: "solar:panels-top-left-bold",
             },
@@ -121,6 +132,7 @@ function channelArea(channel: TChannel): TNavArea {
 export const ACCOUNTS_ITEM: TNavItem = {
   title: "Accounts",
   url: "/accounts",
+  feature: "connections",
   icon: "solar:plug-circle-linear",
   iconOn: "solar:plug-circle-bold",
 };
@@ -134,6 +146,7 @@ export const INBOX_AREA: TNavArea = {
     {
       title: "Inbox",
       url: "/inbox",
+      feature: "inbox",
       icon: "solar:inbox-linear",
       iconOn: "solar:inbox-bold",
     },
@@ -154,6 +167,7 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       {
         title: "Contacts",
         url: "/contacts",
+        feature: "contacts",
         icon: "solar:users-group-two-rounded-linear",
         iconOn: "solar:users-group-two-rounded-bold",
       },
@@ -168,6 +182,7 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       {
         title: "Automations",
         url: "/automations",
+        feature: "automations",
         icon: "solar:routing-2-linear",
         iconOn: "solar:routing-2-bold",
       },
@@ -182,6 +197,7 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       {
         title: "Dashboard",
         url: "/dashboard",
+        feature: "dashboard",
         icon: "solar:chart-2-linear",
         iconOn: "solar:chart-2-bold",
       },
@@ -196,24 +212,28 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       {
         title: "Agents",
         url: "/ai-agents",
+        feature: "ai",
         icon: "solar:bot-linear",
         iconOn: "solar:bot-bold",
       },
       {
         title: "Provider and model",
         url: "/ai-configuration",
+        feature: "ai",
         icon: "solar:cpu-bolt-linear",
         iconOn: "solar:cpu-bolt-bold",
       },
       {
         title: "Documents",
         url: "/knowledgebase/documents",
+        feature: "knowledge",
         icon: "solar:book-2-linear",
         iconOn: "solar:book-2-bold",
       },
       {
         title: "FAQs",
         url: "/knowledgebase/faqs",
+        feature: "knowledge",
         icon: "solar:question-circle-linear",
         iconOn: "solar:question-circle-bold",
       },
@@ -228,6 +248,7 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       {
         title: "Snippets",
         url: "/snippets",
+        feature: "snippets",
         icon: "solar:bolt-linear",
         iconOn: "solar:bolt-bold",
       },
@@ -245,6 +266,8 @@ export const GUIDE_AREA: TNavArea = {
     {
       title: "Get started",
       url: "/get-started",
+      feature: "connections",
+      level: "edit",
       icon: "solar:checklist-minimalistic-linear",
       iconOn: "solar:checklist-minimalistic-bold",
     },
@@ -265,41 +288,57 @@ export const SETTINGS_AREA: TNavArea = {
       {
         title: "Connections",
         url: "/accounts",
+        feature: "connections",
         icon: "solar:plug-circle-linear",
         iconOn: "solar:plug-circle-bold",
       },
       {
         title: "Stages and tags",
         url: "/labels",
+        feature: "labels",
         icon: "solar:tag-linear",
         iconOn: "solar:tag-bold",
       },
       // Always here, for whoever hid it from the rail.
       ...GUIDE_AREA.items,
     ),
-    ...inGroup("People", {
-      title: "Team",
-      url: "/team",
-      icon: "solar:users-group-rounded-linear",
-      iconOn: "solar:users-group-rounded-bold",
-    }),
+    ...inGroup(
+      "People",
+      {
+        title: "Team",
+        url: "/team",
+        feature: "team",
+        icon: "solar:users-group-rounded-linear",
+        iconOn: "solar:users-group-rounded-bold",
+      },
+      {
+        title: "Roles",
+        url: "/roles",
+        feature: "team",
+        icon: "solar:shield-user-linear",
+        iconOn: "solar:shield-user-bold",
+      },
+    ),
     ...inGroup(
       "App",
       {
         title: "Appearance",
         url: "/appearance",
+        feature: "app",
         icon: "solar:palette-round-linear",
         iconOn: "solar:palette-round-bold",
       },
       {
         title: "Domain",
         url: "/domain",
+        feature: "app",
         icon: "solar:global-linear",
         iconOn: "solar:global-bold",
       },
       {
         title: "Updates",
         url: "/updates",
+        feature: "app",
         icon: "solar:refresh-circle-linear",
         iconOn: "solar:refresh-circle-bold",
       },
@@ -321,6 +360,25 @@ export const SETTINGS_AREA: TNavArea = {
     ),
   ],
 };
+
+/** What a role allows, as useMay has it. */
+type TMay = (feature: TFeature, level?: TLevel) => boolean;
+
+export const isOpen = ({ feature, level }: TNavItem, may: TMay) =>
+  !feature || may(feature, level);
+
+/** An area with the pages a role opens; null when that is none of them. */
+export function openArea(area: TNavArea, may: TMay): TNavArea | null {
+  const items = area.items.filter((item) => isOpen(item, may));
+  return items.length > 0 ? { ...area, items } : null;
+}
+export const openAreas = (areas: TNavArea[], may: TMay) =>
+  areas.flatMap((area) => openArea(area, may) ?? []);
+
+/** Where someone starts, whose role may not open the inbox. */
+export const firstPage = (may: TMay): string =>
+  openAreas([INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA], may)[0]?.items[0]
+    ?.url ?? "/profile";
 
 /** The pages of an area under the names of their groups, in their order. */
 export function groupsOf(items: TNavItem[]) {

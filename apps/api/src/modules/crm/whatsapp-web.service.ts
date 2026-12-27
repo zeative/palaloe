@@ -9,6 +9,7 @@ import * as Links from "$modules/connections/links";
 import * as Connections from "$modules/connections/service";
 import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
+import { isUniqueViolation } from "$pkg/prisma";
 import {
   groupName,
   isGroup,
@@ -29,7 +30,6 @@ import {
   announceMessage,
   applyReaction,
   applyStatus,
-  isUniqueViolation,
   MAX_CONTENT,
   quoteOf,
   storeMessage,

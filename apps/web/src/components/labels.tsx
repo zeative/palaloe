@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useStage, useStages, useTags } from "@/services/labels";
+import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { FILL } from "@/utils/colours";
 
@@ -126,6 +127,10 @@ export function StagePicker({
   className?: string;
 }) {
   const stages = useStages();
+  const may = useMay();
+  // In a form it is the form that knows; on its own it changes the contact.
+  if (!boxed && !may("contacts", "edit"))
+    return <StageBadge id={value} className="px-2" />;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -173,10 +178,14 @@ export function StagePicker({
             ) : null}
           </DropdownMenuItem>
         ))}
-        {stages.length > 0 ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem asChild className="p-0">
-          <EditLink>Edit stages</EditLink>
-        </DropdownMenuItem>
+        {may("labels", "edit") ? (
+          <>
+            {stages.length > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem asChild className="p-0">
+              <EditLink>Edit stages</EditLink>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -195,6 +204,7 @@ export function TagPicker({
   className?: string;
 }) {
   const tags = useTags();
+  const may = useMay();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const typed = text.replaceAll(",", " ").replace(/\s+/g, " ").trim();
@@ -214,6 +224,16 @@ export function TagPicker({
   const row =
     "hover:bg-accent focus-visible:ring-ring/50 touch:h-11 touch:gap-3 flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none";
 
+  if (!may("contacts", "edit"))
+    return (
+      <div
+        className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}
+      >
+        {value.map((name) => (
+          <TagBadge key={name} name={name} />
+        ))}
+      </div>
+    );
   return (
     <div className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
       {value.map((name) => (
@@ -282,9 +302,11 @@ export function TagPicker({
               </li>
             ))}
           </ul>
-          <div className="mt-1 border-t pt-1">
-            <EditLink>Edit tags</EditLink>
-          </div>
+          {may("labels", "edit") ? (
+            <div className="mt-1 border-t pt-1">
+              <EditLink>Edit tags</EditLink>
+            </div>
+          ) : null}
         </PopoverContent>
       </Popover>
     </div>

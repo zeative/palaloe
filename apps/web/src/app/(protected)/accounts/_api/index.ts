@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { TMarketplacePlatform } from "@/constants/platforms";
 import { api, getParams, type TListParams } from "@/utils/api";
+import { useMay } from "@/stores/auth";
 
 export const useGetChannels = (params: TListParams) => {
   return useQuery({
@@ -126,7 +127,9 @@ export const marketplaceStatusKey = ["marketplace-status"] as const;
 
 /** Which marketplaces the API has app credentials for, and what is still missing. */
 export const useGetMarketplaceStatus = () => {
+  const enabled = useMay()("connections");
   return useQuery({
+    enabled,
     queryKey: marketplaceStatusKey,
     queryFn: async () => {
       const { data } = await api.get("/crm/marketplace/status");

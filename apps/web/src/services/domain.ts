@@ -6,18 +6,18 @@ import {
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 
 const KEY = ["domain"];
 
-/** Where this install is reached. The owner's; watched until a new name works. */
+/** Where this install is reached; watched until a new name works. */
 export function useDomain() {
-  const { user } = useAuth();
+  const may = useMay();
   return useQuery({
     queryKey: KEY,
     queryFn: () => request<TDomain>("get", apiUrl.domain.root),
-    enabled: user.role === "OWNER",
+    enabled: may("app"),
     refetchInterval: ({ state: { data } }) =>
       data?.state === "record" || data?.state === "certificate" ? 4_000 : false,
   });
@@ -60,10 +60,11 @@ const isNews = ({ from, address, isReached }: TDomain) =>
  */
 export function useNoteAddress() {
   const { data: domain } = useDomain();
+  const mayChange = useMay()("app", "edit");
   const client = useQueryClient();
   const isTold = useRef(false);
   useEffect(() => {
-    if (!domain || isTold.current || !isNews(domain)) return;
+    if (!domain || !mayChange || isTold.current || !isNews(domain)) return;
     isTold.current = true;
     // Asked again the next time the app is opened.
     tell()
@@ -75,7 +76,7 @@ export function useNoteAddress() {
         client.setQueryData(KEY, known);
       })
       .catch(() => undefined);
-  }, [domain, client]);
+  }, [domain, mayChange, client]);
 }
 
 async function tell(isChosen?: boolean) {

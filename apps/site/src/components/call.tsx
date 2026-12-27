@@ -53,8 +53,8 @@ export function Call() {
             in.
           </h2>
           <p className="type-lead text-muted-foreground mt-5 max-w-[34ch]">
-            On WhatsApp, with an OpenAI or Gemini key. Every word is on screen
-            as it is said.
+            On WhatsApp, in a voice from ElevenLabs, Cartesia, Deepgram,
+            Inworld, OpenAI or Gemini. Every word is on screen as it is said.
           </p>
           <div
             aria-hidden

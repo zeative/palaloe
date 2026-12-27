@@ -24,7 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { connectionBehind } from "@palaloe/contracts";
 import { useCallActions, useCallReadiness } from "@/services/calls";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 
 /** Calls whoever the chat is with: yourself, or by way of the AI. */
 export function CallButton({
@@ -41,7 +41,7 @@ export function CallButton({
   const { data: ready } = useCallReadiness(chatId, open);
   const { start, ask } = useCallActions();
   const setUp = useAddChannel((s) => s.setUp);
-  const isOwner = useAuth().user.role === "OWNER";
+  const mayConnect = useMay()("connections", "edit");
   const behind = channel && connectionBehind(channel);
   const isOff = channel?.calls === "OFF";
 
@@ -113,7 +113,7 @@ export function CallButton({
                   />
                   Ask them
                 </DropdownMenuItem>
-              ) : isOff && isOwner && behind ? (
+              ) : isOff && mayConnect && behind ? (
                 <DropdownMenuItem
                   onSelect={() => setUp(behind.service, behind.id)}
                 >

@@ -5,7 +5,7 @@ import { accountOf, isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import { listenToInstagram } from "$pkg/meta/setup";
-import { prisma } from "$pkg/prisma";
+import { isUniqueViolation, prisma } from "$pkg/prisma";
 import * as Tiktok from "$pkg/tiktok";
 import { run, type THappening } from "./automation.engine";
 import * as AutomationRepository from "./automation.repository";
@@ -16,7 +16,6 @@ import { small } from "./pictures.service";
 import { asString, isObject } from "./read";
 import {
   announceMessage,
-  isUniqueViolation,
   storeMessage,
   touchConversation,
   upsertInstagramContact,

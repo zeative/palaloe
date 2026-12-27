@@ -10,8 +10,11 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useChannels } from "@/services/channels";
 import { useNoteAddress } from "@/services/domain";
 import { useLiveInbox } from "@/services/inbox/live";
-import { hasPanel, isFullBleedRoute } from "../_constants/nav";
+import { VIEW_ONLY } from "@palaloe/contracts";
+import { CanEditProvider, useMay } from "@/stores/auth";
+import { findNav, hasPanel, isFullBleedRoute, isOpen } from "../_constants/nav";
 import { AppSidebar } from "./app-sidebar";
+import { NoAccess } from "./no-access";
 import { TabBar } from "./tab-bar";
 
 /**
@@ -34,6 +37,18 @@ export function AppShell({
   useNoteAddress();
   const [panelOpen, setPanelOpen] = useState(true);
   const withPanel = hasPanel(pathname);
+  const may = useMay();
+  const here = findNav(pathname)?.item;
+  const canOpen = !here || isOpen(here, may);
+  const canEdit =
+    !here?.feature ||
+    VIEW_ONLY.includes(here.feature) ||
+    may(here.feature, "edit");
+  const page = canOpen ? (
+    <CanEditProvider value={canEdit}>{children}</CanEditProvider>
+  ) : (
+    <NoAccess />
+  );
 
   return (
     <SidebarProvider
@@ -51,16 +66,16 @@ export function AppShell({
     >
       <AppSidebar />
       <AddChannel />
-      <CallCenter />
-      {isFullBleedRoute(pathname) ? (
+      {may("calls", "edit") ? <CallCenter /> : null}
+      {isFullBleedRoute(pathname) && canOpen ? (
         // An inbox brings its own sheet, for the chat; the strip stays above it.
         <SidebarInset className="h-(--view-height) bg-transparent max-md:fixed max-md:inset-x-0 max-md:top-(--view-top) md:h-svh">
           <SampleShopStrip className="md:shadow-panel md:mt-2 md:mr-2 md:rounded-xl md:border-b-0" />
-          <div className="relative min-h-0 flex-1">{children}</div>
+          <div className="relative min-h-0 flex-1">{page}</div>
         </SidebarInset>
       ) : (
         <SidebarInset className="bg-transparent max-md:pb-(--tab-bar) md:h-svh md:py-2 md:pr-2">
-          <Sheet pathname={pathname}>{children}</Sheet>
+          <Sheet pathname={pathname}>{page}</Sheet>
         </SidebarInset>
       )}
       <TabBar />

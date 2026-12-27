@@ -23,7 +23,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useChannels } from "@/services/channels";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { nf, plural } from "@/utils/format";
@@ -269,7 +269,7 @@ function Phones({
   busy: boolean;
   onPick: (channelId: string) => void;
 }) {
-  const isOwner = useAuth().user.role === "OWNER";
+  const mayConnect = useMay()("connections", "edit");
   const { data: channels } = useChannels();
   const linked = channels?.some(
     (one) => one.externalChannelId.startsWith("web:") && one.canSend,
@@ -277,10 +277,10 @@ function Phones({
   const { data: books } = useQuery({
     queryKey: ["contacts", "on-phone"],
     queryFn: () => request<TCrmPhoneBook[]>("get", apiUrl.crm.contactsOnPhone),
-    enabled: isOwner && linked,
+    enabled: mayConnect && linked,
     staleTime: 30_000,
   });
-  if (!isOwner || !linked) return null;
+  if (!mayConnect || !linked) return null;
   if (!books) return <Skeleton className="h-16 rounded-2xl" />;
   return books.map(({ channelId, name, phone, saved, isNew }) => (
     <div

@@ -4,7 +4,7 @@ import {
   updateReportSchema,
 } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { only, signedIn } from "$lib/access";
+import { may, signedIn } from "$lib/access";
 import { bodyOf, refuse, send, withBody } from "$lib/http";
 import * as Updates from "./service";
 
@@ -23,7 +23,7 @@ router.post(paths.updater, withBody(updateReportSchema), async (c) =>
   send(c, await Updates.report(bodyOf(c, updateReportSchema)))
 );
 
-router.use(signedIn, only("OWNER"));
+router.use(signedIn, may("app"));
 router.get(paths.root, async (c) => send(c, await Updates.get()));
 router.put(paths.root, withBody(changeUpdatesSchema), async (c) =>
   send(c, await Updates.change(bodyOf(c, changeUpdatesSchema)), "Saved")

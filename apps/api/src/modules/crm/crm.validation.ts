@@ -46,6 +46,7 @@ export type TConversationListQuery = z.infer<
 
 export const conversationCountsQuerySchema = z.object({
   platform: z.enum(CRM_PLATFORMS).optional(),
+  channelId: z.string().max(100).optional(),
 });
 
 const jsonRecord = z

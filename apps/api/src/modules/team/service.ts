@@ -1,7 +1,10 @@
-import type {
-  addMemberSchema,
-  TUser,
-  updateMemberSchema,
+import {
+  accessOf,
+  type addMemberSchema,
+  isWithin,
+  OWNER,
+  type TUser,
+  type updateMemberSchema,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type { z } from "zod";
@@ -17,17 +20,53 @@ import { names } from "$modules/crm/automation.repository";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
+import * as Roles from "./roles.service";
 
-/** The people who share the inbox. Writes are for owners (see routes.ts). */
+/**
+ * The people who share the inbox. Whoever may change the team does so within
+ * their own role: nobody makes someone, or gets hold of the account of someone,
+ * who may do more than they can.
+ */
 
 const NOT_FOUND = () => fail("That person is not on the team", 404);
+const TOO_MUCH = () => fail("This role may do more than yours", 403);
+
+/** Whether `caller` may hand out this role, or change someone who has it. */
+async function mayHandle(
+  caller: Sessions.Caller,
+  roleId: string
+): Promise<Result<null>> {
+  const role = await Roles.find(roleId);
+  if (!role) {
+    return fail("That role is not there any more", 422, [
+      { field: "role", message: "Choose a role" },
+    ]);
+  }
+  if (caller.role === OWNER) return ok(null);
+  const theirs = accessOf(role.id, role.access);
+  return role.id !== OWNER && isWithin(theirs, caller.access)
+    ? ok(null)
+    : TOO_MUCH();
+}
 
 export async function list(): Promise<Result<TUser[]>> {
-  const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: "asc" },
+    include: Sessions.WITH_ROLE,
+  });
   return ok(users.map(Sessions.userView));
 }
 
 export async function add(
+  caller: Sessions.Caller,
+  data: z.output<typeof addMemberSchema>
+): Promise<Result<TUser>> {
+  const allowed = await mayHandle(caller, data.role);
+  return allowed.ok ? create(data) : allowed;
+}
+
+/** Without asking who does it: for the first owner. */
+export async function create(
   data: z.output<typeof addMemberSchema>
 ): Promise<Result<TUser>> {
   if (await isEmailTaken(data.email)) return EMAIL_TAKEN();
@@ -37,6 +76,7 @@ export async function add(
       ...data,
       password: await hashPassword(data.password),
     },
+    include: Sessions.WITH_ROLE,
   });
   return ok(Sessions.userView(user));
 }
@@ -55,6 +95,12 @@ export async function update(
   if (id === caller.id && password) {
     return fail("Change your own password from your profile", 422);
   }
+  if (id !== caller.id) {
+    for (const role of new Set([member.role, data.role ?? member.role])) {
+      const allowed = await mayHandle(caller, role);
+      if (!allowed.ok) return allowed;
+    }
+  }
   if (data.email && (await isEmailTaken(data.email, id))) return EMAIL_TAKEN();
 
   const user = await prisma.user.update({
@@ -63,6 +109,7 @@ export async function update(
       ...data,
       ...(password ? { password: await hashPassword(password) } : {}),
     },
+    include: Sessions.WITH_ROLE,
   });
   if (password || data.email) await dropResetLinks(id);
   if (password) await Sessions.endAll(id);
@@ -76,6 +123,8 @@ export async function remove(
   if (id === caller.id) return fail("You cannot remove yourself", 422);
   const member = await prisma.user.findUnique({ where: { id } });
   if (!member) return NOT_FOUND();
+  const allowed = await mayHandle(caller, member.role);
+  if (!allowed.ok) return allowed;
   if (await names({ user: id })) {
     return fail(
       "An automation gives chats to them. Change that one first.",
@@ -97,13 +146,14 @@ export async function remove(
 export async function ensureOwner(): Promise<void> {
   if (!env.OWNER_EMAIL || !env.OWNER_PASSWORD) return;
   if ((await prisma.user.count()) > 0) return;
+  await Roles.ensureDefaults();
   await prisma.user.create({
     data: {
       id: ulid(),
       fullName: "Owner",
       email: env.OWNER_EMAIL.toLowerCase(),
       password: await hashPassword(env.OWNER_PASSWORD),
-      role: "OWNER",
+      role: OWNER,
     },
   });
   log.info("Created the first owner from OWNER_EMAIL");

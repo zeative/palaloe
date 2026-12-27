@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLabelActions, useLabels } from "@/services/labels";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { FILL } from "@/utils/colours";
 import { nf, plural } from "@/utils/format";
@@ -211,6 +212,19 @@ function Row({
   onRemove: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const canEdit = useCanEdit();
+  if (!canEdit)
+    return (
+      <div className="touch:h-12 flex h-10 items-center gap-3">
+        <Dot colour={colour} className="touch:size-4 size-3" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {name}
+        </span>
+        <span className="text-subtle-foreground text-xs tabular-nums">
+          {contacts > 0 ? nf.format(contacts) : null}
+        </span>
+      </div>
+    );
   const keep = () => {
     const next = draft?.trim();
     if (next && next !== name) onChange({ name: next, colour });
@@ -322,6 +336,8 @@ function Add({
   onAdd: (name: string) => Promise<unknown>;
 }) {
   const [name, setName] = useState("");
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
   return (
     <form
       className="touch:h-12 touch:gap-3 -mx-2 mt-1 flex h-10 items-center gap-2 px-2"

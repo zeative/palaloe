@@ -16,7 +16,7 @@ async function main() {
   let owner = await prisma.user.findFirst({ where: { role: "OWNER" } });
   const isNewOwner = !owner;
   if (!owner) {
-    const added = await Team.add({
+    const added = await Team.create({
       fullName: "Maya Putri",
       email: EMAIL,
       role: "OWNER",

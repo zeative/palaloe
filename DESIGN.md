@@ -340,7 +340,7 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
 ## Getting around
 
 - **The rail** (56px) is on every page: the logo, the inbox of every channel,
-  one icon for each channel someone added and a "+" to add another, the workspace
+  one icon for each account someone added and a "+" to add another, the workspace
   (contacts, automations, dashboard, AI, snippets), then the source on GitHub, notifications, settings
   and your account. Every icon has a tooltip. Where you are is white, with its
   icon filled.
@@ -357,7 +357,22 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
   the sign-in page, with the stars when GitHub says how many.
 - **On a phone** there is no rail and no panel, but a tab bar and a menu:
   [On a phone](#on-a-phone).
-- A new page is one entry in `_constants/nav.ts`, with its icon in both weights.
+- A new page is one entry in `_constants/nav.ts`, with its icon in both weights and the
+  `feature` a role has to open for it.
+
+## Who may what
+
+A role gives each part of the app one of three levels: none, view, edit (contracts,
+`roles.ts`). It shows by what is there, never by a sentence about it.
+
+- **None:** it is not in the navigation. Opened by its address, it says so and leads back.
+- **View:** everything to read, nothing to press that would change it. `useCanEdit()` is
+  false on such a page; `Page` leaves out its actions, `AddButton`, `RowMenu` and `SaveBar`
+  are gone, a `Switch` stands still. A page asks for it itself only for controls of its own.
+- **Across pages** ask `useMay()("contacts", "edit")`: the inbox lets you sort a contact.
+- The API decides (`lib/access.ts`; each path of the CRM in `crm.access.ts`). What the web
+  hides is a courtesy.
+- **`AccessStrip`** is a role at a glance: a dark tile is to change, a light one to look at.
 
 ## On a phone
 
@@ -401,15 +416,18 @@ Check a new screen at 360px and at 390px, with a finger.
 ## Channels
 
 - **Added, not offered.** `useAddedChannels` is the list everything reads: the
-  rail, the picker over the conversation list, the filters. A channel nobody
+  rail, the filters, on a phone the picker over the conversation list. A channel nobody
   added is not shown greyed out or "not connected"; it is not shown.
 - **One way in.** `useAddChannel().pick()` opens "Add a channel" wherever you
   are, and `setUp(channel)` goes straight to the steps of one.
 - **No choice of one.** What can be kept to WhatsApp or Instagram (a snippet, a
   contact) asks which only when both are added (`useMetaChoice`).
 - **Several of one.** An account with a neighbour on its platform has a tag, two or three
-  letters on a bright colour (`AccountTag`), right after the logo: in the list, over a
-  chat, wherever accounts are picked. One on its own has none. The app picks letters and
+  letters on a bright colour (`AccountTag`), right after the logo: in the list of every
+  channel, over a chat, wherever accounts are picked. On the rail each account is a logo
+  of its own with the tag as a speck in its corner (`micro`), so there is no menu to
+  choose one from. One that is not connected has it pale. One on its own has none, and neither has a
+  list of only one. The app picks letters and
   colour and never the same twice; pressing it in Connections changes them. These eight
   colours are the only bright fills there are, on accounts, stages and tags alike, and none
   of them is saffron.
@@ -513,8 +531,8 @@ quote, the files it takes, when replies are closed) is data in
   asks first.
 - **Closed replies** say why above the reply box and what to do instead. The
   box stays, disabled. An account that was signed out or lost its token closes its chats
-  by itself, with "Scan again" or "Connect again" for the owner, and opens them when it
-  is back.
+  by itself, with "Scan again" or "Connect again" for who may, and opens them when it
+  is back. Someone who may only read has no box at all.
 - **Escalated** is red, not saffron: it is a problem, not news.
 - **Drafts** stay with their chat when you open another.
 

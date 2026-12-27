@@ -5,7 +5,7 @@ import {
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 
 const { updates } = apiUrl;
@@ -16,15 +16,15 @@ const isBusy = (data: TUpdates | undefined) =>
   data?.work?.state === "asked" || data?.work?.state === "running";
 
 /**
- * Which version this is, and what is out. The owner's to know. Their page looks
- * more often: the updater may have started since.
+ * Which version this is, and what is out. Its page looks more often: the
+ * updater may have started since.
  */
 export function useUpdates({ everyMs = HOUR_MS }: { everyMs?: number } = {}) {
-  const { user } = useAuth();
+  const may = useMay();
   return useQuery({
     queryKey: KEY,
     queryFn: () => request<TUpdates>("get", updates.root),
-    enabled: user.role === "OWNER",
+    enabled: may("app"),
     staleTime: HOUR_MS,
     refetchInterval: ({ state }) => (isBusy(state.data) ? 4_000 : everyMs),
   });

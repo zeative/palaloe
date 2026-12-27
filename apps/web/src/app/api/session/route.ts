@@ -54,19 +54,21 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const token = tokenOf(request);
   if (!token) return answer(401, "Signed out");
-  let status: number;
+  let response: Response;
   try {
-    ({ status } = await callApi(apiUrl.auth.session, { token }));
+    response = await callApi(apiUrl.auth.session, { token });
   } catch {
     return unreachable();
   }
-  if (status === 401) {
+  if (response.status === 401) {
     const over = answer(401, "Signed out");
     dropSession(over);
     return over;
   }
-  if (status !== 200) return unreachable();
-  const alive = answer(200, "Signed in");
+  if (!response.ok) return unreachable();
+  // Whoever they are by now: their role may be another one.
+  const { content } = (await response.json()) as TResponse<{ user: TUser }>;
+  const alive = answer(200, "Signed in", content);
   // A session in use is extended, and the cookie with it.
   keepSession(request, alive, token);
   return alive;

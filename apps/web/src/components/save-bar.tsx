@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 /** Comes up over the foot of a form with something to lose; its last child. */
@@ -13,7 +14,8 @@ export function SaveBar({
   saving: boolean;
   onDiscard: () => void;
 }) {
-  const visible = show || saving;
+  const canEdit = useCanEdit();
+  const visible = (show || saving) && canEdit;
   return (
     <div
       inert={!visible}

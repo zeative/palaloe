@@ -18,6 +18,8 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
   Inworld, OpenAI or Gemini, to hear before you choose it. Whatever model answers your
   chats does the thinking.
 - **Voice messages as text,** and the AI answers what is said in them.
+- **Roles.** Seven to begin with, and as many of your own as you like: for each part of
+  Palaloe nothing, looking or changing.
 - **Updates.** What is new, one press to have it, or by itself at night.
 
 ### Better
@@ -27,9 +29,14 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - What you know about a customer, and their orders, is in one tidy column beside the chat.
 - PDFs keep their headings, paragraphs and tables.
 
+- Each WhatsApp number has a logo of its own in the side bar, with its tag in the corner, and
+  is called what its phone says.
+- The numbers over the chats are those of the account that is open.
+
 ### Fixed
 
 - Dark mode stays dark on a phone.
+- The ticks on a photo turn blue once it was seen.
 
 ## 0.1.0 - 2026-12-24
 

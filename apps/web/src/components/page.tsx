@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { APP_NAME } from "@/constants/brand";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 
@@ -84,6 +85,7 @@ export function Page({
   const pathname = usePathname();
   const name = title ?? findNav(pathname)?.item.title ?? APP_NAME;
   const up = back ?? phoneBack(pathname);
+  const canEdit = useCanEdit();
 
   return (
     <>
@@ -156,7 +158,7 @@ export function Page({
                 <Spinner className="animate-in fade-in text-subtle-foreground fill-mode-backwards size-3.5 delay-500" />
               ) : null}
             </div>
-            {actions ? (
+            {actions && canEdit ? (
               <div className="flex shrink-0 items-center gap-1.5 max-md:*:rounded-full md:order-last">
                 {actions}
               </div>

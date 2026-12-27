@@ -1,9 +1,10 @@
 "use client";
 
 import {
-  TEAM_ROLES,
+  OWNER,
   type TUser,
   addMemberSchema,
+  isWithin,
   updateMemberSchema,
 } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +12,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AccessStrip } from "@/components/access-strip";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,8 +40,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PasswordInput } from "@/components/user-shared";
-import { ROLE_META } from "@/constants/roles";
 import { TEAM_KEY, addMember, updateMember } from "@/services/account";
+import { useRoles } from "@/services/roles";
+import { useAuth } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 
 /** Editing leaves the password as it is while the field is empty. */
@@ -61,12 +64,21 @@ export function MemberDialog({
   onClose: () => void;
 }) {
   const client = useQueryClient();
+  const { user } = useAuth();
+  const { data: all = [] } = useRoles();
+  // Nobody hands out more than they have; one they have already stays listed.
+  const roles = all.filter(
+    ({ id, access }) =>
+      user.role === OWNER ||
+      id === member?.role ||
+      (id !== OWNER && isWithin(access, user.access)),
+  );
   const form = useForm<TValues>({
     resolver: zodResolver(member ? editSchema : addMemberSchema),
     defaultValues: {
       fullName: member?.fullName ?? "",
       email: member?.email ?? "",
-      role: member?.role ?? "ADMIN",
+      role: member?.role ?? "",
       password: "",
     },
   });
@@ -93,6 +105,10 @@ export function MemberDialog({
     },
   });
 
+  const access = (id: string | undefined) => {
+    const role = roles.find((one) => one.id === id);
+    return role ? <AccessStrip access={role.access} className="pt-1" /> : null;
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
@@ -146,20 +162,18 @@ export function MemberDialog({
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue />
+                            <SelectValue placeholder="Choose one" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {TEAM_ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {ROLE_META[role].label}
+                          {roles.map(({ id, name }) => (
+                            <SelectItem key={id} value={id}>
+                              {name}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <FormDescription>
-                        {ROLE_META[field.value].can}
-                      </FormDescription>
+                      {access(field.value)}
                       <FormMessage />
                     </FormItem>
                   )}

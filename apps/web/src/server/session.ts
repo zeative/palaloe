@@ -1,10 +1,5 @@
 import "server-only";
-import {
-  type TResponse,
-  type TRole,
-  type TUser,
-  apiUrl,
-} from "@palaloe/contracts";
+import { type TResponse, type TUser, apiUrl } from "@palaloe/contracts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
@@ -82,15 +77,10 @@ export const currentUser = cache(async (): Promise<TUser | null> => {
   return body.content?.user ?? null;
 });
 
-/**
- * For layouts: the signed-in person, or off to /login. With `roles`, anyone
- * else goes to the dashboard. This decides what is shown; the API checks the
- * role again on every request.
- */
-export async function requireUser(roles?: readonly TRole[]): Promise<TUser> {
+/** For layouts: the signed-in person, or off to /login. */
+export async function requireUser(): Promise<TUser> {
   const user = await currentUser();
   if (!user) redirect("/login");
-  if (roles && !roles.includes(user.role)) redirect("/dashboard");
   return user;
 }
 
