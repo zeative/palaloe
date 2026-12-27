@@ -3,6 +3,8 @@
 import {
   AI_PROVIDERS,
   AI_PROVIDER_INFO,
+  EMBEDDINGS_AUTO,
+  EMBEDDINGS_OFF,
   type TAiProvider,
   type TAiProviders,
   parseModelRef,
@@ -16,6 +18,7 @@ import { ModelPicker } from "@/components/model-picker";
 import { Section } from "@/components/page";
 import { ProviderLogo } from "@/components/provider-logo";
 import { StatusGlyph } from "@/components/status";
+import { TryKnowledge } from "@/components/try-knowledge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { updateAiGlobalConfig } from "@/services/ai-global-config";
@@ -142,6 +145,80 @@ function RunsOn({ data }: { data: TAiProviders }) {
   );
 }
 
+/** What the knowledge base is searched with: a model of its own, or the words. */
+function SearchedWith({ data }: { data: TAiProviders }) {
+  const { user } = useAuth();
+  const { chooseEmbeddings } = useProviderActions();
+  const [trying, setTrying] = useState(false);
+  const { choice, model } = data.search;
+  const provider = model ? parseModelRef(model)?.provider : undefined;
+
+  const choose = (next: string | null) => {
+    const to = next ?? EMBEDDINGS_AUTO;
+    if (to === choice) return;
+    chooseEmbeddings.mutate(to, {
+      onError: (error) =>
+        toast.error("Couldn't use this model", {
+          description: (error as unknown as TApiError).message,
+        }),
+    });
+  };
+
+  return (
+    <Section title="Knowledge search" className="border-t">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="bg-muted grid size-9 shrink-0 place-items-center rounded-xl">
+          {provider ? (
+            <ProviderLogo provider={provider} className="size-[1.125rem]" />
+          ) : (
+            <Icon
+              icon="solar:magnifier-linear"
+              className="size-[1.125rem]"
+              aria-hidden
+            />
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">
+            {model ? modelName(model, data) : "By words"}
+          </span>
+          <span className="text-muted-foreground truncate text-xs">
+            {choice === EMBEDDINGS_AUTO
+              ? "Automatic"
+              : provider
+                ? AI_PROVIDER_INFO[provider].name
+                : "No model"}
+          </span>
+        </span>
+        <span className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
+          <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
+            Try it
+          </Button>
+          {user.role === "OWNER" ? (
+            <ModelPicker
+              of="embeddings"
+              value={choice === EMBEDDINGS_AUTO ? null : choice}
+              onChange={choose}
+              emptyLabel="Automatic"
+              others={[{ value: EMBEDDINGS_OFF, label: "By words" }]}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isLoading={chooseEmbeddings.isPending}
+                >
+                  Change
+                </Button>
+              }
+            />
+          ) : null}
+        </span>
+      </div>
+      {trying ? <TryKnowledge onClose={() => setTrying(false)} /> : null}
+    </Section>
+  );
+}
+
 function ProviderTile({
   provider,
   data,
@@ -246,6 +323,7 @@ export function Providers() {
           </p>
         ) : null}
       </Section>
+      {data ? <SearchedWith data={data} /> : null}
       {open ? (
         <ProviderDialog
           key={open}

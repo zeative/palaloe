@@ -66,6 +66,14 @@ export function Host() {
           Read the guide
         </ButtonLink>
       </div>
+      <div className="mt-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-[1.25rem] bg-[#141416] px-6 py-7 text-[#ededef] md:mt-28 md:px-10 md:py-9">
+        <h3 className="type-section text-[clamp(1.5rem,3.4vw,2.25rem)]!">
+          Palaloe Enterprise
+        </h3>
+        <span className="rounded-full border border-white/25 px-4 py-1.5 text-[0.9375rem] font-medium">
+          Coming soon
+        </span>
+      </div>
     </section>
   );
 }

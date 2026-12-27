@@ -11,6 +11,7 @@ export const AI_PROVIDERS = [
   "anthropic",
   "google",
   "openrouter",
+  "qwen",
   "deepseek",
   "mistral",
   "groq",
@@ -39,6 +40,11 @@ export const AI_PROVIDER_INFO: Record<
   openrouter: {
     name: "OpenRouter",
     keyUrl: "https://openrouter.ai/settings/keys",
+  },
+  qwen: {
+    name: "Qwen",
+    keyUrl:
+      "https://modelstudio.console.alibabacloud.com/?tab=globalset#/efm/api_key",
   },
   deepseek: {
     name: "DeepSeek",
@@ -90,6 +96,22 @@ export const connectAiProviderSchema = z.strictObject({
 });
 export type TConnectAiProviderRequest = z.input<typeof connectAiProviderSchema>;
 
+/**
+ * What the knowledge base is searched with, besides its words: one model
+ * ("openrouter:qwen/qwen3-embedding-8b"), the best of what is connected
+ * ("auto"), or nothing but the words ("words").
+ */
+export const EMBEDDINGS_AUTO = "auto";
+export const EMBEDDINGS_OFF = "words";
+export const chooseEmbeddingsSchema = z.strictObject({
+  model: z.union([
+    z.literal(EMBEDDINGS_AUTO),
+    z.literal(EMBEDDINGS_OFF),
+    modelRefSchema,
+  ]),
+});
+export type TChooseEmbeddingsRequest = z.input<typeof chooseEmbeddingsSchema>;
+
 export const testAiModelSchema = z.strictObject({ model: modelRefSchema });
 export type TTestAiModelRequest = z.input<typeof testAiModelSchema>;
 export type TAiModelTest = { reply: string; ms: number };
@@ -106,6 +128,8 @@ export type TAiProviderConnection = {
   baseUrl: string | null;
   /** Empty when the provider does not list any: the name is then typed. */
   models: TAiModel[];
+  /** The ones that turn text into numbers to search by; empty when it has none. */
+  embeddings: TAiModel[];
   /** What is wrong with it now, e.g. a key that was revoked. */
   problem: string | null;
 };
@@ -116,6 +140,10 @@ export type TAiProviders = {
   defaultModel: string;
   /** The default model can be used right now. */
   ready: boolean;
-  /** Whose embeddings the knowledge base is searched with; null: by words. */
-  searchBy: TAiProvider | null;
+  /** What was chosen to search the knowledge base with, and what that is now. */
+  search: {
+    choice: string;
+    /** "provider:model", or null while it is searched by words alone. */
+    model: string | null;
+  };
 };

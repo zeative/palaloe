@@ -28,7 +28,17 @@ export function Footer() {
           ))}
         </ul>
       </div>
-      <p className="mt-8 max-w-[80ch] text-sm">
+      <p className="mt-8 flex items-center gap-2.5 text-[0.9375rem] font-medium">
+        <span
+          aria-hidden
+          className="flex h-4 w-6 flex-col overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/18%)]"
+        >
+          <span className="flex-1 bg-[#e70011]" />
+          <span className="flex-1 bg-white" />
+        </span>
+        Made in Indonesia
+      </p>
+      <p className="mt-6 max-w-[80ch] text-sm">
         WhatsApp, Instagram, TikTok, Shopee and the AI providers are trademarks
         of their owners, who have no part in Palaloe. Icons: Solar by{" "}
         <a

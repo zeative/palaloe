@@ -65,8 +65,8 @@ On a server with a domain, or on Dokploy or Coolify: [Self-hosting](docs/self-ho
 
 ### An AI you can check
 
-Answers from your FAQs, documents and store, with its source under each one. It drafts for
-you, answers by itself, or picks up the phone.
+Answers from your FAQs, [documents, photos and price lists](docs/knowledge.md) and store, with
+its source under each one. It drafts for you, answers by itself, or picks up the phone.
 
 </td>
 <td width="50%" valign="top">
@@ -128,7 +128,7 @@ install.
   reactions, editing and taking back.
 - **Your store's orders** beside the chat and in the AI's answers, through
   [two small endpoints](docs/store-connection.md).
-- **Any model:** OpenAI, Claude, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Grok, or a
+- **Any model:** OpenAI, Claude, Gemini, OpenRouter, Qwen, DeepSeek, Mistral, Groq, Grok, or a
   server of your own.
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.

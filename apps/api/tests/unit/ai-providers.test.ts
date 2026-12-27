@@ -144,9 +144,66 @@ describe("OpenAI's API and those like it", () => {
         },
       ],
     }));
-    expect(await Ai.listModels(to("google"))).toEqual([
-      { id: "gemini-new", name: "Gemini New" },
-      { id: "gemini-old", name: "gemini-old" },
+    expect(await Ai.listModels(to("google"))).toEqual({
+      models: [
+        { id: "gemini-new", name: "Gemini New" },
+        { id: "gemini-old", name: "gemini-old" },
+      ],
+      embeddings: [
+        { id: "text-embedding-3-small", name: "text-embedding-3-small" },
+      ],
+    });
+  });
+
+  test("an own server's embedding models are told by their names", async () => {
+    stubFetch(() => ({
+      data: ["bge-m3:latest", "qwen3-embedding:0.6b", "qwen3:8b"].map((id) => ({
+        id,
+      })),
+    }));
+    const { models, embeddings } = await Ai.listModels(to("custom"));
+    expect(models.map(({ id }) => id)).toEqual(["qwen3:8b"]);
+    expect(embeddings.map(({ id }) => id)).toEqual([
+      "bge-m3:latest",
+      "qwen3-embedding:0.6b",
+    ]);
+  });
+
+  test("a model that asks for it is told what is a question", async () => {
+    const calls = stubFetch(({ body }) => ({
+      data: (body as { input: string[] }).input.map((_, index) => ({
+        index,
+        embedding: new Array(4096).fill(0.5),
+      })),
+    }));
+    const embedder = { to: to("openrouter"), model: "qwen/qwen3-embedding-8b" };
+    expect(await Ai.embedQuestion(embedder, "ongkir?")).toHaveLength(1024);
+    await Ai.embed(embedder, ["Gratis ongkir"]);
+    const inputs = calls.map(
+      (call) => (bodyOf(call) as { input: string[] }).input
+    );
+    expect(inputs[0]?.[0]).toStartWith("Instruct: ");
+    expect(inputs[1]).toEqual(["Gratis ongkir"]);
+  });
+
+  test("a picture goes along with the words", async () => {
+    const picture = "data:image/png;base64,AAAA";
+    const calls = stubFetch(() => ({
+      choices: [{ message: { content: "Rp 10.000" } }],
+    }));
+    await Ai.chat(to("openai"), {
+      model: "m",
+      maxTokens: 10,
+      messages: [{ role: "user", content: "Read", images: [picture] }],
+    });
+    expect((bodyOf(calls[0]) as { messages: unknown[] }).messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Read" },
+          { type: "image_url", image_url: { url: picture } },
+        ],
+      },
     ]);
   });
 

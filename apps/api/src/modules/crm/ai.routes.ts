@@ -1,10 +1,13 @@
 import {
   apiPaths,
+  chooseEmbeddingsSchema,
   connectAiProviderSchema,
   crmChannelAgentSchema,
   crmChannelAutomationSchema,
   crmCreateAiAgentSchema,
   crmCreateKnowledgeSchema,
+  crmReadKnowledgeSchema,
+  crmSearchKnowledgeSchema,
   crmUpdateAiAgentSchema,
   crmUpdateAiConfigSchema,
   crmUpdateKnowledgeSchema,
@@ -105,6 +108,18 @@ router.post(
   withBody(testAiModelSchema),
   async (c) => send(c, await Providers.test(bodyOf(c, testAiModelSchema).model))
 );
+// Before /:id, or "embeddings" would be read as one.
+router.put(
+  paths.aiEmbeddings,
+  only("OWNER"),
+  withBody(chooseEmbeddingsSchema),
+  async (c) =>
+    send(
+      c,
+      await Providers.chooseEmbeddings(bodyOf(c, chooseEmbeddingsSchema).model),
+      "Saved"
+    )
+);
 router.put(
   paths.aiProviderById,
   only("OWNER"),
@@ -123,6 +138,15 @@ router.delete(paths.aiProviderById, only("OWNER"), async (c) =>
 // Before /:id, or "reindex-all" would be read as an id.
 router.post(paths.knowledgeReindexAll, async (c) =>
   send(c, await Knowledge.reindexAll())
+);
+router.post(
+  paths.knowledgeSearch,
+  withBody(crmSearchKnowledgeSchema),
+  async (c) =>
+    send(c, await Knowledge.find(bodyOf(c, crmSearchKnowledgeSchema).question))
+);
+router.post(paths.knowledgeRead, withBody(crmReadKnowledgeSchema), async (c) =>
+  send(c, await Knowledge.read(bodyOf(c, crmReadKnowledgeSchema).picture))
 );
 router.get(
   paths.knowledge,

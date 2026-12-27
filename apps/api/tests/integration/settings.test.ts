@@ -4,6 +4,8 @@ import {
   DEFAULT_APPEARANCE,
   type TAiProviders,
   type TAppearance,
+  type TCrmKnowledgeFound,
+  type TCrmKnowledgeRead,
   type TCrmOverview,
   type TPage,
 } from "@palaloe/contracts";
@@ -87,6 +89,7 @@ describe("connecting an AI provider in the app", () => {
       ["PUT", crm.aiProviderById("groq"), { key: "x" }],
       ["DELETE", crm.aiProviderById("openai"), undefined],
       ["POST", crm.aiProviderTest, { model: "openai:a" }],
+      ["PUT", crm.aiEmbeddings, { model: "words" }],
     ] as const) {
       expect((await admin(method, path, body)).status).toBe(403);
     }
@@ -100,7 +103,10 @@ describe("connecting an AI provider in the app", () => {
       crm.aiProviders
     );
     expect(whole.connections[0]?.keyHint).toBe("-key");
-    expect(content).toMatchObject({ ready: true, searchBy: "openai" });
+    expect(content).toMatchObject({
+      ready: true,
+      search: { choice: "auto", model: "openai:text-embedding-3-small" },
+    });
   });
 
   test("a stored key does not follow a new address", async () => {
@@ -162,6 +168,117 @@ describe("knowledge", () => {
     });
     none.mockRestore();
     expect(hits[0]?.documentId).toBe("faq-1");
+  });
+
+  const embeds = (input: string[]) => ({
+    data: input.map((text, index) => ({
+      index,
+      embedding: /kirim|sampai/i.test(text) ? [1, 0.1] : [0.1, 1],
+    })),
+  });
+  const settle = async () => {
+    const waiting = () =>
+      prisma.crmKnowledgeDocument.count({ where: { vectorStatus: "PENDING" } });
+    while ((await waiting()) > 0) await Bun.sleep(10);
+  };
+
+  test("another model reads everything again, and the answers run on theirs", async () => {
+    const calls = stubFetch(({ url, body }) =>
+      url.pathname.endsWith("/embeddings")
+        ? embeds((body as { input: string[] }).input)
+        : { data: [{ id: "qwen3:8b" }, { id: "bge-m3" }] }
+    );
+    KnowledgeIndexer.scheduleKnowledgeIndexer();
+    await owner("PUT", crm.aiProviderById("custom"), {
+      baseUrl: "http://own.test/v1",
+    });
+    await owner("PUT", crm.aiConfig, { defaultModel: "custom:qwen3:8b" });
+    const { content: doc } = await owner<{ id: string }>(
+      "POST",
+      crm.knowledge,
+      {
+        type: "FAQ",
+        title: "Pengiriman",
+        question: "Berapa lama pengiriman?",
+        content: "2 hari sampai.",
+      }
+    );
+    await settle();
+    const chunk = () =>
+      prisma.crmKnowledgeChunk.findFirstOrThrow({
+        where: { documentId: doc.id },
+      });
+    expect((await chunk()).embeddingModel).toStartWith(
+      "openai:text-embedding-3-small@"
+    );
+
+    const { status, body } = await owner<TAiProviders>(
+      "PUT",
+      crm.aiEmbeddings,
+      {
+        model: "custom:bge-m3",
+      }
+    );
+    expect(status).toBe(200);
+    expect(body.content?.search).toEqual({
+      choice: "custom:bge-m3",
+      model: "custom:bge-m3",
+    });
+    expect(body.content?.defaultModel).toBe("custom:qwen3:8b");
+    await settle();
+    expect((await chunk()).embeddingModel).toStartWith("custom:bge-m3@");
+    expect(calls.at(-1)?.url.host).toBe("own.test");
+
+    const { content: found } = await owner<TCrmKnowledgeFound>(
+      "POST",
+      crm.knowledgeSearch,
+      { question: "kapan sampai?" }
+    );
+    expect(found.passages[0]).toMatchObject({
+      documentId: doc.id,
+      isUsed: true,
+    });
+
+    // Gone with the server it ran on.
+    await owner("DELETE", crm.aiProviderById("custom"));
+    const { content: after } = await owner<TAiProviders>(
+      "GET",
+      crm.aiProviders
+    );
+    expect(after.search.choice).toBe("auto");
+    await settle();
+    Providers.whenEmbedderChanges(() => undefined);
+  });
+
+  test("a model that does not embed is not chosen", async () => {
+    stubFetch(() =>
+      Response.json({ error: { message: "no such model" } }, { status: 404 })
+    );
+    const { status, body } = await owner("PUT", crm.aiEmbeddings, {
+      model: "openai:text-embedding-9",
+    });
+    expect(status).toBe(422);
+    expect(body.message).toBe("OpenAI does not know this model");
+    const { content } = await owner<TAiProviders>("GET", crm.aiProviders);
+    expect(content.search.choice).toBe("auto");
+  });
+
+  test("a photo is written out by the model that answers", async () => {
+    const calls = stubFetch(() => ({
+      choices: [{ message: { content: "## Harga\n\nSyal Rp 129.000" } }],
+    }));
+    const picture = "data:image/jpeg;base64,AAAA";
+    const { content } = await owner<TCrmKnowledgeRead>(
+      "POST",
+      crm.knowledgeRead,
+      { picture }
+    );
+    expect(content.text).toContain("Syal Rp 129.000");
+    expect(JSON.stringify(calls[0]?.body)).toContain(picture);
+    expect(
+      (await owner("POST", crm.knowledgeRead, { picture: "http://x/y.png" }))
+        .status
+    ).toBe(400);
   });
 });
 

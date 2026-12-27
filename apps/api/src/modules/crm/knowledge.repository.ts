@@ -190,18 +190,33 @@ export async function retryFailed() {
   return result.count;
 }
 
-/** Every retrievable chunk with its document, for the in-memory index. */
-export async function searchableChunks(embeddingModel: string) {
-  return prisma.crmKnowledgeChunk.findMany({
+/** Queues what was read in another way than `embeddingModel` says. */
+export async function requeueStale(embeddingModel: string) {
+  const result = await prisma.crmKnowledgeDocument.updateMany({
     where: {
-      embeddingModel,
-      document: { isActive: true, vectorStatus: "INDEXED" },
+      isActive: true,
+      vectorStatus: "INDEXED",
+      chunks: { none: { embeddingModel } },
     },
+    data: { vectorStatus: "PENDING", indexError: null, indexedHash: null },
+  });
+  return result.count;
+}
+
+/**
+ * Every retrievable chunk with its document, for the in-memory index. Also of
+ * a document that is waiting to be read again: until then it is found as it
+ * was, rather than not at all.
+ */
+export async function searchableChunks() {
+  return prisma.crmKnowledgeChunk.findMany({
+    where: { document: { isActive: true } },
     select: {
       id: true,
       documentId: true,
       content: true,
       embedding: true,
+      embeddingModel: true,
       document: { select: { type: true, title: true, question: true } },
     },
   });

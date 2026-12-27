@@ -37,6 +37,14 @@ import {
 } from "@/services/knowledge-document";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
+import {
+  ACCEPTED,
+  FILE_KINDS,
+  type TFileKind,
+  type TProgress,
+  kindOf,
+  readFile,
+} from "@/utils/read-file";
 import { useKnowledgeActions } from "../../_components/actions";
 import {
   KB_KEY,
@@ -45,14 +53,6 @@ import {
   useKnowledgeEntry,
   type KnowledgeEntry,
 } from "../../_components/api";
-import {
-  ACCEPTED_EXTENSIONS,
-  FILE_TYPE_META,
-  extensionOf,
-  extractText,
-  type AcceptedExtension,
-  type ExtractProgress,
-} from "../../_components/extract-text";
 import { EntryStatus } from "../../_components/parts";
 
 const schema = z.object({
@@ -68,20 +68,18 @@ type FileState =
       stage: "reading";
       name: string;
       size: number;
-      ext: AcceptedExtension;
-      progress: ExtractProgress | null;
+      ext: TFileKind;
+      progress: TProgress | null;
     }
   | {
       stage: "done";
       name: string;
       size: number;
-      ext: AcceptedExtension;
+      ext: TFileKind;
       chars: number;
       pages: number | null;
     }
   | { stage: "error"; name: string; message: string };
-
-const ACCEPT = ACCEPTED_EXTENSIONS.map((e) => `.${e}`).join(",");
 
 const BACK = { href: "/knowledgebase/documents", label: "Documents" };
 const DOCUMENT_MAX = 100_000;
@@ -139,12 +137,12 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
   }, [isDirty, saving]);
 
   const handleFile = async (picked: File) => {
-    const ext = extensionOf(picked.name);
+    const ext = kindOf(picked.name);
     if (!ext) {
       setFile({
         stage: "error",
         name: picked.name,
-        message: "Unsupported file type. Use PDF, TXT, MD, CSV or JSON.",
+        message: "Use a PDF, Word, Excel, CSV or text file, or a photo.",
       });
       return;
     }
@@ -157,7 +155,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       progress: null,
     });
     try {
-      const { text, pages } = await extractText(picked, (progress) => {
+      const { text, pages } = await readFile(picked, (progress) => {
         if (token === extractToken.current) {
           setFile({
             stage: "reading",
@@ -363,16 +361,16 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                   ) : (
                     <>
                       <span className="max-md:hidden">
-                        Drop a PDF, TXT, MD or CSV, or write below
+                        Drop a file or a photo, or write below
                       </span>
-                      <span className="md:hidden">Pick a file</span>
+                      <span className="md:hidden">Pick a file or a photo</span>
                     </>
                   )}
                 </button>
                 <input
                   ref={inputRef}
                   type="file"
-                  accept={ACCEPT}
+                  accept={ACCEPTED}
                   className="sr-only"
                   tabIndex={-1}
                   aria-hidden
@@ -491,7 +489,7 @@ function FileStatus({ file }: { file: FileState }) {
     <div aria-live="polite" className="flex flex-col gap-1.5">
       <p className="flex items-center gap-2 text-xs">
         <Icon
-          icon={FILE_TYPE_META[file.ext].icon}
+          icon={FILE_KINDS[file.ext].icon}
           className="text-muted-foreground size-3.5 shrink-0"
           aria-hidden
         />
@@ -500,13 +498,13 @@ function FileStatus({ file }: { file: FileState }) {
           {file.stage === "done"
             ? `${nf.format(file.chars)} characters`
             : progress
-              ? `Page ${progress.page} of ${progress.totalPages}`
+              ? `Page ${progress.page} of ${progress.pages}`
               : "Reading…"}
         </span>
       </p>
       {progress ? (
         <Progress
-          value={Math.round((progress.page / progress.totalPages) * 100)}
+          value={Math.round((progress.page / progress.pages) * 100)}
           className="h-1"
           aria-label="Reading"
         />

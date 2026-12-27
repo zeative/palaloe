@@ -1,5 +1,7 @@
 import {
   AI_PROVIDER_INFO,
+  EMBEDDINGS_AUTO,
+  EMBEDDINGS_OFF,
   isAiProvider,
   modelRef,
   parseModelRef,
@@ -39,6 +41,7 @@ type TKnown = {
   keyHint: string | null;
   baseUrl: string | null;
   models: TAiModel[];
+  embeddings: TAiModel[];
   problem: string | null;
   /** Null when the stored key no longer opens. */
   to: Ai.TAiConnection | null;
@@ -52,20 +55,29 @@ const baseUrlOf = (id: TAiProvider, own: string | null) =>
 const modelsOf = (value: unknown): TAiModel[] =>
   Array.isArray(value) ? (value as TAiModel[]) : [];
 
+/** Its list, or before it was asked for one, the model it is known to have. */
+function embeddingsOf(to: Ai.TAiConnection | null, value?: unknown) {
+  const listed = modelsOf(value);
+  const usual = to && listed.length === 0 ? Ai.embedderOf(to) : null;
+  return usual ? [{ id: usual.model, name: usual.model }] : listed;
+}
+
 function fromEnvironment(): TKnown | null {
   if (!env.OPENAI_API_KEY) return null;
+  const to: Ai.TAiConnection = {
+    provider: "openai",
+    baseUrl: env.OPENAI_BASE_URL,
+    apiKey: env.OPENAI_API_KEY,
+  };
   return {
     id: "openai",
     source: "server",
     keyHint: env.OPENAI_API_KEY.slice(-4),
     baseUrl: null,
     models: [],
+    embeddings: embeddingsOf(to),
     problem: null,
-    to: {
-      provider: "openai",
-      baseUrl: env.OPENAI_BASE_URL,
-      apiKey: env.OPENAI_API_KEY,
-    },
+    to,
   };
 }
 
@@ -81,6 +93,13 @@ async function known(): Promise<TKnown[]> {
     } catch {
       problem = "The stored key can no longer be read. Paste it again.";
     }
+    const to = problem
+      ? null
+      : {
+          provider: row.id,
+          baseUrl: baseUrlOf(row.id, row.baseUrl),
+          apiKey,
+        };
     return [
       {
         id: row.id,
@@ -88,14 +107,9 @@ async function known(): Promise<TKnown[]> {
         keyHint: row.keyHint,
         baseUrl: row.baseUrl,
         models: modelsOf(row.models),
+        embeddings: embeddingsOf(to, row.embeddings),
         problem,
-        to: problem
-          ? null
-          : {
-              provider: row.id,
-              baseUrl: baseUrlOf(row.id, row.baseUrl),
-              apiKey,
-            },
+        to,
       },
     ];
   });
@@ -156,18 +170,31 @@ export const isReady = async () => (await resolve(null)) !== null;
 export const NOT_READY =
   "The AI is not set up yet: connect a provider in AI settings";
 
-/** What the knowledge base is embedded with; null searches it by words. */
-export async function embedder(): Promise<Ai.TEmbedder | null> {
+/** What a choice comes down to with the providers there are now. */
+async function embedderFor(choice: string): Promise<Ai.TEmbedder | null> {
+  if (choice === EMBEDDINGS_OFF) return null;
+  const chosen = await usable(choice);
+  if (chosen) return Ai.embedderOf(chosen.to, chosen.model);
   const all = await known();
   for (const provider of Ai.EMBEDDING_PROVIDERS) {
     const one = all.find((entry) => entry.id === provider);
     if (!one?.to) continue;
-    return Ai.embedderOf(
+    const found = Ai.embedderOf(
       one.to,
-      provider === "openai" ? env.OPENAI_EMBEDDING_MODEL : undefined
+      provider === "openai"
+        ? env.OPENAI_EMBEDDING_MODEL
+        : provider === "custom"
+          ? Ai.bestOf(one.embeddings.map(({ id }) => id))
+          : undefined
     );
+    if (found) return found;
   }
   return null;
+}
+
+/** What the knowledge base is embedded with; null searches it by words. */
+export async function embedder(): Promise<Ai.TEmbedder | null> {
+  return embedderFor((await AiSettingsRepository.getConfig()).embeddingModel);
 }
 
 // --- The settings page ----------------------------------------------------
@@ -176,11 +203,12 @@ const view = ({ to: _to, ...one }: TKnown): TAiProviderConnection => one;
 
 /** Where a key ends and an own server is, are for the owner to see. */
 export async function list(isOwner = true): Promise<Result<TAiProviders>> {
-  const [connections, defaultModel, ready, by] = await Promise.all([
+  const [connections, defaultModel, ready, by, config] = await Promise.all([
     known(),
     defaultRef(),
     isReady(),
     embedder(),
+    AiSettingsRepository.getConfig(),
   ]);
   return ok({
     connections: connections.map((one) =>
@@ -188,7 +216,10 @@ export async function list(isOwner = true): Promise<Result<TAiProviders>> {
     ),
     defaultModel,
     ready,
-    searchBy: by?.to.provider ?? null,
+    search: {
+      choice: config.embeddingModel,
+      model: by ? modelRef(by.to.provider, by.model) : null,
+    },
   });
 }
 
@@ -253,9 +284,9 @@ export async function connect(
         : baseUrlOf(id, baseUrl),
     apiKey: key,
   };
-  let models: TAiModel[] = [];
+  let has: Ai.TModels = { models: [], embeddings: [] };
   try {
-    models = await Ai.listModels(to);
+    has = await Ai.listModels(to);
   } catch (error) {
     // A small server may have no list of models; their names are then typed.
     const noList =
@@ -277,7 +308,10 @@ export async function connect(
 
   // Checked, and it stays where it is: in the environment.
   if (existing?.source === "server" && !data.key) {
-    if (cache) existing.models = models;
+    if (cache) {
+      existing.models = has.models;
+      existing.embeddings = embeddingsOf(to, has.embeddings);
+    }
     return list();
   }
   await changing(() =>
@@ -285,7 +319,8 @@ export async function connect(
       encryptedKey: key ? encrypt(key) : null,
       keyHint: key ? key.slice(-4) : null,
       baseUrl,
-      models: models.slice(0, 600),
+      models: has.models.slice(0, 600),
+      embeddings: has.embeddings.slice(0, 200),
     })
   );
   return list();
@@ -302,6 +337,60 @@ export async function disconnect(id: string): Promise<Result<TAiProviders>> {
   }
   await changing(() => ProvidersRepository.remove(id));
   return list();
+}
+
+/**
+ * Chooses what the knowledge base is searched with. It is tried on a few words
+ * first: every document is embedded again after this, and a name with a typing
+ * error would leave all of them unread.
+ */
+export async function chooseEmbeddings(
+  choice: string
+): Promise<Result<TAiProviders>> {
+  const isOne = choice !== EMBEDDINGS_AUTO && choice !== EMBEDDINGS_OFF;
+  if (isOne) {
+    const chosen = await usable(choice);
+    if (!chosen) return fail("Connect this provider first", 422);
+    const one = Ai.embedderOf(chosen.to, chosen.model);
+    if (!one) {
+      const { name } = AI_PROVIDER_INFO[chosen.to.provider];
+      return fail(`${name} has no embeddings`, 422);
+    }
+    try {
+      await Ai.embeddingFloor(one);
+    } catch (error) {
+      return fail(Ai.describeError(error), 422);
+    }
+  }
+  await changing(() =>
+    AiSettingsRepository.updateConfig({ embeddingModel: choice })
+  );
+  return list();
+}
+
+/**
+ * Asks each connected provider again what its key can use. Once after a start:
+ * new models come out, and what was stored before a version knew of embeddings
+ * has none.
+ */
+export async function refreshModels(): Promise<void> {
+  for (const { id, to, source } of await known()) {
+    if (!to || source === "server") continue;
+    try {
+      const { models, embeddings } = await Ai.listModels(to);
+      if (models.length + embeddings.length === 0) continue;
+      await ProvidersRepository.saveModels(id, {
+        models: models.slice(0, 600),
+        embeddings: embeddings.slice(0, 200),
+      });
+    } catch (error) {
+      log.warn("A provider did not list its models", {
+        provider: id,
+        reason: Ai.describeError(error),
+      });
+    }
+  }
+  forget();
 }
 
 /** One short question, so a model is known to answer before customers ask. */

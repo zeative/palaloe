@@ -1,4 +1,4 @@
-import type { TAiProvider } from "@palaloe/contracts";
+import type { TAiModel, TAiProvider } from "@palaloe/contracts";
 
 /** How to reach a provider. Built per call; the key is never kept elsewhere. */
 export type TAiConnection = {
@@ -37,7 +37,13 @@ export type TToolCall = {
 };
 
 export type TChatMessage =
-  | { role: "system" | "user"; content: string }
+  | { role: "system"; content: string }
+  | {
+      role: "user";
+      content: string;
+      /** Pictures to look at, as `data:` addresses. */
+      images?: string[];
+    }
   | {
       role: "assistant";
       content: string | null;
@@ -84,6 +90,9 @@ export type TChatResult = {
   /** To hand back as the `raw` of this turn. */
   raw?: unknown;
 };
+
+/** What a key can use: to write answers with, and to search with. */
+export type TModels = { models: TAiModel[]; embeddings: TAiModel[] };
 
 export type TJson = Record<string, unknown>;
 

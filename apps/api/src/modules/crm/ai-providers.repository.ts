@@ -1,4 +1,4 @@
-import type { TAiModel } from "@palaloe/contracts";
+import { EMBEDDINGS_AUTO, type TAiModel } from "@palaloe/contracts";
 import { prisma } from "$pkg/prisma";
 
 export type TProviderRow = {
@@ -7,6 +7,7 @@ export type TProviderRow = {
   keyHint: string | null;
   baseUrl: string | null;
   models: unknown;
+  embeddings: unknown;
 };
 
 export async function list(): Promise<TProviderRow[]> {
@@ -20,6 +21,7 @@ export async function save(
     keyHint: string | null;
     baseUrl: string | null;
     models: TAiModel[];
+    embeddings: TAiModel[];
   }
 ) {
   return prisma.crmAiProvider.upsert({
@@ -27,6 +29,14 @@ export async function save(
     create: { id, ...data },
     update: data,
   });
+}
+
+/** What its key can use now, without touching the key. */
+export async function saveModels(
+  id: string,
+  data: { models: TAiModel[]; embeddings: TAiModel[] }
+) {
+  return prisma.crmAiProvider.updateMany({ where: { id }, data });
 }
 
 /** Takes the provider out, and every choice of one of its models with it. */
@@ -41,6 +51,10 @@ export async function remove(id: string) {
     prisma.crmAiConfig.updateMany({
       where: { defaultModel: ofIts },
       data: { defaultModel: "" },
+    }),
+    prisma.crmAiConfig.updateMany({
+      where: { embeddingModel: ofIts },
+      data: { embeddingModel: EMBEDDINGS_AUTO },
     }),
   ]);
 }

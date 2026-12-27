@@ -1,15 +1,13 @@
-import {
-  AI_PROVIDER_INFO,
-  type TAiModel,
-  type TAiProvider,
-} from "@palaloe/contracts";
+import { AI_PROVIDER_INFO, type TAiProvider } from "@palaloe/contracts";
 import * as Claude from "./anthropic";
+import { floorOf, shorten, wordingOf } from "./embedders";
 import * as Compatible from "./openai-compatible";
 import {
   AiError,
   type TAiConnection,
   type TChatInput,
   type TChatResult,
+  type TModels,
 } from "./types";
 
 /**
@@ -18,6 +16,7 @@ import {
  * `$modules/crm/ai-providers.service`; nothing here stores either.
  */
 
+export { bestOf } from "./embedders";
 export * from "./types";
 
 export const BASE_URLS: Record<Exclude<TAiProvider, "custom">, string> = {
@@ -25,6 +24,8 @@ export const BASE_URLS: Record<Exclude<TAiProvider, "custom">, string> = {
   anthropic: "https://api.anthropic.com",
   google: "https://generativelanguage.googleapis.com/v1beta/openai",
   openrouter: "https://openrouter.ai/api/v1",
+  // Alibaba Cloud Model Studio, outside China.
+  qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
   deepseek: "https://api.deepseek.com",
   mistral: "https://api.mistral.ai/v1",
   groq: "https://api.groq.com/openai/v1",
@@ -39,40 +40,48 @@ export const chat = (
   input: TChatInput
 ): Promise<TChatResult> => engine(to).chat(to, input);
 
-export const listModels = (to: TAiConnection): Promise<TAiModel[]> =>
+export const listModels = (to: TAiConnection): Promise<TModels> =>
   engine(to).listModels(to);
 
 // --- Embeddings -----------------------------------------------------------
 
 /**
- * How each provider embeds, for those that do. A vector is kept at `keep`
- * numbers: these models put what matters first, and a third of the storage
- * and scoring costs a shop's knowledge base next to nothing.
+ * The providers that embed: with what, unless someone chose, and how many
+ * texts they take at once. `ask` is for models that shorten a vector
+ * themselves when told how long it should be.
  */
 const EMBEDDERS: Partial<
   Record<
     TAiProvider,
-    { model: string; keep: number; asks?: true; batch: number }
+    { model?: string; batch: number; ask?: (model: string) => number | null }
   >
 > = {
   openai: {
     model: "text-embedding-3-small",
-    keep: 512,
-    asks: true,
     batch: 96,
+    ask: (model) =>
+      model === "text-embedding-3-small"
+        ? 512
+        : model.startsWith("text-embedding-3")
+          ? 1024
+          : null,
   },
-  google: { model: "gemini-embedding-001", keep: 768, batch: 50 },
-  mistral: { model: "mistral-embed", keep: 1024, batch: 24 },
+  google: { model: "gemini-embedding-001", batch: 50 },
+  mistral: { model: "mistral-embed", batch: 24 },
+  qwen: { model: "text-embedding-v4", batch: 10 },
+  openrouter: { model: "qwen/qwen3-embedding-8b", batch: 32 },
+  // Whatever it has: there is no name to guess.
+  custom: { batch: 16 },
 };
 
-/** Best first: which connected provider the knowledge base is embedded with. */
+/** Best first: whose are used while nobody has chosen. */
 export const EMBEDDING_PROVIDERS = Object.keys(EMBEDDERS) as TAiProvider[];
 
 export type TEmbedder = { to: TAiConnection; model: string };
 
 /** Vectors of two of these do not compare. */
 export const embedderKey = ({ to, model }: TEmbedder) =>
-  to.provider === "openai" ? model : `${to.provider}:${model}`;
+  `${to.provider}:${model}`;
 
 export function embedderOf(
   to: TAiConnection,
@@ -81,8 +90,7 @@ export function embedderOf(
   return model && EMBEDDERS[to.provider] ? { to, model } : null;
 }
 
-/** Embeds each text, in order. */
-export async function embed(
+async function vectorsOf(
   { to, model }: TEmbedder,
   texts: string[]
 ): Promise<number[][]> {
@@ -93,11 +101,39 @@ export async function embed(
     const batch = await Compatible.embed(to, {
       model,
       texts: texts.slice(start, start + how.batch),
-      dimensions: how.asks ? how.keep : undefined,
+      dimensions: how.ask?.(model) ?? undefined,
     });
-    vectors.push(...batch.map((vector) => vector.slice(0, how.keep)));
+    vectors.push(...batch.map((vector) => shorten(model, vector)));
   }
   return vectors;
+}
+
+/** Embeds each passage, in order. */
+export const embed = (embedder: TEmbedder, passages: string[]) =>
+  vectorsOf(embedder, passages.map(wordingOf(embedder.model).passage));
+
+/** Embeds a question: some models want to know that it is one. */
+export async function embedQuestion(
+  embedder: TEmbedder,
+  question: string
+): Promise<number[]> {
+  const asked = wordingOf(embedder.model).question(question);
+  const [vector] = await vectorsOf(embedder, [asked]);
+  return vector ?? [];
+}
+
+const floors = new Map<string, number>();
+/** Where this model's scores start (`floorOf`); asked once. */
+export async function embeddingFloor(embedder: TEmbedder): Promise<number> {
+  const key = `${embedder.to.baseUrl} ${embedderKey(embedder)}`;
+  const known = floors.get(key);
+  if (known !== undefined) return known;
+  const floor = await floorOf(
+    (texts) => vectorsOf(embedder, texts),
+    wordingOf(embedder.model)
+  );
+  floors.set(key, floor);
+  return floor;
 }
 
 // --- What went wrong ------------------------------------------------------
