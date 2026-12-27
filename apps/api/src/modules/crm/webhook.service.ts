@@ -21,6 +21,7 @@ import * as Comments from "./comments.service";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor } from "./conversation.service";
+import * as Files from "./files.service";
 import * as Native from "./native";
 import { withReaction } from "./reaction";
 import { asArray, asString, isObject } from "./read";
@@ -184,6 +185,8 @@ export async function announceMessage(
   message: Awaited<ReturnType<typeof ConversationRepository.updateMessage>>,
   isNewConversation: boolean
 ) {
+  // By the time someone reads it, its file was looked at.
+  if (Files.isCustomers(message)) void Files.look(message.id);
   if (Realtime.openSockets() === 0) return;
   try {
     const conversation =
@@ -710,6 +713,9 @@ async function handleInstagramMessage(
   }
 
   const replyTo = isObject(message.reply_to) ? message.reply_to : {};
+  // A picture is shown from where Instagram keeps it. A file goes through us, as
+  // it may be anything.
+  const isFile = mediaType === "document" && !isEcho;
   const stored = await storeMessage({
     conversationId: conversation.id,
     sender,
@@ -717,11 +723,19 @@ async function handleInstagramMessage(
     externalMessageId: mid,
     createdAt: at,
     ...(isEcho ? { deliveryStatus: "SENT" as const } : {}),
-    ...(mediaType && mediaUrl ? { mediaType, mediaUrl } : {}),
+    ...(mediaType && mediaUrl
+      ? { mediaType, mediaUrl, ...(isFile ? { mediaId: mediaUrl } : {}) }
+      : {}),
     ...(await quoteOf(conversation.id, asString(replyTo.mid))),
   });
   if (stored) {
-    await announceMessage("INSTAGRAM", conversation.id, stored, created);
+    const row =
+      isFile && mediaUrl
+        ? await ConversationRepository.updateMessage(stored.id, {
+            mediaUrl: apiUrl.crm.messageMedia(stored.id),
+          })
+        : stored;
+    await announceMessage("INSTAGRAM", conversation.id, row, created);
     if (sender === "USER") {
       await Automations.onMessage({
         ...conversation,

@@ -42,6 +42,7 @@ const message = (
   aiSources: null,
   correctedFaqId: null,
   transcript: null,
+  scan: null,
   createdAt: "2026-12-24T03:00:00.000Z",
   ...extra,
 });

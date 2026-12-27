@@ -2,6 +2,7 @@ import {
   CRM_EMAIL_TEXT_MAX,
   CRM_PLATFORM_LABELS,
   nativeText,
+  type TScan,
   type TShownNative,
 } from "@palaloe/contracts";
 import type { TChatMessage } from "$pkg/ai";
@@ -295,8 +296,13 @@ type THistoryMessage = {
   mediaType: string | null;
   /** What is said in it, for a voice message that was heard. */
   transcript?: string | null;
+  /** What its file turned out to be. */
+  scan?: unknown;
   isDeleted: boolean;
 };
+
+const isBlocked = (scan: unknown) =>
+  (scan as TScan | null | undefined)?.verdict === "dangerous";
 
 const MEDIA_NOTE: Record<string, string> = {
   image: "[sent a photo]",
@@ -311,13 +317,15 @@ export function historyMessages(messages: THistoryMessage[]): TChatMessage[] {
   const turns: TChatMessage[] = [];
   for (const message of messages) {
     if (message.isDeleted) continue;
-    const note = message.transcript
-      ? `[voice note] ${message.transcript}`
-      : message.mediaType
-        ? (MEDIA_NOTE[message.mediaType] ?? `[sent ${message.mediaType}]`)
-        : message.native
-          ? `[${nativeText(message.native as TShownNative)}]`
-          : "";
+    const note = isBlocked(message.scan)
+      ? "[sent a file that was blocked: it is dangerous]"
+      : message.transcript
+        ? `[voice note] ${message.transcript}`
+        : message.mediaType
+          ? (MEDIA_NOTE[message.mediaType] ?? `[sent ${message.mediaType}]`)
+          : message.native
+            ? `[${nativeText(message.native as TShownNative)}]`
+            : "";
     const text = [note, message.content.trim()].filter(Boolean).join(" ");
     if (!text) continue;
     const by = message.authorName ? `${message.authorName}: ` : "";

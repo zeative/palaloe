@@ -71,6 +71,8 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   messageCorrection: of("knowledge"),
   messageMedia: of("inbox"),
   messageTranscript: question("inbox"),
+  messageScan: question("inbox"),
+  malware: of("app"),
   messageOriginal: of("inbox"),
   places: of("inbox"),
 

@@ -336,6 +336,13 @@ export const SETTINGS_AREA: TNavArea = {
         iconOn: "solar:global-bold",
       },
       {
+        title: "Security",
+        url: "/security",
+        feature: "app",
+        icon: "solar:shield-check-linear",
+        iconOn: "solar:shield-check-bold",
+      },
+      {
         title: "Updates",
         url: "/updates",
         feature: "app",

@@ -212,6 +212,7 @@ export function useSendMessage(chatId: string) {
         aiSources: null,
         correctedFaqId: null,
         transcript: null,
+        scan: null,
         createdAt: new Date().toISOString(),
         isOptimistic: true,
       };

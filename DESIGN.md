@@ -497,6 +497,10 @@ quote, the files it takes, when replies are closed) is data in
   borders and no shadows. Messages in a row from one person hang together: the corners
   between them are nearly square, and only the last says when. The text is 14px, 15 on a
   phone, in a column no wider than it reads (47rem).
+- **A file says one thing under its name:** "Open file", what is odd about it, or
+  "Malware". An amber shield asks before it opens, a red one stays shut, and what was found
+  is behind its info mark (`attachment-card.tsx`, `SCAN_REASONS`). While all is well nobody
+  is told that it was checked.
 - **Actions** appear beside a message on hover; a right-click or long press opens the
   same menu. What cannot be done any more, such as editing after 15 minutes, is not
   in it.

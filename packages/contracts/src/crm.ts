@@ -9,6 +9,7 @@ import { modelRefSchema } from "./ai-providers";
 import { CALL_MODES, type TCallMode } from "./calls";
 import { nativeSchema, type TShownNative } from "./native";
 import { normalizeWhatsappNumber } from "./phone";
+import type { TScan } from "./scan";
 
 export const CRM_PLATFORMS = [
   "WHATSAPP",
@@ -1238,6 +1239,8 @@ export type TCrmMessage = {
   correctedFaqId: string | null;
   /** What is said in a voice message; null until someone wanted to read it. */
   transcript: string | null;
+  /** What a customer's file turned out to be; null while nobody looked. */
+  scan: TScan | null;
   createdAt: string;
 };
 

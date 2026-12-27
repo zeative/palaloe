@@ -30,6 +30,7 @@ import {
   QUICK_REACTIONS,
   type MessageMenuActions,
 } from "./message-action-menu";
+import { AttachmentCard, FileCard } from "./attachment-card";
 import { EmailFoot, useFolded } from "./email";
 import { NativeCard } from "./native-card";
 import { VoiceMessage } from "./voice-note";
@@ -49,6 +50,7 @@ export function summaryOf(msg: TChatMessage) {
   // The stars and dashes around *bold* and _italic_ are not for reading.
   if (text) return text.replace(/([*_~])(?=\S)([^\n]*?\S)\1/g, "$2");
   if (msg.native) return nativeText(msg.native);
+  if (msg.scan?.verdict === "dangerous") return "Malware blocked";
   switch (msg.mediaType) {
     case "image":
       return "Photo";
@@ -198,65 +200,6 @@ function Lightbox({
   );
 }
 
-/** A file, a place or a contact: one row with an icon, a name and a detail. */
-function AttachmentCard({
-  icon,
-  title,
-  details = [],
-  href,
-  trailingIcon,
-}: {
-  icon: string;
-  title: string;
-  details?: string[];
-  href?: string;
-  trailingIcon?: string;
-}) {
-  const body = (
-    <>
-      <span className="bg-foreground/[0.06] text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
-        <Icon icon={icon} className="size-4.5" aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{title}</span>
-        {details.map((detail) => (
-          <span
-            key={detail}
-            className="text-muted-foreground truncate text-xs tabular-nums"
-          >
-            {detail}
-          </span>
-        ))}
-      </span>
-      {trailingIcon ? (
-        <Icon
-          icon={trailingIcon}
-          className="text-subtle-foreground size-4 shrink-0"
-          aria-hidden
-        />
-      ) : null}
-    </>
-  );
-  const className =
-    "bg-background/70 dark:bg-background/40 flex w-64 max-w-full items-center gap-2.5 rounded-xl p-2 pr-3";
-
-  return href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(
-        className,
-        "hover:bg-background no-underline transition-colors",
-      )}
-    >
-      {body}
-    </a>
-  ) : (
-    <div className={className}>{body}</div>
-  );
-}
-
 function MissingMedia({ icon, children }: { icon: string; children: string }) {
   return (
     <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -328,6 +271,9 @@ function Media({
     );
   }
 
+  // A photo that is something else is not shown as one.
+  if (msg.scan && msg.scan.verdict !== "clean")
+    return <FileCard msg={msg} url={url} />;
   if (type === "sticker") {
     return (
       <Lightbox src={url} alt="Sticker">
@@ -380,15 +326,7 @@ function Media({
   if (type === "audio") {
     return <VoiceMessage msg={msg} src={url} />;
   }
-  return (
-    <AttachmentCard
-      icon="solar:document-text-linear"
-      title={msg.mediaFilename || "Document"}
-      details={["Open file"]}
-      href={url}
-      trailingIcon="solar:arrow-down-to-line-linear"
-    />
-  );
+  return <FileCard msg={msg} url={url} />;
 }
 
 /** How far ours got. A failure is said in words, under the message. */

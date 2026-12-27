@@ -114,6 +114,9 @@ export const apiPaths = {
     messageMedia: "/messages/:id/media",
     /** What is said in a voice message. */
     messageTranscript: "/messages/:id/transcript",
+    messageScan: "/messages/:id/scan",
+    /** Whether customers' files are looked at. */
+    malware: "/malware",
     /** What happens by itself. */
     automations: "/automations",
     automationById: "/automations/:id",
@@ -311,6 +314,8 @@ export const apiUrl = {
     messageMedia: (id: string) => `${apiPaths.crm.base}/messages/${id}/media`,
     messageTranscript: (id: string) =>
       `${apiPaths.crm.base}/messages/${id}/transcript`,
+    messageScan: (id: string) => `${apiPaths.crm.base}/messages/${id}/scan`,
+    malware: join(apiPaths.crm.base, apiPaths.crm.malware),
     automations: join(apiPaths.crm.base, apiPaths.crm.automations),
     automationById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.automations}/${id}`,

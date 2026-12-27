@@ -50,6 +50,7 @@ function message(
     aiSources,
     correctedFaqId: null,
     transcript: null,
+    scan: null,
     createdAt: new Date(at).toISOString(),
   };
 }

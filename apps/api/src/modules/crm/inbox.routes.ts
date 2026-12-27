@@ -14,6 +14,7 @@ import {
   crmUpdateContactSchema,
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
+  malwareCheckSchema,
   placeLinkSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
@@ -35,6 +36,7 @@ import {
   snippetListQuerySchema,
 } from "./crm.validation";
 import * as CustomerLink from "./customer-link.service";
+import * as Files from "./files.service";
 import * as Pictures from "./pictures.service";
 import * as Places from "./places.service";
 import { fileKey, serveFile } from "./serve-file";
@@ -274,9 +276,17 @@ router.post(paths.messageTranscript, async (c) =>
   send(c, await VoiceNotes.read(idOf(c)))
 );
 
+/** Looks at a file nobody looked at yet, before someone opens it. */
+router.post(paths.messageScan, async (c) => send(c, await Files.look(idOf(c))));
+
+router.get(paths.malware, async (c) => send(c, await Files.settings()));
+router.put(paths.malware, withBody(malwareCheckSchema), async (c) =>
+  send(c, await Files.change(bodyOf(c, malwareCheckSchema)), "Saved")
+);
+
 /** Streams a received attachment; the browser loads it like any image. */
 router.get(paths.messageMedia, async (c) => {
-  const result = await Conversations.media(idOf(c));
+  const result = await Files.open(idOf(c));
   if (!result.ok) return send(c, result);
   const { body, mimeType, size, filename } = result.data;
   const type = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";

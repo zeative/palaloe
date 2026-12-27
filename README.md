@@ -124,6 +124,8 @@ install.
 - **Calls** on WhatsApp, in the browser. The AI can take them, in a voice from ElevenLabs,
   Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
 - **Voice messages** you can read, and the AI can answer.
+- **Files looked at first.** The "wedding invitation.apk" and the program in a zip that
+  customers forward [never reach your team](docs/files.md).
 - **Campaigns and templates** for WhatsApp and Instagram.
 - **What WhatsApp itself can do:** groups, voice messages, polls, places, contacts,
   reactions, editing and taking back.
