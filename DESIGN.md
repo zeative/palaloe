@@ -426,7 +426,8 @@ Check a new screen at 360px and at 390px, with a finger.
   letters on a bright colour (`AccountTag`), right after the logo: in the list of every
   channel, over a chat, wherever accounts are picked. On the rail each account is a logo
   of its own with the tag as a speck in its corner (`micro`), so there is no menu to
-  choose one from. One on its own has none, and neither has a list of only one. The app picks letters and
+  choose one from. One that is not connected has it pale. One on its own has none, and neither has a
+  list of only one. The app picks letters and
   colour and never the same twice; pressing it in Connections changes them. These eight
   colours are the only bright fills there are, on accounts, stages and tags alike, and none
   of them is saffron.

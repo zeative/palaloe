@@ -30,8 +30,15 @@ const SIZE = {
   normal: "",
   mini: "h-[11px] min-w-3 rounded-[3px] px-[2.5px] text-[7.5px] leading-none",
   micro:
-    "h-2 min-w-[9px] rounded-[2px] px-[1.5px] text-[6px] leading-none tracking-normal",
+    "h-2 min-w-[9px] rounded-[2px] px-[1.5px] pt-px text-[6px] leading-none tracking-normal",
 };
+
+/**
+ * Nothing goes in or out of it now, so its colour is only just there. It is not
+ * see-through: the logo it lies on would show.
+ */
+const OFF =
+  "bg-[image:linear-gradient(color-mix(in_srgb,var(--background)_68%,transparent)_0_0)] text-muted-foreground";
 
 /**
  * Which of several accounts on one platform: next to its logo wherever chats of
@@ -50,11 +57,20 @@ export function AccountTag({
   if (!tag) return null;
   return (
     <span
-      className={cn(PILL, SIZE[size], FILL[tag.colour], className)}
-      title={tag.name}
+      className={cn(
+        PILL,
+        SIZE[size],
+        FILL[tag.colour],
+        tag.isOff && OFF,
+        className,
+      )}
+      title={tag.isOff ? `${tag.name}, not connected` : tag.name}
     >
       <span aria-hidden>{tag.text}</span>
-      <span className="sr-only">{tag.name}, </span>
+      <span className="sr-only">
+        {tag.name}
+        {tag.isOff ? ", not connected" : null},{" "}
+      </span>
     </span>
   );
 }
@@ -86,6 +102,7 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
         className={cn(
           PILL,
           FILL[tag.colour],
+          tag.isOff && OFF,
           "focus-visible:ring-ring/50 transition-[box-shadow] hover:shadow-[0_0_0_2px_var(--background),0_0_0_3px_var(--input)] focus-visible:ring-2 focus-visible:outline-none",
         )}
         aria-label={`Label of ${tag.name}: ${tag.text}. Change it`}

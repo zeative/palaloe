@@ -83,12 +83,14 @@ export function useSetTakes() {
 /** How an account is told from its neighbours; undefined where it has none. */
 export function useAccountTag(
   id: string | undefined,
-): (TAccountTag & { name: string }) | undefined {
+): (TAccountTag & { name: string; isOff: boolean }) | undefined {
   const { data } = useChannels();
   // One list for every row that asks, worked out once for each answer.
   const tag = data && id ? tagsOf(data).get(id) : undefined;
-  const name = data?.find((account) => account.id === id)?.name;
-  return tag && name ? { ...tag, name } : undefined;
+  const account = data?.find((one) => one.id === id);
+  return tag && account
+    ? { ...tag, name: account.name, isOff: !account.canSend }
+    : undefined;
 }
 
 const worked = new WeakMap<TCrmChannel[], Map<string, TAccountTag>>();
