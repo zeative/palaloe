@@ -86,3 +86,23 @@ export function logoOf(account: {
   }
   return PLATFORM_META[account.type as TPlatform].logo;
 }
+
+/** Announced, and not there yet. The landing page and the README list the same. */
+export const COMING_CHANNELS: { name: string; logo: string }[] = [
+  { name: "Tokopedia", logo: "brand:tokopedia" },
+  { name: "Lazada", logo: "brand:lazada" },
+  { name: "Blibli", logo: "simple-icons:blibli" },
+  { name: "Telegram", logo: "simple-icons:telegram" },
+  { name: "Messenger", logo: "simple-icons:messenger" },
+  { name: "LINE", logo: "simple-icons:line" },
+  { name: "WeChat", logo: "simple-icons:wechat" },
+  { name: "Zalo", logo: "simple-icons:zalo" },
+  { name: "KakaoTalk", logo: "simple-icons:kakaotalk" },
+  { name: "Viber", logo: "simple-icons:viber" },
+  { name: "Discord", logo: "simple-icons:discord" },
+  { name: "X", logo: "simple-icons:x" },
+  { name: "Amazon", logo: "simple-icons:amazon" },
+  { name: "eBay", logo: "simple-icons:ebay" },
+  { name: "Shopify", logo: "simple-icons:shopify" },
+  { name: "Website chat", logo: "solar:chat-round-dots-bold" },
+];

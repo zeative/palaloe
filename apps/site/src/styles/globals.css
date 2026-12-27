@@ -239,6 +239,60 @@
   }
 }
 
+/* A light in the brand's colour that follows the pointer, and passes over by
+   itself where there is none. */
+@property --x {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+@property --y {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 62%;
+}
+@keyframes pass-over {
+  from {
+    --x: -20%;
+  }
+  to {
+    --x: 120%;
+  }
+}
+@utility spotlight {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  &::before {
+    background: radial-gradient(
+      30rem circle at var(--x) var(--y),
+      color-mix(in srgb, var(--brand) 13%, transparent),
+      transparent 70%
+    );
+  }
+  &::after {
+    /* Turns what is grey into the light's colour, and leaves the dark dark. */
+    mix-blend-mode: overlay;
+    background: radial-gradient(
+      24rem circle at var(--x) var(--y),
+      var(--brand) 12%,
+      transparent 72%
+    );
+  }
+  @media (hover: none) {
+    animation: pass-over 9s linear infinite;
+  }
+  @media (hover: hover) {
+    &:not(:hover) {
+      animation: pass-over 9s linear infinite;
+    }
+  }
+}
+
 /* A message arrives. The only thing that moves on this page by itself. */
 @keyframes arrive {
   from {

@@ -24,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import {
   CHANNEL_PLATFORM,
   CHANNEL_SERVICE,
+  COMING_CHANNELS,
   PLATFORM_META,
   isMarketplacePlatform,
 } from "@/constants/platforms";
@@ -134,6 +135,19 @@ export function AddChannel() {
               );
             })}
           </ul>
+          <section aria-label="Coming soon" className="border-t pt-4">
+            <h3 className="text-muted-foreground text-xs font-medium">
+              Coming soon
+            </h3>
+            <ul className="text-muted-foreground mt-3 grid grid-cols-8 gap-y-4">
+              {COMING_CHANNELS.map(({ name, logo }) => (
+                <li key={name} title={name} className="grid place-items-center">
+                  <Icon icon={logo} className="size-5" aria-hidden />
+                  <span className="sr-only">{name}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </DialogContent>
       </Dialog>
       <ConnectionSheet

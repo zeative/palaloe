@@ -149,6 +149,8 @@ install.
 How to connect each of them, and what each platform allows:
 [Connecting channels](docs/channels.md).
 
+<img src="docs/images/coming.webp" alt="Everywhere else is next. Coming soon: Tokopedia, Lazada, Blibli, Telegram, Messenger, LINE, WeChat, Zalo, KakaoTalk, Viber, Discord, X, Amazon, eBay, Shopify, and chat on your own website" width="100%">
+
 ## Contributing
 
 **Palaloe is open to contributions.** Code, a translation, better words, a channel your shop
