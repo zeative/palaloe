@@ -10,11 +10,12 @@ export const metadata: Metadata = { title: "Welcome" };
 
 /** The first page of a new install, until somebody has an account. */
 export default async function Page() {
-  if (!(await authStatus())?.needsOwner) redirect("/login");
+  const status = await authStatus();
+  if (!status?.needsOwner) redirect("/login");
   const { name } = await appearance();
   return (
     <AuthCard title={`Welcome to ${name ?? APP_NAME}`}>
-      <SetupForm />
+      <SetupForm codeInEnvironment={status.codeInEnvironment} />
     </AuthCard>
   );
 }
