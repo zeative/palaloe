@@ -2,6 +2,40 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.6.0 - 2026-12-28
+
+### New
+
+- **Palaloe is a CRM now.** Beside the inbox there are deals, tasks, companies, and a page
+  for every contact.
+- **A page for each contact.** Everything that happened with them in one line of time: chats,
+  notes, tasks, deals, campaigns, who changed what. Notes take files. What is known of them is
+  beside it, and is changed where it stands.
+- **Deals on a board.** Drag one from stage to stage, or onto Won or Lost. The stages and the
+  currency are yours, under Settings, Deal stages. What was sold and what may be is on the
+  dashboard.
+- **Tasks with a reminder.** For someone, with a day or a time. When it is due, whoever has it
+  gets a banner and a sound; what is late or for today shows on the side.
+- **Companies,** with their people and their deals.
+- **Fields of your own** for contacts, companies and deals: text, number, date, choice, yes or
+  no. Under Settings, Fields. They come along in an import and an export, and so does the
+  company.
+- **The AI fills it in.** "Fill in" reads the chat and shows what nobody wrote down yet: email,
+  company, your own fields, a deal, what was promised. You keep what is right. While it answers
+  a customer, it writes down who wants to buy, and reminds the team of what was promised. Under
+  AI, Chats, each of the two can be turned off.
+- **Automations know deals.** When a deal reaches a stage, is won or lost; and they can add a
+  deal or a task.
+
+### Better
+
+- On a phone, Deals and Tasks are in the bar at the foot. Automations and the dashboard are in
+  the menu.
+- Every role that may see or change contacts may do so with deals and tasks. Change it under
+  Settings, Roles.
+- Deleting a contact says what goes with them: their chats, notes and tasks. Before, it said
+  the chats would stay, and they never did.
+
 ## 0.5.2 - 2026-12-28
 
 ### Better
