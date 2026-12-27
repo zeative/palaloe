@@ -96,7 +96,7 @@ export function AddChannel() {
           <DialogHeader className="pb-0">
             <DialogTitle>Add a channel</DialogTitle>
           </DialogHeader>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-2">
             {CHANNELS.map((channel) => {
               const platform = CHANNEL_PLATFORM[channel];
               const { label, logo } = PLATFORM_META[platform];
@@ -135,15 +135,24 @@ export function AddChannel() {
               );
             })}
           </ul>
-          <section aria-label="Coming soon" className="border-t pt-4">
-            <h3 className="text-muted-foreground text-xs font-medium">
+          {/* Dark in both themes, as on the landing page: not yours yet. */}
+          <section
+            aria-label="Coming soon"
+            className="rounded-2xl bg-[#0b0b0d] px-2 pt-4 pb-3 text-white ring-1 ring-white/8"
+          >
+            <h3 className="text-brand px-2 text-xs font-semibold">
               Coming soon
             </h3>
-            <ul className="text-muted-foreground mt-3 grid grid-cols-8 gap-y-4">
+            <ul className="mt-2 grid grid-cols-4">
               {COMING_CHANNELS.map(({ name, logo }) => (
-                <li key={name} title={name} className="grid place-items-center">
-                  <Icon icon={logo} className="size-5" aria-hidden />
-                  <span className="sr-only">{name}</span>
+                <li
+                  key={name}
+                  className="hover:text-brand flex min-w-0 flex-col items-center gap-2 py-3 text-white/60 transition-colors duration-(--duration-slow)"
+                >
+                  <Icon icon={logo} className="size-6" aria-hidden />
+                  <span className="text-2xs max-w-full truncate font-medium">
+                    {name}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -709,6 +709,21 @@ model Connection {
   updatedAt     DateTime  @updatedAt
 }
 
+/// How new versions get here: a single row, id "own".
+model Updates {
+  id          String   @id
+  isWatched   Boolean  @default(true)
+  isAutomatic Boolean  @default(false)
+  /// Where it is night when the owner's is.
+  zone        String   @default("Asia/Jakarta")
+  /// The version someone asked for, until it runs.
+  wanted      String?
+  /// asked, running or failed (contracts, TUpdateWork).
+  state       String?
+  problem     String?
+  updatedAt   DateTime @updatedAt
+}
+
 /// The name this install answers to, given in the app: a single row, id "own".
 model Domain {
   id        String    @id

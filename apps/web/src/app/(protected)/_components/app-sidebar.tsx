@@ -8,6 +8,7 @@ import { AppMark } from "@/components/app-mark";
 import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
+import { Badge } from "@/components/ui/badge";
 import { Sidebar, useSidebar } from "@/components/ui/sidebar";
 import {
   Tooltip,
@@ -22,6 +23,7 @@ import {
   useGuide,
   useOnboarding,
 } from "@/services/onboarding";
+import { useUpdates } from "@/services/updates";
 import { useChannel } from "@/stores/channel";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
@@ -106,7 +108,7 @@ function RailLink({
       </TooltipTrigger>
       <TooltipContent side="right">
         {area.title}
-        {waitingText(waiting)}
+        {area.id === SETTINGS_AREA.id ? null : waitingText(waiting)}
         {note}
       </TooltipContent>
     </Tooltip>
@@ -121,6 +123,7 @@ export function AppSidebar() {
   const setChannel = useChannel((s) => s.setChannel);
   const waitingIn = useWaiting();
   const current = findNav(pathname);
+  const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const guideHidden = useGuide((s) => s.hidden);
   const done = onboarding ? stepsDone(onboarding) : GUIDE_STEPS.length;
@@ -236,6 +239,9 @@ export function AppSidebar() {
           </NotificationSettings>
           <RailLink
             area={SETTINGS_AREA}
+            // Something is out: which version is on its page.
+            waiting={updates?.isNew ? { unread: 1, escalated: 0 } : NOTHING}
+            note={updates?.isNew ? ` · ${updates.latest} is out` : ""}
             active={
               current?.area.id === SETTINGS_AREA.id || (onGuide && !showGuide)
             }
@@ -290,6 +296,8 @@ export function AppSidebar() {
                         note={
                           panel.channel && item.title === "Inbox" ? (
                             <WaitingCount waiting={waitingIn(panel)} />
+                          ) : item.url === "/updates" && updates?.isNew ? (
+                            <Badge variant="brand">{updates.latest}</Badge>
                           ) : null
                         }
                       />

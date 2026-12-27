@@ -14,6 +14,7 @@ import crmRoutes, { realtimeTicket } from "$modules/crm/crm.routes";
 import domainRoutes from "$modules/domain/routes";
 import onboardingRoutes from "$modules/onboarding/routes";
 import teamRoutes from "$modules/team/routes";
+import updateRoutes from "$modules/updates/routes";
 import { webAddress } from "$pkg/address";
 import { log, requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -68,6 +69,7 @@ export function createApp() {
   app.route(apiPaths.onboarding.base, onboardingRoutes);
   app.route(apiPaths.connections.base, connectionRoutes);
   app.route(apiPaths.domain.base, domainRoutes);
+  app.route(apiPaths.updates.base, updateRoutes);
   app.route(apiPaths.crm.base, crmRoutes);
   // Issues the live inbox's socket ticket. The WebSocket upgrade on the same
   // path is taken in index.ts, before it gets here.

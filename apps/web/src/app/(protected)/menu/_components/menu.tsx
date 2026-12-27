@@ -20,12 +20,14 @@ import { NotificationSettings } from "@/components/notifications/notification-se
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Page } from "@/components/page";
 import { type TThemePreference, useTheme } from "@/components/theme";
+import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
 import { REPOSITORY } from "@/constants/brand";
 import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { useAddedChannels } from "@/services/channels";
 import { signOut } from "@/services/account";
 import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
+import { useUpdates } from "@/services/updates";
 import { useAuth } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
@@ -45,6 +47,7 @@ const PROFILE = "/profile";
 export function Menu() {
   const { user } = useAuth();
   const { preference, setTheme } = useTheme();
+  const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const [leaving, setLeaving] = useState(false);
   const isSetUp = onboarding
@@ -87,7 +90,13 @@ export function Menu() {
 
       <Group name="Settings">
         {settings.map((item) => (
-          <Row key={item.url} item={item} />
+          <Row
+            key={item.url}
+            item={item}
+            note={
+              item.url === "/updates" && updates?.isNew ? updates.latest : null
+            }
+          />
         ))}
         <li>
           <NotificationSettings>
@@ -177,10 +186,11 @@ function Group({
   );
 }
 
-const Row = ({ item }: { item: TNavItem }) => (
+const Row = ({ item, note }: { item: TNavItem; note?: string | null }) => (
   <li>
     <Link href={item.url} prefetch={false} className={ROW}>
       <Label icon={item.icon}>{item.title}</Label>
+      {note ? <Badge variant="brand">{note}</Badge> : null}
       <Chevron />
     </Link>
   </li>

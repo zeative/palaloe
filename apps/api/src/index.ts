@@ -23,6 +23,7 @@ import * as Realtime from "$modules/crm/realtime";
 import { syncAll as syncTemplates } from "$modules/crm/template.service";
 import * as Domain from "$modules/domain/service";
 import { ensureOwner } from "$modules/team/service";
+import * as Updates from "$modules/updates/service";
 import { env } from "$pkg/config";
 import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
@@ -84,6 +85,8 @@ onShutdown("calls", endCalls);
 tidyCalls().catch((error) => log.error("Old calls not tidied", { error }));
 scheduleMarketplaceJobs();
 onShutdown("marketplace jobs", stopMarketplaceJobs);
+Updates.schedule();
+onShutdown("updates", Updates.stop);
 Connections.scheduleRenewals();
 onShutdown("token renewals", Connections.stopRenewals);
 

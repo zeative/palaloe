@@ -31,6 +31,18 @@ export const apiPaths = {
     /** From the owner's browser: the address it is at. */
     found: "/found",
   },
+  /** Which version this is, and which is out. */
+  updates: {
+    base: "/updates",
+    /** GET, and PUT to change whether it looks and does it by itself. */
+    root: "/",
+    /** POST looks right now. */
+    check: "/check",
+    /** POST puts the newest in place, where the updater runs. */
+    install: "/install",
+    /** The updater's own: GET what to do, POST how it goes. */
+    updater: "/updater",
+  },
   /** The way from an empty install to a working inbox. */
   onboarding: {
     base: "/onboarding",
@@ -213,6 +225,12 @@ export const apiUrl = {
   domain: {
     root: apiPaths.domain.base,
     found: join(apiPaths.domain.base, apiPaths.domain.found),
+  },
+  updates: {
+    root: apiPaths.updates.base,
+    check: join(apiPaths.updates.base, apiPaths.updates.check),
+    install: join(apiPaths.updates.base, apiPaths.updates.install),
+    updater: join(apiPaths.updates.base, apiPaths.updates.updater),
   },
   onboarding: {
     status: apiPaths.onboarding.base,

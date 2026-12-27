@@ -286,6 +286,12 @@ export const SETTINGS_AREA: TNavArea = {
       iconOn: "solar:global-bold",
     },
     {
+      title: "Updates",
+      url: "/updates",
+      icon: "solar:refresh-circle-linear",
+      iconOn: "solar:refresh-circle-bold",
+    },
+    {
       title: "Profile",
       url: "/profile",
       icon: "solar:user-circle-linear",
