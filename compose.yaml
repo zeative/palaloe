@@ -121,11 +121,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PALALOE_IMAGES: ${PALALOE_IMAGES:-ghcr.io/zeative}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # This folder, to start the others the way it says here.
-      - .:/palaloe:ro
       - backups:/backups
     restart: unless-stopped
 

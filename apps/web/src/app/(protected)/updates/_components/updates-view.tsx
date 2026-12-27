@@ -16,8 +16,11 @@ import { useUpdateActions, useUpdates } from "@/services/updates";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
-const BY_HAND =
-  "# where you installed it\ngit pull\ndocker compose up -d --build";
+/** Without the updater. On a panel it takes one line, and is a button from then on. */
+const byHand = (panel: string | null) =>
+  panel
+    ? `# In ${panel}: Environment, then Deploy\nCOMPOSE_PROFILES=updates`
+    : "# where you installed it\ngit pull\ndocker compose up -d --build";
 
 /** The version that runs, the one that is out, and what each of them brought. */
 export function UpdatesView() {
@@ -73,7 +76,7 @@ export function UpdatesView() {
           />
           {data.isNew && !data.canUpdate ? (
             <Section title="Get it" className="border-t">
-              <CopyBlock label="the commands" value={BY_HAND} />
+              <CopyBlock label="the commands" value={byHand(data.panel)} />
             </Section>
           ) : null}
           <Section title="New versions" className="border-t">
@@ -94,7 +97,7 @@ export function UpdatesView() {
               hint={
                 data.canUpdate || data.isAutomatic
                   ? undefined
-                  : "Needs COMPOSE_PROFILES=updates in .env"
+                  : `Needs COMPOSE_PROFILES=updates in ${data.panel ? "Environment" : ".env"}`
               }
             >
               <Switch

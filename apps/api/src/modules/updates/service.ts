@@ -23,8 +23,9 @@ import { version as own } from "../../../../../package.json";
  * GitHub twice a day, and tells nobody anything by doing so.
  *
  * Putting one in place is not ours to do, since a program cannot replace the
- * container it runs in. The updater beside it can (compose.yaml, profile
- * "updates"): it asks here every few seconds whether there is something to do.
+ * container it runs in. The updater beside it can (compose.yaml and
+ * deploy/dokploy, profile "updates"): it asks here every few seconds whether there
+ * is something to do.
  */
 
 const ID = "own";
@@ -75,6 +76,7 @@ const isThere = () => Date.now() - heardAt < GONE_MS;
 export async function get(): Promise<Result<TUpdates>> {
   const row = await settings();
   const newest = latest();
+  const work = workOf(row);
   return ok({
     version: VERSION,
     latest: newest,
@@ -83,8 +85,10 @@ export async function get(): Promise<Result<TUpdates>> {
     checkedAt: outside ? new Date(outside.at).toISOString() : null,
     isWatched: row.isWatched,
     isAutomatic: row.isAutomatic,
-    canUpdate: isThere(),
-    work: workOf(row),
+    // It is busy with this very update, and asks again once that is done.
+    canUpdate: isThere() || work?.state === "running",
+    panel: env.INSTALLED_ON ?? null,
+    work,
   });
 }
 
@@ -187,6 +191,8 @@ async function settle() {
   const { wanted, state, updatedAt } = await settings();
   if (!wanted) return;
   if (!isNewer(wanted, VERSION)) {
+    // Nobody but the updater did that.
+    heardAt = Date.now();
     await prisma.updates.update({
       where: { id: ID },
       data: { wanted: null, state: null, problem: null },

@@ -43,6 +43,7 @@ describe("a new version", () => {
       isWatched: true,
       isAutomatic: false,
       canUpdate: false,
+      panel: null,
       work: null,
     });
     expect(content.releases[0]?.version).toBe(Updates.VERSION);
@@ -90,9 +91,15 @@ describe("a new version", () => {
       data: { id: "own", wanted: Updates.VERSION, state: "running" },
     });
     await owner("PUT", updates.root, { isWatched: false });
+    // The new version has not heard from the updater yet, which is there all the same.
+    const before = await owner<TUpdates>("GET", updates.root);
+    expect(before.content).toMatchObject({
+      canUpdate: true,
+      work: { state: "running" },
+    });
     await Updates.tick();
     const { content } = await owner<TUpdates>("GET", updates.root);
-    expect(content.work).toBeNull();
+    expect(content).toMatchObject({ canUpdate: true, work: null });
   });
 
   test("by itself, at night where the owner is, and only when asked to", async () => {

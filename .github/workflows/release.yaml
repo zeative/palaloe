@@ -32,7 +32,7 @@ jobs:
           test "$(jq -r .version package.json)" = "$version"
           test "$(grep -m1 -oP '^## \K\d+\.\d+\.\d+' CHANGELOG.md)" = "$version"
           test "$(jq -r .version deploy/dokploy/meta.json)" = "$version"
-          test "$(grep -c "palaloe-[a-z]*:$version$" deploy/dokploy/docker-compose.yml)" = 3
+          test "$(grep -c "palaloe-[a-z]*:\${PALALOE_VERSION:-$version}$" deploy/dokploy/docker-compose.yml)" = 4
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   images:
