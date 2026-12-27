@@ -171,6 +171,27 @@ export async function search(
   };
 }
 
+/**
+ * Everything the shop wrote down, to be known by heart: on the phone a search is a
+ * second of silence. Null when that is too much for it.
+ */
+export async function everything(
+  most: number,
+  withSample: boolean
+): Promise<string | null> {
+  const all = await KnowledgeRepository.allActive(most);
+  return (
+    all
+      ?.filter(({ id }) => withSample || !isSample(id))
+      .map(({ type, title, question, content }) =>
+        type === "FAQ"
+          ? `Q: ${question ?? title}\nA: ${content}`
+          : `# ${title}\n${content}`
+      )
+      .join("\n\n") ?? null
+  );
+}
+
 // --- Indexing -------------------------------------------------------------
 
 /** Embeds one document, or clears it when it is switched off. */

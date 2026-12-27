@@ -734,6 +734,8 @@ model CrmAiConfig {
   /// (contracts, chooseVoiceSchema), and what its provider calls it.
   voice              String   @default("auto")
   voiceName          String?
+  /// How it is on the phone (contracts, callSettingsSchema): what was changed.
+  callSettings       Json     @default("{}")
   defaultTemperature Float    @default(0.4)
   defaultMaxTokens   Int      @default(600)
   ragEnabled         Boolean  @default(true)

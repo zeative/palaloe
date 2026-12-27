@@ -20,11 +20,12 @@ import { bytesOf, Mouth, samplesOf } from "$pkg/voice/pcm";
 import { listenForCalls } from "$pkg/whatsapp-web";
 import * as WebCalls from "$pkg/whatsapp-web/calls";
 import { settingsFor } from "./ai-compose";
-import { buildCallPrompt } from "./ai-prompt";
+import { buildCallPrompt, DEFAULT_PERSONA } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
 import { escalate } from "./ai-reply";
 import { runTool, type TToolContext } from "./ai-tools";
 import * as Automations from "./automation.engine";
+import { languagesOf } from "./call-language";
 import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { MESSAGE_SELECT } from "./conversation.repository";
@@ -55,6 +56,8 @@ const RETURN_MS = 12_000;
 /** How far a person's sound may fall behind before it skips ahead. */
 const LATE_MS = 300;
 const MAX_LINES = 400;
+/** What the shop wrote down is known by heart up to this many characters. */
+const BY_HEART = 24_000;
 const HISTORY = 12;
 
 type TTalker =
@@ -85,6 +88,8 @@ type TLive = {
   /** Nobody is told of it: calls are off on this account. */
   isQuiet: boolean;
   about: string | null;
+  /** How long the AI took to think and to speak, answer by answer. */
+  waits: [think: number, speak: number][];
 };
 const live = new Map<string, TLive>();
 
@@ -166,6 +171,7 @@ async function begin(
     timers: new Set(),
     isQuiet: input.isQuiet ?? false,
     about: input.about ?? null,
+    waits: [],
   };
   live.set(message.id, one);
   after(one, RING_MS, () => {
@@ -325,30 +331,29 @@ Realtime.whenSpeaking((id, userId, play, close) => {
   };
 });
 
-/** Tools of a call, on top of the shop's own. */
-const ON_THE_PHONE: TTool[] = [
-  {
-    type: "function",
-    function: {
-      name: "search_knowledge",
-      description:
-        "Looks up what the shop knows: products, prices, policies, opening hours. Ask in a few words.",
-      parameters: {
-        type: "object",
-        properties: { question: { type: "string" } },
-        required: ["question"],
-      },
+// Tools of a call, on top of the shop's own.
+/** For a shop that knows more than fits. */
+const SEARCH: TTool = {
+  type: "function",
+  function: {
+    name: "search_knowledge",
+    description:
+      "Looks up what the shop knows: products, prices, policies, opening hours. Ask in a few words.",
+    parameters: {
+      type: "object",
+      properties: { question: { type: "string" } },
+      required: ["question"],
     },
   },
-  {
-    type: "function",
-    function: {
-      name: Voice.HANG_UP,
-      description: "Ends the call. Only after you both said goodbye.",
-      parameters: { type: "object", properties: {} },
-    },
+};
+const HANG_UP: TTool = {
+  type: "function",
+  function: {
+    name: Voice.HANG_UP,
+    description: "Ends the call. Only after you both said goodbye.",
+    parameters: { type: "object", properties: {} },
   },
-];
+};
 
 /** Tells the AI who it speaks for and to, and lets it begin. */
 async function brief(one: TLive): Promise<void> {
@@ -390,7 +395,22 @@ async function brief(one: TLive): Promise<void> {
       })
       .filter(Boolean)
       .join("\n");
-    const tools = [...settings.tools, ...ON_THE_PHONE];
+    // Turned off, there is nothing to know and nothing to look up.
+    const knowledge = settings.rag
+      ? await KnowledgeIndexer.everything(BY_HEART, isSample(conversation.id))
+      : "";
+    const tools = [
+      ...settings.tools,
+      ...(knowledge === null ? [SEARCH] : []),
+      HANG_UP,
+    ];
+    const { how } = speaker;
+    const spoken = languagesOf(how, {
+      agent:
+        settings.persona === DEFAULT_PERSONA ? null : settings.persona.language,
+      phone: conversation.contact.noWhatsapp,
+    });
+    const isTheirs = call.direction === "in";
     const context: TToolContext = {
       platform: "WHATSAPP",
       phone: conversation.contact.noWhatsapp,
@@ -404,15 +424,18 @@ async function brief(one: TLive): Promise<void> {
           persona: settings.persona,
           customerName: conversation.contact.name || null,
           toolNames: tools.map((tool) => tool.function.name),
-          about: call.direction === "out" ? (one.about ?? "") : null,
+          about: isTheirs ? null : (one.about ?? ""),
+          language: spoken.language,
+          isOnly: spoken.hears.length === 1,
+          knowledge,
           history,
           now: new Date(),
         }),
-        opening:
-          call.direction === "in"
-            ? "The call has just been picked up. Greet the caller and ask how you can help."
-            : "They have just picked up. Greet them, say who you are and why you call.",
-        language: settings.persona.language,
+        opening: isTheirs
+          ? "The call has just been picked up. Greet the caller and ask how you can help."
+          : "They have just picked up. Greet them, say who you are and why you call.",
+        ...(isTheirs && how.greeting ? { greeting: how.greeting } : {}),
+        ...spoken,
         tools,
       },
       {
@@ -450,6 +473,7 @@ async function brief(one: TLive): Promise<void> {
           return answer;
         },
         lost: (reason) => void giveUp(reason),
+        timed: ({ think, speak }) => one.waits.push([think, speak]),
       }
     );
     // Taken over, or over, while it was being told.
@@ -497,6 +521,17 @@ async function end(one: TLive, outcome: TCallOutcome): Promise<void> {
   unplug(one);
   void one.line?.hangUp();
   tell(one);
+  if (one.waits.length > 0) {
+    const usual = (part: 0 | 1) => {
+      const all = one.waits.map((wait) => wait[part]).toSorted((a, b) => a - b);
+      return Math.round(all[all.length >> 1] ?? 0);
+    };
+    log.info("The AI was on a call", {
+      answers: one.waits.length,
+      thinkMs: usual(0),
+      speakMs: usual(1),
+    });
+  }
   try {
     const message = await ConversationRepository.updateMessage(call.id, {
       native: kept,

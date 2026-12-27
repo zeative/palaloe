@@ -1,6 +1,7 @@
 import {
   apiPaths,
   can,
+  changeCallSettingsSchema,
   chooseEmbeddingsSchema,
   chooseVoiceSchema,
   connectAiProviderSchema,
@@ -136,6 +137,20 @@ router.post(paths.aiVoiceTry, withBody(tryVoiceSchema), async (c) => {
     ? new Response(result.data, { headers: { "Content-Type": "audio/wav" } })
     : send(c, result);
 });
+router.put(paths.aiCalls, withBody(changeCallSettingsSchema), async (c) =>
+  send(
+    c,
+    await Providers.changeCalls(
+      bodyOf(c, changeCallSettingsSchema),
+      seesKeys(c)
+    ),
+    "Saved"
+  )
+);
+router.get(paths.aiCallModels, async (c) =>
+  send(c, await Providers.callModels())
+);
+router.post(paths.aiCallTry, async (c) => send(c, await Providers.tryCall()));
 router.put(paths.aiProviderById, withBody(connectAiProviderSchema), async (c) =>
   send(
     c,

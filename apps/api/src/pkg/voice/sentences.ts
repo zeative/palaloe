@@ -6,9 +6,14 @@ const SHORTEST = 10;
 const SHORT_FOR = /\b(no|jl|dr|mr|mrs|ms|st|rp|hal|tgl|kec|kab|approx)\.$/i;
 const LONGEST = 240;
 const END = /[.!?…]+["'”’)\]]*(?=\s)|\n+/g;
+/** Enough of a sentence to begin saying it: they wait for the first words. */
+const PART = /^.{17,}?[,;:](?=\s)/s;
 
 export class Sentences {
   private kept = "";
+
+  /** `isFirst`: nothing is being said yet, so half a sentence will do. */
+  constructor(private isFirst = false) {}
 
   /** Those that are done now. */
   add(piece: string): string[] {
@@ -23,6 +28,13 @@ export class Sentences {
       from = to;
     }
     this.kept = this.kept.slice(from);
+    const [part] =
+      this.isFirst && done.length === 0 ? (PART.exec(this.kept) ?? []) : [];
+    if (part) {
+      done.push(part);
+      this.kept = this.kept.slice(part.length);
+    }
+    if (done.length > 0) this.isFirst = false;
     while (this.kept.length > LONGEST) {
       const at = this.kept.lastIndexOf(" ", LONGEST);
       const cut = at > 0 ? at : LONGEST;

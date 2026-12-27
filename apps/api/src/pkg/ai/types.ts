@@ -84,6 +84,14 @@ export type TChatInput = {
   onText?: (piece: string) => void;
   /** Nobody waits for it any more. */
   signal?: AbortSignal;
+  /**
+   * How long it may think before its first word, where someone waits for that
+   * one. Left out, it is as its provider has it. One that cannot do without
+   * thinks as little as it can.
+   */
+  thinking?: "off" | "little";
+  /** The same conversation goes on within minutes: what was read is kept. */
+  goesOn?: boolean;
   /** The answer's shape; tool calls are unaffected. */
   responseSchema?: TResponseSchema;
 };

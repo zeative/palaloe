@@ -1,7 +1,10 @@
 import {
   type TAiProviders,
+  type TCallTrial,
+  type TChangeCallSettingsRequest,
   type TChooseVoiceRequest,
   type TVoiceList,
+  type TVoiceModels,
   apiUrl,
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +39,52 @@ export function useChooseVoice() {
       }),
   });
 }
+
+/** The models to speak and to hear with, of everyone who is connected. */
+export const useVoiceModels = () =>
+  useQuery({
+    queryKey: ["voices", "models"],
+    queryFn: () => request<TVoiceModels>("get", crm.aiCallModels),
+    staleTime: 10 * 60_000,
+  });
+
+/** How the AI is on the phone. A change is seen at once, and taken back if it fails. */
+export function useChangeCalls() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (change: TChangeCallSettingsRequest) =>
+      request<TAiProviders>("put", crm.aiCalls, change),
+    onMutate: async (change) => {
+      await client.cancelQueries({ queryKey: AI_PROVIDERS_KEY });
+      const before = client.getQueryData<TAiProviders>(AI_PROVIDERS_KEY);
+      if (before) {
+        client.setQueryData<TAiProviders>(AI_PROVIDERS_KEY, {
+          ...before,
+          voice: {
+            ...before.voice,
+            calls: { ...before.voice.calls, ...change },
+          },
+        });
+      }
+      return before;
+    },
+    onSuccess: (data) => client.setQueryData(AI_PROVIDERS_KEY, data),
+    onError: (error, _change, before) => {
+      client.setQueryData(AI_PROVIDERS_KEY, before);
+      toast.error("Couldn't save this", {
+        description: (error as unknown as TApiError).message,
+      });
+    },
+    // One after the other: the last one pressed is the one that stays.
+    scope: { id: "calls" },
+  });
+}
+
+/** Asks it something out loud, and times the answer. */
+export const useTimeCall = () =>
+  useMutation<TCallTrial, TApiError>({
+    mutationFn: () => request<TCallTrial>("post", crm.aiCallTry),
+  });
 
 /** One silent sample: a phone lets sound start only while it is being touched. */
 const SILENCE =

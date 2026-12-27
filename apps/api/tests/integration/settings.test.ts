@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import {
   apiUrl,
   DEFAULT_APPEARANCE,
+  DEFAULT_CALL_SETTINGS,
   type TAiProviders,
   type TAppearance,
   type TCrmKnowledgeFound,
@@ -9,6 +10,7 @@ import {
   type TCrmOverview,
   type TPage,
   type TVoiceList,
+  type TVoiceModels,
 } from "@palaloe/contracts";
 import * as Providers from "$modules/crm/ai-providers.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
@@ -250,6 +252,79 @@ describe("a voice for the phone", () => {
       choice: "auto",
       now: { speaker: "openai", voice: null, name: null },
     });
+  });
+});
+
+describe("how it is on the phone", () => {
+  test("is changed one by one, and kept through what is gone", async () => {
+    stubFetch(({ url }) => {
+      if (url.pathname === "/v1/models") {
+        return [
+          { model_id: "eleven_v4", name: "v4", can_do_text_to_speech: true },
+          {
+            model_id: "eleven_flash_v2_5",
+            name: "Flash",
+            can_do_text_to_speech: true,
+          },
+        ];
+      }
+      return { voices: [], has_more: false };
+    });
+    await owner("PUT", crm.aiProviderById("elevenlabs"), { key: "sk_voice_1" });
+    const change = async (body: unknown) =>
+      owner<TAiProviders>("PUT", crm.aiCalls, body);
+    const first = await change({ thinking: "little", pause: "short" });
+    expect(first.content.voice.calls).toEqual({
+      ...DEFAULT_CALL_SETTINGS,
+      thinking: "little",
+      pause: "short",
+    });
+    const ear = "elevenlabs:scribe_v2_realtime";
+    const { content } = await change({
+      ear,
+      model: "openai:gpt-quick",
+      speech: { elevenlabs: "eleven_flash_v2_5" },
+    });
+    expect(content.voice.calls).toMatchObject({ ear, thinking: "little" });
+    const speaking = await Providers.speaking();
+    expect(speaking).toMatchObject({
+      brain: { model: "gpt-quick" },
+      ear: { model: "scribe_v2_realtime" },
+      how: { pause: "short", speech: { elevenlabs: "eleven_flash_v2_5" } },
+    });
+
+    const models = await owner<TVoiceModels>("GET", crm.aiCallModels);
+    expect(models.content.speech[0]).toEqual({
+      speaker: "elevenlabs",
+      models: [
+        { id: "eleven_flash_v2_5", name: "Flash", isQuick: true },
+        { id: "eleven_v4", name: "v4" },
+      ],
+      usual: "eleven_flash_v2_5",
+      problem: null,
+    });
+    expect(models.content.ears[0]).toMatchObject({
+      provider: "elevenlabs",
+      usual: "scribe_v3_live",
+    });
+
+    for (const [wrong, status] of [
+      [{ speed: 3 }, 400],
+      [{ language: "xx" }, 400],
+      [{ ear: "openai:x" }, 400],
+      [{ ear: "deepgram:flux-general-multi-v1.5" }, 422],
+      [{ model: "anthropic:claude" }, 422],
+    ] as const) {
+      expect((await change(wrong)).status).toBe(status);
+    }
+    const viewer = await addPerson("VIEWER", "rani@shop.test");
+    const { call } = await signIn(viewer.email);
+    expect((await call("PUT", crm.aiCalls, { speed: 1.1 })).status).toBe(403);
+    expect((await call("POST", crm.aiCallTry)).status).toBe(403);
+
+    // The one who heard is gone; whoever speaks hears again.
+    await owner("DELETE", crm.aiProviderById("elevenlabs"));
+    expect((await Providers.speaking())?.ear).toBeNull();
   });
 });
 

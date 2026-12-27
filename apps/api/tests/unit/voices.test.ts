@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
+  DEFAULT_CALL_SETTINGS,
+  HEARS_EARLY,
   type TCallLine,
+  type TCallSettings,
   type TVoiceProvider,
   VOICE_PROVIDERS,
 } from "@palaloe/contracts";
+import { languageOf, languagesOf } from "$modules/crm/call-language";
 import { chat } from "$pkg/ai";
 import * as Voice from "$pkg/voice";
 import { toWav } from "$pkg/voice/pcm";
@@ -38,6 +42,19 @@ test("what is written becomes sentences while it is being written", () => {
   const long = sentences.add("kata ".repeat(120));
   expect(long.length).toBeGreaterThan(1);
   expect(long.every((one) => one.length <= 240)).toBe(true);
+});
+
+test("the first words do not wait for the end of the sentence", () => {
+  const first = new Sentences(true);
+  const all =
+    "Halo kak, terima kasih sudah menelepon, ada yang bisa dibantu? Oke, siap ya kak, sip."
+      .split("")
+      .flatMap((letter) => first.add(letter));
+  expect([...all, ...first.rest()]).toEqual([
+    "Halo kak, terima kasih sudah menelepon,",
+    "ada yang bisa dibantu?",
+    "Oke, siap ya kak, sip.",
+  ]);
 });
 
 test("nobody reads stars and links out loud", () => {
@@ -146,24 +163,40 @@ test("Claude is heard while it writes, too", async () => {
   ]);
 });
 
+const BRAIN = {
+  to: { provider: "openai", baseUrl: "", apiKey: "key" },
+  model: "m",
+} as const;
+const speakingOf = (
+  provider: TVoiceProvider,
+  how: Partial<TCallSettings> = {},
+  voice: string | null = "v1"
+): Voice.TSpeaking => ({
+  to: connection(provider),
+  voice,
+  brain: { ...BRAIN, to: { ...BRAIN.to, baseUrl: fake.url } },
+  ear: null,
+  how: { ...DEFAULT_CALL_SETTINGS, ...how },
+});
+
 /** A call, with a line that plays at the pace of `pending`. */
-async function call(provider: TVoiceProvider, voice: string | null = "v1") {
+async function call(
+  provider: TVoiceProvider,
+  voice: string | null = "v1",
+  how: Partial<TCallSettings> = {},
+  more: { greeting?: string; ear?: Voice.TSpeaking["ear"] } = {}
+) {
   const lines: TCallLine[] = [];
   const ran: string[] = [];
   const state = { ms: 0, pending: 0, lost: null as string | null };
   const open = await Voice.open(
-    {
-      to: connection(provider),
-      voice,
-      brain: {
-        to: { provider: "openai", baseUrl: fake.url, apiKey: "key" },
-        model: "m",
-      },
-    },
+    { ...speakingOf(provider, how, voice), ear: more.ear ?? null },
     {
       instructions: "You are on the phone",
       opening: "Greet them",
+      greeting: more.greeting,
       language: "id",
+      hears: ["id", "en"],
       tools: [],
     },
     {
@@ -235,6 +268,238 @@ describe.each([...VOICE_PROVIDERS])("a call through %s", (provider) => {
     open.close();
     await until(() => fake.listening === 0);
     expect(state.lost).toBeNull();
+  });
+});
+
+/** What was asked of the model last, as roles and words. */
+const lastAsked = () =>
+  (
+    fake.asked.at(-1) as { messages: { role: string; content: string }[] }
+  ).messages.map(({ role, content }) => `${role}: ${content}`);
+
+describe.each([...HEARS_EARLY])("%s, before they are done", (provider) => {
+  test("it thinks already, and says nothing until they are", async () => {
+    fake.said.length = 0;
+    fake.answer("Halo kak, selamat siang.", "Ada kak, tinggal dua.");
+    const { lines, state, open } = await call(provider);
+    await until(() => lines.length === 1);
+    const { ms } = state;
+    fake.hear(null);
+    fake.suppose("Yang biru ada?");
+    // Some write the same words down once more before they are sure.
+    fake.suppose(null);
+    await until(() => fake.said.length === 2);
+    await Bun.sleep(50);
+    // Thought of and spoken into a drawer.
+    expect(state.ms).toBe(ms);
+    expect(lines.length).toBe(1);
+    const asked = fake.asked.length;
+    fake.hear("yang biru, ada?");
+    await until(() => lines.length === 3);
+    expect(state.ms).toBeGreaterThan(ms);
+    expect(fake.asked.length).toBe(asked);
+    open.close();
+  });
+
+  test("what was thought too early is forgotten", async () => {
+    fake.answer(
+      "Halo kak, selamat siang.",
+      "Ada kak, warna apa?",
+      "Yang biru tinggal dua."
+    );
+    const { lines, state, open } = await call(provider);
+    await until(() => lines.length === 1);
+    const { ms } = state;
+    fake.hear(null);
+    fake.suppose("ada stok");
+    await until(() => lastAsked().at(-1) === "user: ada stok");
+    fake.suppose(null);
+    fake.suppose("ada stok yang biru");
+    fake.hear("ada stok yang biru?");
+    await until(() => lines.length === 3);
+    expect(lastAsked()).toEqual([
+      "system: You are on the phone",
+      "user: (Greet them)",
+      "assistant: Halo kak, selamat siang.",
+      "user: ada stok yang biru",
+    ]);
+    expect(lines.at(-1)?.text).toBe("Yang biru tinggal dua.");
+    expect(state.ms - ms).toBe(
+      "Yang biru tinggal dua.".length * MS_A_CHARACTER
+    );
+    open.close();
+  });
+});
+
+test("another one can do the hearing", async () => {
+  fake.answer("Halo kak, selamat siang.", "Ada kak.");
+  const { lines, open } = await call(
+    "elevenlabs",
+    "v1",
+    { pause: "long" },
+    {
+      ear: { to: connection("deepgram"), model: "flux-general-multi-v1.5" },
+    }
+  );
+  await until(() => lines.length === 1);
+  const query = new URLSearchParams(fake.ears.deepgram);
+  expect(query.getAll("language_hint")).toEqual(["id", "en"]);
+  expect(query.get("model")).toBe("flux-general-multi-v1.5");
+  expect(query.get("eot_threshold")).toBe("0.85");
+  fake.hear("ada stok?");
+  await until(() => lines.length === 3);
+  open.close();
+});
+
+test("the owner's own words come first, and no model is asked for them", async () => {
+  fake.said.length = 0;
+  const asked = fake.asked.length;
+  fake.answer("Buka sampai jam sembilan.");
+  const greeting = "Halo, ini Vera dari toko.";
+  const { lines, open } = await call("cartesia", "v1", {}, { greeting });
+  await until(() => lines.length === 1);
+  expect(lines).toEqual([{ who: "us", text: greeting }]);
+  expect(fake.asked.length).toBe(asked);
+  fake.hear("buka sampai jam berapa?");
+  await until(() => lines.length === 3);
+  expect(lastAsked()).toEqual([
+    "system: You are on the phone",
+    "user: (Greet them)",
+    `assistant: ${greeting}`,
+    "user: buka sampai jam berapa?",
+  ]);
+  open.close();
+});
+
+test("how it speaks is as it was set", async () => {
+  fake.said.length = 0;
+  const how: Partial<TCallSettings> = {
+    speech: {
+      elevenlabs: "eleven_flash_v2_5",
+      cartesia: "sonic-3.5",
+      inworld: "inworld-tts-2-flash",
+    },
+    speed: 1.1,
+    tone: { stability: 0.9, similarity: 0.8, style: 0.2 },
+  };
+  for (const provider of VOICE_PROVIDERS) {
+    await Voice.say(
+      connection(provider),
+      "v1",
+      { text: "Halo kak", language: "id" },
+      { ...DEFAULT_CALL_SETTINGS, ...how }
+    );
+  }
+  const bodies = Object.fromEntries(
+    fake.said.map(({ who, body }) => [who, body])
+  );
+  expect(bodies).toMatchObject({
+    elevenlabs: {
+      model_id: "eleven_flash_v2_5",
+      language_code: "id",
+      voice_settings: {
+        speed: 1.1,
+        stability: 0.9,
+        similarity_boost: 0.8,
+        style: 0.2,
+      },
+    },
+    cartesia: { model_id: "sonic-3.5", generation_config: { speed: 1.1 } },
+    inworld: {
+      modelId: "inworld-tts-2-flash",
+      deliveryMode: "STABLE",
+      audioConfig: { speakingRate: 1.1 },
+    },
+  });
+  // Nothing set: the voice is as its owner made it.
+  await Voice.say(
+    connection("elevenlabs"),
+    "v1",
+    { text: "Halo kak", language: "id" },
+    DEFAULT_CALL_SETTINGS
+  );
+  expect(fake.said.at(-1)?.body).not.toHaveProperty("voice_settings");
+});
+
+test("every ear is told the language and the patience", async () => {
+  for (const provider of VOICE_PROVIDERS) {
+    fake.answer("Halo kak, selamat siang.");
+    const { open } = await call(provider, "v1", { pause: "short" });
+    // This one is told in its first message.
+    if (provider === "inworld") {
+      await until(() => fake.ears.inworld?.startsWith("{") === true);
+    }
+    open.close();
+  }
+  const live = new URLSearchParams(fake.ears.elevenlabs);
+  expect(Object.fromEntries(live)).toMatchObject({
+    model_id: "scribe_v3_live",
+    language_code: "id",
+    secondary_languages: "en",
+    end_of_turn_silence_ms: "100",
+    eager_end_of_turn_threshold: "0.5",
+  });
+  expect(new URLSearchParams(fake.ears.deepgram).get("model")).toBe(
+    "flux-general-multi-v1.5"
+  );
+  expect(
+    new URLSearchParams(fake.ears.cartesia).getAll("language_hint")
+  ).toEqual(["id", "en"]);
+  expect(JSON.parse(fake.ears.inworld ?? "{}")).toMatchObject({
+    language: "id",
+    endOfTurnConfidenceThreshold: 0.25,
+  });
+});
+
+test("the models to speak with, the quick ones first", async () => {
+  expect(await Voice.speech(connection("elevenlabs"))).toEqual([
+    { id: "eleven_v4_turbo", name: "Eleven v4 Turbo", isQuick: true },
+    { id: "eleven_flash_v2_5", name: "Eleven Flash v2.5", isQuick: true },
+    { id: "eleven_v4", name: "Eleven v4" },
+  ]);
+  expect(await Voice.speech(connection("deepgram"))).toEqual([]);
+});
+
+test("a trial asks out loud and times the answer", async () => {
+  fake.answer("Sampai jam sembilan malam kak.");
+  const trial = Voice.trial(
+    speakingOf("elevenlabs"),
+    { instructions: "x", language: "id", hears: ["id"], tools: [] },
+    "Buka?"
+  );
+  // The question is half a second of sound, and then it is quiet.
+  await until(() => fake.listening === 1);
+  await Bun.sleep(700);
+  fake.hear("buka?");
+  const { heard, answered, ms } = await trial;
+  expect({ heard, answered }).toEqual({
+    heard: "buka?",
+    answered: "Sampai jam sembilan malam kak.",
+  });
+  expect(ms.total).toBeGreaterThan(100);
+  expect(ms.total).toBeLessThan(1000);
+  expect(ms.parts?.hear).toBeGreaterThan(100);
+  await until(() => fake.listening === 0);
+});
+
+test("the language of a call", () => {
+  expect(languageOf("6281234567890")).toBe("id");
+  expect(languageOf("+351 912 345 678")).toBe("pt");
+  expect(languageOf("12025550123")).toBeNull();
+  const phone = "6281234567890";
+  const auto = { language: "auto" } as const;
+  expect(languagesOf(auto, { agent: null, phone })).toEqual({
+    language: "id",
+    hears: ["id", "en"],
+  });
+  // An agent that speaks English still hears where they are from.
+  expect(languagesOf(auto, { agent: "en", phone })).toEqual({
+    language: "en",
+    hears: ["id", "en"],
+  });
+  expect(languagesOf({ language: "ms" }, { agent: "en", phone })).toEqual({
+    language: "ms",
+    hears: ["ms"],
   });
 });
 
@@ -328,10 +593,12 @@ test("a recording as text", async () => {
 });
 
 test("one sentence as a file", async () => {
-  const sound = await Voice.say(connection("inworld"), "Ashley", {
-    text: "Halo kak",
-    language: "id",
-  });
+  const sound = await Voice.say(
+    connection("inworld"),
+    "Ashley",
+    { text: "Halo kak", language: "id" },
+    DEFAULT_CALL_SETTINGS
+  );
   expect(sound.length).toBe(8 * MS_A_CHARACTER * 16);
   const file = Buffer.from(toWav(sound));
   expect(file.toString("latin1", 0, 4)).toBe("RIFF");

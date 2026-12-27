@@ -1,24 +1,34 @@
 import {
   AI_PROVIDER_INFO,
+  CALL_LANGUAGE_AUTO,
+  changeCallSettingsSchema,
+  DEFAULT_CALL_SETTINGS,
   EMBEDDINGS_AUTO,
   EMBEDDINGS_OFF,
   isAiProvider,
   isProvider,
   isVoiceProvider,
   modelRef,
+  parseEarRef,
   parseModelRef,
   parseVoiceRef,
+  SPEAKER_CAN,
   SPEAKERS,
   type TAiModel,
   type TAiModelTest,
   type TAiProvider,
   type TAiProviderConnection,
   type TAiProviders,
+  type TCallSettings,
+  type TCallTrial,
+  type TChangeCallSettingsRequest,
   type TConnectAiProviderRequest,
   type TProvider,
   type TVoiceList,
+  type TVoiceModels,
   type TVoiceProvider,
   VOICE_AUTO,
+  VOICE_PROVIDERS,
 } from "@palaloe/contracts";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
@@ -31,6 +41,7 @@ import { toWav } from "$pkg/voice/pcm";
 import { DEFAULT_PERSONA } from "./ai-prompt";
 import * as ProvidersRepository from "./ai-providers.repository";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import { languageOf, languagesOf, wordsIn } from "./call-language";
 
 /**
  * Whose models the AI runs on. The owner pastes a key in the app; it is
@@ -164,23 +175,45 @@ export async function resolve(own: string | null): Promise<TModel | null> {
   return (await usable(own)) ?? (await usable(await defaultRef()));
 }
 
+/** How it is on the phone. A choice of an older version falls away by itself. */
+export function callSettings(stored: unknown): TCallSettings {
+  const entries = Object.entries(
+    typeof stored === "object" && stored !== null ? stored : {}
+  ).filter(([name, value]) => {
+    const one = { [name]: value };
+    return changeCallSettingsSchema.safeParse(one).success;
+  });
+  return { ...DEFAULT_CALL_SETTINGS, ...Object.fromEntries(entries) };
+}
+
+/** Null for whoever speaks: nobody was chosen, or their key is gone. */
+async function hearing(ref: string | null): Promise<Voice.TSpeaking["ear"]> {
+  const chosen = ref ? parseEarRef(ref) : null;
+  const to = chosen && (await connectionTo(chosen.provider));
+  return to ? { to, model: chosen.model } : null;
+}
+
 /**
  * Who speaks on the phone, and in which voice; null when nobody can. `own` is the
- * model of the agent on it: a voice alone has nothing to say.
+ * model of the agent on it, for when calls have none of their own: a voice alone
+ * has nothing to say.
  */
 export async function speaking(
   own: TModel | null = null
 ): Promise<Voice.TSpeaking | null> {
-  const { voice: choice } = await AiSettingsRepository.getConfig();
-  const chosen = parseVoiceRef(choice);
-  const brain = own ?? (await resolve(null));
+  const config = await AiSettingsRepository.getConfig();
+  const how = callSettings(config.callSettings);
+  const chosen = parseVoiceRef(config.voice);
+  const brain = (await usable(how.model)) ?? own ?? (await resolve(null));
   for (const speaker of chosen ? [chosen.speaker, ...SPEAKERS] : SPEAKERS) {
     const to = await connectionTo(speaker);
-    if (!to || (Voice.needsBrain(speaker) && !brain)) continue;
+    if (!to || !(SPEAKER_CAN[speaker].hears || brain)) continue;
     return {
       to: { ...to, provider: speaker },
       voice: chosen?.speaker === speaker ? chosen.voice : null,
       brain,
+      ear: await hearing(how.ear),
+      how,
     };
   }
   return null;
@@ -278,6 +311,7 @@ export async function list(seesKeys = true): Promise<Result<TAiProviders>> {
         name: speaker.voice && config.voiceName,
       },
       canRead: (await writer()) !== null,
+      calls: callSettings(config.callSettings),
     },
   });
 }
@@ -438,8 +472,16 @@ export async function chooseEmbeddings(
 // --- Voices ---------------------------------------------------------------
 
 /** What it speaks when a customer calls, unless they speak another. */
-const spoken = async () =>
-  (await AiSettingsRepository.spokenLanguage()) ?? DEFAULT_PERSONA.language;
+async function spoken(): Promise<string> {
+  const { callSettings: stored } = await AiSettingsRepository.getConfig();
+  const { language } = callSettings(stored);
+  if (language !== CALL_LANGUAGE_AUTO) return language;
+  return (
+    (await AiSettingsRepository.spokenLanguage()) ??
+    languageOf(await AiSettingsRepository.ownNumber()) ??
+    DEFAULT_PERSONA.language
+  );
+}
 
 /** Every voice of everyone who is connected, those of its language first. */
 export async function voices(): Promise<Result<TVoiceList[]>> {
@@ -488,11 +530,6 @@ export async function chooseVoice(
   return list(seesKeys);
 }
 
-const HELLO: Record<string, string> = {
-  id: "Halo kak, terima kasih sudah menelepon. Ada yang bisa aku bantu?",
-  en: "Hi, thanks for calling. How can I help you today?",
-};
-
 /** What someone hears when they call, as a file. */
 export async function tryVoice(
   ref: string
@@ -500,15 +537,92 @@ export async function tryVoice(
   const chosen = parseVoiceRef(ref);
   const to = chosen && (await connectionTo(chosen.speaker));
   if (!to) return fail("Connect this provider first", 422);
-  const own = await spoken();
-  const language = HELLO[own] ? own : "en";
+  const { hello, language } = wordsIn(await spoken());
+  const { callSettings: stored } = await AiSettingsRepository.getConfig();
   try {
     const sound = await Voice.say(
       { ...to, provider: chosen.speaker },
       chosen.voice,
-      { text: HELLO[language] as string, language }
+      { text: hello, language },
+      callSettings(stored)
     );
     return ok(toWav(sound));
+  } catch (error) {
+    return fail(Ai.describeError(error), 422);
+  }
+}
+
+// --- On the phone ---------------------------------------------------------
+
+export async function changeCalls(
+  change: TChangeCallSettingsRequest,
+  seesKeys = true
+): Promise<Result<TAiProviders>> {
+  const { callSettings: stored } = await AiSettingsRepository.getConfig();
+  const next = { ...callSettings(stored), ...change };
+  for (const ref of [change.model, change.ear]) {
+    const provider = ref?.slice(0, ref.indexOf(":"));
+    if (provider && !(isProvider(provider) && (await connectionTo(provider)))) {
+      return fail("Connect this provider first", 422);
+    }
+  }
+  await AiSettingsRepository.updateConfig({ callSettings: next });
+  return list(seesKeys);
+}
+
+/** What there is to speak and to hear with, of everyone who is connected. */
+export async function callModels(): Promise<Result<TVoiceModels>> {
+  const speech = await Promise.all(
+    SPEAKERS.map(async (speaker) => {
+      const to = await connectionTo(speaker);
+      if (!to || SPEAKER_CAN[speaker].isModel) return null;
+      try {
+        const models = await Voice.speech({ ...to, provider: speaker });
+        const usual = models[0]?.id ?? null;
+        return { speaker, models, usual, problem: null };
+      } catch (error) {
+        const problem = Ai.describeError(error);
+        return { speaker, models: [], usual: null, problem };
+      }
+    })
+  );
+  const ears = await Promise.all(
+    VOICE_PROVIDERS.map(async (provider) => {
+      if (!(await connectionTo(provider))) return null;
+      const models = [...Voice.ears(provider)];
+      return { provider, models, usual: models[0]?.id ?? "" };
+    })
+  );
+  return ok({
+    speech: speech.filter((one) => one !== null),
+    ears: ears.filter((one) => one !== null),
+  });
+}
+
+/** Asks it something out loud, to know how long a customer would wait. */
+export async function tryCall(): Promise<Result<TCallTrial>> {
+  const speaker = await speaking();
+  if (!speaker) return fail(NO_VOICE, 422);
+  const own = await spoken();
+  const { question, language } = wordsIn(own);
+  const expected = languagesOf(speaker.how, {
+    agent: own,
+    phone: await AiSettingsRepository.ownNumber(),
+  });
+  try {
+    return ok(
+      await Voice.trial(
+        speaker,
+        {
+          instructions: `${DEFAULT_PERSONA.systemPrompt}\nYou are on the phone. Answer in one or two short sentences, in the language you are spoken to. The shop is open from nine to nine every day.`,
+          language,
+          // Asked in one it has words for, when the shop's own is not.
+          hears: language === own ? expected.hears : [language],
+          tools: [],
+        },
+        question
+      )
+    );
   } catch (error) {
     return fail(Ai.describeError(error), 422);
   }

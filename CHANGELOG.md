@@ -25,8 +25,21 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
   hours, then a person takes over. Under AI, Provider and model, "At most, a day"; empty is
   no limit.
 
+### Better
+
+- **The AI is much quicker on the phone.** It no longer thinks before its first word, begins
+  to answer when they seem done, says the first half of a sentence while it writes the
+  second, and knows a small shop's documents and FAQs by heart instead of looking them up.
+- **Everything about calls can be chosen,** under AI, Provider and model, "On calls": the
+  model that answers, who hears and who speaks and with which of their models, the language,
+  how long it waits, the speed and the tone, and its first words. "Time an answer" measures
+  the wait.
+
 ### Fixed
 
+- On a call the AI heard Indonesian as another language, and greeted in English. It goes by
+  where the number is from now.
+- Deepgram did not hear Indonesian at all.
 - The first filter over a list was cut off on its left.
 
 ## 0.4.0 - 2026-12-27

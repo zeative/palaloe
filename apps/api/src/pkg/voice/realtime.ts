@@ -1,4 +1,10 @@
-import { CALL_RATE, type TCallLine } from "@palaloe/contracts";
+import {
+  CALL_RATE,
+  type TCallLine,
+  type TCallPause,
+  type TCallSettings,
+  type TVoiceModel,
+} from "@palaloe/contracts";
 import { asString, isObject, type TAiConnection } from "$pkg/ai";
 import { log } from "$pkg/logger";
 import { bytesOf, resampler, samplesOf } from "./pcm";
@@ -44,18 +50,18 @@ const LISTED = {
 };
 export const voicesOf = (speaker: keyof typeof LISTED) => LISTED[speaker];
 
-const models = new Map<string, { at: number; model: string }>();
+const lists = new Map<string, { at: number; models: TVoiceModel[] }>();
 
 /**
- * The newest of its models that can do it. Asked from the provider, so no name
- * in here grows old; the last resort is what was new in December 2026.
+ * Its models that can do it, the newest first. Asked from the provider, so no
+ * name in here grows old; the last resort is what was new in December 2026.
  */
-async function modelOf(to: TAiConnection): Promise<string> {
+export async function modelsOf(to: TAiConnection): Promise<TVoiceModel[]> {
   const key = `${to.provider} ${to.apiKey?.slice(-6)}`;
-  const known = models.get(key);
-  if (known && Date.now() - known.at < MODEL_MS) return known.model;
+  const known = lists.get(key);
+  if (known && Date.now() - known.at < MODEL_MS) return known.models;
   const isOpenAi = to.provider === "openai";
-  let model = isOpenAi ? "gpt-realtime-2.1" : "gemini-live-1";
+  let models = [isOpenAi ? "gpt-realtime-2.1" : "gemini-live-1"];
   try {
     const response = await fetch(
       isOpenAi
@@ -80,43 +86,70 @@ async function modelOf(to: TAiConnection): Promise<string> {
     const fits = isOpenAi
       ? /^gpt-realtime(-\d+(\.\d+)?)?$/
       : /^gemini-live-\d+(\.\d+)?$/;
+    // The others listen in, translate, or are of a certain day.
+    const isOther = /transcri|whisper|translat|-\d{4}-\d\d-\d\d$/;
     const version = (name: string) =>
       Number(/(\d+(\.\d+)?)$/.exec(name)?.[1]) || 0;
-    const [best] = names
-      .filter((name) => fits.test(name))
-      .toSorted((a, b) => version(b) - version(a));
-    if (best) model = best;
+    const found = names
+      .filter((name) => !isOpenAi || name.startsWith("gpt-realtime"))
+      .filter((name) => !isOther.test(name))
+      .toSorted(
+        (a, b) =>
+          Number(fits.test(b)) - Number(fits.test(a)) ||
+          version(b) - version(a) ||
+          a.localeCompare(b)
+      );
+    if (found.length > 0) models = found;
   } catch {
     // The one we know may well do.
   }
-  models.set(key, { at: Date.now(), model });
-  return model;
+  const listed = models.map((id): TVoiceModel => ({ id, name: id }));
+  lists.set(key, { at: Date.now(), models: listed });
+  return listed;
 }
+
+type TAs = {
+  voice: string | null;
+  /** Null for the newest. */
+  model: string | null;
+  how: Pick<TCallSettings, "speed" | "pause">;
+};
 
 export async function converse(
   to: TAiConnection,
-  voice: string | null,
+  as: TAs,
   brief: TBrief,
   on: THandlers
 ): Promise<TVoice> {
-  const model = await modelOf(to);
+  const model = as.model ?? (await modelsOf(to))[0]?.id ?? "";
   return to.provider === "openai"
-    ? openAi(to, model, voice ?? "marin", brief, on)
-    : gemini(to, model, voice ?? "Zephyr", brief, on);
+    ? openAi(to, model, as, brief, on)
+    : gemini(to, model, as, brief, on);
 }
+
+/** What they are to do first; nothing when the customer begins. */
+const openingOf = ({ opening, greeting }: TBrief) =>
+  opening !== null && greeting ? `Say exactly this: "${greeting}"` : opening;
 
 const base64 = (pcm: Int16Array) =>
   Buffer.from(bytesOf(pcm)).toString("base64");
 const fromBase64 = (text: string) => samplesOf(Buffer.from(text, "base64"));
 
+const EAGERNESS: Record<TCallPause, string> = {
+  short: "high",
+  normal: "auto",
+  long: "low",
+};
+
 /** https://developers.openai.com/api/docs/guides/realtime-conversations */
 async function openAi(
   to: TAiConnection,
   model: string,
-  voice: string,
-  { instructions, opening, tools }: TBrief,
+  { voice, how }: TAs,
+  brief: TBrief,
   on: THandlers
 ): Promise<TVoice> {
+  const { instructions, tools, hears } = brief;
   const up = resampler(CALL_RATE, OUT_RATE);
   const down = resampler(OUT_RATE, CALL_RATE);
   const format = { type: "audio/pcm", rate: OUT_RATE };
@@ -142,11 +175,16 @@ async function openAi(
                 format,
                 turn_detection: {
                   type: "semantic_vad",
+                  eagerness: EAGERNESS[how.pause],
                   interrupt_response: true,
                   create_response: true,
                 },
               },
-              output: { format, voice },
+              output: {
+                format,
+                voice: voice ?? "marin",
+                ...(how.speed !== 1 ? { speed: how.speed } : {}),
+              },
             },
             tools: tools.map(({ function: tool }) => ({
               type: "function",
@@ -210,10 +248,20 @@ async function openAi(
   // On its own: a key without this model still gets to talk.
   send(
     session({
-      audio: { input: { transcription: { model: "gpt-transcribe" } } },
+      audio: {
+        input: {
+          transcription: {
+            model: "gpt-transcribe",
+            ...(hears.length === 1 ? { language: hears[0] } : {}),
+          },
+        },
+      },
     })
   );
-  send({ type: "response.create", response: { instructions: opening } });
+  const opening = openingOf(brief);
+  if (opening !== null) {
+    send({ type: "response.create", response: { instructions: opening } });
+  }
   return {
     hear: (frame) =>
       send({ type: "input_audio_buffer.append", audio: base64(up(frame)) }),
@@ -223,15 +271,23 @@ async function openAi(
 
 /** Gemini speaks everything as an American would, unless told whose it is. */
 const LOCALE: Record<string, string> = { id: "id-ID", en: "en-US" };
+/** How long it is quiet before it answers; left out, it decides. */
+const SILENCE_MS: Record<TCallPause, number | null> = {
+  short: 300,
+  normal: null,
+  long: 1500,
+};
 
 /** https://aistudio.google.com/docs/live-api/get-started-websocket */
 async function gemini(
   to: TAiConnection,
   model: string,
-  voice: string,
-  { instructions, opening, language, tools }: TBrief,
+  { voice, how }: TAs,
+  brief: TBrief,
   on: THandlers
 ): Promise<TVoice> {
+  const { instructions, language, tools } = brief;
+  const silenceMs = SILENCE_MS[how.pause];
   const down = resampler(OUT_RATE, CALL_RATE);
   // Words come in pieces; a line is what one of them said in one go.
   const line = { customer: "", us: "" };
@@ -255,11 +311,22 @@ async function gemini(
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: voice ?? "Zephyr" },
+                },
                 ...(LOCALE[language] ? { languageCode: LOCALE[language] } : {}),
               },
             },
             systemInstruction: { parts: [{ text: instructions }] },
+            ...(silenceMs
+              ? {
+                  realtimeInputConfig: {
+                    automaticActivityDetection: {
+                      silenceDurationMs: silenceMs,
+                    },
+                  },
+                }
+              : {}),
             inputAudioTranscription: {},
             outputAudioTranscription: {},
             ...(tools.length > 0
@@ -327,7 +394,8 @@ async function gemini(
       },
     }
   );
-  send({ realtimeInput: { text: opening } });
+  const opening = openingOf(brief);
+  if (opening !== null) send({ realtimeInput: { text: opening } });
   return {
     hear: (frame) =>
       send({

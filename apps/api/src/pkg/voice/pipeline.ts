@@ -1,3 +1,4 @@
+import type { TCallSettings } from "@palaloe/contracts";
 import {
   chat,
   describeError,
@@ -18,12 +19,24 @@ import {
 
 /**
  * A phone call with three parts: an ear that writes out what the customer says
- * and knows when they are done, the model that answers in the chat too, and a
- * voice that says its answer sentence by sentence, while it is still writing.
+ * and knows when they are done, the model that answers, and a voice that says
+ * its answer sentence by sentence, while it is still writing.
+ *
+ * Silence is what makes a call feel wrong, so nothing waits that need not: the
+ * answer is begun when they only seem done, and is kept back until they are.
  */
 
 /** What answers: any chat model, whoever runs it. */
 export type TBrain = { to: TAiConnection; model: string };
+/** Who hears, and with which of its models. */
+export type TEar = { to: TAiConnection; service: TService; model: string };
+/** Who speaks, and as whom. */
+export type TMouth = {
+  to: TAiConnection;
+  service: TService;
+  voice: string;
+  model: string | null;
+};
 
 const MAX_ROUNDS = 4;
 const MAX_TOKENS = 400;
@@ -38,24 +51,41 @@ type TAnswer = {
   sentences: { text: string; at: number }[];
   /** Handed over so far, in ms. */
   ms: number;
+  /** When it was begun, until its first sound is there. */
+  from: number | null;
   /** Where it went in the conversation, to be cut to what was heard. */
   kept: Extract<TChatMessage, { role: "assistant" }> | null;
+  /** Its sound, while they may still go on. */
+  held: Int16Array[] | null;
+  /** Once they are done for sure, or it was all for nothing. */
+  isDue: Promise<void>;
+  release: () => void;
 };
 
+/** An answer to what may not be all of the question. */
+type TDraft = { text: string; answer: TAnswer; forget: () => void };
+
+/** Commas and capitals come and go while it listens. */
+const plain = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
 export async function talk(
-  to: TAiConnection,
-  service: TService,
-  voice: string,
+  ear: TEar,
+  mouth: TMouth,
   brain: TBrain,
   brief: TBrief,
+  how: TCallSettings,
   on: THandlers
 ): Promise<TVoice> {
   const messages: TChatMessage[] = [
     { role: "system", content: brief.instructions },
   ];
   let answer: TAnswer | null = null;
+  let draft: TDraft | null = null;
   let language = brief.language;
+  let isSure = brief.hears.length === 1;
   let isOver = false;
+  let socket: Awaited<ReturnType<typeof connect>> | null = null;
 
   const end = (reason: unknown) => {
     if (isOver) return;
@@ -63,23 +93,62 @@ export async function talk(
     on.lost(typeof reason === "string" ? reason : describeError(reason));
   };
 
+  function begin(isDraft: boolean): TAnswer {
+    const stop = new AbortController();
+    let release: () => void = () => undefined;
+    const isDue = isDraft
+      ? new Promise<void>((resolve) => {
+          release = resolve;
+          stop.signal.addEventListener("abort", () => resolve());
+        })
+      : Promise.resolve();
+    return {
+      stop,
+      sentences: [],
+      ms: 0,
+      from: performance.now(),
+      kept: null,
+      held: isDraft ? [] : null,
+      isDue,
+      release,
+    };
+  }
+
   /** Twice, because one hiccup should not end a call. */
   async function say(text: string, now: TAnswer, before: string) {
     const { signal } = now.stop;
+    const written = performance.now();
     now.sentences.push({ text, at: now.ms });
     for (let tries = 1; !signal.aborted; tries++) {
       let isHeard = false;
       try {
-        const sound = service.say(
-          to,
-          { voice, text, language, before },
+        const sound = mouth.service.say(
+          mouth.to,
+          {
+            voice: mouth.voice,
+            model: mouth.model,
+            text,
+            language,
+            isSure,
+            before,
+            speed: how.speed,
+            tone: how.tone,
+          },
           signal
         );
         for await (const pcm of inSamples(sound)) {
           if (signal.aborted) return;
           isHeard = true;
+          if (now.from !== null) {
+            on.timed?.({
+              think: written - now.from,
+              speak: performance.now() - written,
+            });
+            now.from = null;
+          }
           now.ms += pcm.length / SAMPLES_IN_MS;
-          on.speak(pcm);
+          if (now.held) now.held.push(pcm);
+          else on.speak(pcm);
         }
         return;
       } catch (error) {
@@ -93,18 +162,11 @@ export async function talk(
     }
   }
 
-  async function think() {
-    const now: TAnswer = {
-      stop: new AbortController(),
-      sentences: [],
-      ms: 0,
-      kept: null,
-    };
-    answer = now;
+  async function think(now: TAnswer) {
     const { signal } = now.stop;
     try {
       for (let round = 0; round <= MAX_ROUNDS; round++) {
-        const sentences = new Sentences();
+        const sentences = new Sentences(now.sentences.length === 0);
         let spoken = Promise.resolve();
         let failure: unknown;
         const add = (texts: string[]) => {
@@ -128,10 +190,13 @@ export async function talk(
           timeoutMs: THINK_MS,
           onText: (piece) => add(sentences.add(piece)),
           signal,
+          thinking: how.thinking === "normal" ? undefined : how.thinking,
+          goesOn: true,
         });
         add(sentences.rest());
         // What it does comes after what it says it will do.
         await spoken;
+        await now.isDue;
         if (signal.aborted) return;
         if (failure) throw failure;
 
@@ -166,7 +231,21 @@ export async function talk(
         now.ms = 0;
       }
     } catch (error) {
+      await now.isDue;
       if (!signal.aborted) end(error);
+    }
+  }
+
+  /** Its first words, when the owner wrote them. */
+  async function greet(text: string, now: TAnswer) {
+    try {
+      await say(text, now, "");
+      if (now.stop.signal.aborted) return;
+      now.kept = { role: "assistant", content: text };
+      messages.push(now.kept);
+      on.said({ who: "us", text });
+    } catch (error) {
+      if (!now.stop.signal.aborted) end(error);
     }
   }
 
@@ -193,48 +272,132 @@ export async function talk(
     }
   }
 
-  function hear(text: string) {
-    listen();
-    on.said({ who: "customer", text });
+  /** Puts what they said in the conversation; answers with how to take it back. */
+  function add(text: string): () => void {
     const last = messages.at(-1);
-    if (last?.role === "user") last.content = `${last.content} ${text}`;
-    else messages.push({ role: "user", content: text });
-    trim(messages);
-    void think();
+    if (last?.role === "user") {
+      const { content } = last;
+      last.content = `${content} ${text}`;
+      return () => {
+        last.content = content;
+      };
+    }
+    const one: TChatMessage = { role: "user", content: text };
+    messages.push(one);
+    return () => {
+      const at = messages.lastIndexOf(one);
+      if (at >= 0) messages.splice(at, 1);
+    };
   }
 
-  const ear = service.ear(to, brief.language);
-  const socket = await connect(to, ear, {
-    greet: (send) => {
-      if (ear.greeting) send(ear.greeting);
-    },
-    isReady: ear.isReady,
-    lost: end,
-    handle: (event) => {
-      const heard = ear.read(event);
-      if (!heard) return;
-      if ("failed" in heard) return end(heard.failed);
-      if ("began" in heard) return listen();
-      if (!heard.said.trim()) {
-        // A cough stopped it, and they still wait for an answer.
-        if (!answer && messages.at(-1)?.role === "user") void think();
-        return;
-      }
-      if (heard.language) language = heard.language.slice(0, 2).toLowerCase();
-      hear(heard.said.trim());
-    },
-  });
+  function forgetDraft() {
+    const old = draft;
+    draft = null;
+    old?.answer.stop.abort();
+    old?.forget();
+  }
+
+  /** They seem done: it thinks already, and says nothing yet. */
+  function guess(text: string) {
+    if (!text || (draft && plain(draft.text) === plain(text))) return;
+    forgetDraft();
+    listen();
+    const now = begin(true);
+    draft = { text, answer: now, forget: add(text) };
+    trim(messages);
+    void think(now);
+  }
+
+  function hear(text: string) {
+    const ready = draft;
+    if (ready && plain(ready.text) === plain(text)) {
+      draft = null;
+      const { answer: now } = ready;
+      answer = now;
+      on.said({ who: "customer", text });
+      for (const pcm of now.held ?? []) on.speak(pcm);
+      now.held = null;
+      now.release();
+      return;
+    }
+    forgetDraft();
+    listen();
+    on.said({ who: "customer", text });
+    add(text);
+    trim(messages);
+    answer = begin(false);
+    void think(answer);
+  }
+
   function close() {
     if (isOver) return;
     isOver = true;
+    draft?.answer.stop.abort();
+    draft = null;
     answer?.stop.abort();
     answer = null;
     socket?.close();
   }
 
-  messages.push({ role: "user", content: `(${brief.opening})` });
-  void think();
-  return { hear: (frame) => socket.send(ear.frame(frame)), close };
+  // Its first words are on their way while the ear still opens.
+  if (brief.opening !== null) {
+    messages.push({ role: "user", content: `(${brief.opening})` });
+    answer = begin(false);
+    if (brief.greeting) void greet(brief.greeting, answer);
+    else void think(answer);
+  }
+
+  const { isEarly } = how;
+  const line = ear.service.ear(ear.to, {
+    model: ear.model,
+    languages: brief.hears,
+    pause: how.pause,
+    isEarly,
+  });
+  try {
+    socket = await connect(ear.to, line, {
+      greet: (send) => {
+        if (line.greeting) send(line.greeting);
+      },
+      isReady: line.isReady,
+      lost: end,
+      handle: (event) => {
+        const heard = line.read(event);
+        if (!heard) return;
+        if ("failed" in heard) return end(heard.failed);
+        if ("began" in heard) return listen();
+        if ("maybe" in heard) {
+          if (isEarly) guess(heard.maybe.trim());
+          return;
+        }
+        if (!heard.said.trim()) {
+          forgetDraft();
+          // A cough stopped it, and they still wait for an answer.
+          if (!answer && messages.at(-1)?.role === "user") {
+            answer = begin(false);
+            void think(answer);
+          }
+          return;
+        }
+        if (heard.language) {
+          language = heard.language.toLowerCase().split(/[-_]/)[0] ?? language;
+          isSure = true;
+        }
+        hear(heard.said.trim());
+      },
+    });
+  } catch (error) {
+    // Whoever asked for this call hears of it once.
+    if (!isOver) {
+      close();
+      throw error;
+    }
+  }
+  if (isOver) socket?.close();
+  return {
+    hear: (frame) => socket?.send(line.frame(frame)),
+    close,
+  };
 }
 
 /** Forgets the oldest, never half of a question and its answer. */

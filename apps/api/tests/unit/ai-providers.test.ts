@@ -77,6 +77,41 @@ describe("OpenAI's API and those like it", () => {
     expect(calls).toHaveLength(4);
   });
 
+  test("thinks as little as the model lets it, and remembers how", async () => {
+    const calls = stubFetch(({ body }) => {
+      const { reasoning_effort: effort } = body as Record<string, unknown>;
+      return effort === "none" || effort === "minimal"
+        ? refuse(400, `Unsupported value: reasoning_effort '${effort}'`)
+        : says({ content: "Yes" });
+    });
+    const quickly = { ...ask("deep"), thinking: "off" as const };
+    await Ai.chat(to("openai"), quickly);
+    await Ai.chat(to("openai"), quickly);
+    const efforts = () =>
+      calls.map(
+        ({ body }) => (body as Record<string, unknown>).reasoning_effort
+      );
+    expect(efforts()).toEqual(["none", "minimal", "low", "low"]);
+    // Nobody waits in a chat: there it thinks as it likes.
+    await Ai.chat(to("openai"), ask("deep"));
+    expect(efforts().at(-1)).toBeUndefined();
+  });
+
+  test("one that knows no such thing is not asked for it again", async () => {
+    const calls = stubFetch(({ body }) =>
+      "reasoning_effort" in (body as Record<string, unknown>)
+        ? refuse(
+            400,
+            "Unrecognized request argument supplied: reasoning_effort"
+          )
+        : says({ content: "Yes" })
+    );
+    const quickly = { ...ask("plain"), thinking: "off" as const };
+    await Ai.chat(to("openai"), quickly);
+    await Ai.chat(to("openai"), quickly);
+    expect(calls).toHaveLength(3);
+  });
+
   test("a refused key is not tried again, nor quoted", async () => {
     const calls = stubFetch(() =>
       refuse(401, "Incorrect API key provided: sk-abc***xyz")
@@ -220,6 +255,54 @@ describe("OpenAI's API and those like it", () => {
 
 describe("Claude", () => {
   const claude = to("anthropic", "https://claude.test");
+  const answers = (text: string) => ({
+    id: "m",
+    type: "message",
+    role: "assistant",
+    model: "claude",
+    content: [{ type: "text", text }],
+    stop_reason: "end_turn",
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+
+  test("is told not to think in the way its generation knows", async () => {
+    // One whose name says nothing about it: found out, and remembered.
+    const calls = stubFetch(({ body }) => {
+      const { thinking, output_config } = body as Record<string, unknown>;
+      const { type } = (thinking ?? {}) as { type?: string };
+      if (type === "disabled") {
+        return Response.json(
+          {
+            type: "error",
+            error: {
+              type: "invalid_request_error",
+              message: "thinking.type: disabled is not supported",
+            },
+          },
+          { status: 400 }
+        );
+      }
+      return answers(`${type} ${JSON.stringify(output_config)}`);
+    });
+    const quickly = {
+      ...ask("claude-older"),
+      responseSchema: undefined,
+      thinking: "off" as const,
+      goesOn: true,
+    };
+    const { content } = await Ai.chat(claude, quickly);
+    expect(content).toBe('between_tools {"effort":"low"}');
+    await Ai.chat(claude, quickly);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]?.body).toMatchObject({
+      cache_control: { type: "ephemeral" },
+    });
+    // In a chat it is asked for nothing of the kind.
+    await Ai.chat(claude, ask("claude-older"));
+    expect(calls[3]?.body).not.toHaveProperty("thinking");
+    expect(calls[3]?.body).not.toHaveProperty("cache_control");
+  });
+
   const reply = (content: unknown[], stop_reason = "end_turn") => ({
     id: "msg_1",
     type: "message",

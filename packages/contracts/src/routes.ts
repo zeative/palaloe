@@ -218,6 +218,10 @@ export const apiPaths = {
     aiVoices: "/ai/providers/voices",
     aiVoice: "/ai/providers/voice",
     aiVoiceTry: "/ai/providers/voice/try",
+    /** How the AI is on the phone, what there is to choose, and timing it. */
+    aiCalls: "/ai/providers/calls",
+    aiCallModels: "/ai/providers/calls/models",
+    aiCallTry: "/ai/providers/calls/try",
     aiProviderById: "/ai/providers/:id",
     knowledge: "/ai/knowledgebase",
     knowledgeReindexAll: "/ai/knowledgebase/reindex-all",
@@ -445,6 +449,9 @@ export const apiUrl = {
     aiProviderTest: join(apiPaths.crm.base, apiPaths.crm.aiProviderTest),
     aiEmbeddings: join(apiPaths.crm.base, apiPaths.crm.aiEmbeddings),
     aiVoices: join(apiPaths.crm.base, apiPaths.crm.aiVoices),
+    aiCalls: join(apiPaths.crm.base, apiPaths.crm.aiCalls),
+    aiCallModels: join(apiPaths.crm.base, apiPaths.crm.aiCallModels),
+    aiCallTry: join(apiPaths.crm.base, apiPaths.crm.aiCallTry),
     aiVoice: join(apiPaths.crm.base, apiPaths.crm.aiVoice),
     aiVoiceTry: join(apiPaths.crm.base, apiPaths.crm.aiVoiceTry),
     aiProviderById: (id: string) =>
