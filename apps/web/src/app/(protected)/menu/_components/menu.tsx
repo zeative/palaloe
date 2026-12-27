@@ -21,7 +21,6 @@ import {
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
-import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Page } from "@/components/page";
 import { type TThemePreference, useTheme } from "@/components/theme";
@@ -116,14 +115,6 @@ export function Menu() {
           ))}
           {name === "You" ? (
             <>
-              <li>
-                <NotificationSettings>
-                  <button type="button" className={ROW}>
-                    <Label icon="solar:bell-linear">Notifications</Label>
-                    <Chevron />
-                  </button>
-                </NotificationSettings>
-              </li>
               <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
                 <Label icon="solar:moon-stars-linear">Theme</Label>
                 <Segmented

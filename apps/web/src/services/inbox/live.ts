@@ -1,6 +1,6 @@
 "use client";
 
-import { useMay } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import type { TPage } from "@palaloe/contracts";
 import {
   type InfiniteData,
@@ -224,6 +224,7 @@ function openLive(onEvent: (event: TLiveEvent) => void, onReopen: () => void) {
 export function useLiveInbox() {
   const client = useQueryClient();
   const mayListen = useMay()("inbox");
+  const { user } = useAuth();
   useEffect(prepareSounds, []);
   useEffect(
     () =>
@@ -231,11 +232,11 @@ export function useLiveInbox() {
         ? openLive(
             (event) => {
               apply(client, event);
-              alertAbout(event);
+              alertAbout(event, user.id);
             },
             () => void client.invalidateQueries({ queryKey: inboxKeys.all }),
           )
         : undefined,
-    [client, mayListen],
+    [client, mayListen, user.id],
   );
 }

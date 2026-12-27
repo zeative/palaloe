@@ -8,7 +8,10 @@ import { AccountTag } from "@/components/account-tag";
 import { AppMark } from "@/components/app-mark";
 import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
-import { NotificationSettings } from "@/components/notifications/notification-settings";
+import {
+  isSilent,
+  useNotificationPrefs,
+} from "@/components/notifications/notification-prefs";
 import { Badge } from "@/components/ui/badge";
 import {
   ContextMenu,
@@ -209,6 +212,33 @@ function AreaPages({
   );
 }
 
+/** To what this browser tells you of; struck through while that is nothing. */
+function Bell() {
+  const [prefs] = useNotificationPrefs();
+  const isOff = isSilent(prefs);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          prefetch={false}
+          href="/profile/notifications"
+          aria-label="Notifications"
+          className={RAIL_BUTTON_CLASS}
+        >
+          <Icon
+            icon={isOff ? "solar:bell-off-linear" : "solar:bell-linear"}
+            className="size-5"
+            aria-hidden
+          />
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        Notifications{isOff ? " · off" : ""}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { toggleSidebar } = useSidebar();
@@ -335,16 +365,7 @@ export function AppSidebar() {
               {stars === null ? "" : ` · ${shortCount(stars)} stars`}
             </TooltipContent>
           </Tooltip>
-          <NotificationSettings>
-            <button
-              type="button"
-              aria-label="Notifications"
-              title="Notifications"
-              className={RAIL_BUTTON_CLASS}
-            >
-              <Icon icon="solar:bell-linear" className="size-5" />
-            </button>
-          </NotificationSettings>
+          <Bell />
           <RailLink
             area={openAreas([SETTINGS_AREA], may)[0]}
             // Something is out: which version is on its page.

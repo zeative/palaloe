@@ -8,7 +8,11 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 
 - **Palaloe has a sound of its own.** Three notes on an instrument made for it, and every
   sound is a part of them: a message, a chat the AI hands over, a call that comes in with a
-  tune of its own. The bell has a button to hear it, and the switch that turns it off.
+  tune of its own.
+- **Notifications have a page.** For calls, chats the AI hands over and new messages, a
+  banner and a sound each, whose chats, and how loud, with every sound to hear. What you had
+  chosen is kept. Without a choice, new messages in your chats and in those nobody has are
+  heard now.
 - **Right-click menus.** On a chat in the list: take it over, give it to the AI or a
   colleague, its stage, copy the number, end it. On a phone, hold it. Rows everywhere else
   and the icons on the side have theirs.
@@ -20,6 +24,10 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **A limit on what the AI answers:** 50 replies to one customer and 1,000 to everyone in 24
   hours, then a person takes over. Under AI, Provider and model, "At most, a day"; empty is
   no limit.
+
+### Fixed
+
+- The first filter over a list was cut off on its left.
 
 ## 0.4.0 - 2026-12-27
 

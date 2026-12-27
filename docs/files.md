@@ -28,7 +28,7 @@ look, and marks that were given are gone.
 - It is no antivirus with a list of known viruses. It reads names, first bytes, what an
   archive lists and what a document would do by itself. A clever file in a format that
   looks fine passes, so keep the antivirus on your computers.
-- It does not look at links in messages, or at what your own team sends.
+- It does not look at what your own team sends. Links are [another matter](#links).
 - Nothing is sent anywhere to be checked. Files stay on your server, in memory, for as long
   as it takes to read them.
 

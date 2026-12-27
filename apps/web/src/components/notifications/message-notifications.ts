@@ -1,10 +1,10 @@
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
-import type { TLiveEvent } from "@/services/inbox/types";
+import type { TChat, TLiveEvent } from "@/services/inbox/types";
 import { leaveTo } from "@/utils/api";
-import { readNotificationPrefs } from "./notification-prefs";
 import { playSound } from "./audio";
+import { type TWhose, readNotificationPrefs } from "./notification-prefs";
 
-/** Browser notifications and their sounds, as each person set them. */
+/** Tells of what happens in the inbox, each thing the way this person wants it. */
 
 const MEDIA_LABEL: Record<string, string> = {
   image: "Photo",
@@ -33,7 +33,7 @@ function soundOfMessage(chatId: string) {
   if (!isBurst) playSound("message");
 }
 
-function notify(
+function banner(
   platform: TPlatform,
   chatId: string,
   title: string,
@@ -50,6 +50,8 @@ function notify(
     {
       body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
       tag: `chat-${chatId}`,
+      // The app has a sound of its own.
+      silent: true,
     },
   );
   notification.onclick = () => {
@@ -59,38 +61,51 @@ function notify(
   };
 }
 
-export function alertAbout({ platform, kind, data }: TLiveEvent) {
-  const { chats } = readNotificationPrefs();
-  if (chats === "off") return;
+/** Whether a message in this chat is for them to hear of. */
+export function concerns(
+  { status, assignedTo }: Pick<TChat, "status" | "assignedTo">,
+  of: TWhose,
+  me: string,
+): boolean {
+  if (of === "all") return true;
+  // The AI is on it, and says so when it is not.
+  if (status === "AI_HANDLED") return false;
+  return assignedTo === me || (of === "open" && !assignedTo);
+}
+
+export function alertAbout({ platform, kind, data }: TLiveEvent, me: string) {
+  const { handovers, messages } = readNotificationPrefs();
 
   if (kind === "conversation_updated") {
     const { conversationId, status, escalationReason } = data;
     if (status && status !== "ESCALATED") announced.delete(conversationId);
     if (status !== "ESCALATED" || announced.has(conversationId)) return;
     announced.add(conversationId);
-    playSound("handover");
-    notify(
-      platform,
-      conversationId,
-      "A chat needs a person",
-      escalationReason ?? "The AI handed this chat to the team.",
-    );
+    if (handovers.sound) playSound("handover");
+    if (handovers.banner)
+      banner(
+        platform,
+        conversationId,
+        "A chat needs a person",
+        escalationReason ?? "The AI handed this chat to the team.",
+      );
     return;
   }
 
   if (kind === "message_received") {
     const { conversation, message } = data;
     if (message.sender !== "USER") return;
-    if (chats === "escalated" && conversation.status !== "ESCALATED") return;
-    soundOfMessage(conversation.id);
-    notify(
-      platform,
-      conversation.id,
-      conversation.contact?.name ?? "Customer",
-      `${message.authorName ? `${message.authorName}: ` : ""}${
-        message.content.trim() ||
-        (MEDIA_LABEL[message.mediaType ?? ""] ?? "New message")
-      }`,
-    );
+    if (!concerns(conversation, messages.of, me)) return;
+    if (messages.sound) soundOfMessage(conversation.id);
+    if (messages.banner)
+      banner(
+        platform,
+        conversation.id,
+        conversation.contact?.name ?? "Customer",
+        `${message.authorName ? `${message.authorName}: ` : ""}${
+          message.content.trim() ||
+          (MEDIA_LABEL[message.mediaType ?? ""] ?? "New message")
+        }`,
+      );
   }
 }

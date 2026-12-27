@@ -365,7 +365,9 @@ bubble. Every sound is a part of that phrase, so the app is known by ear.
   five messages in a row are heard once.
 - **A new one is a part of the phrase, on the same instrument.** They are made by
   `apps/web/design/sound/build.ts`, which says how, and played by
-  `components/notifications/audio.ts`. "Hear it" beside the switch plays the name.
+  `components/notifications/audio.ts`.
+- **What and how are two questions.** On the Notifications page each thing that happens has a
+  banner and a sound of its own, in two columns, and every sound a button to hear it.
 
 ## Getting around
 
