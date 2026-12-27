@@ -138,11 +138,12 @@ export function AddChannel() {
             {COMING_CHANNELS.map(({ name, logo, colour }) => (
               <li
                 key={name}
-                className="text-muted-foreground flex h-14 items-center gap-3 rounded-xl border px-3.5 text-sm font-medium"
+                className="bg-muted/70 text-subtle-foreground flex h-14 items-center gap-3 rounded-xl px-3.5 text-sm font-medium"
               >
                 <Icon
                   icon={logo}
-                  className="size-6 shrink-0"
+                  // Quiet: the ones that work are what someone came for.
+                  className="size-6 shrink-0 opacity-55 grayscale-60"
                   style={{ color: colour }}
                   aria-hidden
                 />
@@ -153,7 +154,10 @@ export function AddChannel() {
                     Soon
                   </span>
                 </span>
-                <Badge variant="secondary" className="max-md:hidden">
+                <Badge
+                  variant="outline"
+                  className="text-subtle-foreground max-md:hidden"
+                >
                   Soon
                 </Badge>
               </li>
