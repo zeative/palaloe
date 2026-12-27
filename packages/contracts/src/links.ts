@@ -1,12 +1,16 @@
+import type { TDetector } from "./detectors";
+
 /**
  * Whether a link a customer sent is a trap, by nothing but its address: nobody is
  * asked and nothing is opened, so nothing leaves the shop. It knows the tricks, not
- * the sites, so it can be wrong both ways. It warns and never decides.
+ * the sites, so it can be wrong both ways. It warns and never decides. Who knows the
+ * sites can be asked too, once the owner says so (detectors.ts).
  */
 
 /** In a few words, before the link is opened. `{}` is the one it pretends to be. */
 export const LINK_REASONS = {
   posing: "Pretends to be {}",
+  near: "Almost the name of {}",
   letters: "Letters that only look like others",
   dressed: "Written to look like another address",
   program: "Downloads a program",
@@ -14,6 +18,11 @@ export const LINK_REASONS = {
   bait: "Looks like bait",
   hidden: "Hides where it goes",
   other: "Goes somewhere else than it says",
+  // From those who keep lists. A list is a suspicion too.
+  phishing: "Suspected phishing",
+  malware: "Suspected malware",
+  unwanted: "Suspected unwanted software",
+  listed: "On a list of harmful sites",
 } as const;
 export type TLinkReason = keyof typeof LINK_REASONS;
 
@@ -24,6 +33,8 @@ export type TLinkLook = {
   /** Where it really goes. */
   host: string;
   brand?: string;
+  /** Whose list it is on; left out when it is by the address alone. */
+  by?: TDetector;
 };
 export const whyOfLink = ({ reason, brand }: TLinkLook) =>
   LINK_REASONS[reason].replace("{}", brand ?? "someone");
@@ -205,12 +216,106 @@ const SHORTENERS = new Set([
   "bitly.com",
   "t2m.io",
   "short.gy",
+  "t.co",
+  "lnkd.in",
+  "clck.ru",
+  "goo.su",
+  "adf.ly",
+  "ouo.io",
+  "soo.gd",
+  "tiny.one",
+  "u.to",
+  "surl.li",
+  "shorturl.asia",
+  "bl.ink",
 ]);
+/** Says nothing about where it goes, and will tell whoever asks. */
+export const isShortLink = (link: string) =>
+  URL.canParse(link) &&
+  SHORTENERS.has(new URL(link).hostname.toLowerCase().replace(/^www\./, ""));
+
 const PROGRAM =
-  /\.(apk|apks|xapk|exe|msi|scr|bat|cmd|pif|jar|vbs|ps1|dmg|pkg|appx|hta|lnk)$/i;
+  /\.(apk|apks|apkm|xapk|exe|msi|msix|appx|appinstaller|scr|bat|cmd|pif|jar|vbs|vbe|jse|wsf|ps1|dmg|pkg|hta|lnk|iso|img|vhdx?)$/i;
+
+/**
+ * Links that others wrap in one of their own, to count or to check who goes there:
+ * the wrapping says nothing, so it comes off. Host, and where the real one is.
+ */
+const WRAPPERS: [at: string, param: string[]][] = [
+  ["l.facebook.com", ["u"]],
+  ["lm.facebook.com", ["u"]],
+  ["l.instagram.com", ["u"]],
+  ["l.wl.co", ["u"]],
+  ["google.com", ["q", "url"]],
+  ["google.co.id", ["q", "url"]],
+  ["googleadservices.com", ["adurl"]],
+  ["youtube.com", ["q"]],
+  ["safelinks.protection.outlook.com", ["url"]],
+  ["vk.com", ["to"]],
+  ["href.li", ["url"]],
+];
+const MOST_WRAPPED = 3;
+
+/** What is inside, or the link itself. */
+export function unwrapped(link: string, deep = 0): string {
+  if (deep >= MOST_WRAPPED || !URL.canParse(link)) return link;
+  const url = new URL(link);
+  const inside = () => {
+    // https://urldefense.com/v3/__https://evil.example/__;!!x
+    const defended = /^\/v3\/__(https?:\/\/?.+?)__;/.exec(
+      url.pathname + url.search
+    )?.[1];
+    if (url.hostname === "urldefense.com" && defended) {
+      return defended.replace(/^(https?:)\/+/, "$1//");
+    }
+    const amp = /^\/amp\/s\/(.+)$/.exec(url.pathname)?.[1];
+    if (amp && isAt(url.hostname, ["google.com"])) return `https://${amp}`;
+    const [, params = []] =
+      WRAPPERS.find(([at]) => isAt(url.hostname, [at])) ?? [];
+    return params.map((name) => url.searchParams.get(name)).find(Boolean);
+  };
+  const next = inside();
+  return next && /^https?:\/\//i.test(next) ? unwrapped(next, deep + 1) : link;
+}
+
+/** "sh0pee", "paypa1", "instagrarn": read quickly, it is the name. */
+function asRead(word: string): string[] {
+  const plain = word
+    .replace(/rn/g, "m")
+    .replace(/vv/g, "w")
+    .replace(/0/g, "o")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/7/g, "t");
+  const all = [plain.replace(/1/g, "l"), plain.replace(/1/g, "i")];
+  return all.filter((one) => one !== word);
+}
+
+/** One letter more, less, other, or two of them swapped. */
+function isNear(word: string, name: string): boolean {
+  if (word === name || Math.abs(word.length - name.length) > 1) return false;
+  let at = 0;
+  while (at < word.length && word[at] === name[at]) at++;
+  const rest = (text: string, from: number) => text.slice(from);
+  return (
+    rest(word, at + 1) === rest(name, at + 1) ||
+    rest(word, at + 1) === rest(name, at) ||
+    rest(word, at) === rest(name, at + 1) ||
+    (word[at] === name[at + 1] &&
+      word[at + 1] === name[at] &&
+      rest(word, at + 2) === rest(name, at + 2))
+  );
+}
+/** Shorter names have honest neighbours. */
+const LONG_ENOUGH = 7;
 
 const isAt = (host: string, domains: readonly string[]) =>
   domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+
+/** Really theirs: a bank, a marketplace or an app that others pretend to be. */
+export const isTheirOwn = (host: string) =>
+  BRANDS.some(({ at }) => isAt(host.toLowerCase(), at));
 
 /** Cyrillic and Greek that pass for Latin in most typefaces. */
 const TWINS =
@@ -223,7 +328,8 @@ const typedHost = (link: string) =>
 /**
  * Null: nothing about it is odd. `shown`: what a laid out email writes over it.
  */
-export function lookAtLink(link: string, shown = ""): TLinkLook | null {
+export function lookAtLink(wrapped: string, shown = ""): TLinkLook | null {
+  const link = unwrapped(wrapped);
   if (!URL.canParse(link)) return null;
   const url = new URL(link);
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
@@ -244,7 +350,7 @@ export function lookAtLink(link: string, shown = ""): TLinkLook | null {
     return found("suspect", "number");
   }
 
-  const isOfficial = BRANDS.some(({ at }) => isAt(host, at));
+  const isOfficial = isTheirOwn(host);
   if (!isOfficial) {
     const words = host.split(/[.-]/);
     const whole = `${host}${url.pathname}`.toLowerCase();
@@ -258,7 +364,20 @@ export function lookAtLink(link: string, shown = ""): TLinkLook | null {
       ) {
         return found("dangerous", "posing", name);
       }
+      if (
+        words.some((word) => asRead(word).some((one) => names.includes(one)))
+      ) {
+        return found("dangerous", "letters");
+      }
     }
+    for (const { name, names = [] } of BRANDS) {
+      const long = names.filter(({ length }) => length >= LONG_ENOUGH);
+      if (words.some((word) => long.some((one) => isNear(word, one)))) {
+        return found(hasBait ? "dangerous" : "suspect", "near", name);
+      }
+    }
+    // A page seen through a translator: somebody else's, at Google's address.
+    if (isAt(host, ["translate.goog"])) return found("suspect", "hidden");
     if (hasBait && (CHEAP.has(words.at(-1) ?? "") || isAt(host, FREE))) {
       return found("suspect", "bait");
     }

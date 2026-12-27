@@ -44,6 +44,8 @@ export const ACTIVITIES = {
   malware_check_off: "app",
   link_check_on: "app",
   link_check_off: "app",
+  detector_on: "app",
+  detector_off: "app",
   domain_set: "app",
   domain_removed: "app",
   update_asked: "app",

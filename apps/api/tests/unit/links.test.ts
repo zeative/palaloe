@@ -32,6 +32,11 @@ describe("links that are what they say", () => {
     "https://kopisenja.vercel.app/menu",
     "https://example.xyz/about",
     "https://dokter.web.app/appointment",
+    "https://www.google.com/search?q=tokopedia.com",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://paypay.ne.jp/",
+    "https://www.shopify.com/id",
+    "https://l.instagram.com/?u=https%3A%2F%2Fkopisenja.com%2Fmenu&e=x",
     // Another script is somebody's language, not a trick.
     "mailto:sari@example.com",
     "not a link",
@@ -57,6 +62,32 @@ describe("traps", () => {
     ["https://undian-akhir-tahun.xyz", "suspect: bait"],
     ["https://cek-resi.pages.dev/", "suspect: bait"],
     ["https://bit.ly/3abc", "suspect: hidden"],
+    ["https://sh0pee.com/flash-sale", "dangerous: letters"],
+    ["https://instagrarn.com/", "dangerous: letters"],
+    ["https://paypa1.com/", "dangerous: letters"],
+    ["https://tokopedla.com/promo", "dangerous: near"],
+    ["https://telkomcel.id/", "suspect: near"],
+    ["https://www.facebok.com/", "suspect: near"],
+    ["https://example.com/resi.iso", "dangerous: program"],
+    // Wrapped in a link of somebody everyone trusts.
+    [
+      "https://l.facebook.com/l.php?u=https%3A%2F%2Ftokopedia-hadiah.com%2Fklaim",
+      "dangerous: posing",
+    ],
+    [
+      "https://www.google.com/url?q=https://files.example.com/undangan.apk",
+      "dangerous: program",
+    ],
+    ["https://www.google.com/amp/s/bit.ly/3abc", "suspect: hidden"],
+    [
+      "https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fbca-tarif.com%2Fkonfirmasi&data=x",
+      "dangerous: posing",
+    ],
+    [
+      "https://urldefense.com/v3/__https://klikbca.login-secure.net/a__;!!abc$",
+      "dangerous: posing",
+    ],
+    ["https://evil-example-com.translate.goog/", "suspect: hidden"],
     ["https://s.id/promo", "suspect: hidden"],
   ])("%s", (link, what) => expect(of(link)).toBe(what));
 

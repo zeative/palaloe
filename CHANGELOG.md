@@ -19,6 +19,9 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Scam link warnings.** A customer's link that pretends to be a bank or a marketplace,
   downloads an app or hides where it goes is marked, and asks before it opens. In an email
   as it was laid out, such a link does not open at all. Settings, Security turns it off.
+- **Others can check links too.** Cloudflare, PhishDestroy, PhishTank and Google Web Risk
+  know harmful sites, and short links can be followed to where they lead. All of it is off
+  until you turn it on under Settings, Security, which says what each of them gets to see.
 - **Forged senders.** An email the mailbox could not confirm says so, and the AI leaves it to
   a person.
 - **A limit on what the AI answers:** 50 replies to one customer and 1,000 to everyone in 24

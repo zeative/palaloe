@@ -1,11 +1,43 @@
 "use client";
 
-import { lookAtLink, whyOfLink } from "@palaloe/contracts";
+import {
+  DETECTOR_INFO,
+  type TLinkLook,
+  type TLinkReason,
+  lookAtLink,
+  whyOfLink,
+} from "@palaloe/contracts";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Icon } from "@/components/icon";
+import { OutLink } from "@/components/out-link";
+import { useLinkFound } from "@/services/detectors";
 import { useChecks } from "@/services/scans";
 import { cn } from "@/utils/classname";
+
+/** Google asks for these words, and for where to read on, with what it says. */
+const GOOGLE = "https://docs.cloud.google.com/web-risk/docs/advisory";
+const READ_ON: Partial<Record<TLinkReason, string>> = {
+  phishing: "https://www.antiphishing.org",
+  malware:
+    "https://developers.google.com/search/docs/monitor-debug/security/malware",
+  unwanted: "https://www.google.com/about/unwanted-software-policy.html",
+};
+
+/** Who says so, where it is not by the address alone. */
+function Source({ look: { by, reason } }: { look: TLinkLook }) {
+  if (!by) return null;
+  if (by !== "webrisk")
+    return <span className="text-xs">Says {DETECTOR_INFO[by].name}</span>;
+  return (
+    <span className="flex flex-wrap gap-x-4 gap-y-1">
+      <OutLink href={GOOGLE}>Advisory provided by Google</OutLink>
+      {READ_ON[reason] ? (
+        <OutLink href={READ_ON[reason]}>What this is</OutLink>
+      ) : null}
+    </span>
+  );
+}
 
 /** A link in a chat. A customer's that looks like a trap asks before it opens. */
 export function ChatLink({
@@ -17,11 +49,14 @@ export function ChatLink({
 }) {
   const { data: checks } = useChecks();
   const [asking, setAsking] = useState(false);
-  const look = isTheirs && checks?.links !== false ? lookAtLink(url) : null;
+  const found = useLinkFound(url, isTheirs);
+  const own = isTheirs && checks?.links !== false ? lookAtLink(url) : null;
+  const look = found ? found.look : own;
   if (!look)
     return (
       <a
         href={url}
+        title={found?.goesTo && `Goes to ${found.goesTo}`}
         target="_blank"
         rel="noopener noreferrer"
         className="underline decoration-current/35 underline-offset-2 hover:decoration-current"
@@ -60,6 +95,7 @@ export function ChatLink({
         description={
           <span className="flex flex-col gap-3">
             <span>{whyOfLink(look)}.</span>
+            <Source look={look} />
             <span className="bg-muted text-foreground rounded-lg px-3 py-2 font-mono text-xs break-all">
               {look.host}
             </span>

@@ -1,6 +1,11 @@
 "use client";
 
-import { type TCrmEmail, lookAtLink, whyOfLink } from "@palaloe/contracts";
+import {
+  type TCrmEmail,
+  type TLinkFound,
+  lookAtLink,
+  whyOfLink,
+} from "@palaloe/contracts";
 import { useMemo, useState } from "react";
 import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
@@ -12,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLinksFound } from "@/services/detectors";
 import { type TChatMessage, useOriginal } from "@/services/inbox";
 import { useChecks } from "@/services/scans";
 import { cn } from "@/utils/classname";
@@ -129,16 +135,18 @@ export function EmailFoot({
  * Takes the way out of links that look like a trap, and writes beside them where they
  * would have gone. In the frame nothing can ask first, so there it does not open.
  */
-function withoutTraps(html: string): string {
+function withoutTraps(html: string, found: Map<string, TLinkFound>): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   let isChanged = false;
   for (const link of page.querySelectorAll<HTMLElement>(
     "a[href], area[href]",
   )) {
-    const look = lookAtLink(
-      link.getAttribute("href") ?? "",
-      link.textContent ?? "",
-    );
+    const href = link.getAttribute("href") ?? "";
+    const known = found.get(href)?.look;
+    const look =
+      known?.verdict === "dangerous"
+        ? known
+        : lookAtLink(href, link.textContent ?? "");
     // Newsletters count who reads them by sending every link past themselves.
     if (!look || look.reason === "other") continue;
     isChanged = true;
@@ -155,6 +163,20 @@ function withoutTraps(html: string): string {
   return isChanged ? page.documentElement.outerHTML : html;
 }
 
+const MOST_ASKED = 120;
+/** Every link in it, once. */
+const linksIn = (html: string) => [
+  ...new Set(
+    [
+      ...new DOMParser()
+        .parseFromString(html, "text/html")
+        .querySelectorAll("a[href^='http'], area[href^='http']"),
+    ]
+      .map((link) => link.getAttribute("href") ?? "")
+      .slice(0, MOST_ASKED),
+  ),
+];
+
 /**
  * The email in a frame of its own that runs nothing and knows nobody. Pictures
  * from elsewhere tell the sender it was opened, so they wait to be asked for.
@@ -170,9 +192,11 @@ function Original({
 }) {
   const { data, isError, refetch } = useOriginal(id);
   const { data: checks } = useChecks();
+  const links = useMemo(() => (data ? linksIn(data) : []), [data]);
+  const found = useLinksFound(links);
   const html = useMemo(
-    () => (data && checks?.links !== false ? withoutTraps(data) : data),
-    [data, checks],
+    () => (data && checks?.links !== false ? withoutTraps(data, found) : data),
+    [data, checks, found],
   );
   const [withPictures, setWithPictures] = useState(false);
   const hasPictures =
