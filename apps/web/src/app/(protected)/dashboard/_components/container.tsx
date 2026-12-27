@@ -267,6 +267,7 @@ export default function Container() {
           options={RANGES}
           value={range}
           onChange={setRange}
+          wide
         />
       }
       actions={<GithubStar />}

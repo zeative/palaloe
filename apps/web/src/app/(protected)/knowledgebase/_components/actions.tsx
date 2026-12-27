@@ -110,7 +110,7 @@ export function useKnowledgeActions(
           if (!reindexAll.isPending) setConfirmAll(open);
         }}
         title="Read everything again?"
-        description="The AI knows less for a few minutes meanwhile."
+        description="The AI knows less for a few minutes."
         confirmLabel="Read again"
         isConfirming={reindexAll.isPending}
         onConfirm={() => reindexAll.mutate()}

@@ -3,7 +3,6 @@ import {
   type crmCreateBroadcastSchema,
   formatWhatsappNumber,
   isViaPhone,
-  type TCrmContactLabel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import type { CrmPlatform } from "$generated/prisma/client/client";
@@ -72,14 +71,14 @@ function isCampaignChannel<
 
 function audienceFilter(
   channel: { id: string; type: "WHATSAPP" | "INSTAGRAM" },
-  filterLabels: TCrmContactLabel[],
+  filterStages: string[],
   filterTags: string[],
   windowStart: Date | null = null
 ): BroadcastRepository.TAudienceFilter {
   return {
     channelId: channel.id,
     channelType: channel.type,
-    filterLabels,
+    filterStages,
     filterTags,
     windowStart,
   };
@@ -93,7 +92,7 @@ export async function preview(
     return UNPROCESSABLE("Pick a WhatsApp or Instagram channel", "channelId");
   }
   const where = BroadcastRepository.audienceWhere(
-    audienceFilter(channel, query.filterLabels, query.filterTags)
+    audienceFilter(channel, query.filterStages, query.filterTags)
   );
   const [count, sample] = await Promise.all([
     BroadcastRepository.countAudience(where),
@@ -107,7 +106,7 @@ export async function preview(
     BroadcastRepository.audienceWhere(
       audienceFilter(
         channel,
-        query.filterLabels,
+        query.filterStages,
         query.filterTags,
         new Date(Date.now() - CRM_REPLY_WINDOW_MS)
       )
@@ -216,7 +215,7 @@ export async function create(
       ? await importContacts(imported)
       : await BroadcastRepository.listAudience(
           BroadcastRepository.audienceWhere(
-            audienceFilter(channel, data.filterLabels, data.filterTags)
+            audienceFilter(channel, data.filterStages, data.filterTags)
           )
         );
   if (audience.length === 0) {
@@ -233,7 +232,7 @@ export async function create(
       name: data.name,
       templateId: template.id,
       channelId: channel.id,
-      filterLabels: imported.length > 0 ? [] : data.filterLabels,
+      filterStages: imported.length > 0 ? [] : data.filterStages,
       filterTags: imported.length > 0 ? [] : data.filterTags,
       variableMapping: mapping,
       status: "DRAFT",

@@ -84,7 +84,13 @@ export function GetStarted({
             <Link href="/inbox">Open the inbox</Link>
           </Button>
         ) : hidden ? null : (
-          <Button variant="ghost" size="sm" onClick={() => setHidden(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            // It has none on a phone; there the menu has it until it is done.
+            className="max-md:hidden"
+            onClick={() => setHidden(true)}
+          >
             Hide from the side bar
           </Button>
         )

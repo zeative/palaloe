@@ -97,9 +97,17 @@ export const apiPaths = {
     /** The place a Google Maps link is of. */
     places: "/places",
     messageMedia: "/messages/:id/media",
-    /** Instagram: what happens when someone comments. */
-    commentRules: "/comment-rules",
-    commentRuleById: "/comment-rules/:id",
+    /** What happens by itself. */
+    automations: "/automations",
+    automationById: "/automations/:id",
+    /** The stages and tags contacts are sorted by. */
+    labels: "/labels",
+    stages: "/stages",
+    /** PUT every ID in the new order. */
+    stageOrder: "/stages/order",
+    stageById: "/stages/:id",
+    tags: "/tags",
+    tagByName: "/tags/:name",
     /** The account's latest posts, to pick one from. */
     channelPosts: "/channels/:id/posts",
     /** Whether a chat can be called, and calling it. */
@@ -175,6 +183,7 @@ export const apiPaths = {
     marketplaceShop: "/marketplace/shops/:channelId",
     shopeeWebhook: "/webhooks/shopee",
     tiktokShopWebhook: "/webhooks/tiktok-shop",
+    tiktokWebhook: "/webhooks/tiktok",
   },
   /** Served at the API root, outside any module. */
   site: {
@@ -267,9 +276,17 @@ export const apiUrl = {
     messageReactions: (conversationId: string, messageId: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${conversationId}/messages/${messageId}/reactions`,
     messageMedia: (id: string) => `${apiPaths.crm.base}/messages/${id}/media`,
-    commentRules: join(apiPaths.crm.base, apiPaths.crm.commentRules),
-    commentRuleById: (id: string) =>
-      `${apiPaths.crm.base}${apiPaths.crm.commentRules}/${id}`,
+    automations: join(apiPaths.crm.base, apiPaths.crm.automations),
+    automationById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.automations}/${id}`,
+    labels: join(apiPaths.crm.base, apiPaths.crm.labels),
+    stages: join(apiPaths.crm.base, apiPaths.crm.stages),
+    stageOrder: join(apiPaths.crm.base, apiPaths.crm.stageOrder),
+    stageById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.stages}/${id}`,
+    tags: join(apiPaths.crm.base, apiPaths.crm.tags),
+    tagByName: (name: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.tags}/${encodeURIComponent(name)}`,
     channelPosts: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/posts`,
     conversationCall: (id: string) =>
@@ -368,6 +385,7 @@ export const apiUrl = {
       `${apiPaths.crm.base}/marketplace/shops/${channelId}`,
     shopeeWebhook: join(apiPaths.crm.base, apiPaths.crm.shopeeWebhook),
     tiktokShopWebhook: join(apiPaths.crm.base, apiPaths.crm.tiktokShopWebhook),
+    tiktokWebhook: join(apiPaths.crm.base, apiPaths.crm.tiktokWebhook),
   },
   site: {
     realtime: apiPaths.site.realtime,

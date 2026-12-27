@@ -1,0 +1,51 @@
+import { DOCS, REPOSITORY } from "@/lib/links";
+import { Logo } from "./brand";
+
+const LINKS = [
+  [REPOSITORY, "GitHub"],
+  [DOCS.hosting, "Self-hosting"],
+  [DOCS.channels, "Connecting channels"],
+  [DOCS.store, "Connecting your store"],
+  [DOCS.security, "Security"],
+  [DOCS.licence, "Licence"],
+] as const;
+
+export function Footer() {
+  return (
+    <footer className="wrap text-on-ground pb-12">
+      <div className="border-on-ground/25 flex flex-col gap-8 border-t pt-8 md:flex-row md:items-center md:justify-between">
+        <Logo height={24} />
+        <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[0.9375rem] font-medium">
+          {LINKS.map(([href, name]) => (
+            <li key={href}>
+              <a
+                href={href}
+                className="rounded-sm underline-offset-4 hover:underline"
+              >
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-8 max-w-[80ch] text-sm">
+        WhatsApp, Instagram, TikTok, Shopee and the AI providers are trademarks
+        of their owners, who have no part in Palaloe. Icons: Solar by{" "}
+        <a
+          href="https://www.figma.com/@480design"
+          className="underline underline-offset-2"
+        >
+          480 Design
+        </a>
+        ,{" "}
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          className="underline underline-offset-2"
+        >
+          CC BY 4.0
+        </a>
+        .
+      </p>
+    </footer>
+  );
+}

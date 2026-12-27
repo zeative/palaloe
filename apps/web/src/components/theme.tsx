@@ -79,8 +79,9 @@ export function useTheme() {
     () => "light" as const,
   );
 
-  // Another tab changed the preference: follow it.
-  useEffect(() => apply(preference), [preference]);
+  // Another tab changed the preference: follow it. As it is stored, because
+  // the first render still has the server's.
+  useEffect(() => apply(readPreference()), [preference]);
 
   const setTheme = useCallback((next: TThemePreference) => {
     try {

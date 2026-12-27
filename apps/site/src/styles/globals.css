@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+/* The site wears the app's tokens: the values are those of
+   apps/web/src/styles/globals.css, and DESIGN.md explains them. What is only
+   the site's is the ground (the page lies on the brand colour, the way the
+   app's page is a sheet on its own ground) and the large type. */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-figtree), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-rail: var(--rail);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-hover: var(--sidebar-accent);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-ground: var(--brand);
+  --color-on-ground: var(--on-ground);
+
+  --color-success: var(--success);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+
+  --shadow-key: var(--shadow-key);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-float: var(--shadow-float);
+  --shadow-window: var(--shadow-window);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  color-scheme: light;
+
+  --background: #ffffff;
+  --foreground: #1a1a19;
+  --rail: #f7f7f5;
+  --card: #ffffff;
+  --muted: #f3f3f1;
+  --muted-foreground: #5f5f5a;
+  --subtle-foreground: #71716b;
+  --border: #ededea;
+  --input: #dededa;
+  --sidebar-accent: #ebebe8;
+
+  --brand: #f5be2e;
+  --brand-foreground: #2a1f00;
+  --brand-text: #8a6200;
+  --brand-soft: #fdf3d4;
+  /* The logo and the headline on the brand colour: ink or white, whichever
+     reads (src/components/yours.tsx). */
+  --on-ground: #1a1a18;
+
+  --success: #187a47;
+  --destructive: #c42f33;
+  --destructive-soft: #fdecec;
+  --info: #3451b2;
+
+  --channel-tiktok: #000000;
+  --channel-tiktok-note: #ffffff;
+
+  --dot: rgb(0 0 0 / 11%);
+  --shadow-key: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  --shadow-lift: 0 1px 2px 0 rgb(0 0 0 / 8%), 0 0 0 0.5px rgb(0 0 0 / 6%);
+  --shadow-float:
+    0 0 0 1px rgb(0 0 0 / 7%), 0 1px 2px 0 rgb(0 0 0 / 4%),
+    0 12px 28px -14px rgb(0 0 0 / 16%);
+  --shadow-window:
+    0 0 0 1px rgb(0 0 0 / 7%), 0 2px 4px rgb(0 0 0 / 4%),
+    0 32px 64px -32px rgb(0 0 0 / 28%);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #18181b;
+  --foreground: #ededef;
+  --rail: #101012;
+  --card: #1d1d20;
+  --muted: #232327;
+  --muted-foreground: #a1a1a9;
+  --subtle-foreground: #8a8a93;
+  --border: #27272b;
+  --input: #35353b;
+  --sidebar-accent: #212125;
+
+  --brand-foreground: #221a00;
+  --brand-text: #f3c85e;
+  --brand-soft: rgb(245 190 46 / 13%);
+
+  --success: #3dbf7a;
+  --destructive: #ef5b60;
+  --destructive-soft: rgb(239 91 96 / 15%);
+  --info: #7c9cff;
+
+  --channel-tiktok: #ffffff;
+  --channel-tiktok-note: #000000;
+
+  --dot: rgb(255 255 255 / 11%);
+  --shadow-key: 0 1px 2px 0 rgb(0 0 0 / 25%);
+  --shadow-lift:
+    0 1px 2px 0 rgb(0 0 0 / 35%), 0 0 0 0.5px rgb(255 255 255 / 8%);
+  --shadow-float:
+    0 0 0 1px rgb(255 255 255 / 9%), 0 12px 28px -14px rgb(0 0 0 / 70%);
+  --shadow-window:
+    0 0 0 1px rgb(255 255 255 / 8%), 0 32px 64px -32px rgb(0 0 0 / 60%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    background: var(--brand);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: geometricPrecision;
+    scroll-behavior: smooth;
+    /* Like the app: on a phone it scrolls, and does not zoom. */
+    touch-action: pan-x pan-y;
+  }
+  body {
+    @apply text-foreground font-sans;
+    letter-spacing: -0.006em;
+  }
+  :where(button, input, textarea) {
+    text-rendering: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  /* One ring, in the colour of the text around it, wherever the keyboard is. */
+  :focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  :where(h1, h2, h3) {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  section[id] {
+    scroll-margin-top: 2rem;
+  }
+}
+
+/* The page's edges: every section starts on the same line, whether it lies on
+   the ground, on the sheet or on a panel of the sheet. */
+@utility wrap {
+  width: min(100vw - 2.5rem, 77.5rem);
+  margin-inline: auto;
+  @variant md {
+    width: min(100vw - 5rem, 77.5rem);
+  }
+}
+
+@utility type-hero {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.875rem, 1.35rem + 6.4vw, 6rem);
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.125rem, 1.5rem + 2.7vw, 3.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.036em;
+}
+@utility type-part {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.024em;
+}
+@utility type-lead {
+  font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+}
+
+/* The app's drafting sheet, under what is laid out. */
+@utility texture-dots {
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+/* A person's initials on a pastel of their own hue, as in the app. */
+@utility face {
+  background: hsl(var(--hue) 48% 93%);
+  color: hsl(var(--hue) 34% 31%);
+  @variant dark {
+    background: hsl(var(--hue) 22% 23%);
+    color: hsl(var(--hue) 55% 80%);
+  }
+}
+
+/* A box one writes in: it says so itself, so the field inside needs no ring. */
+@utility writes {
+  transition: box-shadow 150ms;
+  &:focus-within {
+    box-shadow:
+      0 0 0 1.5px var(--foreground),
+      0 12px 28px -14px rgb(0 0 0 / 22%);
+  }
+  & :is(input, textarea):focus {
+    outline: none;
+  }
+}
+
+@utility no-bar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A message arrives. The only thing that moves on this page by itself. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+@utility arrive {
+  animation: arrive 320ms var(--ease-out) backwards;
+}
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

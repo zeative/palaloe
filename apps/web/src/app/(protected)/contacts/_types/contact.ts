@@ -13,11 +13,15 @@ export type ContactRow = {
    * here. Render it through `contactCategoryLabel`, never by direct comparison.
    */
   category: TContactCategory;
-  label?: string | null;
+  /** Of the team's own stages (services/labels). */
+  stageId?: string | null;
   /** WhatsApp number in international format without + (e.g. 6281234567890) */
   noWhatsapp?: string | null;
   /** Instagram username without @ */
   instagramUsername?: string | null;
+  tiktokUsername?: string | null;
+  /** The buyer's name on Shopee or TikTok Shop. */
+  marketplaceUsername?: string | null;
   avatarUrl?: string | null;
   email: string | null;
   /** Multiple tags like "sosial media, website" */

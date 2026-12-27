@@ -358,9 +358,16 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     className="size-[1.125rem]"
                     aria-hidden
                   />
-                  {dragging
-                    ? "Drop it"
-                    : "Drop a PDF, TXT, MD or CSV, or write below"}
+                  {dragging ? (
+                    "Drop it"
+                  ) : (
+                    <>
+                      <span className="max-md:hidden">
+                        Drop a PDF, TXT, MD or CSV, or write below
+                      </span>
+                      <span className="md:hidden">Pick a file</span>
+                    </>
+                  )}
                 </button>
                 <input
                   ref={inputRef}
@@ -409,7 +416,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                       placeholder="What the AI should know"
                       readOnly={reading}
                       disabled={saving}
-                      className="placeholder:text-subtle-foreground/70 field-sizing-content min-h-64 w-full resize-none bg-transparent text-[0.9375rem] leading-7 outline-none"
+                      className="placeholder:text-subtle-foreground/70 touch:text-base field-sizing-content min-h-64 w-full resize-none bg-transparent text-[0.9375rem] leading-7 outline-none"
                     />
                   </FormControl>
                   <FormMessage />

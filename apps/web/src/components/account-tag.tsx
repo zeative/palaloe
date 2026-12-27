@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  ACCOUNT_COLOURS,
+  COLOURS,
   ACCOUNT_LABEL_MAX,
-  type TAccountColour,
+  type TColour,
   type TCrmChannelTagRequest,
   apiUrl,
 } from "@palaloe/contracts";
@@ -20,18 +20,7 @@ import {
 import { useAccountTag } from "@/services/channels";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
-
-/** Bright, with ink on them in both themes: at 10px a pale one says nothing. */
-const FILL: Record<TAccountColour, string> = {
-  pink: "bg-[#ff85d0]",
-  blue: "bg-[#8fbaff]",
-  lime: "bg-[#b9e35c]",
-  orange: "bg-[#ffab61]",
-  violet: "bg-[#c1a6ff]",
-  teal: "bg-[#62d8d5]",
-  coral: "bg-[#ff9a8d]",
-  stone: "bg-[#cfcfc8]",
-};
+import { FILL } from "@/utils/colours";
 
 const PILL =
   "text-2xs inline-flex h-4 min-w-5 shrink-0 items-center justify-center rounded-[5px] px-1 leading-none font-bold tracking-[0.01em] text-[#1a1a19] uppercase";
@@ -70,7 +59,7 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
   });
   if (!tag) return null;
   const text = draft ?? tag.text;
-  const keep = (colour: TAccountColour) =>
+  const keep = (colour: TColour) =>
     save.mutate({ label: text.trim() || null, colour });
 
   return (
@@ -105,7 +94,7 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
           aria-label="Colour"
           className="flex justify-between"
         >
-          {ACCOUNT_COLOURS.map((colour) => (
+          {COLOURS.map((colour) => (
             <button
               key={colour}
               type="button"

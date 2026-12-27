@@ -13,6 +13,7 @@ import {
   isEmailTaken,
 } from "$modules/auth/service";
 import * as Sessions from "$modules/auth/sessions";
+import { names } from "$modules/crm/automation.repository";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -75,6 +76,12 @@ export async function remove(
   if (id === caller.id) return fail("You cannot remove yourself", 422);
   const member = await prisma.user.findUnique({ where: { id } });
   if (!member) return NOT_FOUND();
+  if (await names({ user: id })) {
+    return fail(
+      "An automation gives chats to them. Change that one first.",
+      409
+    );
+  }
   // Their open chats go back to the queue instead of staying with nobody.
   await prisma.$transaction([
     prisma.crmConversation.updateMany({

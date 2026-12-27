@@ -35,6 +35,30 @@
         "typescript": "catalog:",
       },
     },
+    "apps/site": {
+      "name": "@palaloe/site",
+      "version": "0.1.0",
+      "dependencies": {
+        "clsx": "^2.1.1",
+        "next": "^16.1.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "tailwind-merge": "^3.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/postcss": "^4.1.16",
+        "@types/bun": "catalog:",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "eslint": "^9.39.1",
+        "eslint-config-next": "^16.1.1",
+        "prettier": "^3.6.2",
+        "prettier-plugin-tailwindcss": "^0.8.1",
+        "tailwindcss": "^4.1.16",
+        "typescript": "catalog:",
+      },
+    },
     "apps/web": {
       "name": "@palaloe/web",
       "version": "0.1.0",
@@ -372,6 +396,8 @@
     "@palaloe/api": ["@palaloe/api@workspace:apps/api"],
 
     "@palaloe/contracts": ["@palaloe/contracts@workspace:packages/contracts"],
+
+    "@palaloe/site": ["@palaloe/site@workspace:apps/site"],
 
     "@palaloe/web": ["@palaloe/web@workspace:apps/web"],
 

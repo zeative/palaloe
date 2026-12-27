@@ -12,7 +12,7 @@ import type {
 import * as Connections from "$modules/connections/service";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
-import * as AiReply from "./ai-reply";
+import * as Automations from "./automation.engine";
 import * as BroadcastService from "./broadcast.service";
 import * as CallEvents from "./call-events";
 import * as ChannelRepository from "./channel.repository";
@@ -91,7 +91,7 @@ export async function handle(payload: unknown): Promise<void> {
       for (const change of [entry, ...asArray(entry.changes)]) {
         if (!isObject(change) || change.field !== "comments") continue;
         if (isObject(change.value)) {
-          await Comments.handle(accountId, change.value);
+          await Comments.fromInstagram(accountId, change.value);
         }
       }
     }
@@ -391,7 +391,6 @@ export async function upsertWhatsappContact(
       name:
         profileName ?? (phone ? formatWhatsappNumber(phone) : "WhatsApp user"),
       category: "WHATSAPP",
-      label: "NEW_LEAD",
       noWhatsapp: phone,
       waUserId: userId,
     });
@@ -499,8 +498,12 @@ async function handleWhatsappMessage(
       })
     : stored;
   await announceMessage("WHATSAPP", conversation.id, row, created);
-  // The AI answers threads it holds, a few seconds after the last message.
-  if (conversation.status === "AI_HANDLED") AiReply.schedule(conversation.id);
+  await Automations.onMessage({
+    ...conversation,
+    text: content,
+    at,
+    isFirst: created,
+  });
 }
 
 async function handleWhatsappStatus(status: TJson) {
@@ -581,7 +584,6 @@ export async function upsertInstagramContact(accountId: string, igsid: string) {
     const created = await ContactRepository.create({
       name: "Instagram user",
       category: "INSTAGRAM",
-      label: "NEW_LEAD",
       instagramId: igsid,
     });
     void fillInstagramProfile(accountId, created.id, igsid);
@@ -723,8 +725,13 @@ async function handleInstagramMessage(
   });
   if (stored) {
     await announceMessage("INSTAGRAM", conversation.id, stored, created);
-    if (sender === "USER" && conversation.status === "AI_HANDLED") {
-      AiReply.schedule(conversation.id);
+    if (sender === "USER") {
+      await Automations.onMessage({
+        ...conversation,
+        text: content,
+        at,
+        isFirst: created,
+      });
     }
   }
 }

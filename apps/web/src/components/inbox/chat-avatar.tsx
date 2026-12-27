@@ -13,6 +13,7 @@ export function ChatAvatar({
   from,
   size = 36,
   ring = "ring-sidebar",
+  className,
 }: {
   name: string;
   src?: string | null;
@@ -22,20 +23,27 @@ export function ChatAvatar({
   size?: number;
   /** The colour the row lies on, which cuts the corner out. */
   ring?: string;
+  className?: string;
 }) {
   return (
     <span className="relative shrink-0">
-      <ContactAvatar name={name} src={src} isGroup={isGroup} size={size} />
+      <ContactAvatar
+        name={name}
+        src={src}
+        isGroup={isGroup}
+        size={size}
+        className={className}
+      />
       {from ? (
         <span
           className={cn(
-            "bg-background absolute -right-1 -bottom-0.5 grid size-4 place-items-center rounded-full ring-2",
+            "bg-background absolute -right-1 -bottom-0.5 grid size-4 place-items-center rounded-full ring-2 max-md:size-5",
             ring,
           )}
         >
           <Icon
             icon={logoOf(from)}
-            className="size-3"
+            className="size-3 max-md:size-3.5"
             aria-label={PLATFORM_META[from.type].label}
           />
         </span>

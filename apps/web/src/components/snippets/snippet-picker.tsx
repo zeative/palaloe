@@ -186,7 +186,7 @@ export function SnippetPickerPanel({
   return (
     <div
       className={cn(
-        "bg-popover shadow-elevated animate-in fade-in slide-in-from-bottom-1 absolute right-3 bottom-full left-3 z-30 mb-1 overflow-hidden rounded-lg sm:right-auto sm:w-96",
+        "bg-popover shadow-elevated animate-in fade-in slide-in-from-bottom-1 absolute right-3 bottom-full left-3 z-30 mb-1 overflow-hidden rounded-lg max-md:inset-x-2 max-md:rounded-2xl sm:right-auto sm:w-96",
         className,
       )}
       // Keep focus in the textarea while clicking inside the panel.
@@ -202,7 +202,7 @@ export function SnippetPickerPanel({
         <button
           type="button"
           onClick={onClose}
-          className="hover:bg-muted shrink-0 rounded p-0.5 sm:hidden"
+          className="hover:bg-muted touch:-my-1.5 touch:-mr-2 touch:size-9 grid shrink-0 place-items-center rounded p-0.5 sm:hidden"
           aria-label="Close snippets"
         >
           <Icon icon="solar:close-linear" className="size-3.5" aria-hidden />
@@ -260,7 +260,7 @@ export function SnippetPickerPanel({
               <button
                 type="button"
                 className={cn(
-                  "border-border flex w-full flex-col gap-0.5 border-b px-3 py-2 text-left text-sm transition-colors outline-none last:border-0",
+                  "border-border touch:py-3 flex w-full flex-col gap-0.5 border-b px-3 py-2 text-left text-sm transition-colors outline-none last:border-0",
                   i === activeIndex ? "bg-muted" : "hover:bg-muted/60",
                 )}
                 onMouseEnter={() => onHover(i)}

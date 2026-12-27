@@ -23,10 +23,11 @@ const DialogContacts = forwardRef<
   IContactsRef,
   {
     channel?: ContactChannel;
+    onChat: (contact: ContactRow) => void;
     onSaved?: (id: string) => void;
     onDeleted?: (contact: ContactRow) => void;
   }
->(function DialogContacts({ channel, onSaved, onDeleted }, ref) {
+>(function DialogContacts({ channel, onChat, onSaved, onDeleted }, ref) {
   const [open, setOpen] = useState<Open>(null);
   const [editContact, setEditContact] = useState<ContactRow | null>(null);
   const [deleteContact, setDeleteContact] = useState<ContactRow | null>(null);
@@ -77,6 +78,11 @@ const DialogContacts = forwardRef<
         open={open === "edit"}
         onOpenChange={toggle("edit")}
         contact={editContact}
+        onChat={onChat}
+        onDelete={(contact) => {
+          setDeleteContact(contact);
+          setOpen("delete");
+        }}
         onSaved={onSaved}
       />
       <DialogImport open={open === "import"} onOpenChange={toggle("import")} />

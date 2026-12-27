@@ -16,7 +16,7 @@ import {
   phoneOf,
   pictureUrl,
 } from "$pkg/whatsapp-web";
-import * as AiReply from "./ai-reply";
+import * as Automations from "./automation.engine";
 import * as CallEvents from "./call-events";
 import * as ChannelRepository from "./channel.repository";
 import * as ContactRepository from "./contact.repository";
@@ -310,8 +310,13 @@ async function handleMessage(
       })
     : stored;
   await announceMessage("WHATSAPP", conversation.id, row, created);
-  if (!isOurs && conversation.status === "AI_HANDLED") {
-    AiReply.schedule(conversation.id);
+  if (!isOurs && !inGroup) {
+    await Automations.onMessage({
+      ...conversation,
+      text: content,
+      at,
+      isFirst: created,
+    });
   }
 }
 

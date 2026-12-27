@@ -8,6 +8,7 @@ import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -175,9 +176,7 @@ function Briefing({
           onChange={(event) => setAbout(event.target.value)}
         />
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel onClick={onClose} />
           <Button
             disabled={!about.trim()}
             isLoading={isCalling}

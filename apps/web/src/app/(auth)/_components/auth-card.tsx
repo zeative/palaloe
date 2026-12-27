@@ -32,7 +32,7 @@ export async function AuthCard({
         </header>
         {children}
       </section>
-      <p className="text-muted-foreground [&_a:hover]:text-foreground mt-6 flex justify-center gap-5 text-xs">
+      <p className="text-muted-foreground [&_a:hover]:text-foreground touch:gap-8 touch:text-sm [&_a]:touch:py-3 mt-6 flex justify-center gap-5 text-xs">
         {footer}
         {(await operator()) ? (
           <Link href="/privacy-policy">Privacy policy</Link>

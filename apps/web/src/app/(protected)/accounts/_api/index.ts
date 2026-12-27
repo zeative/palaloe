@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import type { TMarketplacePlatform } from "@/constants/platforms";
 import { api, getParams, type TListParams } from "@/utils/api";
 
 export const useGetChannels = (params: TListParams) => {
@@ -104,7 +105,7 @@ export const useGetAiAgentConfigs = (params: TListParams = {}) => {
 
 // --- Marketplaces (Shopee, TikTok Shop) -------------------------------
 
-export type MarketplacePlatform = "SHOPEE" | "TIKTOK_SHOP";
+export type MarketplacePlatform = TMarketplacePlatform;
 
 export type MarketplaceStatus = Record<
   MarketplacePlatform,

@@ -3,7 +3,7 @@ import type { TChannel } from "@/stores/channel";
 
 /** Everything Palaloe shows per platform, in one place. */
 export type TPlatform =
-  "WHATSAPP" | "INSTAGRAM" | "SHOPEE" | "TIKTOK_SHOP" | "EMAIL";
+  "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "SHOPEE" | "TIKTOK_SHOP" | "EMAIL";
 
 export const PLATFORM_META: Record<
   TPlatform,
@@ -19,6 +19,7 @@ export const PLATFORM_META: Record<
     logo: "brand:instagram",
     channel: "instagram",
   },
+  TIKTOK: { label: "TikTok", logo: "brand:tiktok", channel: "tiktok" },
   SHOPEE: { label: "Shopee", logo: "brand:shopee", channel: "shopee" },
   TIKTOK_SHOP: {
     label: "TikTok Shop",
@@ -32,22 +33,29 @@ export const PLATFORM_META: Record<
 export const CHANNEL_SERVICE: Record<TChannel, TConnection> = {
   whatsapp: "whatsapp",
   instagram: "instagram",
+  tiktok: "tiktok",
   shopee: "shopee",
   "tiktok-shop": "tiktok-shop",
   email: "mailbox",
 };
 
-export const MARKETPLACE_PLATFORMS = ["SHOPEE", "TIKTOK_SHOP"] as const;
+/** Where an account is connected by signing in there. */
+export const MARKETPLACE_PLATFORMS = [
+  "SHOPEE",
+  "TIKTOK_SHOP",
+  "TIKTOK",
+] as const;
 export type TMarketplacePlatform = (typeof MARKETPLACE_PLATFORMS)[number];
 
 export const isMarketplacePlatform = (
   platform: string | null | undefined,
 ): platform is TMarketplacePlatform =>
-  platform === "SHOPEE" || platform === "TIKTOK_SHOP";
+  (MARKETPLACE_PLATFORMS as readonly unknown[]).includes(platform);
 
 export const CHANNEL_PLATFORM: Record<TChannel, TPlatform> = {
   whatsapp: "WHATSAPP",
   instagram: "INSTAGRAM",
+  tiktok: "TIKTOK",
   shopee: "SHOPEE",
   "tiktok-shop": "TIKTOK_SHOP",
   email: "EMAIL",
@@ -57,9 +65,11 @@ export const CHANNEL_PLATFORM: Record<TChannel, TPlatform> = {
 export const isMarketplaceChannel = (channel: TChannel) =>
   channel === "shopee" || channel === "tiktok-shop";
 
-/** "Shopee shop", but "TikTok Shop" rather than "TikTok Shop shop". */
+/** "Shopee shop", "TikTok Shop", "TikTok account". */
 export const shopName = (label: string) =>
-  label.endsWith(" Shop") ? label : `${label} shop`;
+  label.endsWith(" Shop")
+    ? label
+    : `${label} ${label === "TikTok" ? "account" : "shop"}`;
 
 /**
  * The logo of one account. WhatsApp has two: a number that goes through Meta,

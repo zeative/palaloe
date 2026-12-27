@@ -2,22 +2,17 @@ import type { TCrmMessageSource } from "@palaloe/contracts";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
 import { compose, settingsFor } from "./ai-compose";
-import {
-  splitForPlatform,
-  type TAiPlatform,
-  type TReplyVerdict,
-} from "./ai-prompt";
+import type { TReplyVerdict } from "./ai-prompt";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import * as Comments from "./comments.service";
 import * as ConversationRepository from "./conversation.repository";
 import {
   replyBlocker,
   type TConversationForSending,
 } from "./conversation.service";
-import * as Email from "./email.service";
-import * as MarketplaceService from "./marketplace.service";
 import * as Outbound from "./outbound";
 import * as Realtime from "./realtime";
-import { isSample } from "./sample-id";
+import * as Reply from "./reply";
 
 /**
  * The AI's replies in the inbox.
@@ -85,12 +80,13 @@ function fire(conversationId: string) {
 const GUARD_LOG_DAYS = 90;
 let housekeeping: ReturnType<typeof setInterval> | null = null;
 
-/** Keeps the reply-guard log to GUARD_LOG_DAYS, checked twice a day. */
+/** Keeps the reply-guard log to GUARD_LOG_DAYS, and old comments out. */
 export function scheduleAiHousekeeping() {
-  const prune = () =>
-    void AiSettingsRepository.pruneGuardLogs(
-      new Date(Date.now() - GUARD_LOG_DAYS * 24 * 60 * 60_000)
-    ).catch(() => undefined);
+  const prune = () => {
+    const before = new Date(Date.now() - GUARD_LOG_DAYS * 24 * 60 * 60_000);
+    void AiSettingsRepository.pruneGuardLogs(before).catch(() => undefined);
+    void Comments.forget().catch(() => undefined);
+  };
   prune();
   housekeeping = setInterval(prune, 12 * 60 * 60_000);
   housekeeping.unref();
@@ -143,8 +139,7 @@ export async function replyNow(conversationId: string): Promise<void> {
   if (conversation?.status !== "AI_HANDLED") return;
   const { channel, platform } = conversation;
   if (!channel.chatbotEnabled) return;
-  // Shopee forbids chatbot replies, so only these get the AI.
-  if (!isAiPlatform(platform)) return;
+  if (!Reply.isAiPlatform(platform)) return;
   if (replyBlocker(conversation)) return;
 
   const settings = await settingsFor(conversation);
@@ -249,103 +244,20 @@ export async function replyNow(conversationId: string): Promise<void> {
   }
 }
 
-/**
- * Sends the answer to the platform, one stored message per part. False when a
- * part did not go out: the thread is then escalated.
- */
+/** Sends the answer. False when it did not go out: the thread is then escalated. */
 async function send(
   conversation: TConversationForSending,
   text: string,
   sources: TCrmMessageSource[] = []
 ): Promise<boolean> {
-  const { platform } = conversation;
-  if (!isAiPlatform(platform)) return false;
-  const parts = splitForPlatform(text, platform);
-  for (const [i, part] of parts.entries()) {
-    const now = new Date();
-    const email =
-      platform === "EMAIL" ? await Email.envelope(conversation, {}) : null;
-    const message = await ConversationRepository.createMessage({
-      conversationId: conversation.id,
-      sender: "AI",
-      content: part,
-      ...(email ? { email } : {}),
-      // One answer, however many messages: its sources close the last one.
-      ...(sources.length > 0 && i === parts.length - 1
-        ? { aiSources: sources }
-        : {}),
-      deliveryStatus: "PENDING",
-      createdAt: now,
-    });
-    try {
-      const externalId =
-        email && !isSample(conversation.id)
-          ? await Email.deliver(conversation, email, part, {}, true)
-          : await deliverPart(conversation, platform, part);
-      const sent = await ConversationRepository.updateMessage(message.id, {
-        externalMessageId: externalId,
-        deliveryStatus: "SENT",
-      });
-      Realtime.publish(platform, "message_sent", {
-        conversationId: conversation.id,
-        message: sent,
-      });
-    } catch (error) {
-      const reason =
-        platform === "TIKTOK_SHOP"
-          ? MarketplaceService.sendFailure(error)
-          : Outbound.failure(error);
-      log.error("AI reply not delivered", {
-        conversationId: conversation.id,
-        platform,
-        ...Outbound.failureFields(error),
-      });
-      const failed = await ConversationRepository.updateMessage(message.id, {
-        deliveryStatus: "FAILED",
-        deliveryError: reason.slice(0, 500),
-      });
-      Realtime.publish(platform, "message_sent", {
-        conversationId: conversation.id,
-        message: failed,
-      });
-      // A person has to follow up on a reply that did not arrive.
-      await escalate(conversation, `The AI reply was not delivered: ${reason}`);
-      return false;
-    }
-    await ConversationRepository.update(conversation.id, {
-      lastMessageAt: now,
-      // Answered: the team has nothing waiting here, unless it is handed over.
-      unreadCount: 0,
-    });
-  }
-  return true;
-}
-
-function isAiPlatform(platform: string): platform is TAiPlatform {
-  return (
-    platform === "WHATSAPP" ||
-    platform === "INSTAGRAM" ||
-    platform === "TIKTOK_SHOP" ||
-    platform === "EMAIL"
-  );
-}
-
-/** Sends one part on the thread's platform and returns its message id. */
-function deliverPart(
-  conversation: TConversationForSending,
-  platform: TAiPlatform,
-  part: string
-): Promise<string | null> {
-  if (isSample(conversation.id)) return Promise.resolve(null);
-  if (platform !== "TIKTOK_SHOP") return Outbound.sendText(conversation, part);
-  // Labelled as a bot reply on the marketplace.
-  return MarketplaceService.send({
-    platform,
-    channelId: conversation.channelId,
-    conversationExternalId: conversation.externalId,
-    text: part,
-    byAi: true,
+  const trouble = await Reply.send(conversation, text, {
+    sender: "AI",
+    sources,
   });
+  if (trouble === null) return true;
+  // A person has to follow up on a reply that did not arrive.
+  await escalate(conversation, `The AI reply was not delivered: ${trouble}`);
+  return false;
 }
 
 /** Hands the thread to the team, with the reason shown in the inbox. */

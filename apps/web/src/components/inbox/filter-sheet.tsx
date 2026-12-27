@@ -18,10 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import {
-  ContactLabelBadge,
-  contactLabelName,
-} from "@/components/contact-label-badge";
+import { StageBadge, StagePills, TagPicker } from "@/components/labels";
 import type { TChat } from "@/services/inbox";
 
 // Filters run client-side over the loaded pages.
@@ -30,17 +27,18 @@ export type ActivityRange = "any" | "today" | "7d" | "30d";
 
 export type ConversationFilters = {
   activity: ActivityRange;
-  labels: string[];
+  stages: string[];
+  /** One of these is enough. */
+  tags: string[];
   lastMessageFailed: boolean;
 };
 
 export const EMPTY_FILTERS: ConversationFilters = {
   activity: "any",
-  labels: [],
+  stages: [],
+  tags: [],
   lastMessageFailed: false,
 };
-
-const NO_LABEL = "__none__";
 
 const ACTIVITY_OPTIONS: { value: ActivityRange; label: string }[] = [
   { value: "any", label: "Any time" },
@@ -49,20 +47,11 @@ const ACTIVITY_OPTIONS: { value: ActivityRange; label: string }[] = [
   { value: "30d", label: "Last 30 days" },
 ];
 
-const LIFECYCLE_OPTIONS = [
-  "NEW_LEAD",
-  "IN_CONTACT",
-  "CALL_BOOKED",
-  "CALL_FINISHED",
-  "CALL_CANCELED",
-  "WON",
-  "LOST",
-];
-
 export function countActiveFilters(f: ConversationFilters) {
   return (
     (f.activity !== "any" ? 1 : 0) +
-    f.labels.length +
+    f.stages.length +
+    f.tags.length +
     (f.lastMessageFailed ? 1 : 0)
   );
 }
@@ -87,7 +76,12 @@ export function applyConversationFilters(
       const at = Date.parse(c.lastMessageAt || last?.createdAt || "");
       if (!(at >= since)) return false;
     }
-    if (f.labels.length > 0 && !f.labels.includes(c.contact?.label || NO_LABEL))
+    if (f.stages.length > 0 && !f.stages.includes(c.contact?.stageId ?? ""))
+      return false;
+    if (
+      f.tags.length > 0 &&
+      !f.tags.some((tag) => c.contact?.tags.includes(tag))
+    )
       return false;
     if (
       f.lastMessageFailed &&
@@ -100,7 +94,9 @@ export function applyConversationFilters(
 
 type Chip = {
   key: string;
-  label: string;
+  label: React.ReactNode;
+  /** What it is called, for its button. */
+  name: string;
   remove: (f: ConversationFilters) => ConversationFilters;
 };
 
@@ -112,20 +108,31 @@ function chipsFor(f: ConversationFilters): Chip[] {
       label:
         ACTIVITY_OPTIONS.find((o) => o.value === f.activity)?.label ??
         f.activity,
+      name: "last message",
       remove: (v) => ({ ...v, activity: "any" }),
     });
   }
-  for (const l of f.labels) {
+  for (const id of f.stages) {
     chips.push({
-      key: `label-${l}`,
-      label: l === NO_LABEL ? "No stage" : contactLabelName(l),
-      remove: (v) => ({ ...v, labels: v.labels.filter((x) => x !== l) }),
+      key: `stage-${id}`,
+      label: <StageBadge id={id} className="gap-1.5 text-xs" />,
+      name: "stage",
+      remove: (v) => ({ ...v, stages: v.stages.filter((x) => x !== id) }),
+    });
+  }
+  for (const tag of f.tags) {
+    chips.push({
+      key: `tag-${tag}`,
+      label: tag,
+      name: tag,
+      remove: (v) => ({ ...v, tags: v.tags.filter((x) => x !== tag) }),
     });
   }
   if (f.lastMessageFailed) {
     chips.push({
       key: "failed",
       label: "Failed to send",
+      name: "failed to send",
       remove: (v) => ({ ...v, lastMessageFailed: false }),
     });
   }
@@ -152,7 +159,7 @@ export function ActiveFilterChips({
           <button
             type="button"
             onClick={() => onChange(chip.remove(value))}
-            aria-label={`Remove filter: ${chip.label}`}
+            aria-label={`Remove filter: ${chip.name}`}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-4 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Icon icon="solar:close-linear" className="h-3 w-3" aria-hidden />
@@ -216,7 +223,7 @@ function CheckRow({
   return (
     <label
       htmlFor={id}
-      className="hover:bg-accent/60 -mx-2 flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm transition-colors"
+      className="hover:bg-accent/60 touch:h-11 -mx-2 flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm transition-colors"
     >
       <Checkbox
         id={id}
@@ -241,7 +248,7 @@ function FilterForm({
 
   return (
     <>
-      <SheetHeader className="h-12 shrink-0 justify-center border-b px-5">
+      <SheetHeader className="h-12 shrink-0 justify-center border-b px-5 max-md:h-14">
         <SheetTitle className="text-sm">Filters</SheetTitle>
       </SheetHeader>
 
@@ -268,28 +275,19 @@ function FilterForm({
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Stage</legend>
-          {[...LIFECYCLE_OPTIONS, NO_LABEL].map((label) => (
-            <CheckRow
-              key={label}
-              id={`filter-label-${label}`}
-              checked={draft.labels.includes(label)}
-              onChange={(on) =>
-                setDraft((d) => ({
-                  ...d,
-                  labels: on
-                    ? [...d.labels, label]
-                    : d.labels.filter((other) => other !== label),
-                }))
-              }
-            >
-              {label === NO_LABEL ? (
-                <span className="text-muted-foreground">No stage</span>
-              ) : (
-                <ContactLabelBadge label={label} />
-              )}
-            </CheckRow>
-          ))}
+          <legend className="mb-2 text-sm font-medium">Stage</legend>
+          <StagePills
+            value={draft.stages}
+            onChange={(stages) => setDraft((d) => ({ ...d, stages }))}
+          />
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Tags</legend>
+          <TagPicker
+            value={draft.tags}
+            onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
+          />
         </fieldset>
 
         <fieldset>
@@ -306,11 +304,11 @@ function FilterForm({
         </fieldset>
       </div>
 
-      <footer className="flex items-center justify-between border-t px-5 py-3">
+      <footer className="flex items-center justify-between gap-2 border-t px-5 py-3 max-md:*:h-11 max-md:*:flex-1">
         <Button
           variant="ghost"
           size="sm"
-          className="-ml-3"
+          className="-ml-3 max-md:ml-0"
           onClick={() => onSubmit(EMPTY_FILTERS)}
           disabled={nothing}
         >

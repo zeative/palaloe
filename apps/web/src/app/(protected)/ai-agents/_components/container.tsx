@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,7 +13,6 @@ import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
 import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
 import { Page, RefreshFailed } from "@/components/page";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { logoOf } from "@/constants/platforms";
@@ -178,12 +178,7 @@ export default function Container() {
       busy={isFetching && !isLoading}
       actions={
         agents.length > 0 ? (
-          <Button asChild size="sm">
-            <Link href="/ai-agents/new">
-              <Icon icon="solar:add-linear" aria-hidden />
-              New agent
-            </Link>
-          </Button>
+          <AddButton href="/ai-agents/new">New agent</AddButton>
         ) : null
       }
     >
@@ -215,7 +210,6 @@ export default function Container() {
         <EmptyState
           icon={<AgentFace seed="first" size={48} className="size-12!" />}
           title="No agents yet"
-          description="Give the AI a voice and its own instructions."
           action={{ label: "New agent", href: "/ai-agents/new" }}
         />
       ) : (

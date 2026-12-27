@@ -87,7 +87,11 @@ function Accent({
   const isOwn = !ACCENTS.some((accent) => accent.value === value);
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      <div role="radiogroup" aria-label="Accent" className="flex gap-2.5">
+      <div
+        role="radiogroup"
+        aria-label="Accent"
+        className="flex gap-2.5 max-md:grid max-md:w-full max-md:grid-cols-9 max-md:gap-2"
+      >
         {ACCENTS.map((accent) => (
           <button
             key={accent.value}
@@ -99,7 +103,7 @@ function Accent({
             onClick={() => onChange(accent.value)}
             className={cn(
               PICK,
-              "relative size-7 after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_rgb(128_128_128/30%)]",
+              "relative size-7 after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_rgb(128_128_128/30%)] max-md:aspect-square max-md:size-auto",
               ringed(value === accent.value),
             )}
             style={{ backgroundColor: accent.value }}
@@ -108,7 +112,7 @@ function Accent({
       </div>
       <label
         className={cn(
-          "border-input has-focus-visible:ring-ring/15 relative flex h-8 items-center gap-2 rounded-full border pr-1 pl-1 has-focus-visible:ring-3",
+          "border-input has-focus-visible:ring-ring/15 touch:h-11 touch:pl-2 relative flex h-8 items-center gap-2 rounded-full border pr-1 pl-1 has-focus-visible:ring-3",
           isOwn && "border-foreground",
         )}
       >
@@ -139,7 +143,7 @@ function Accent({
           onBlur={() => setTyped(value)}
           spellCheck={false}
           aria-label="Accent as a hex code"
-          className="w-17 bg-transparent text-xs tabular-nums outline-none"
+          className="touch:w-22 w-17 bg-transparent text-xs tabular-nums outline-none"
         />
       </label>
     </div>
@@ -367,7 +371,7 @@ export function AppearanceView() {
           </Section>
           <Section
             title="Privacy policy"
-            description="A page in your name. Meta asks for one."
+            description="Meta asks for one."
             bodyClassName="max-w-xs gap-4"
           >
             <Field id="operator-name" label="Company">

@@ -1,0 +1,279 @@
+import type {
+  TActionType,
+  TAutomationAction,
+  TAutomationTrigger,
+} from "@palaloe/contracts";
+import { log } from "$pkg/logger";
+import { prisma } from "$pkg/prisma";
+import * as AiReply from "./ai-reply";
+import { addressed, chosen, type TOccasion, writer } from "./automation.match";
+import * as AutomationRepository from "./automation.repository";
+import * as ContactRepository from "./contact.repository";
+import * as ConversationRepository from "./conversation.repository";
+import { openStatusFor, replyBlocker } from "./conversation.service";
+import * as Realtime from "./realtime";
+import * as Reply from "./reply";
+
+/**
+ * Runs what happens by itself. Something happened (`TOccasion`), the automations
+ * that are for it do what they say, in order, and one that fails says why on
+ * itself. What an automation changes does not set off another one.
+ */
+
+type TContact = {
+  id: string;
+  name: string;
+  stageId: string | null;
+  tags: string[];
+};
+const CONTACT = { id: true, name: true, stageId: true, tags: true } as const;
+const contactAt = (id: string) =>
+  prisma.crmContact.findUnique({ where: { id }, select: CONTACT });
+
+export type THappening = Omit<TOccasion, "stageId" | "tags" | "at"> & {
+  contact: TContact | null;
+  /** Someone who is no contact yet becomes one, as soon as there is a reason. */
+  meet?: () => Promise<string>;
+  /** Writes to them; left out where that is not possible. Throws why it failed. */
+  message?: (text: string) => Promise<void>;
+  /** Writes under their comment. */
+  comment?: (text: string) => Promise<void>;
+  conversationId?: string;
+  /** The trigger that comes along with this one. */
+  also?: TAutomationTrigger;
+};
+
+/** Without words to wait for, one writes to the same person this often at most. */
+const QUIET_MS = 12 * 60 * 60_000;
+/** As many as can be given by hand. */
+const TAGS_MAX = 20;
+const isAnyMessage = (trigger: TAutomationTrigger) =>
+  trigger === "message" || trigger === "missed-call";
+
+/** Resolves to whether they were written to, so nobody else has to answer. */
+export async function run(
+  {
+    contact: known,
+    meet,
+    message,
+    comment,
+    conversationId,
+    also,
+    ...what
+  }: THappening,
+  /** Only these, when the rest happens another time. */
+  only?: (type: TActionType) => boolean
+): Promise<{ wrote: boolean }> {
+  const all = await AutomationRepository.activeFor(
+    also ? [what.trigger, also] : [what.trigger]
+  );
+  const picked = chosen(all, {
+    ...what,
+    stageId: known?.stageId ?? null,
+    tags: known?.tags ?? [],
+    at: new Date(),
+  });
+  let contact = known;
+  const whoever = async (): Promise<TContact> => {
+    if (!contact && meet) contact = await contactAt(await meet());
+    if (!contact) throw new Error("Nobody to do that for");
+    return contact;
+  };
+  let wrote = false;
+
+  const act = async (
+    one: (typeof picked)[number],
+    action: TAutomationAction
+  ): Promise<boolean> => {
+    switch (action.type) {
+      case "message": {
+        if (!message || writer(picked, "message") !== one) return false;
+        const isSpecific = one.conditions.some(
+          ({ field, is }) => field === "words" && is
+        );
+        if (isAnyMessage(one.trigger) && !isSpecific) {
+          const since = new Date(Date.now() - QUIET_MS);
+          const { id } = await whoever();
+          if (!(await AutomationRepository.claimRun(one.id, id, since))) {
+            return false;
+          }
+        }
+        await message(addressed(action.text, contact?.name ?? null));
+        wrote = true;
+        return true;
+      }
+      case "comment":
+        if (!comment || writer(picked, "comment") !== one) return false;
+        await comment(addressed(action.text, contact?.name ?? null));
+        return true;
+      case "stage":
+        return sort(await whoever(), { stageId: action.stageId });
+      case "tag": {
+        const who = await whoever();
+        const tags = [...new Set([...who.tags, ...action.tags])];
+        return sort(who, { tags: tags.slice(0, TAGS_MAX) });
+      }
+      case "untag": {
+        const who = await whoever();
+        const tags = who.tags.filter((tag) => !action.tags.includes(tag));
+        return sort(who, { tags });
+      }
+      case "assign":
+        return handOver(conversationId, action.userId);
+      case "hand":
+        return handOver(conversationId, action.to);
+    }
+  };
+
+  for (const one of picked) {
+    let did = false;
+    let problem: string | null = null;
+    for (const action of one.actions) {
+      if (only && !only(action.type)) continue;
+      try {
+        if (await act(one, action)) did = true;
+      } catch (error) {
+        problem = error instanceof Error ? error.message : String(error);
+        log.warn("An automation could not do its part", {
+          automation: one.id,
+          action: action.type,
+          reason: problem,
+        });
+      }
+    }
+    if (!did && problem === null) continue;
+    await AutomationRepository.update(one.id, {
+      problem: problem?.slice(0, 300) ?? null,
+      ...(did ? { runs: { increment: 1 } } : {}),
+    });
+  }
+  return { wrote };
+}
+
+/** Moves or tags them, here and in every inbox that is open. */
+async function sort(
+  contact: TContact,
+  changes: { stageId: string } | { tags: string[] }
+): Promise<boolean> {
+  const isNews =
+    "stageId" in changes
+      ? changes.stageId !== contact.stageId
+      : changes.tags.length !== contact.tags.length;
+  if (!isNews) return false;
+  Object.assign(contact, changes);
+  const { category } = await ContactRepository.update(contact.id, changes);
+  Realtime.publish(category, "contact_updated", {
+    contactId: contact.id,
+    changes,
+  });
+  return true;
+}
+
+/** To someone on the team, to whoever comes first there, or to the AI. */
+async function handOver(
+  conversationId: string | undefined,
+  to: string
+): Promise<boolean> {
+  const chat =
+    conversationId &&
+    (await ConversationRepository.findForSending(conversationId));
+  if (!chat) return false;
+  const isAi = to === "AI";
+  if (isAi && (await openStatusFor(chat.channelId)) !== "AI_HANDLED") {
+    throw new Error("AI replies are off for this account");
+  }
+  const { status, assignedTo } = await ConversationRepository.update(chat.id, {
+    status: isAi ? "AI_HANDLED" : "AGENT_HANDLED",
+    ...(isAi || to === "TEAM" ? {} : { assignedTo: to }),
+  });
+  if (status === chat.status && assignedTo === chat.assignedTo) return false;
+  Realtime.publish(chat.platform, "conversation_updated", {
+    conversationId: chat.id,
+    status,
+    assignedTo,
+  });
+  return true;
+}
+
+/** Writes in a chat, as far as the platform lets us now. */
+const writeIn = (conversationId: string) => async (text: string) => {
+  const chat = await ConversationRepository.findForSending(conversationId);
+  if (!chat) throw new Error("The chat is gone");
+  const trouble =
+    replyBlocker(chat) ?? (await Reply.send(chat, text, { sender: "AGENT" }));
+  if (trouble) throw new Error(trouble);
+};
+
+// --- What happens -----------------------------------------------------------------
+
+/** A mailbox or a shop brings what came in while we were away: too late for these. */
+const FRESH_MS = 15 * 60_000;
+
+/** A customer wrote. The AI answers when it has the chat and nothing else did. */
+export async function onMessage(chat: {
+  id: string;
+  channelId: string;
+  contactId: string;
+  text: string;
+  at: Date;
+  /** Their first one ever here. */
+  isFirst: boolean;
+}): Promise<void> {
+  let wrote = false;
+  if (Date.now() - chat.at.getTime() < FRESH_MS) {
+    try {
+      ({ wrote } = await run({
+        trigger: "message",
+        ...(chat.isFirst ? { also: "first-message" as const } : {}),
+        channelId: chat.channelId,
+        text: chat.text,
+        contact: await contactAt(chat.contactId),
+        conversationId: chat.id,
+        message: writeIn(chat.id),
+      }));
+    } catch (error) {
+      // Never at the cost of the message itself.
+      log.error("The automations did not run", { error });
+    }
+  }
+  if (wrote) return;
+  const now = await ConversationRepository.statusOf(chat.id);
+  if (now === "AI_HANDLED") AiReply.schedule(chat.id);
+}
+
+export async function onMissedCall(chat: {
+  id: string;
+  channelId: string;
+  contactId: string;
+}): Promise<void> {
+  await run({
+    trigger: "missed-call",
+    channelId: chat.channelId,
+    contact: await contactAt(chat.contactId),
+    conversationId: chat.id,
+    message: writeIn(chat.id),
+  });
+}
+
+/** Someone on the team moved a contact on, or gave them a tag. */
+export async function onSorted(
+  contactId: string,
+  before: { stageId: string | null; tags: string[] }
+): Promise<void> {
+  const contact = await contactAt(contactId);
+  if (!contact) return;
+  const newTags = contact.tags.filter((tag) => !before.tags.includes(tag));
+  const isMoved =
+    contact.stageId !== null && contact.stageId !== before.stageId;
+  if (!isMoved && newTags.length === 0) return;
+  const chat = await ConversationRepository.latestOf(contactId);
+  const base = {
+    channelId: chat?.channelId ?? null,
+    conversationId: chat?.id,
+    ...(chat ? { message: writeIn(chat.id) } : {}),
+  };
+  if (isMoved) await run({ ...base, trigger: "stage", contact });
+  if (newTags.length > 0) {
+    await run({ ...base, trigger: "tag", contact, newTags });
+  }
+}

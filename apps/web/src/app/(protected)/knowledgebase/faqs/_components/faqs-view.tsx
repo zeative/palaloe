@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,7 +9,6 @@ import { ErrorState } from "@/components/error-state";
 import { Pager } from "@/components/list";
 import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
 import { Page, RefreshFailed } from "@/components/page";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/utils/classname";
 import {
@@ -155,10 +155,7 @@ export default function FaqsView() {
       actions={
         <>
           <PageMenu actions={actions} />
-          <Button size="sm" onClick={() => openNew()}>
-            <Icon icon="solar:add-linear" aria-hidden />
-            New FAQ
-          </Button>
+          <AddButton onClick={() => openNew()}>New FAQ</AddButton>
         </>
       }
       toolbar={
@@ -209,7 +206,6 @@ export default function FaqsView() {
             />
           }
           title="Teach the AI its first answer"
-          description="A question you often get, and what you reply."
           action={{ label: "New FAQ", onClick: () => openNew() }}
         >
           <Starters

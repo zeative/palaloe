@@ -15,9 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { REPOSITORY } from "@/constants/brand";
-import { CHANNEL_PLATFORM } from "@/constants/platforms";
 import { useAddedChannels } from "@/services/channels";
-import { useChatCounts } from "@/services/inbox";
 import {
   GUIDE_STEPS,
   stepsDone,
@@ -39,43 +37,15 @@ import {
 } from "../_constants/nav";
 import { AccountMenu } from "./account-menu";
 import { AiTree, PanelLink, SendTree } from "./panel-tree";
+import {
+  NOTHING,
+  type TWaiting,
+  WaitingCount,
+  useWaiting,
+  waitingLook,
+} from "./waiting";
 
 const IN_GROUPS = new Set(["Campaigns", "Templates"]);
-
-type TWaiting = { unread: number; escalated: number };
-const NOTHING: TWaiting = { unread: 0, escalated: 0 };
-
-/** Red for chats the AI handed over, saffron for unread ones. */
-const waitingLook = (waiting: TWaiting) =>
-  waiting.escalated > 0
-    ? "bg-destructive text-destructive-foreground"
-    : "bg-brand text-brand-foreground";
-
-/** How many are waiting. One number at a time, the more urgent one. */
-function WaitingCount({
-  waiting,
-  className,
-}: {
-  waiting: TWaiting;
-  className?: string;
-}) {
-  const count = waiting.escalated || waiting.unread;
-  if (count === 0) return null;
-  return (
-    <span
-      className={cn(
-        "grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums",
-        waitingLook(waiting),
-        className,
-      )}
-    >
-      {count > 99 ? "99+" : count}
-      <span className="sr-only">
-        {waiting.escalated > 0 ? " escalated" : " unread"}
-      </span>
-    </span>
-  );
-}
 
 const waitingText = ({ unread, escalated }: TWaiting) =>
   [escalated > 0 && `${escalated} escalated`, unread > 0 && `${unread} unread`]
@@ -145,20 +115,11 @@ function RailLink({
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { setOpenMobile, toggleSidebar } = useSidebar();
+  const { toggleSidebar } = useSidebar();
   const { name, stars } = useSite();
   const channel = useChannel((s) => s.channel);
   const setChannel = useChannel((s) => s.setChannel);
-  const { data: counts } = useChatCounts();
-  const waitingIn = (area: TNavArea): TWaiting => {
-    if (!counts) return NOTHING;
-    if (area.channel) return counts.platforms[CHANNEL_PLATFORM[area.channel]];
-    if (area.id !== INBOX_AREA.id) return NOTHING;
-    return Object.values(counts.platforms).reduce((sum, platform) => ({
-      unread: sum.unread + platform.unread,
-      escalated: sum.escalated + platform.escalated,
-    }));
-  };
+  const waitingIn = useWaiting();
   const current = findNav(pathname);
   const { data: onboarding } = useOnboarding();
   const guideHidden = useGuide((s) => s.hidden);
@@ -172,7 +133,7 @@ export function AppSidebar() {
       added.includes(area.channel!) || area.channel === current?.area.channel,
   );
   const pickChannel = useAddChannel((s) => s.pick);
-  // On a phone the panel is always there; off the map it lists the last channel.
+  // Off the map it lists the last channel.
   const panel =
     current?.area ??
     channels.find((area) => area.channel === channel) ??
@@ -183,9 +144,6 @@ export function AppSidebar() {
   useEffect(() => {
     if (visited) setChannel(visited);
   }, [visited, setChannel]);
-
-  // Closes the sheet on a phone once a page has been picked.
-  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   return (
     <Sidebar collapsible="icon" className="overflow-hidden border-none!">
@@ -216,10 +174,7 @@ export function AppSidebar() {
                 <button
                   type="button"
                   aria-label="Add a channel"
-                  onClick={() => {
-                    setOpenMobile(false);
-                    pickChannel();
-                  }}
+                  onClick={pickChannel}
                   className={RAIL_BUTTON_CLASS}
                 >
                   <Icon
@@ -299,7 +254,7 @@ export function AppSidebar() {
               aria-label="Close the side panel"
               title="Close the side panel"
               onClick={toggleSidebar}
-              className="text-subtle-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 grid size-7 shrink-0 place-items-center rounded-md transition-[color,background-color,opacity] duration-(--duration-fast) focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none md:opacity-0 md:group-hover/panel:opacity-100"
+              className="text-subtle-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 grid size-7 shrink-0 place-items-center rounded-md opacity-0 transition-[color,background-color,opacity] duration-(--duration-fast) group-hover/panel:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none"
             >
               <Icon
                 icon="solar:panel-left-close-linear"

@@ -56,6 +56,7 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
     accept: UPLOAD_TYPES.join(","),
     replyWindow: true,
   },
+  TIKTOK: MARKETPLACE,
   SHOPEE: MARKETPLACE,
   TIKTOK_SHOP: MARKETPLACE,
   EMAIL: {
@@ -77,6 +78,8 @@ export function addressOf({ platform, contact }: TChat): string | undefined {
       ? formatWhatsappNumber(contact.noWhatsapp)
       : undefined;
   if (platform === "EMAIL") return contact?.email ?? undefined;
+  if (platform === "TIKTOK")
+    return contact?.tiktokUsername ? `@${contact.tiktokUsername}` : undefined;
   if (platform === "INSTAGRAM") {
     const handle = displayIgHandle(contact?.instagramUsername);
     return handle ? `@${handle}` : undefined;
@@ -96,13 +99,16 @@ export function replyLock(
     return <Disconnected account={account} />;
   if (platform === "SHOPEE")
     return "Shopee hasn't opened its reply API to Palaloe yet. Answer this buyer in Seller Centre.";
+  // Written to because of a comment: one message, until they answer.
+  if (platform === "TIKTOK" && !lastInboundAt)
+    return "TikTok opens replies once they write back.";
   if (!BEHAVIOUR[platform].replyWindow) return null;
   if (chat.channel && isViaPhone(chat.channel)) return null;
   if (lastInboundAt && now - Date.parse(lastInboundAt) < CRM_REPLY_WINDOW_MS)
     return null;
 
   const reason = lastInboundAt
-    ? "The customer last wrote over 24 hours ago, so free replies are closed."
+    ? "Replies close 24 hours after their last message."
     : "This customer hasn't written to you yet.";
   return platform === "WHATSAPP" ? (
     <>

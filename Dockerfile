@@ -14,6 +14,7 @@ FROM base AS manifests
 COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/site/package.json apps/site/
 COPY packages/contracts/package.json packages/contracts/
 
 # ---- Video thumbnails ----------------------------------------------------------

@@ -24,6 +24,7 @@ import { buildCallPrompt } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
 import { escalate } from "./ai-reply";
 import { runTool, type TToolContext } from "./ai-tools";
+import * as Automations from "./automation.engine";
 import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { MESSAGE_SELECT } from "./conversation.repository";
@@ -511,6 +512,7 @@ async function end(one: TLive, outcome: TCallOutcome): Promise<void> {
         status: updated.status,
         unreadCount: updated.unreadCount,
       });
+      await Automations.onMissedCall(updated);
     }
   } catch (error) {
     log.error("A call was not written down", { error });

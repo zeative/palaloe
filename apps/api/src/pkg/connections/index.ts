@@ -2,7 +2,7 @@ import {
   connectionBehind,
   type TAccountConnection,
   type TConnection,
-  type TMailCarrier,
+  type TMailService,
 } from "@palaloe/contracts";
 import { env } from "$pkg/config";
 import { derive } from "$pkg/secrets";
@@ -49,25 +49,34 @@ export type TConnectionKeys = {
   };
   mailbox: {
     address: string;
-    password: string;
     /** What customers see next to the address. */
     name?: string;
-    /** What it signs in with, where that is not the address. */
-    user?: string;
-    /** "imap.example.com:993" */
-    imap: string;
-    smtp: string;
-    /** Another service that carries what is sent, with a key of its own. */
-    via?: Exclude<TMailCarrier, "mailbox">;
-    carrierServer?: string;
-    carrierUser?: string;
-    carrierKey?: string;
-  };
+  } & (
+    | {
+        via?: undefined;
+        password: string;
+        /** What it signs in with, where that is not the address. */
+        user?: string;
+        /** "imap.example.com:993" */
+        imap: string;
+        smtp: string;
+      }
+    | {
+        /** No mailbox: a service that has the domain ($pkg/mailbox/services). */
+        via: TMailService;
+        key: string;
+        /** Mailtrap: which of its inboxes. */
+        inbox?: string;
+        /** What the address is forwarded to, when its domain's mail is elsewhere. */
+        forwardTo?: string;
+      }
+  );
   shopee: {
     partnerId: string;
     partnerKey: string;
     environment: "live" | "sandbox";
   };
+  tiktok: { appId: string; appSecret: string };
   "tiktok-shop": { serviceId: string; appKey: string; appSecret: string };
   store: { url: string; key: string };
   storage: {
@@ -166,6 +175,10 @@ const fromEnvironment: {
           partnerKey: env.SHOPEE_PARTNER_KEY,
           environment: env.SHOPEE_ENV,
         }
+      : null,
+  tiktok: () =>
+    env.TIKTOK_APP_ID && env.TIKTOK_APP_SECRET
+      ? { appId: env.TIKTOK_APP_ID, appSecret: env.TIKTOK_APP_SECRET }
       : null,
   "tiktok-shop": () =>
     env.TIKTOK_SHOP_APP_KEY &&

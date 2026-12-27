@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "border-input bg-background shadow-key hover:border-subtle-foreground/45 placeholder:text-subtle-foreground focus-visible:border-subtle-foreground focus-visible:ring-ring/8 flex h-9 w-full items-center justify-between rounded-md border px-3 py-1.5 text-sm transition-[border-color,box-shadow] duration-(--duration-fast) focus:outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:overflow-hidden [&>span]:whitespace-nowrap",
+      "border-input bg-background shadow-key hover:border-subtle-foreground/45 placeholder:text-subtle-foreground focus-visible:border-subtle-foreground focus-visible:ring-ring/8 touch:h-11 flex h-9 w-full items-center justify-between rounded-md border px-3 py-1.5 text-sm transition-[border-color,box-shadow] duration-(--duration-fast) focus:outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:overflow-hidden [&>span]:whitespace-nowrap",
       className,
     )}
     {...props}
@@ -80,17 +80,19 @@ const SelectContent = React.forwardRef<
       ref={ref}
       className={cn(
         "bg-popover text-popover-foreground shadow-elevated data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg",
+        "max-md:max-h-[70dvh]",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className,
       )}
       position={position}
+      data-rises="menu"
       {...props}
     >
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1",
+          "p-1 max-md:p-0",
           position === "popper" &&
             "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
         )}
@@ -125,7 +127,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "focus:bg-accent focus:text-accent-foreground touch:min-h-11 touch:px-3 touch:pr-9 relative flex w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}
     {...props}

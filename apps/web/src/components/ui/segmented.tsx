@@ -11,6 +11,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   disabled,
+  wide,
   className,
 }: {
   label: string;
@@ -18,6 +19,8 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** A field of its own: on a phone as wide as the others. */
+  wide?: boolean;
   className?: string;
 }) {
   return (
@@ -29,7 +32,9 @@ export function Segmented<T extends string>({
       // Pressing the one that is on would clear it: something is always picked.
       onValueChange={(next) => next && onChange(next as T)}
       className={cn(
-        "bg-muted inline-flex h-8 w-fit max-w-full items-center gap-0.5 rounded-lg p-0.5",
+        "bg-muted touch:h-10 inline-flex h-8 w-fit max-w-full items-center gap-0.5 rounded-lg p-0.5",
+        wide &&
+          "max-md:w-full max-md:*:flex-1 max-md:*:justify-center max-md:*:px-1",
         className,
       )}
     >

@@ -47,6 +47,7 @@ import {
 const PLATFORMS: TPlatform[] = [
   "WHATSAPP",
   "INSTAGRAM",
+  "TIKTOK",
   "SHOPEE",
   "TIKTOK_SHOP",
   "EMAIL",

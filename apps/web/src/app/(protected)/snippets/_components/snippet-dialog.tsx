@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -217,6 +218,7 @@ export function SnippetDialog({
                   <FormItem>
                     <FormLabel>Channel</FormLabel>
                     <Segmented
+                      wide
                       label="Channel"
                       value={field.value ?? "ALL"}
                       onChange={field.onChange}
@@ -275,15 +277,10 @@ export function SnippetDialog({
             />
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
+              <DialogCancel
                 onClick={() => onOpenChange(false)}
                 disabled={busy}
-              >
-                Cancel
-              </Button>
+              />
               <Button type="submit" size="sm" disabled={busy} isLoading={busy}>
                 {isEdit ? "Save" : "Add"}
               </Button>

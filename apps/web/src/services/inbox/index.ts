@@ -178,6 +178,7 @@ export function useSendMessage(chatId: string) {
         conversationId: chatId,
         sender: "AGENT",
         senderUserId: user.id,
+        isAutomatic: false,
         content: text,
         mediaUrl: null,
         mediaType: null,

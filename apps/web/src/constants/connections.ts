@@ -31,6 +31,8 @@ export type TPreset = {
   label: string;
   /** Filled in when it is picked. */
   values: Record<string, string>;
+  /** Only these, in this order; all of them when it does not say. */
+  asks?: string[];
   /** Over the fields' own words. */
   fields: Record<string, Partial<TFieldGuide>>;
   /** What was filled in before belongs to this one. */
@@ -113,6 +115,7 @@ const APP_FIELDS = {
 const STORE_GUIDE = `${REPOSITORY}/blob/main/docs/store-connection.md`;
 const SHOPEE_APPS = "https://open.shopee.com/console/app";
 const TIKTOK_APPS = "https://partner.tiktokshop.com";
+const TIKTOK_BUSINESS_APPS = "https://business-api.tiktok.com/portal/apps";
 
 export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
   whatsapp: {
@@ -126,14 +129,14 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         where: "WhatsApp, API Setup",
         url: META_PAGES.whatsappSetup,
         placeholder: "102290129340398",
-        hint: "It used to be called WhatsApp Business Account ID.",
+        hint: "Once called WhatsApp Business Account ID.",
         inputMode: "numeric",
       },
       accessToken: {
         label: "Access token",
         where: "Business settings, System users",
         url: META_PAGES.business,
-        hint: "Pick the business your app is in, then System users in the menu. Add one, assign it your app and your WhatsApp account, and generate a token that doesn't expire. Tick whatsapp_business_messaging and whatsapp_business_management.",
+        hint: "System users in the menu: add one, assign your app and WhatsApp account, then generate a token that never expires, with whatsapp_business_messaging and whatsapp_business_management.",
       },
       phoneNumberId: { label: "Which number?" },
       pin: {
@@ -141,7 +144,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         placeholder: "Six digits",
         where: "WhatsApp Manager, Phone numbers",
         url: META_PAGES.numbers,
-        hint: "This number isn't switched on yet, and Meta locks it with a PIN. Make one up and keep it, or use the one it has.",
+        hint: "Meta locks a new number with one. Make it up and keep it.",
         inputMode: "numeric",
       },
     },
@@ -162,13 +165,13 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         label: "Instagram app secret",
         where: "Instagram, API setup",
         url: META_PAGES.instagramSetup,
-        hint: "At the top of that page. Not the same as the app secret.",
+        hint: "At the top of that page.",
       },
       accessToken: {
         label: "Access token",
         where: "Instagram, API setup",
         url: META_PAGES.instagramSetup,
-        hint: "Add your account there, then Generate token. Palaloe renews it.",
+        hint: "Add your account there, then Generate token.",
       },
     },
   },
@@ -181,6 +184,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         id: "gmail",
         label: "Gmail",
         values: {},
+        asks: ["address", "password", "name"],
         matches: ({ imap }) => imap === "imap.gmail.com:993",
         fields: {
           password: {
@@ -188,16 +192,59 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
             where: "Google Account, App passwords",
             url: "https://myaccount.google.com/apppasswords",
             placeholder: "abcd efgh ijkl mnop",
-            hint: "Not your own password. The page opens once 2-Step Verification is on.",
+            hint: "Not your own password. Needs 2-Step Verification.",
+          },
+        },
+      },
+      {
+        id: "resend",
+        label: "Resend",
+        values: { via: "resend" },
+        asks: ["address", "key", "name"],
+        matches: ({ via }) => via === "resend",
+        fields: {
+          address: {
+            where: "Domains",
+            url: "https://resend.com/domains",
+          },
+          key: {
+            label: "API key",
+            where: "API keys",
+            url: "https://resend.com/api-keys",
+            hint: "With full access.",
+          },
+        },
+      },
+      {
+        id: "mailtrap",
+        label: "Mailtrap",
+        values: { via: "mailtrap" },
+        asks: ["address", "key", "name"],
+        matches: ({ via }) => via === "mailtrap",
+        fields: {
+          address: {
+            where: "Sending domains",
+            url: "https://mailtrap.io/sending/domains",
+          },
+          key: {
+            label: "API token",
+            where: "API tokens",
+            url: "https://mailtrap.io/api-tokens",
+            hint: "With admin access to the account.",
           },
         },
       },
       {
         id: "other",
-        label: "Another",
+        label: "Other",
         values: {},
+        asks: ["address", "password", "name", "imap", "smtp", "user"],
         matches: ({ address }) => Boolean(address),
-        fields: {},
+        fields: {
+          password: {
+            hint: "Yahoo, iCloud and Zoho want an app password.",
+          },
+        },
       },
     ],
     fields: {
@@ -206,32 +253,30 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         placeholder: "hello@yourshop.com",
         inputMode: "email",
       },
-      password: {
-        label: "Password",
-        hint: "Yahoo, iCloud and Zoho want an app password: make one in the account's security settings.",
-      },
-      name: {
-        label: "Name",
-        placeholder: "Your shop",
-        hint: "What customers see next to the address.",
-      },
+      password: { label: "Password", needed: true },
+      key: { label: "Key", needed: true },
+      name: { label: "Name", placeholder: "Your shop" },
       imap: { label: "Incoming server", placeholder: "mail.yourshop.com" },
       smtp: { label: "Outgoing server", placeholder: "mail.yourshop.com" },
       user: { label: "User", hint: "When it isn't the address." },
-      via: {
-        label: "Answers go out through",
-        hint: "The mailbox's own server is best for answering people. Another service helps when much of your mail lands in spam.",
-        options: [
-          { value: "mailbox", label: "The mailbox" },
-          { value: "resend", label: "Resend" },
-          { value: "mailtrap", label: "Mailtrap" },
-          { value: "brevo", label: "Brevo" },
-          { value: "other", label: "Other" },
-        ],
+    },
+  },
+  tiktok: {
+    label: PLATFORM_META.TIKTOK.label,
+    logo: PLATFORM_META.TIKTOK.logo,
+    gives: "Messages and comments",
+    fields: {
+      appId: {
+        label: "App ID",
+        where: "My apps, your app",
+        url: TIKTOK_BUSINESS_APPS,
+        inputMode: "numeric",
       },
-      carrierServer: { label: "Server", placeholder: "smtp.example.com:587" },
-      carrierUser: { label: "User" },
-      carrierKey: { label: "Key" },
+      appSecret: {
+        label: "Secret",
+        where: "My apps, your app",
+        url: TIKTOK_BUSINESS_APPS,
+      },
     },
   },
   shopee: {
@@ -286,7 +331,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
   store: {
     label: "Your store",
     logo: "solar:shop-2-linear",
-    gives: "Products and orders, for the AI and next to a chat",
+    gives: "Products and orders",
     fields: {
       url: {
         label: "Address",
@@ -306,7 +351,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
   storage: {
     label: "Photos and files",
     logo: "solar:gallery-minimalistic-linear",
-    gives: "Kept on this server, or in a bucket of yours",
+    gives: "On this server, or in your bucket",
     presets: [
       {
         id: "r2",
@@ -322,7 +367,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
             where: "Manage API tokens",
             url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
             placeholder: "https://….r2.cloudflarestorage.com",
-            hint: "Create a token that can read and write objects. The page then shows this address and the next two, once.",
+            hint: "With read and write of objects. The page shows this and the next two once.",
           },
           accessKeyId: {
             where: "Manage API tokens",
@@ -336,7 +381,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
             where: "The bucket's Settings",
             url: "https://dash.cloudflare.com/?to=/:account/r2/overview",
             placeholder: "https://files.example.com",
-            hint: "Under Custom domains, or Public development URL to try it out.",
+            hint: "Under Custom domains, or Public development URL.",
           },
         },
       },
@@ -386,7 +431,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
       publicUrl: {
         label: "Public address",
         placeholder: "https://files.example.com",
-        hint: "Where anyone can open a file: WhatsApp and Instagram fetch them there.",
+        hint: "WhatsApp and Instagram fetch files there.",
         inputMode: "url",
       },
     },
@@ -411,7 +456,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
             label: "App password",
             where: "Google Account, App passwords",
             url: "https://myaccount.google.com/apppasswords",
-            hint: "Not your own password. The page opens once 2-Step Verification is on.",
+            hint: "Not your own password. Needs 2-Step Verification.",
             needed: true,
           },
         },
@@ -499,9 +544,16 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
 export type TPasteAt = { where: string; url: string };
 
 export const PASTE_AT: Record<
-  "shopee" | "tiktok-shop",
-  { redirect: TPasteAt; webhook: TPasteAt }
+  "shopee" | "tiktok" | "tiktok-shop",
+  { redirect: TPasteAt; webhook?: TPasteAt }
 > = {
+  // Its webhook is set for them, once the app has its keys.
+  tiktok: {
+    redirect: {
+      where: "Your app, TikTok account holder redirect URL",
+      url: TIKTOK_BUSINESS_APPS,
+    },
+  },
   shopee: {
     redirect: {
       where: "App list, your app, Redirect URL domain",
@@ -523,55 +575,6 @@ export const PASTE_AT: Record<
 
 /** Channels have their own place; these are what the rest of the app can use. */
 export const EXTRA_CONNECTIONS = ["store", "storage", "email"] as const;
-
-/** What another service asks for to carry a mailbox's answers. */
-export const CARRIER_FIELDS: Record<
-  string,
-  Record<string, Partial<TFieldGuide>>
-> = {
-  resend: {
-    carrierKey: {
-      label: "Resend API key",
-      where: "API keys",
-      url: "https://resend.com/api-keys",
-      hint: "Verify your domain there first. A test goes to this mailbox.",
-      needed: true,
-    },
-  },
-  mailtrap: {
-    carrierKey: {
-      label: "Mailtrap API token",
-      where: "API tokens",
-      url: "https://mailtrap.io/api-tokens",
-      hint: "Verify your domain under Sending Domains first. A test goes to this mailbox.",
-      needed: true,
-    },
-  },
-  brevo: {
-    carrierUser: {
-      label: "Brevo login",
-      where: "SMTP & API",
-      url: "https://app.brevo.com/settings/keys/smtp",
-      needed: true,
-    },
-    carrierKey: {
-      label: "SMTP key",
-      where: "SMTP & API",
-      url: "https://app.brevo.com/settings/keys/smtp",
-      hint: "Verify your domain there first. A test goes to this mailbox.",
-      needed: true,
-    },
-  },
-  other: {
-    carrierServer: { needed: true },
-    carrierUser: { needed: true },
-    carrierKey: {
-      label: "Password or key",
-      hint: "A test goes to this mailbox.",
-      needed: true,
-    },
-  },
-};
 
 /** What the picked preset already answers, so nobody is asked. */
 export const answeredBy = (

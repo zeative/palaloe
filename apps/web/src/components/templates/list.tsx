@@ -1,12 +1,13 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SENDING, type TSendChannel } from "@/components/campaigns/shared";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { FilterTabs, SearchField } from "@/components/filters";
+import { Filters, FilterTabs, SearchField } from "@/components/filters";
 import { RowMenu } from "@/components/list";
 import {
   ConnectFirst,
@@ -180,12 +181,7 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
 
   const create =
     canSend === false ? null : (
-      <Button asChild size="sm">
-        <Link href={`${base}/create`}>
-          <Icon icon="solar:add-linear" aria-hidden />
-          New template
-        </Link>
-      </Button>
+      <AddButton href={`${base}/create`}>New template</AddButton>
     );
 
   if (isError && !data)
@@ -208,7 +204,6 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
               <Icon icon="solar:panels-top-left-bold-duotone" aria-hidden />
             }
             title="No templates yet"
-            description="The messages your campaigns send."
             action={{ label: "New template", href: `${base}/create` }}
           />
         )}
@@ -230,21 +225,25 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
             label="Search templates"
           />
           {reviewed ? (
-            <FilterTabs
-              label="Status"
-              value={status}
-              onChange={setStatus}
-              options={[
-                { value: "ALL" as const, label: "All" },
-                ...STATUS_ORDER.map((value) => ({
-                  value,
-                  label: TEMPLATE_STATUS[value].label,
-                  shape: TEMPLATE_STATUS[value].shape,
-                  tone: TEMPLATE_STATUS[value].tone,
-                  count: templates.filter((t) => t.status === value).length,
-                })).filter(({ count, value }) => count > 0 || value === status),
-              ]}
-            />
+            <Filters>
+              <FilterTabs
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: "ALL" as const, label: "All" },
+                  ...STATUS_ORDER.map((value) => ({
+                    value,
+                    label: TEMPLATE_STATUS[value].label,
+                    shape: TEMPLATE_STATUS[value].shape,
+                    tone: TEMPLATE_STATUS[value].tone,
+                    count: templates.filter((t) => t.status === value).length,
+                  })).filter(
+                    ({ count, value }) => count > 0 || value === status,
+                  ),
+                ]}
+              />
+            </Filters>
           ) : null}
         </>
       }

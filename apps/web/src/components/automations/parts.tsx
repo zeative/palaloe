@@ -1,0 +1,307 @@
+"use client";
+
+import type {
+  TActionType,
+  TAutomation,
+  TAutomationAction,
+  TAutomationCondition,
+  TAutomationTrigger,
+  TConditionField,
+  TPost,
+} from "@palaloe/contracts";
+import { useState } from "react";
+import { Icon } from "@/components/icon";
+import { useTeam } from "@/components/inbox/handler";
+import { StageBadge, TagBadge } from "@/components/labels";
+import { logoOf } from "@/constants/platforms";
+import { useChannels } from "@/services/channels";
+import { cn } from "@/utils/classname";
+
+/** What each trigger, condition and action is called and looks like. */
+
+type TLook = { icon: string; label: string };
+
+export const TRIGGERS: Record<TAutomationTrigger, TLook> = {
+  comment: { icon: "solar:chat-square-like-linear", label: "New comment" },
+  "first-message": {
+    icon: "solar:hand-shake-linear",
+    label: "First message",
+  },
+  message: { icon: "solar:chat-round-dots-linear", label: "Any message" },
+  "missed-call": { icon: "solar:phone-calling-linear", label: "Missed call" },
+  stage: { icon: "solar:flag-linear", label: "New stage" },
+  tag: { icon: "solar:tag-linear", label: "New tag" },
+};
+
+/** `is` and `not`: how it reads one way and the other. */
+export const CONDITIONS: Record<
+  TConditionField,
+  TLook & { is: string; not: string }
+> = {
+  words: {
+    icon: "solar:text-field-linear",
+    label: "Words",
+    is: "any of",
+    not: "none of",
+  },
+  post: {
+    icon: "solar:gallery-minimalistic-linear",
+    label: "Post",
+    is: "is",
+    not: "isn't",
+  },
+  account: {
+    icon: "solar:plug-circle-linear",
+    label: "Account",
+    is: "is",
+    not: "isn't",
+  },
+  hours: {
+    icon: "solar:clock-circle-linear",
+    label: "Time",
+    is: "during",
+    not: "outside",
+  },
+  stage: { icon: "solar:flag-linear", label: "Stage", is: "is", not: "isn't" },
+  tag: {
+    icon: "solar:tag-linear",
+    label: "Tag",
+    is: "any of",
+    not: "none of",
+  },
+};
+
+export const ACTIONS: Record<TActionType, TLook> = {
+  message: { icon: "solar:plain-2-linear", label: "Send a message" },
+  comment: {
+    icon: "solar:chat-square-line-linear",
+    label: "Reply under the comment",
+  },
+  stage: { icon: "solar:flag-linear", label: "Move to a stage" },
+  tag: { icon: "solar:tag-linear", label: "Add tags" },
+  untag: { icon: "solar:tag-linear", label: "Remove tags" },
+  assign: { icon: "solar:user-check-rounded-linear", label: "Assign to" },
+  hand: { icon: "solar:transfer-horizontal-linear", label: "Hand over to" },
+};
+
+/** Monday first, as the week goes; Sunday is 0 to a computer. */
+export const DAYS = [
+  [1, "Mon"],
+  [2, "Tue"],
+  [3, "Wed"],
+  [4, "Thu"],
+  [5, "Fri"],
+  [6, "Sat"],
+  [0, "Sun"],
+] as const;
+
+/** "Mon–Fri", "Sat, Sun", or nothing for every day. */
+export function daysIn(days: number[]): string {
+  if (days.length === 7) return "";
+  const on = DAYS.map(([day]) => days.includes(day));
+  const first = on.indexOf(true);
+  const last = on.lastIndexOf(true);
+  const names = DAYS.map(([, name]) => name);
+  return last - first >= 2 && on.slice(first, last + 1).every(Boolean)
+    ? `${names[first]}–${names[last]}`
+    : names.filter((_, i) => on[i]).join(", ");
+}
+
+/** A post by its picture. */
+export function PostPicture({
+  post,
+  className,
+}: {
+  post: TPost | undefined;
+  className?: string;
+}) {
+  // The platform's own address of one stops working after a few days.
+  const [isGone, setIsGone] = useState(false);
+  return (
+    <span
+      title={post?.caption || undefined}
+      className={cn(
+        "bg-muted text-muted-foreground grid shrink-0 place-items-center overflow-hidden rounded-lg",
+        className,
+      )}
+    >
+      {post?.picture && !isGone ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={post.picture}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setIsGone(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <Icon icon="solar:gallery-linear" className="size-4" aria-hidden />
+      )}
+    </span>
+  );
+}
+
+export function AccountName({ id }: { id: string }) {
+  const account = useChannels().data?.find((one) => one.id === id);
+  if (!account) return <span className="text-subtle-foreground">Gone</span>;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <Icon icon={logoOf(account)} className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{account.name}</span>
+    </span>
+  );
+}
+
+const Word = ({ children }: { children: string }) => (
+  <span className="bg-muted rounded-2xl rounded-bl-md px-2.5 py-0.5 text-sm">
+    {children}
+  </span>
+);
+
+/** One condition as it is read on a card. */
+export function ConditionLine({
+  one,
+  posts,
+}: {
+  one: TAutomationCondition;
+  posts: TPost[];
+}) {
+  const { is, not } = CONDITIONS[one.field];
+  return (
+    <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {one.is && one.field !== "hours" ? null : (
+        <span className="text-xs">{one.is ? is : not}</span>
+      )}
+      {one.field === "words" ? (
+        one.values.map((word) => <Word key={word}>{word}</Word>)
+      ) : one.field === "post" ? (
+        one.values.map(({ channelId, id }) => (
+          <PostPicture
+            key={id}
+            post={posts.find(
+              (post) => post.id === id && post.channelId === channelId,
+            )}
+            className="size-9"
+          />
+        ))
+      ) : one.field === "account" ? (
+        one.values.map((id) => <AccountName key={id} id={id} />)
+      ) : one.field === "stage" ? (
+        one.values.map((id) => <StageBadge key={id} id={id} />)
+      ) : one.field === "tag" ? (
+        one.values.map((tag) => <TagBadge key={tag} name={tag} />)
+      ) : (
+        <span className="tabular-nums">
+          {one.from}–{one.to}
+          {daysIn(one.days) ? `, ${daysIn(one.days)}` : null}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** One action as it is read on a card: what is sent looks like it was. */
+export function ActionLine({ one }: { one: TAutomationAction }) {
+  const team = useTeam();
+  if (one.type === "message")
+    return (
+      <span className="bg-brand-soft line-clamp-3 w-fit max-w-full rounded-2xl rounded-br-md px-3 py-1.5 text-sm break-words whitespace-pre-wrap">
+        {one.text}
+      </span>
+    );
+  const { icon, label } = ACTIONS[one.type];
+  return (
+    <span className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
+      <Icon icon={icon} className="size-4 shrink-0" aria-label={label} />
+      {one.type === "comment" ? (
+        <span className="truncate">{one.text}</span>
+      ) : one.type === "stage" ? (
+        <StageBadge id={one.stageId} className="text-foreground" />
+      ) : one.type === "tag" || one.type === "untag" ? (
+        <span
+          className={cn(
+            "flex min-w-0 flex-wrap gap-1",
+            one.type === "untag" && "line-through",
+          )}
+        >
+          {one.tags.map((tag) => (
+            <TagBadge key={tag} name={tag} />
+          ))}
+        </span>
+      ) : (
+        <span className="text-foreground truncate">
+          {one.type === "hand"
+            ? one.to === "AI"
+              ? "The AI"
+              : "The team"
+            : (team.find(({ id }) => id === one.userId)?.fullName ?? "Gone")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export type TDraft = Pick<TAutomation, "trigger" | "conditions" | "actions">;
+
+/** The time where whoever sets it up is. */
+export const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** To start from: the hard part of the first one is to think of it. */
+export const starters = (): { label: string; draft: TDraft }[] => [
+  {
+    label: "Answer “price?” with a DM",
+    draft: {
+      trigger: "comment",
+      conditions: [{ field: "words", is: true, values: ["price", "order"] }],
+      actions: [
+        { type: "message", text: "Hi {name}! Shall I put one aside for you?" },
+        { type: "comment", text: "Check your DMs 💌" },
+      ],
+    },
+  },
+  {
+    label: "Greet new customers",
+    draft: {
+      trigger: "first-message",
+      conditions: [],
+      actions: [
+        { type: "message", text: "Hi {name}, thanks for writing to us!" },
+      ],
+    },
+  },
+  {
+    label: "Say when you're back",
+    draft: {
+      trigger: "message",
+      conditions: [
+        {
+          field: "hours",
+          is: false,
+          from: "09:00",
+          to: "17:00",
+          days: [1, 2, 3, 4, 5],
+          zone: zoneHere(),
+        },
+      ],
+      actions: [
+        {
+          type: "message",
+          text: "We're closed right now, and back at 9 tomorrow morning.",
+        },
+      ],
+    },
+  },
+  {
+    label: "Write back after a missed call",
+    draft: {
+      trigger: "missed-call",
+      conditions: [],
+      actions: [
+        {
+          type: "message",
+          text: "Sorry we missed your call, {name}. How can we help?",
+        },
+      ],
+    },
+  },
+];

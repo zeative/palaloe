@@ -111,6 +111,7 @@ function apply(client: QueryClient, event: TLiveEvent) {
     }
     case "contact_updated":
       patchContact(client, event.data.contactId, event.data.changes);
+      void client.invalidateQueries({ queryKey: ["contacts"] });
       break;
     case "author_picture":
       patchAuthor(client, event.data.authorId, event.data.url);

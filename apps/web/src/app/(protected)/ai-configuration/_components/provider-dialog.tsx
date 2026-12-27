@@ -123,11 +123,7 @@ export function ProviderDialog({
               label={connection?.keyHint ? "New API key" : "API key"}
               optional={own}
               error={errorOn("key")}
-              hint={
-                own
-                  ? "Anything that speaks OpenAI's API, such as Ollama."
-                  : null
-              }
+              hint={own ? "Anything with OpenAI's API, like Ollama." : null}
               action={
                 keyUrl ? (
                   <a
@@ -199,7 +195,7 @@ export function ProviderDialog({
         open={asking}
         onOpenChange={setAsking}
         title={`Disconnect ${name}?`}
-        description="The key is erased, and agents on its models go back to the default."
+        description="Agents on its models go back to the default."
         confirmLabel="Disconnect"
         confirmVariant="destructive"
         isConfirming={disconnect.isPending}

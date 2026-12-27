@@ -1,55 +1,153 @@
-<h1>
-  <img src="apps/web/public/brand/palaloe-logo.svg" alt="Palaloe" height="36">
-</h1>
+<div align="center">
 
-One inbox for WhatsApp, Instagram, email and marketplace buyer chats (Shopee,
-Tokopedia & TikTok Shop), with an AI that answers from your own knowledge base
-and hands over to your team when it should.
+<a href="https://github.com/zeative/palaloe">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/palaloe-logo-inverse.svg">
+    <img src="apps/web/public/brand/palaloe-logo.svg" alt="Palaloe" height="56">
+  </picture>
+</a>
 
-- **Every channel in one list**, with what is yours, what nobody has taken, and
-  what the AI is answering.
-- **An AI you can check.** Each answer shows what it was based on, and
-  correcting one teaches it for next time. It can also draft a reply for you to
-  edit.
-- **Your own AI key**, pasted in the app: OpenAI, Claude, Gemini, OpenRouter,
-  DeepSeek, Mistral, Groq, Grok, or your own server. Pick any model it has.
-- **Your store's orders beside the chat**, and in the AI's answers, once your
-  shop serves [two small endpoints](docs/store-connection.md).
-- **Calls in the browser.** Pick up a WhatsApp call, or let the AI do it, and take over
-  from it mid-sentence.
-- **Email as a channel,** answered in its own thread, with a check that it does not land in
-  spam.
-- **Instagram comments answered by DM,** by the words in them.
-- **Campaigns and templates** for WhatsApp and Instagram.
-- **Set up in the browser.** WhatsApp by scanning a QR code, or through Meta for
-  campaigns too. Where a service wants keys, each field links to the page its value
-  is on. Your own domain is one DNS record; the certificate comes by itself.
-- **What WhatsApp itself can do:** groups, voice messages, contacts, places, polls,
-  reactions, editing and taking back, in the form customers know.
-- **Your contacts**, from a file or straight off the phone, and out again as a file.
-- **As many numbers and accounts as you have**, side by side, each with its own label.
-- **Light.** About 200 MB of memory for all of it at rest, on a machine you already
-  have.
-- **Yours to run**, under the AGPL, with your own name, logo and colours.
+### The open-source inbox for shops that sell in chat
 
-## Try it
+WhatsApp, Instagram, TikTok, email and marketplace chats in one place,<br>
+with an AI you can check and automations that are yours.
 
-With [Docker](https://docs.docker.com/get-docker/):
+[![CI](https://github.com/zeative/palaloe/actions/workflows/ci.yaml/badge.svg)](https://github.com/zeative/palaloe/actions/workflows/ci.yaml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f5be2e?labelColor=1a1a18)](LICENSE)
+[![Self-hosted](https://img.shields.io/badge/self--hosted-docker%20compose-f5be2e?labelColor=1a1a18)](docs/self-hosting.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-f5be2e?labelColor=1a1a18)](CONTRIBUTING.md)
+
+[Quick start](#quick-start) · [Features](#features) · [Channels](#channels) · [Self-hosting](docs/self-hosting.md) · [Contributing](CONTRIBUTING.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-dark.webp">
+  <img src="docs/images/inbox-light.webp" alt="One inbox: a WhatsApp chat the AI answered and handed over, with the customer's orders beside it" width="100%">
+</picture>
+
+<sub>Every picture here is of the sample shop. The people in it are made up.</sub>
+
+</div>
+
+## Why Palaloe
+
+- **All of it in one list.** Marketplace buyers from Shopee and TikTok Shop sit next to
+  WhatsApp, Instagram, TikTok and email, on as many numbers and accounts as you have.
+- **An AI that shows its work.** Each answer says what it was based on. Correct one, and
+  it knows for next time. When it should not answer, a person does.
+- **Yours.** Your server, your data, your AI key, your name and colours on it.
+- **Light.** About 200 MB of memory for everything at rest. One `docker compose up`.
+
+## Quick start
+
+You need [Docker](https://docs.docker.com/get-docker/).
 
 ```sh
-cp .env.example .env          # fill in POSTGRES_PASSWORD
+git clone https://github.com/zeative/palaloe.git && cd palaloe
+cp .env.example .env            # fill in POSTGRES_PASSWORD
 docker compose up -d --build
-docker compose logs api       # has the code to create your account
+docker compose logs api         # has the link to create your account
 ```
 
-Then open http://localhost.
+Open that link, and Palaloe walks you through the rest. To look around first, open the
+sample shop from there: six made-up chats you can answer, with nothing sent to anyone.
 
-Palaloe opens with a guide to the rest: connecting a channel, the AI
-and your team. To look around first, open the sample shop from there: six
-made-up chats you can answer, with nothing sent to anyone.
+On a server with a domain, or on Dokploy or Coolify: [Self-hosting](docs/self-hosting.md).
 
-To put it on a server, read [Self-hosting](docs/self-hosting.md); to receive
-real messages, [Connecting channels](docs/channels.md).
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ai-dark.webp">
+  <img src="docs/images/ai-light.webp" alt="An AI answer with the FAQ it was based on under it">
+</picture>
+
+### An AI you can check
+
+Answers from your FAQs, documents and store, with its source under each one. It drafts for
+you, answers by itself, or picks up the phone.
+
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/automations-dark.webp">
+  <img src="docs/images/automations-light.webp" alt="Automations, each as what happens and what follows">
+</picture>
+
+### When, if, then
+
+Someone comments "price?" and gets a DM. A message comes in after closing. A call is
+missed. Say once what should happen.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/contacts-dark.webp">
+  <img src="docs/images/contacts-light.webp" alt="Contacts with their stage and tags">
+</picture>
+
+### Contacts, sorted your way
+
+Stages and tags in your own words and colours. In from a file or straight off the phone, and
+out again as a file.
+
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img src="docs/images/dashboard-light.webp" alt="The dashboard: a week of messages, and who answered">
+</picture>
+
+### The week at a glance
+
+Who wrote, who answered, and who is still waiting.
+
+</td>
+</tr>
+</table>
+
+### At home on a phone
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.webp">
+  <img src="docs/images/phone-light.webp" alt="Palaloe on three phones: the inbox, a chat, and a contact opened from the bottom of the screen" width="100%">
+</picture>
+
+A tab bar, sheets that pull down, a swipe to answer. In the browser, with nothing to
+install.
+
+**And also**
+
+- **Calls** on WhatsApp, in the browser. The AI can take them, and you can take over from it
+  mid-sentence.
+- **Campaigns and templates** for WhatsApp and Instagram.
+- **What WhatsApp itself can do:** groups, voice messages, polls, places, contacts,
+  reactions, editing and taking back.
+- **Your store's orders** beside the chat and in the AI's answers, through
+  [two small endpoints](docs/store-connection.md).
+- **Any model:** OpenAI, Claude, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Grok, or a
+  server of your own.
+- **Set up in the browser.** Every key says which page it is on, and is checked before it is
+  kept. A domain is one DNS record; the certificate comes by itself.
+- **Your brand:** name, logo, colours, light and dark.
+
+## Channels
+
+| | Chats | AI answers | Also |
+|---|:---:|:---:|---|
+| **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, calls (experimental). Not Meta's official way |
+| **WhatsApp**, through Meta | ✓ | ✓ | Campaigns, templates, reply buttons, calls |
+| **Instagram** | ✓ | ✓ | Comments answered by DM, campaigns |
+| **TikTok** | ✓ | ✓ | Comments answered, by DM where TikTok allows it |
+| **Email** | ✓ | ✓ | Gmail, any IMAP mailbox, or Resend and Mailtrap with a key |
+| **TikTok Shop** | ✓ | ✓ | |
+| **Shopee** | Read only | | Shopee opens its chat API to approved apps only |
+
+How to connect each of them, and what each platform allows:
+[Connecting channels](docs/channels.md).
 
 ## Work on it
 
@@ -71,7 +169,7 @@ link to create the first account.
 | Command | Does |
 |---|---|
 | `bun run dev` | both apps, reloading on save |
-| `bun run check` | lint, types, unit tests and the web build |
+| `bun run check` | lint, types, unit tests and the builds |
 | `bun run test:integration` | the API on a real Postgres; empties the database it is given |
 | `bun run db:migrate` | writes and applies a migration after `schema.prisma` changed |
 | `bun run whatsapp:build` | the WhatsApp engine with calls, using Docker |
@@ -81,24 +179,28 @@ link to create the first account.
 |---|---|
 | `apps/web` | the web app: Next.js, Tailwind, shadcn/ui |
 | `apps/api` | the API: Bun, Hono, Prisma, Postgres |
-| `packages/contracts` | every route, request and response the two share |
+| `apps/site` | the landing page, as static files |
+| `packages/contracts` | every route, request and response the apps share |
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the conventions, and
-[DESIGN.md](DESIGN.md) the design system, live at `/design-system`.
+Bugs and ideas go in [issues](https://github.com/zeative/palaloe/issues). Before a pull
+request, read [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and
+[DESIGN.md](DESIGN.md) for the design system, live at `/design-system`. Found a hole? See
+[SECURITY.md](SECURITY.md).
 
 ## What it does not do yet
 
 - **One business per install**, with as many numbers and accounts as it has.
-- **Shopee replies.** Buyer chats arrive, but Shopee shows its chat API only to
-  approved apps, so answers still go through Seller Centre.
-- **More than one API process.** The live inbox keeps its connections in
-  memory.
+- **Shopee replies.** Buyer chats arrive, and are answered in Seller Centre.
+- **More than one API process.** The live inbox keeps its connections in memory.
 
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE). If you change Palaloe and
 let others use it over a network, you owe them the source of your version:
 point `REPOSITORY` in `apps/web/src/constants/brand.ts` at it.
+
+<details>
+<summary>Credits</summary>
 
 The icons are [Solar](https://www.figma.com/community/file/1166831539721848736)
 by [480 Design](https://www.figma.com/@480design), under
@@ -110,4 +212,7 @@ Inter and Figtree are under the SIL Open Font License
 `apps/web/src/components/ui` start from [shadcn/ui](https://ui.shadcn.com) (MIT).
 The AI providers' marks are from [Simple Icons](https://simpleicons.org) (CC0) and
 [Boxicons](https://boxicons.com) (MIT). Those and the channel logos belong to
-their owners.
+their owners. The programs that come along in the API's image are in
+[THIRD-PARTY.md](THIRD-PARTY.md).
+
+</details>

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { TInstagramPost, TNative } from "@palaloe/contracts";
+import type { TNative, TPost } from "@palaloe/contracts";
 import { env } from "$pkg/config";
 import { accountOf, metaSecrets, metaVerifyToken } from "$pkg/connections";
 
@@ -627,7 +627,7 @@ export async function instagramReplyToComment(
 export async function instagramPosts(
   from: string,
   id?: string
-): Promise<TInstagramPost[]> {
+): Promise<Omit<TPost, "channelId">[]> {
   const { accountId, token } = instagramCredentials(from);
   const query = new URLSearchParams({
     fields: "id,caption,media_type,media_url,thumbnail_url,permalink",

@@ -17,11 +17,19 @@ export const CRM_PLATFORMS = [
   "SHOPEE",
   "TIKTOK_SHOP",
   "EMAIL",
+  "TIKTOK",
 ] as const;
 export type TCrmPlatform = (typeof CRM_PLATFORMS)[number];
 
-/** Marketplaces whose buyer chat comes into Palaloe once a shop is connected. */
-export const CRM_MARKETPLACE_PLATFORMS = ["SHOPEE", "TIKTOK_SHOP"] as const;
+/**
+ * Where an account is connected by signing in there: the marketplaces, and
+ * TikTok itself. Their tokens rotate, and each has rules of its own.
+ */
+export const CRM_MARKETPLACE_PLATFORMS = [
+  "SHOPEE",
+  "TIKTOK_SHOP",
+  "TIKTOK",
+] as const;
 export type TCrmMarketplacePlatform =
   (typeof CRM_MARKETPLACE_PLATFORMS)[number];
 
@@ -38,6 +46,7 @@ export const CRM_PLATFORM_LABELS: Record<TCrmPlatform, string> = {
   SHOPEE: "Shopee",
   TIKTOK_SHOP: "TikTok Shop",
   EMAIL: "Email",
+  TIKTOK: "TikTok",
 };
 
 export const CRM_MARKETPLACE_SHOP_STATUSES = [
@@ -58,17 +67,6 @@ export const CRM_CONVERSATION_STATUSES = [
   "RESOLVED",
 ] as const;
 export type TCrmConversationStatus = (typeof CRM_CONVERSATION_STATUSES)[number];
-
-export const CRM_CONTACT_LABELS = [
-  "NEW_LEAD",
-  "IN_CONTACT",
-  "CALL_BOOKED",
-  "CALL_FINISHED",
-  "CALL_CANCELED",
-  "WON",
-  "LOST",
-] as const;
-export type TCrmContactLabel = (typeof CRM_CONTACT_LABELS)[number];
 
 export const CRM_DELIVERY_STATUSES = [
   "PENDING",
@@ -265,7 +263,7 @@ const crmContactFields = {
   instagramUsername: crmInstagramUsernameSchema.nullable().optional(),
   email: z.email().max(254).nullable().optional(),
   tags: crmTagsSchema.optional(),
-  label: z.enum(CRM_CONTACT_LABELS).nullable().optional(),
+  stageId: z.string().max(64).nullable().optional(),
 };
 
 export const crmCreateContactSchema = z
@@ -730,7 +728,7 @@ export const crmCreateBroadcastSchema = z.object({
   name: z.string().trim().min(1).max(120),
   channelId: z.string().trim().min(1).max(64),
   templateId: z.string().trim().min(1).max(64),
-  filterLabels: z.array(z.enum(CRM_CONTACT_LABELS)).max(20).default([]),
+  filterStages: z.array(z.string().max(64)).max(20).default([]),
   filterTags: crmTagsSchema.default([]),
   importedContacts: z.array(crmImportedContactSchema).max(10_000).optional(),
   /** { variable: "{{contact.name}}" | literal text } */
@@ -999,7 +997,7 @@ export type TCrmMarketplaceAuthorizeRequest = z.infer<
 export const crmMarketplaceConnectSchema = z.strictObject({
   platform: z.enum(CRM_MARKETPLACE_PLATFORMS),
   state: z.string().trim().min(1).max(200),
-  code: z.string().trim().min(1).max(512),
+  code: z.string().trim().min(1).max(1000),
   /** Shopee puts shop_id on the redirect; TikTok Shop does not. */
   shopId: z
     .string()
@@ -1015,8 +1013,8 @@ export type TCrmMarketplaceConnectRequest = z.infer<
 // Responses
 // ---------------------------------------------------------------------------
 
-/** For the tag of an account. Never saffron, which means "look here". */
-export const ACCOUNT_COLOURS = [
+/** For accounts, stages and tags. Never saffron, which means "look here". */
+export const COLOURS = [
   "pink",
   "blue",
   "lime",
@@ -1026,7 +1024,7 @@ export const ACCOUNT_COLOURS = [
   "coral",
   "stone",
 ] as const;
-export type TAccountColour = (typeof ACCOUNT_COLOURS)[number];
+export type TColour = (typeof COLOURS)[number];
 
 export const ACCOUNT_LABEL_MAX = 4;
 export const crmChannelTagSchema = z.strictObject({
@@ -1036,7 +1034,7 @@ export const crmChannelTagSchema = z.strictObject({
     .max(ACCOUNT_LABEL_MAX, "Four letters at most")
     .nullable()
     .transform((value) => value || null),
-  colour: z.enum(ACCOUNT_COLOURS).nullable(),
+  colour: z.enum(COLOURS).nullable(),
 });
 export type TCrmChannelTagRequest = z.input<typeof crmChannelTagSchema>;
 
@@ -1063,7 +1061,7 @@ export type TCrmChannel = {
   canSend: boolean;
   /** A few letters to tell it from the others there; null: the app picks. */
   label: string | null;
-  colour: TAccountColour | null;
+  colour: TColour | null;
   /** Groups come in too. Only a number linked by its QR code can have any. */
   groups: boolean;
   /** Newsletters and notifications come in too. Only a mailbox gets any. */
@@ -1126,9 +1124,11 @@ export type TCrmContact = {
   /** A WhatsApp group: many people under one name, and no customer. */
   isGroup: boolean;
   category: TCrmPlatform;
-  label: TCrmContactLabel | null;
+  /** Of the stages in TLabels. */
+  stageId: string | null;
   noWhatsapp: string | null;
   instagramUsername: string | null;
+  tiktokUsername: string | null;
   /** The buyer's name on Shopee or TikTok Shop. */
   marketplaceUsername: string | null;
   email: string | null;
@@ -1175,6 +1175,8 @@ export type TCrmMessage = {
   sender: TCrmSender;
   /** Who on the team wrote it; null for one sent from the phone or shop app. */
   senderUserId: string | null;
+  /** An automation wrote it. */
+  isAutomatic: boolean;
   content: string;
   mediaUrl: string | null;
   mediaType: string | null;

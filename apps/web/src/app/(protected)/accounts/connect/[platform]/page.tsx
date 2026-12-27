@@ -10,6 +10,7 @@ import { PLATFORM_META, shopName } from "@/constants/platforms";
 
 const PLATFORM_BY_SLUG: Record<string, MarketplacePlatform> = {
   shopee: "SHOPEE",
+  tiktok: "TIKTOK",
   "tiktok-shop": "TIKTOK_SHOP",
 };
 

@@ -71,6 +71,93 @@ function Notice({
   );
 }
 
+/** Whether the AI answers this chat by itself. */
+function AiSwitch({
+  aiReplying,
+  aiOffReason,
+  onAiReplyingChange,
+}: {
+  aiReplying: boolean;
+  aiOffReason?: string;
+  onAiReplyingChange: (on: boolean) => void;
+}) {
+  return (
+    <label
+      title={
+        aiOffReason ??
+        (aiReplying
+          ? "The AI answers this chat. Turn off to reply yourself."
+          : "Turn on to let the AI answer this chat.")
+      }
+      className={cn(
+        "flex cursor-pointer items-center gap-2 text-xs font-medium",
+        aiReplying ? "text-brand-text" : "text-muted-foreground",
+      )}
+    >
+      <Icon icon="solar:sparkles-linear" className="size-3.5" aria-hidden />
+      AI replies
+      <Switch
+        checked={aiReplying}
+        // It can always be turned off, even where it can't be turned on.
+        disabled={!!aiOffReason && !aiReplying}
+        onCheckedChange={onAiReplyingChange}
+        className="data-[state=checked]:bg-brand"
+      />
+    </label>
+  );
+}
+
+/** On a phone: everything there is besides writing, behind one plus. */
+function PlusMenu({
+  disabled,
+  natives,
+  onFile,
+  onNative,
+  onSnippets,
+  onDraft,
+}: {
+  disabled: boolean;
+  natives: TNativeType[];
+  onFile: (accept?: string) => void;
+  onNative: (type: TNativeType) => void;
+  onSnippets: () => void;
+  onDraft: () => void;
+}) {
+  const item = (icon: string, label: string, onSelect: () => void) => (
+    <DropdownMenuItem key={label} onSelect={onSelect}>
+      <Icon icon={icon} className="size-5" aria-hidden />
+      {label}
+    </DropdownMenuItem>
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Add"
+          disabled={disabled}
+          className="order-1 col-span-1! m-1 rounded-full md:hidden"
+        >
+          <Icon icon="solar:add-linear" className="size-6" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {item("solar:gallery-minimalistic-linear", "Photo or video", () =>
+          onFile("image/*,video/mp4"),
+        )}
+        {item("solar:document-text-linear", "Document", () => onFile())}
+        {natives.map((type) =>
+          item(NATIVE[type].icon, NATIVE[type].label, () => onNative(type)),
+        )}
+        <DropdownMenuSeparator />
+        {item("solar:bolt-linear", "Snippets", onSnippets)}
+        {item("solar:magic-wand-3-linear", "Draft with AI", onDraft)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function Composer({
   conversationId,
   platform,
@@ -83,6 +170,7 @@ export function Composer({
   replyingTo,
   onCancelReply,
   natives,
+  handle,
   envelope,
   onSend,
   onTyping,
@@ -103,6 +191,8 @@ export function Composer({
   onCancelReply?: () => void;
   /** What the channel has of its own to send: contacts, places… */
   natives: TNativeType[];
+  /** Takes the chat or ends it: over the box on a phone, in the bar elsewhere. */
+  handle: React.ReactNode;
   /** For an email: what the answer goes out with, unless it is changed here. */
   envelope?: TEnvelope;
   onSend: (
@@ -238,12 +328,23 @@ export function Composer({
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[47rem] shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
+    <div className="group/composer relative mx-auto w-full max-w-[47rem] shrink-0 px-3 pb-3 max-md:px-2 max-md:pb-[max(0.5rem,var(--safe-bottom))] sm:px-4 sm:pb-4">
       {locked ? (
         <Notice icon="solar:lock-keyhole-minimalistic-linear">{locked}</Notice>
       ) : null}
 
-      <div className="bg-card shadow-float focus-within:shadow-float-on flex flex-col rounded-2xl transition-shadow duration-(--duration-fast)">
+      {/* On a phone who answers lies over the box, out of the way of typing. */}
+      <div className="flex h-10 items-center justify-between gap-3 pb-1.5 pl-1.5 group-has-[textarea:focus]/composer:hidden md:hidden">
+        {hasAi || aiReplying ? (
+          <AiSwitch {...{ aiReplying, aiOffReason, onAiReplyingChange }} />
+        ) : (
+          <span />
+        )}
+        {aiReplying ? null : handle}
+      </div>
+
+      {/* A phone has one line: the plus, what is written, and send. */}
+      <div className="bg-card shadow-float focus-within:shadow-float-on flex flex-col rounded-2xl transition-shadow duration-(--duration-fast) max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-end max-md:rounded-[1.625rem] max-md:*:col-span-full">
         {replyingTo ? (
           <div className="flex items-center gap-2 px-3 pt-2.5 text-xs">
             <div className="border-input text-muted-foreground flex min-w-0 flex-1 gap-1.5 border-l-2 pl-2">
@@ -359,7 +460,7 @@ export function Composer({
             }
           }}
           className={cn(
-            "custom-scrollbar placeholder:text-subtle-foreground min-h-11 w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-base leading-[1.45] outline-none disabled:cursor-not-allowed sm:text-[0.875rem]",
+            "custom-scrollbar placeholder:text-subtle-foreground touch:text-base min-h-11 w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-base leading-[1.45] outline-none disabled:cursor-not-allowed max-md:order-2 max-md:col-span-1! max-md:min-h-13 max-md:px-0 max-md:py-3.5 md:text-[0.875rem]",
             written ? "max-h-[min(40svh,22rem)]" : "max-h-44",
           )}
         />
@@ -394,8 +495,8 @@ export function Composer({
 
         <div
           className={cn(
-            "flex items-center gap-0.5 px-2 pb-2",
-            recording && "hidden",
+            "flex items-center gap-0.5 px-2 pb-2 max-md:contents",
+            recording && "hidden!",
           )}
         >
           <input
@@ -410,11 +511,19 @@ export function Composer({
               if (picked) setFile(picked);
             }}
           />
+          <PlusMenu
+            disabled={busy || !canReply}
+            natives={natives}
+            onFile={pickFile}
+            onNative={setAdding}
+            onSnippets={snippets.toggle}
+            onDraft={() => void writeDraft()}
+          />
           {natives.length === 0 ? (
             <Button
               variant="ghost"
               size="icon"
-              className={TOOL_CLASS}
+              className={cn(TOOL_CLASS, "max-md:hidden")}
               title="Attach a file"
               aria-label="Attach a file"
               disabled={busy || !canReply}
@@ -428,7 +537,7 @@ export function Composer({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={TOOL_CLASS}
+                  className={cn(TOOL_CLASS, "max-md:hidden")}
                   title="Add"
                   aria-label="Add a file, contact or place"
                   disabled={busy || !canReply}
@@ -470,7 +579,7 @@ export function Composer({
             </DropdownMenu>
           )}
           <EmojiPickerButton
-            className={cn(TOOL_CLASS, "hidden sm:inline-flex")}
+            className={cn(TOOL_CLASS, "max-md:hidden")}
             disabled={!canReply}
             returnFocusRef={textareaRef}
             onPick={(emoji) => {
@@ -481,7 +590,7 @@ export function Composer({
           />
           {options.formatting ? (
             <FormatMenu
-              className={cn(TOOL_CLASS, "hidden sm:inline-flex")}
+              className={cn(TOOL_CLASS, "max-md:hidden")}
               disabled={!canReply}
               returnFocusRef={textareaRef}
               onFormat={(marker) => {
@@ -502,12 +611,12 @@ export function Composer({
             title="Snippets"
             disabled={!canReply}
             onClick={snippets.toggle}
-            className="text-muted-foreground hover:text-foreground aria-pressed:bg-accent h-8 gap-1.5 rounded-lg px-2 text-xs"
+            className="text-muted-foreground hover:text-foreground aria-pressed:bg-accent h-8 gap-1.5 rounded-lg px-2 text-xs max-md:hidden"
           >
             <kbd className="border-input grid h-4 min-w-4 place-items-center rounded-sm border px-1 font-sans text-[10px] leading-none">
               /
             </kbd>
-            <span className="hidden sm:inline">Snippets</span>
+            Snippets
           </Button>
           <Button
             variant="ghost"
@@ -519,7 +628,7 @@ export function Composer({
             }
             disabled={!canReply || busy}
             onClick={() => void writeDraft()}
-            className="text-muted-foreground hover:text-foreground h-8 gap-1.5 rounded-lg px-2 text-xs"
+            className="text-muted-foreground hover:text-foreground h-8 gap-1.5 rounded-lg px-2 text-xs max-md:hidden"
           >
             <Icon
               icon={
@@ -528,38 +637,13 @@ export function Composer({
               className={cn("size-3.5", drafting && "animate-spin")}
               aria-hidden
             />
-            <span className="hidden sm:inline">
-              {drafting ? "Writing…" : "Draft with AI"}
-            </span>
+            {drafting ? "Writing…" : "Draft with AI"}
           </Button>
 
           {aiReplying || hasAi ? (
-            <label
-              title={
-                aiOffReason ??
-                (aiReplying
-                  ? "The AI answers this chat. Turn off to reply yourself."
-                  : "Turn on to let the AI answer this chat.")
-              }
-              className={cn(
-                "ml-auto flex cursor-pointer items-center gap-2 pr-2.5 text-xs font-medium",
-                aiReplying ? "text-brand-text" : "text-muted-foreground",
-              )}
-            >
-              <Icon
-                icon="solar:sparkles-linear"
-                className="size-3.5"
-                aria-hidden
-              />
-              AI replies
-              <Switch
-                checked={aiReplying}
-                // It can always be turned off, even where it can't be turned on.
-                disabled={!!aiOffReason && !aiReplying}
-                onCheckedChange={onAiReplyingChange}
-                className="data-[state=checked]:bg-brand"
-              />
-            </label>
+            <span className="ml-auto pr-2.5 max-md:hidden">
+              <AiSwitch {...{ aiReplying, aiOffReason, onAiReplyingChange }} />
+            </span>
           ) : null}
 
           {isEmpty && natives.length > 0 && canRecord() ? (
@@ -567,7 +651,7 @@ export function Composer({
               variant="outline"
               size="icon"
               className={cn(
-                "size-8 rounded-full",
+                "size-8 rounded-full max-md:order-3 max-md:col-span-1! max-md:m-1",
                 !(aiReplying || hasAi) && "ml-auto",
               )}
               aria-label="Record a voice message"
@@ -581,7 +665,7 @@ export function Composer({
             <Button
               size="icon"
               className={cn(
-                "size-8 rounded-full",
+                "size-8 rounded-full max-md:order-3 max-md:col-span-1! max-md:m-1",
                 !(aiReplying || hasAi) && "ml-auto",
               )}
               aria-label="Send"

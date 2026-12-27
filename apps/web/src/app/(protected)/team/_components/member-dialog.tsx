@@ -14,6 +14,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -188,14 +189,7 @@ export function MemberDialog({
           </form>
         </Form>
         <DialogFooter>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={save.isPending}
-          >
-            Cancel
-          </Button>
+          <DialogCancel onClick={onClose} disabled={save.isPending} />
           <Button
             type="submit"
             form="member"

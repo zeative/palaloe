@@ -2,17 +2,20 @@ import type {
   TConnection,
   TConnectionFieldName,
   TConnectionQuestion,
+  TMailService,
 } from "@palaloe/contracts";
 import type { TConnectionKeys } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import * as Servers from "$pkg/mailbox/servers";
+import { SERVICES, ServiceError, ServiceRefused } from "$pkg/mailbox/services";
 import { sendMail } from "$pkg/mailer";
 import { MetaApiError } from "$pkg/meta";
 import * as Meta from "$pkg/meta/setup";
 import * as Shopee from "$pkg/shopee";
 import * as Storage from "$pkg/storage";
 import * as Store from "$pkg/store";
+import * as Tiktok from "$pkg/tiktok";
 
 /**
  * Whether what the owner pasted works, asked of the service itself, one check
@@ -281,6 +284,24 @@ const shopee: TCheck<"shopee"> = async (values) => {
   return { keys, name: `App ${keys.partnerId}` };
 };
 
+const tiktok: TCheck<"tiktok"> = async (values) => {
+  const keys = {
+    appId: given(values.appId),
+    appSecret: given(values.appSecret),
+  };
+  try {
+    await Tiktok.callback(keys);
+  } catch (error) {
+    throw error instanceof Tiktok.TiktokApiError
+      ? new Refused(
+          `TikTok refused this ID and secret. It says: ${error.message}`,
+          "appSecret"
+        )
+      : new Refused("TikTok could not be reached from this server");
+  }
+  return { keys, name: `App ${keys.appId}` };
+};
+
 /** Nothing can be asked without a seller: signing in as one is the check. */
 const tiktokShop: TCheck<"tiktok-shop"> = async (values) => ({
   keys: {
@@ -373,33 +394,32 @@ const email: TCheck<"email"> = async (values, about) => {
   return { keys, name: keys.from.replace(/^.*<(.+)>\s*$/, "$1") };
 };
 
-const CARRIERS = {
-  resend: { server: "smtp.resend.com:465", user: "resend" },
-  mailtrap: { server: "live.smtp.mailtrap.io:587", user: "api" },
-  brevo: { server: "smtp-relay.brevo.com:587", user: undefined },
-  other: { server: undefined, user: undefined },
-};
-
-/** The service that sends for a mailbox, when that is not its own server. */
-function carrierIn({
-  via,
-  carrierServer,
-  carrierUser,
-  carrierKey,
-}: TValues<"mailbox">): Partial<TConnectionKeys["mailbox"]> {
-  if (!via || via === "mailbox") return {};
-  const id = via as keyof typeof CARRIERS;
-  const server = CARRIERS[id].server ?? carrierServer;
-  const user = CARRIERS[id].user ?? carrierUser;
-  if (!server) throw new Refused("Fill this in", "carrierServer");
-  if (!user) throw new Refused("Fill this in", "carrierUser");
-  if (!carrierKey) throw new Refused("Fill this in", "carrierKey");
-  return {
-    via: id,
-    carrierServer: server,
-    carrierUser: user,
-    carrierKey,
-  };
+/** One without a mailbox: whether the service has its domain. */
+async function atService(
+  values: TValues<"mailbox">
+): Promise<TConnectionKeys["mailbox"]> {
+  const via = values.via as TMailService;
+  const address = given(values.address);
+  const { key } = values;
+  if (!key) throw new Refused("Fill this in", "key");
+  try {
+    return {
+      address,
+      name: values.name || undefined,
+      via,
+      key,
+      ...(await SERVICES[via].prepare(key, address)),
+    };
+  } catch (error) {
+    if (error instanceof ServiceRefused) {
+      throw new Refused(error.message, error.field);
+    }
+    throw new Refused(
+      error instanceof ServiceError
+        ? error.message
+        : `${SERVICES[via].name} could not be reached from this server`
+    );
+  }
 }
 
 const mailbox: TCheck<"mailbox"> = async (values, about) => {
@@ -407,6 +427,9 @@ const mailbox: TCheck<"mailbox"> = async (values, about) => {
   if (!about.account && about.taken.includes(address)) {
     throw new Refused("This address is connected already", "address");
   }
+  const { via } = values;
+  if (via) return { keys: await atService(values), name: address };
+  if (!values.password) throw new Refused("Fill this in", "password");
   let { imap, smtp } = values;
   if (!imap || !smtp) {
     const found = await Servers.find(address);
@@ -426,28 +449,19 @@ const mailbox: TCheck<"mailbox"> = async (values, about) => {
     imap ||= found.servers.imap;
     smtp ||= found.servers.smtp;
   }
-  const keys: TConnectionKeys["mailbox"] = {
+  const keys: Mailbox.TOwnKeys = {
     address,
-    password: given(values.password),
+    password: values.password,
     name: values.name || undefined,
     user: values.user || undefined,
     imap,
     smtp,
-    ...carrierIn(values),
   };
   const provider = Servers.providerAt(imap);
   const trying = async (field: "imap" | "smtp", run: () => Promise<void>) => {
     try {
       await run();
     } catch (error) {
-      if (keys.via && field === "smtp") {
-        throw new Refused(
-          error instanceof Mailbox.MailboxRefused
-            ? "It refused this key"
-            : `It says: ${error instanceof Error ? error.message : "no"}`,
-          "carrierKey"
-        );
-      }
       if (error instanceof Mailbox.MailboxRefused) {
         throw new Refused(
           provider?.appPassword
@@ -478,6 +492,7 @@ export const CHECKS: { [K in TConnection]: TCheck<K> } = {
   instagram,
   mailbox,
   shopee,
+  tiktok,
   "tiktok-shop": tiktokShop,
   store,
   storage,

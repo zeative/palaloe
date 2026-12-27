@@ -69,7 +69,8 @@ export const DEFAULT_PERSONA: TPersona = {
 };
 
 /** The platforms the AI answers on by itself. Shopee forbids chatbot replies. */
-export type TAiPlatform = "WHATSAPP" | "INSTAGRAM" | "TIKTOK_SHOP" | "EMAIL";
+export type TAiPlatform =
+  "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "TIKTOK_SHOP" | "EMAIL";
 /** The platforms it can write for: a draft is sent by a person. */
 export type TChatPlatform = TAiPlatform | "SHOPEE";
 
@@ -107,8 +108,9 @@ function chatStyle(platform: TChatPlatform): string {
   if (platform === "WHATSAPP") {
     return "This is a WhatsApp chat: keep replies short, plain text, no markdown headings or tables. Use *bold* sparingly.";
   }
-  if (platform === "INSTAGRAM") {
-    return "This is an Instagram DM chat: keep replies short, plain text, no markdown headings or tables. Do not use *bold*: Instagram shows it as plain asterisks.";
+  if (platform === "INSTAGRAM" || platform === "TIKTOK") {
+    const name = CRM_PLATFORM_LABELS[platform];
+    return `This is a direct message on ${name}: keep replies short, plain text, no markdown headings or tables. Do not use *bold*: ${name} shows it as plain asterisks.`;
   }
   if (platform === "EMAIL") {
     return "This is an email: answer everything they ask in one reply, in short paragraphs of plain text. Open with a greeting by name and close with a short sign-off, without a subject line, markdown or a placeholder for a name.";
@@ -375,6 +377,7 @@ export function readReply(content: string): {
 const MAX_PART: Record<TAiPlatform, number> = {
   WHATSAPP: 4000,
   INSTAGRAM: 900,
+  TIKTOK: 2000,
   TIKTOK_SHOP: 1800,
   EMAIL: CRM_EMAIL_TEXT_MAX,
 };

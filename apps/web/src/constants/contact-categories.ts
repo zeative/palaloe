@@ -10,6 +10,7 @@
 export const CONTACT_CATEGORIES = [
   "WHATSAPP",
   "INSTAGRAM",
+  "TIKTOK",
   "EMAIL",
   "WEB",
 ] as const;
@@ -30,6 +31,7 @@ export type TContactCategory = TKnownContactCategory | (string & {});
 const CONTACT_CATEGORY_LABELS: Record<TKnownContactCategory, string> = {
   WHATSAPP: "WhatsApp",
   INSTAGRAM: "Instagram",
+  TIKTOK: "TikTok",
   EMAIL: "Email",
   WEB: "Web",
 };

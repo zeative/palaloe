@@ -2,22 +2,14 @@
 
 import { formatWhatsappNumber } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
-import {
-  ContactLabelBadge,
-  type ContactLabel,
-} from "@/components/contact-label-badge";
-import { CRM_CONTACT_LABELS } from "@palaloe/contracts";
+import { StagePicker, TagBadge } from "@/components/labels";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { OpenRow, RowActions, RowMenu, SkeletonRows } from "@/components/list";
 import { Time } from "@/components/time";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Table,
@@ -33,63 +25,6 @@ import { ChannelLogo, type ContactChannel } from "../contact-shared";
 
 const TAGS_SHOWN = 2;
 
-function StageMenu({
-  contact,
-  onChange,
-}: {
-  contact: ContactRow;
-  onChange: (label: ContactLabel) => void;
-}) {
-  const current = contact.label as ContactLabel | null | undefined;
-  return (
-    // What happens in here is not a click on the row.
-    <div
-      className="w-fit"
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Stage of ${contact.name || "contact"}`}
-            className="group/stage hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring/50 -ml-2 flex h-7 items-center gap-1.5 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {current ? (
-              <ContactLabelBadge label={current} />
-            ) : (
-              <span className="text-subtle-foreground">—</span>
-            )}
-            <Icon
-              icon="solar:alt-arrow-down-linear"
-              className="text-subtle-foreground size-3 opacity-0 transition-opacity group-hover/stage:opacity-100 group-data-[state=open]/stage:opacity-100"
-              aria-hidden
-            />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-44">
-          {CRM_CONTACT_LABELS.map((label) => (
-            <DropdownMenuItem
-              key={label}
-              onSelect={() => label !== current && onChange(label)}
-              className="justify-between"
-            >
-              <ContactLabelBadge label={label} />
-              {label === current ? (
-                <Icon
-                  icon="solar:check-linear"
-                  className="size-3.5"
-                  aria-label="Now"
-                />
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
-}
-
 /** How to reach them: their number, or their name on Instagram. */
 function Handle({
   contact,
@@ -98,19 +33,23 @@ function Handle({
   contact: ContactRow;
   channel?: ContactChannel;
 }) {
-  const { noWhatsapp: phone, instagramUsername: username } = contact;
+  const { noWhatsapp: phone, instagramUsername, tiktokUsername } = contact;
   const by = channel ?? contact.category;
+  const username = by === "TIKTOK" ? tiktokUsername : instagramUsername;
   const handle =
-    by === "INSTAGRAM"
+    by === "INSTAGRAM" || by === "TIKTOK"
       ? username && `@${username}`
       : by === "EMAIL"
         ? contact.email
-        : phone && formatWhatsappNumber(phone);
-  if (!handle) return <span className="text-subtle-foreground">—</span>;
+        : by === "WHATSAPP"
+          ? phone && formatWhatsappNumber(phone)
+          : contact.marketplaceUsername;
+  if (!handle && channel)
+    return <span className="text-subtle-foreground">—</span>;
   return (
-    <span className="text-muted-foreground flex items-center gap-2 tabular-nums">
+    <span className="text-muted-foreground flex min-w-0 items-center gap-2 tabular-nums max-md:gap-1.5">
       {channel ? null : <ChannelLogo category={contact.category} />}
-      {handle}
+      <span className="truncate">{handle}</span>
     </span>
   );
 }
@@ -124,7 +63,7 @@ export function ContactsTable({
   onEdit,
   onDelete,
   onChat,
-  onUpdateLabel,
+  onStage,
 }: {
   rows: ContactRow[];
   channel?: ContactChannel;
@@ -135,11 +74,11 @@ export function ContactsTable({
   onDelete: (contact: ContactRow) => void;
   /** Goes to their chat. */
   onChat: (contact: ContactRow) => void;
-  onUpdateLabel: (contact: ContactRow, label: ContactLabel) => void;
+  onStage: (contact: ContactRow, stageId: string) => void;
 }) {
   return (
     <Table flush aria-busy={busy}>
-      <TableHeader>
+      <TableHeader className="max-md:hidden">
         <TableRow className="hover:bg-transparent">
           <TableHead>Name</TableHead>
           <TableHead>Stage</TableHead>
@@ -178,14 +117,22 @@ export function ContactsTable({
                   highlightId === contact.id && "bg-accent duration-700",
                 )}
               >
-                <TableCell className="max-w-72">
-                  <span className="flex items-center gap-2.5">
+                <TableCell className="max-w-72 max-md:w-full max-md:max-w-0 max-md:py-2.5">
+                  <span className="flex items-center gap-2.5 max-md:gap-3">
                     <ContactAvatar
                       name={name}
                       src={contact.avatarUrl}
                       size={24}
+                      className="max-md:size-11! max-md:text-[0.9375rem]!"
                     />
-                    <span className="truncate font-medium">{name}</span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium max-md:text-base max-md:leading-6">
+                        {name}
+                      </span>
+                      <span className="text-xs md:hidden">
+                        <Handle contact={contact} />
+                      </span>
+                    </span>
                     {contact.email ? (
                       <span className="text-subtle-foreground truncate text-xs max-xl:hidden">
                         {contact.email}
@@ -194,24 +141,26 @@ export function ContactsTable({
                   </span>
                 </TableCell>
                 <TableCell>
-                  <StageMenu
-                    contact={contact}
-                    onChange={(label) => onUpdateLabel(contact, label)}
-                  />
+                  {/* What happens in here is not a click on the row. */}
+                  <div
+                    className="-ml-2 w-fit max-md:-mr-2 max-md:ml-auto"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <StagePicker
+                      label={`Stage of ${name}`}
+                      value={contact.stageId ?? null}
+                      onChange={(stageId) => onStage(contact, stageId)}
+                    />
+                  </div>
                 </TableCell>
-                <TableCell className="max-sm:hidden">
+                <TableCell className="max-md:hidden">
                   <Handle contact={contact} channel={channel} />
                 </TableCell>
                 <TableCell className="max-lg:hidden">
                   <span className="flex items-center gap-1">
                     {tags.slice(0, TAGS_SHOWN).map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="outline"
-                        className="text-muted-foreground max-w-32"
-                      >
-                        <span className="truncate">{tag}</span>
-                      </Badge>
+                      <TagBadge key={tag} name={tag} className="max-w-32" />
                     ))}
                     {tags.length > TAGS_SHOWN ? (
                       <span
@@ -226,7 +175,7 @@ export function ContactsTable({
                 <TableCell className="text-muted-foreground max-md:hidden">
                   <Time value={contact.lastUpdated ?? contact.updatedAt} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-md:hidden">
                   <RowActions>
                     <Button
                       variant="ghost"

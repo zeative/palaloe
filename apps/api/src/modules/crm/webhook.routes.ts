@@ -7,10 +7,12 @@ import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import * as Shopee from "$pkg/shopee";
 import * as Storage from "$pkg/storage";
+import * as Tiktok from "$pkg/tiktok";
 import * as TiktokShop from "$pkg/tiktok-shop";
 import * as WhatsappWeb from "$pkg/whatsapp-web";
 import * as Marketplace from "./marketplace.service";
 import { fileKey, serveFile } from "./serve-file";
+import * as TiktokService from "./tiktok.service";
 import * as WebhookService from "./webhook.service";
 import * as WhatsappWebService from "./whatsapp-web.service";
 
@@ -103,6 +105,17 @@ router.post(paths.tiktokShopWebhook, (c) => {
     TiktokShop.verifyWebhookSignature,
     Marketplace.handleTiktokWebhook
   );
+});
+
+router.post(paths.tiktokWebhook, async (c) => {
+  if (!Tiktok.isTiktokConfigured()) return c.body(null, 404);
+  const raw = await c.req.text();
+  if (raw.length > MAX_PUSH_BYTES) return c.body(null, 413);
+  if (!Tiktok.verifyWebhookSignature(raw, c.req.header("tiktok-signature"))) {
+    return c.body(null, 401);
+  }
+  void TiktokService.handle(raw);
+  return c.body(null, 200);
 });
 
 /**

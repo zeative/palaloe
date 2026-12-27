@@ -12,7 +12,7 @@ import { accountOf, accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import * as Storage from "$pkg/storage";
-import * as AiReply from "./ai-reply";
+import * as Automations from "./automation.engine";
 import * as ChannelRepository from "./channel.repository";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
@@ -191,8 +191,13 @@ export async function receive(
       unreadCount: isWaiting ? { increment: 1 } : 0,
     });
   }
-  if (isWaiting && !nobodyWrote && conversation.status === "AI_HANDLED") {
-    AiReply.schedule(conversation.id);
+  if (isWaiting && !nobodyWrote) {
+    await Automations.onMessage({
+      ...conversation,
+      text,
+      at,
+      isFirst: created,
+    });
   }
 }
 

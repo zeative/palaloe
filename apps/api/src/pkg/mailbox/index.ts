@@ -1,17 +1,22 @@
 import type { ImapFlow } from "imapflow";
 import type { TConnectionKeys } from "$pkg/connections";
 import { log } from "$pkg/logger";
+import { SERVICES, ServiceRefused, smtpOf } from "./services";
 
 /**
  * A mailbox customers write to, over the protocols every provider speaks: IMAP
  * to read it, SMTP to answer from it. One connection per mailbox stays open and
- * is told when something arrives (IDLE), so nothing is polled for it.
+ * is told when something arrives (IDLE), so nothing is polled for it. Mail that
+ * comes in at a service instead (./services) is asked for every little while.
  *
  * What is written elsewhere, in Gmail's own app say, is found in the folder of
  * sent mail: that one is looked at every few minutes.
  */
 
 export type TMailboxKeys = TConnectionKeys["mailbox"];
+/** One with a server of its own, and one at a service. */
+export type TOwnKeys = Extract<TMailboxKeys, { via?: undefined }>;
+type TServiceKeys = Exclude<TMailboxKeys, TOwnKeys>;
 
 /** The password is wrong, or the provider wants another one. */
 export class MailboxRefused extends Error {}
@@ -33,7 +38,7 @@ const split = (server: string, usual: number) => {
   return { host, port: Number(port) || usual };
 };
 
-async function open(keys: TMailboxKeys): Promise<ImapFlow> {
+async function open(keys: TOwnKeys): Promise<ImapFlow> {
   // Neither is loaded by an install without a mailbox.
   const { ImapFlow } = await import("imapflow");
   const { host, port } = split(keys.imap, 993);
@@ -68,7 +73,7 @@ async function open(keys: TMailboxKeys): Promise<ImapFlow> {
 }
 
 /** Signs in and out again: whether the password is right. */
-export async function tryReading(keys: TMailboxKeys): Promise<void> {
+export async function tryReading(keys: TOwnKeys): Promise<void> {
   const client = await open(keys);
   await client.logout().catch(() => client.close());
 }
@@ -90,16 +95,15 @@ export type TOutgoingMail = {
 
 async function transport(keys: TMailboxKeys) {
   const { createTransport } = await import("nodemailer");
-  const { host, port } = split(keys.carrierServer ?? keys.smtp, 465);
+  const { server, user, password } = smtpOf(keys);
+  const { host, port } = split(server, 465);
   const startsClear = [25, 587, 2525].includes(port);
   return createTransport({
     host,
     port,
     secure: !startsClear,
     requireTLS: startsClear,
-    auth: keys.via
-      ? { user: keys.carrierUser, pass: keys.carrierKey }
-      : { user: keys.user ?? keys.address, pass: keys.password },
+    auth: { user, pass: password },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 60_000,
@@ -107,14 +111,18 @@ async function transport(keys: TMailboxKeys) {
 }
 
 /** What the mail server had to say, in the words it used. */
-function sendingError(error: unknown): Error {
+function sendingError(error: unknown, { via }: TMailboxKeys): Error {
   const { code, response, message } = error as {
     code?: string;
     response?: string;
     message?: string;
   };
   if (code === "EAUTH") {
-    return new MailboxRefused("The mail server refused the password");
+    return new MailboxRefused(
+      via
+        ? `${SERVICES[via].name} refused the key`
+        : "The mail server refused the password"
+    );
   }
   if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET"].includes(code ?? "")) {
     return new MailboxError("The mail server did not answer");
@@ -122,25 +130,13 @@ function sendingError(error: unknown): Error {
   return new MailboxError((response ?? message ?? "It said no").slice(0, 300));
 }
 
-/**
- * Whether it takes mail from us. Another service also has to know the address,
- * which it only says when there is a mail: that one goes to the mailbox itself.
- */
-export async function trySending(keys: TMailboxKeys): Promise<void> {
+/** Whether it takes mail from us. */
+export async function trySending(keys: TOwnKeys): Promise<void> {
   const over = await transport(keys);
   try {
     await over.verify();
-    if (keys.via) {
-      await over.sendMail({
-        from: keys.address,
-        to: keys.address,
-        subject: "Your answers go out this way now",
-        text: `It works: answers from ${keys.address} arrive like this one.`,
-        headers: { "Auto-Submitted": "auto-generated" },
-      });
-    }
   } catch (error) {
-    throw sendingError(error);
+    throw sendingError(error, keys);
   } finally {
     over.close();
   }
@@ -196,12 +192,12 @@ export async function send(
       raw,
     });
   } catch (error) {
-    throw sendingError(error);
+    throw sendingError(error, keys);
   } finally {
     over.close();
   }
   // Gmail files what it sends by itself; elsewhere that is up to us.
-  if (keys.via || !keys.smtp.startsWith("smtp.gmail.")) {
+  if (!keys.via && !keys.smtp.startsWith("smtp.gmail.")) {
     watched.get(keys.address)?.file(raw);
   }
 }
@@ -210,7 +206,12 @@ export async function send(
 
 /** How far a folder has been read. IMAP numbers start over with `validity`. */
 type TUpTo = { validity: string; uid: number };
-export type TReadUpTo = { inbox?: TUpTo; sent?: TUpTo };
+export type TReadUpTo = {
+  inbox?: TUpTo;
+  sent?: TUpTo;
+  /** At a service: the last one that came in. */
+  service?: { at: string };
+};
 
 export type TArrived = {
   raw: Uint8Array;
@@ -251,7 +252,19 @@ export function watch(
     }
   }
   for (const [address, { keys, reader }] of wanted) {
-    watched.set(address, follow(keys, reader()));
+    watched.set(
+      address,
+      keys.via
+        ? visit(
+            keys,
+            reader(),
+            all
+              .map((one) => one.keys)
+              .filter((one) => one.via && one.key === keys.key)
+              .map((one) => one.address)
+          )
+        : follow(keys, reader())
+    );
   }
 }
 
@@ -261,7 +274,101 @@ export const stopWatching = () => watch([]);
 export const markSeen = (address: string, messageId: string) =>
   watched.get(address)?.seen(messageId);
 
-function follow(keys: TMailboxKeys, reader: TReader): TWatched {
+const VISIT_MS = 20_000;
+/** Addresses a service gives out itself, for mail to be forwarded to. */
+const HANDED_OUT = /@([a-z0-9-]+\.)?(resend\.app|inbound-mailtrap\.\w+)$/;
+
+/** Asks a service what came in, every little while. */
+function visit(
+  keys: TServiceKeys,
+  reader: TReader,
+  /** Every address of ours with this same key, so each gets its own mail. */
+  family: string[]
+): TWatched {
+  const service = SERVICES[keys.via];
+  let isStopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let upTo: Date | null = null;
+  let failures = 0;
+  /** Of the last answer: what is asked for overlaps a little. */
+  let done = new Set<string>();
+
+  const isOurs = (to: string[]) =>
+    to.includes(keys.address) ||
+    // Forwarded, so it names nobody we know: the first of us has it.
+    (family[0] === keys.address &&
+      !to.some((one) => family.includes(one)) &&
+      to.some((one) => HANDED_OUT.test(one)));
+
+  async function look() {
+    if (!upTo) {
+      const { service: last } = await reader.resume();
+      upTo = last
+        ? new Date(last.at)
+        : new Date(Date.now() - FIRST_DAYS * 24 * 60 * 60_000);
+    }
+    const all = await service.since(keys, upTo);
+    done = new Set(all.map(({ id }) => id).filter((id) => done.has(id)));
+    for (const { id, at, to } of all) {
+      if (done.has(id)) continue;
+      if (isStopped) return;
+      if (isOurs(to)) {
+        await reader.take({
+          raw: await service.raw(keys, id),
+          receivedAt: at,
+          isSeen: false,
+          isOurs: false,
+        });
+      }
+      done.add(id);
+      if (at > upTo) {
+        upTo = at;
+        await reader.keep({ service: { at: at.toISOString() } });
+      }
+    }
+  }
+
+  async function run() {
+    let wait = VISIT_MS;
+    try {
+      await look();
+      failures = 0;
+      reader.trouble(null);
+    } catch (error) {
+      const isFinal = error instanceof ServiceRefused;
+      log.warn("Mail could not be asked for", { reason: String(error) });
+      if (isFinal || failures >= 2) {
+        reader.trouble({
+          message: isFinal
+            ? `${service.name} no longer takes this key. Paste a new one.`
+            : `${service.name} does not answer. It is tried again.`,
+          isFinal,
+        });
+      }
+      wait = isFinal
+        ? REFUSED_MS
+        : (RETRY_MS[Math.min(failures + 1, RETRY_MS.length - 1)] as number);
+      failures++;
+    }
+    if (isStopped) return;
+    timer = setTimeout(run, wait);
+    timer.unref();
+  }
+  void run();
+
+  return {
+    keys: JSON.stringify(keys),
+    stop: () => {
+      isStopped = true;
+      clearTimeout(timer);
+    },
+    // It keeps what it sends itself, and nothing in it is read or unread.
+    file: () => undefined,
+    seen: () => undefined,
+  };
+}
+
+function follow(keys: TOwnKeys, reader: TReader): TWatched {
   let isStopped = false;
   let client: ImapFlow | null = null;
   const timers: Record<

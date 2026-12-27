@@ -5,10 +5,14 @@ import type {
 import { isViaPhone } from "@palaloe/contracts";
 import { type Failure, fail, ok, type Result } from "$lib/result";
 import { whyNot } from "$pkg/connections";
+import { log } from "$pkg/logger";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import * as Automations from "./automation.engine";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import type { TContactListQuery } from "./crm.validation";
+import { isObject } from "./read";
+import * as Realtime from "./realtime";
 import { touchConversation } from "./webhook.service";
 
 const NOT_FOUND = () => fail("Contact not found", 404);
@@ -72,7 +76,7 @@ export async function create(
   const contact = await ContactRepository.create({
     name: data.name,
     category: data.category,
-    label: data.label ?? "NEW_LEAD",
+    ...(data.stageId ? { stageId: data.stageId } : {}),
     noWhatsapp: data.category === "WHATSAPP" ? data.noWhatsapp : null,
     instagramUsername:
       data.category === "INSTAGRAM" ? data.instagramUsername : null,
@@ -95,7 +99,7 @@ export async function update(
   const changes: Parameters<typeof ContactRepository.update>[1] = {};
   if (data.name !== undefined) changes.name = data.name;
   if (data.category !== undefined) changes.category = data.category;
-  if (data.label !== undefined) changes.label = data.label;
+  if (data.stageId !== undefined) changes.stageId = data.stageId;
   if (data.email !== undefined) changes.email = data.email;
   if (data.tags !== undefined) changes.tags = data.tags;
   if (data.instagramUsername !== undefined) {
@@ -110,7 +114,26 @@ export async function update(
     changes.noWhatsapp = data.noWhatsapp;
     changes.waUserId = null;
   }
-  return ok(await ContactRepository.update(id, changes));
+  let updated: Awaited<ReturnType<typeof ContactRepository.update>>;
+  try {
+    updated = await ContactRepository.update(id, changes);
+  } catch (error) {
+    // Someone threw the stage away meanwhile.
+    if (isObject(error) && error.code === "P2003") {
+      return fail("That stage is gone", 409);
+    }
+    throw error;
+  }
+  const { name, stageId, tags } = updated;
+  Realtime.publish(updated.category, "contact_updated", {
+    contactId: id,
+    changes: { name, stageId, tags },
+  });
+  // Nobody has to wait for what follows from it.
+  void Automations.onSorted(id, existing).catch((error) =>
+    log.error("The automations did not run", { error })
+  );
+  return ok(updated);
 }
 
 /**

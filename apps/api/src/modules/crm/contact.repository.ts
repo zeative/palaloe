@@ -1,11 +1,9 @@
 import { ulid } from "ulid";
-import type {
-  CrmContactLabel,
-  CrmPlatform,
-  Prisma,
-} from "$generated/prisma/client/client";
+import type { CrmPlatform, Prisma } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
 import type { TContactListQuery } from "./crm.validation";
+import { firstStage } from "./labels.service";
+import type { TMarketplace } from "./marketplace.repository";
 
 /** What a contact row exposes; the platform IDs stay on the server. */
 export const CONTACT_SELECT = {
@@ -13,9 +11,10 @@ export const CONTACT_SELECT = {
   name: true,
   isGroup: true,
   category: true,
-  label: true,
+  stageId: true,
   noWhatsapp: true,
   instagramUsername: true,
+  tiktokUsername: true,
   marketplaceUsername: true,
   email: true,
   tags: true,
@@ -30,7 +29,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
   const where: Prisma.CrmContactWhereInput = { isGroup: false };
   const and: Prisma.CrmContactWhereInput[] = [];
   if (query.category) and.push({ category: query.category });
-  if (query.label) and.push({ label: query.label });
+  if (query.stage) and.push({ stageId: query.stage });
   if (query.tags.length > 0) and.push({ tags: { hasSome: query.tags } });
   if (query.search) {
     const term = query.search;
@@ -39,6 +38,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
         { name: { contains: term, mode: "insensitive" } },
         { noWhatsapp: { contains: term.replace(/\D/g, "") || term } },
         { instagramUsername: { contains: term, mode: "insensitive" } },
+        { tiktokUsername: { contains: term, mode: "insensitive" } },
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
         { tags: { has: term } },
@@ -110,16 +110,18 @@ export async function findByInstagramId(instagramId: string) {
   return prisma.crmContact.findUnique({ where: { instagramId } });
 }
 
-/** The contact behind a marketplace buyer id. */
+/** The contact behind the ID a marketplace, or TikTok, has for them. */
 export async function findByMarketplaceBuyer(
-  platform: "SHOPEE" | "TIKTOK_SHOP",
+  platform: TMarketplace,
   buyerId: string
 ) {
   return prisma.crmContact.findUnique({
     where:
       platform === "SHOPEE"
         ? { shopeeBuyerId: buyerId }
-        : { tiktokBuyerId: buyerId },
+        : platform === "TIKTOK"
+          ? { tiktokId: buyerId }
+          : { tiktokBuyerId: buyerId },
   });
 }
 
@@ -143,7 +145,8 @@ export async function findByEmail(email: string) {
 export async function create(data: {
   name: string;
   category: CrmPlatform;
-  label?: CrmContactLabel | null;
+  /** Left out: where everyone starts. A group is at none. */
+  stageId?: string | null;
   noWhatsapp?: string | null;
   waUserId?: string | null;
   isGroup?: boolean;
@@ -151,13 +154,19 @@ export async function create(data: {
   instagramUsername?: string | null;
   shopeeBuyerId?: string | null;
   tiktokBuyerId?: string | null;
+  tiktokId?: string | null;
+  tiktokUsername?: string | null;
   marketplaceUsername?: string | null;
   avatarUrl?: string | null;
   email?: string | null;
   tags?: string[];
 }) {
+  const stageId =
+    data.stageId === undefined && !data.isGroup
+      ? await firstStage()
+      : data.stageId;
   return prisma.crmContact.create({
-    data: { id: ulid(), ...data },
+    data: { id: ulid(), ...data, stageId },
     select: CONTACT_SELECT,
   });
 }

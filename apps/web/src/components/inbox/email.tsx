@@ -137,7 +137,7 @@ function Original({
         {hasPictures && !withPictures ? (
           <div className="bg-muted/60 flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-3 text-xs">
             <span className="text-muted-foreground flex-1">
-              Pictures are left out: loading them tells the sender.
+              Pictures are left out, so the sender isn&apos;t told.
             </span>
             <Button
               variant="outline"
