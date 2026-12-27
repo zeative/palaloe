@@ -13,6 +13,7 @@ import { mute, useOnCall } from "@/utils/call-audio";
 import { cn } from "@/utils/classname";
 import { CallLines } from "./call-lines";
 import { ring } from "@/components/notifications/audio";
+import { readNotificationPrefs } from "@/components/notifications/notification-prefs";
 
 /** Every call that is someone's here to take, over whatever page they are on. */
 export function CallCenter() {
@@ -97,8 +98,12 @@ function useAlert({ id, contact }: TCall) {
   useEffect(() => {
     if (!("Notification" in window) || Notification.permission !== "granted")
       return;
+    if (!readNotificationPrefs().calls.banner) return;
     if (!document.hidden && document.hasFocus()) return;
-    const alert = new Notification(`${name} is calling`, { tag: `call-${id}` });
+    const alert = new Notification(`${name} is calling`, {
+      tag: `call-${id}`,
+      silent: true,
+    });
     alert.onclick = () => {
       window.focus();
       alert.close();

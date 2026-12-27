@@ -57,6 +57,7 @@ test("the rail has what a role opens", () => {
   expect(settings?.items.map(({ title }) => title)).toEqual([
     "Profile",
     "Sign-in",
+    "Notifications",
   ]);
 });
 

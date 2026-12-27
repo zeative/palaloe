@@ -1,4 +1,4 @@
-import { readNotificationPrefs } from "./notification-prefs";
+import { onPrefsChange, readNotificationPrefs } from "./notification-prefs";
 
 /**
  * The app's own sounds: all of them one instrument, and parts of one phrase
@@ -16,6 +16,22 @@ export type TSound =
   | "trouble";
 
 let context: AudioContext | null = null;
+/** All of them go through here, as loud as this person wants it. */
+let out: GainNode | null = null;
+/** Ears hear in steps of doubling: half way on the slider is half as loud. */
+const loudness = () => readNotificationPrefs().volume ** 2;
+function volumeOf(audio: AudioContext): GainNode {
+  if (!out) {
+    const gain = audio.createGain();
+    gain.gain.value = loudness();
+    gain.connect(audio.destination);
+    onPrefsChange(() =>
+      gain.gain.setTargetAtTime(loudness(), audio.currentTime, 0.02),
+    );
+    out = gain;
+  }
+  return out;
+}
 const loaded = new Map<TSound, Promise<AudioBuffer>>();
 
 /** Fetched once, and kept ready to play the moment it is needed. */
@@ -51,16 +67,24 @@ async function start(sound: TSound): Promise<AudioBufferSourceNode | null> {
   if (!audio) return null;
   const node = audio.createBufferSource();
   node.buffer = await load(audio, sound);
-  node.connect(audio.destination);
+  node.connect(volumeOf(audio));
   node.start();
   return node;
 }
 
-/** Plays it, for whoever has sounds on. */
+/** Those of your own messages have one switch for all three. */
+const OWN: ReadonlySet<TSound> = new Set(["sent", "delivered", "trouble"]);
+
+/** Plays it. Whether it is wanted is for whoever asks, but for your own messages. */
 export function playSound(sound: TSound) {
-  if (!readNotificationPrefs().sounds) return;
+  const { own, volume } = readNotificationPrefs();
+  if (volume === 0 || (OWN.has(sound) && !own.sound)) return;
   start(sound).catch(() => undefined);
 }
+
+/** To hear what one is like, switched on or not. */
+export const trySound = (sound: TSound) =>
+  void start(sound).catch(() => undefined);
 
 /** Those that have to be there at once. Asked for with the first press. */
 const AT_ONCE: TSound[] = ["handover", "message", "sent", "delivered", "ring"];
@@ -93,7 +117,8 @@ const TONE_S = 4;
  */
 export function ring(direction: "in" | "out"): () => void {
   // The tone of waiting is part of the call, like the voice after it.
-  if (direction === "in" && !readNotificationPrefs().sounds) return () => {};
+  if (direction === "in" && !readNotificationPrefs().calls.sound)
+    return () => {};
   const [sound, every] =
     direction === "in"
       ? (["ring", TUNE_S] as const)
@@ -108,7 +133,7 @@ export function ring(direction: "in" | "out"): () => void {
     if (isOver) return;
     const gain = audio.createGain();
     volume = gain;
-    gain.connect(audio.destination);
+    gain.connect(volumeOf(audio));
     let next = audio.currentTime + 0.05;
     if (direction === "in") {
       gain.gain.setValueAtTime(0.45, next);

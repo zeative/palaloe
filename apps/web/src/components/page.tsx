@@ -165,7 +165,8 @@ export function Page({
             ) : null}
           </div>
           {toolbar ? (
-            <div className="custom-scrollbar flex items-center max-md:flex-wrap max-md:gap-2 max-md:px-(--gutter) max-md:pb-2 md:gap-1 md:overflow-x-auto md:max-lg:order-last md:max-lg:-mx-1 md:max-lg:basis-full md:max-lg:px-1">
+            // It scrolls, so what stands out to the left of it needs room to.
+            <div className="custom-scrollbar flex items-center max-md:flex-wrap max-md:gap-2 max-md:px-(--gutter) max-md:pb-2 md:-ml-2 md:gap-1 md:overflow-x-auto md:pl-2 md:max-lg:order-last md:max-lg:-mr-1 md:max-lg:basis-full md:max-lg:pr-1">
               {toolbar}
             </div>
           ) : null}

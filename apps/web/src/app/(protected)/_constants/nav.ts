@@ -371,6 +371,12 @@ export const SETTINGS_AREA: TNavArea = {
         icon: "solar:key-minimalistic-linear",
         iconOn: "solar:key-minimalistic-bold",
       },
+      {
+        title: "Notifications",
+        url: "/profile/notifications",
+        icon: "solar:bell-linear",
+        iconOn: "solar:bell-bold",
+      },
     ),
   ],
 };
