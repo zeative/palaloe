@@ -38,7 +38,7 @@ const SIZE = {
  * see-through: the logo it lies on would show.
  */
 const OFF =
-  "bg-[image:linear-gradient(color-mix(in_srgb,var(--background)_68%,transparent)_0_0)] text-muted-foreground";
+  "bg-[image:linear-gradient(color-mix(in_srgb,var(--background)_86%,transparent)_0_0)] text-[color-mix(in_srgb,var(--subtle-foreground)_72%,var(--background))]";
 
 /**
  * Which of several accounts on one platform: next to its logo wherever chats of

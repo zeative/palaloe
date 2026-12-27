@@ -426,11 +426,16 @@ Check a new screen at 360px and at 390px, with a finger.
   letters on a bright colour (`AccountTag`), right after the logo: in the list of every
   channel, over a chat, wherever accounts are picked. On the rail each account is a logo
   of its own with the tag as a speck in its corner (`micro`), so there is no menu to
-  choose one from. One that is not connected has it pale. One on its own has none, and neither has a
+  choose one from. One on its own has none, and neither has a
   list of only one. The app picks letters and
   colour and never the same twice; pressing it in Connections changes them. These eight
   colours are the only bright fills there are, on accounts, stages and tags alike, and none
   of them is saffron.
+- **Off is pale, and says so once.** An account nothing goes through (`canSend`) has its
+  logo and tag faded, colour only just there. Its inbox says it isn't connected, with the
+  button that puts it right, in one place at a time: beside the list, over the list where
+  nothing is beside it, and in a chat where the reply would be written
+  (`disconnected.tsx`).
 - **Two WhatsApps, two logos** (`logoOf`). Solid with Meta's blue mark goes through Meta; a
   green outline is linked by its QR code, and can do less.
 - **The sample shop's do not count.** Its chats are in the inbox; nobody added

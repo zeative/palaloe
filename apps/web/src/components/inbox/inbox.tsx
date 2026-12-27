@@ -42,6 +42,7 @@ import { besideLogo } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
 import { ConversationRow } from "./conversation-row";
+import { AccountOff, AccountOffBar } from "./disconnected";
 import {
   ActiveFilterChips,
   type ConversationFilters,
@@ -128,6 +129,15 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     window.history.replaceState(null, "", `?${next}`);
   }, [pick]);
 
+  // Whose list it is has stopped: nothing comes in until it is put right.
+  const own = accounts.filter(
+    ({ type, sample }) => type === platform && !sample,
+  );
+  const account =
+    own.find(({ id }) => id === url.accountId) ??
+    (own.length === 1 ? own[0] : undefined);
+  const off = account && !account.canSend ? account : null;
+
   const query: TChatFilters = {
     platform,
     channelId: url.accountId,
@@ -194,6 +204,9 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           onGridChange={setGrid}
         />
         <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2 max-md:px-4">
+          {off && !isEmpty ? (
+            <AccountOffBar account={off} className={cn(!grid && "lg:hidden")} />
+          ) : null}
           <Queues
             platform={platform}
             accountId={url.accountId}
@@ -222,10 +235,17 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
                     No chats yet
                   </p>
                   {/* The right side is hidden on a phone, so it goes here. */}
-                  <InboxWelcome
-                    platform={platform}
-                    className="px-6 py-10 lg:hidden"
-                  />
+                  {off ? (
+                    <AccountOff
+                      account={off}
+                      className="px-6 py-10 lg:hidden"
+                    />
+                  ) : (
+                    <InboxWelcome
+                      platform={platform}
+                      className="px-6 py-10 lg:hidden"
+                    />
+                  )}
                 </>
               ) : (
                 <EmptyQueue
@@ -279,6 +299,8 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           />
         ) : url.chatId ? (
           <ThreadSkeleton />
+        ) : off ? (
+          <AccountOff account={off} />
         ) : isEmpty ? (
           <InboxWelcome platform={platform} className="flex-1 px-6" />
         ) : list.isLoading ? null : (
@@ -505,7 +527,10 @@ function ChannelTitle({
       {meta ? (
         <Icon
           icon={account ? logoOf(account) : meta.logo}
-          className="size-4 shrink-0 max-md:size-5.5"
+          className={cn(
+            "size-4 shrink-0 max-md:size-5.5",
+            account && !account.canSend && "opacity-50 grayscale",
+          )}
           aria-hidden
         />
       ) : null}

@@ -117,7 +117,9 @@ function Sheet({
         onScroll={(event) =>
           places.current.set(pathname, event.currentTarget.scrollTop)
         }
-        className="flex min-h-0 flex-1 flex-col md:overflow-y-auto"
+        // `relative`: a switch in a form hides an input of its own, which would
+        // otherwise be placed from the window and make that scroll as well.
+        className="relative flex min-h-0 flex-1 flex-col md:overflow-y-auto"
       >
         {children}
       </div>
