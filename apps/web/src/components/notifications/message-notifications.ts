@@ -2,9 +2,9 @@ import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import type { TLiveEvent } from "@/services/inbox/types";
 import { leaveTo } from "@/utils/api";
 import { readNotificationPrefs } from "./notification-prefs";
-import { playSound } from "./sound-effects";
+import { playSound } from "./audio";
 
-/** Browser notifications and the escalation sound, as each person set them. */
+/** Browser notifications and their sounds, as each person set them. */
 
 const MEDIA_LABEL: Record<string, string> = {
   image: "Photo",
@@ -16,6 +16,22 @@ const MEDIA_LABEL: Record<string, string> = {
 
 /** Handed-over chats already announced: later changes to them stay quiet. */
 const announced = new Set<string>();
+
+/** It is on the screen in front of them, where it needs no sound. */
+const isOpenHere = (chatId: string) =>
+  !document.hidden &&
+  document.hasFocus() &&
+  new URLSearchParams(window.location.search).get("chat") === chatId;
+
+const BURST_MS = 4_000;
+let lastMessageAt = 0;
+/** Someone who writes in five lines is heard once. */
+function soundOfMessage(chatId: string) {
+  if (isOpenHere(chatId)) return;
+  const isBurst = Date.now() - lastMessageAt < BURST_MS;
+  lastMessageAt = Date.now();
+  if (!isBurst) playSound("message");
+}
 
 function notify(
   platform: TPlatform,
@@ -52,7 +68,7 @@ export function alertAbout({ platform, kind, data }: TLiveEvent) {
     if (status && status !== "ESCALATED") announced.delete(conversationId);
     if (status !== "ESCALATED" || announced.has(conversationId)) return;
     announced.add(conversationId);
-    playSound("escalation");
+    playSound("handover");
     notify(
       platform,
       conversationId,
@@ -66,6 +82,7 @@ export function alertAbout({ platform, kind, data }: TLiveEvent) {
     const { conversation, message } = data;
     if (message.sender !== "USER") return;
     if (chats === "escalated" && conversation.status !== "ESCALATED") return;
+    soundOfMessage(conversation.id);
     notify(
       platform,
       conversation.id,

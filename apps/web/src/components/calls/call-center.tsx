@@ -12,7 +12,7 @@ import { useAuth } from "@/stores/auth";
 import { mute, useOnCall } from "@/utils/call-audio";
 import { cn } from "@/utils/classname";
 import { CallLines } from "./call-lines";
-import { ring } from "./ringing";
+import { ring } from "@/components/notifications/audio";
 
 /** Every call that is someone's here to take, over whatever page they are on. */
 export function CallCenter() {

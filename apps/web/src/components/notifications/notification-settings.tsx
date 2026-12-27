@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { unlockAudio } from "./audio";
+import { playSound } from "./audio";
 import {
   requestNotificationPermission,
   useNotificationPermission,
@@ -38,13 +39,7 @@ function PermissionStatus() {
   return (
     <div className="flex items-center justify-between gap-3">
       <p className="text-muted-foreground text-sm">Off in this browser</p>
-      <Button
-        size="xs"
-        onClick={() => {
-          unlockAudio();
-          void requestNotificationPermission();
-        }}
-      >
+      <Button size="xs" onClick={() => void requestNotificationPermission()}>
         Allow
       </Button>
     </div>
@@ -84,16 +79,33 @@ export function NotificationSettings({
             </Label>
           ))}
         </RadioGroup>
-        <Label className="flex items-center justify-between border-t pt-3 font-normal">
-          Sounds
-          <Switch
-            checked={prefs.sounds}
-            onCheckedChange={(sounds) => {
-              unlockAudio();
-              update({ sounds });
-            }}
-          />
-        </Label>
+        <div className="flex items-center justify-between border-t pt-3 text-sm">
+          <Label htmlFor="sounds" className="font-normal">
+            Sounds
+          </Label>
+          <span className="flex items-center gap-1.5">
+            {prefs.sounds ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Hear it"
+                title="Hear it"
+                className="text-muted-foreground"
+                onClick={() => playSound("handover")}
+              >
+                <Icon icon="solar:volume-loud-linear" className="size-4" />
+              </Button>
+            ) : null}
+            <Switch
+              id="sounds"
+              checked={prefs.sounds}
+              onCheckedChange={(sounds) => {
+                update({ sounds });
+                if (sounds) playSound("handover");
+              }}
+            />
+          </span>
+        </div>
       </PopoverContent>
     </Popover>
   );

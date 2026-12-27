@@ -2,6 +2,14 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.5.0 - 2026-12-28
+
+### New
+
+- **Palaloe has a sound of its own.** Three notes on an instrument made for it, and every
+  sound is a part of them: a message, a chat the AI hands over, a call that comes in with a
+  tune of its own. The bell has a button to hear it, and the switch that turns it off.
+
 ## 0.4.0 - 2026-12-27
 
 ### New

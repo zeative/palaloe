@@ -16,6 +16,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { playSound } from "@/components/notifications/audio";
 import { hangUp, openMicrophone, speak, useOnCall } from "@/utils/call-audio";
 import { type TApiError, getParams, request } from "@/utils/api";
 
@@ -31,6 +32,15 @@ export const useCallsNow = () =>
 
 /** What the live socket says about one. */
 export function applyCall(client: QueryClient, call: TCall) {
+  // Only the one they are on: a colleague's or the AI's makes no sound here.
+  if (useOnCall.getState().id === call.id) {
+    const before = client
+      .getQueryData<TCall[]>(NOW)
+      ?.find(({ id }) => id === call.id)?.state;
+    if (call.state === "ended") playSound("ended");
+    else if (call.state === "active" && before && before !== "active")
+      playSound("connected");
+  }
   client.setQueryData<TCall[]>(NOW, (calls = []) => {
     const others = calls.filter(({ id }) => id !== call.id);
     return call.state === "ended" ? others : [...others, call];

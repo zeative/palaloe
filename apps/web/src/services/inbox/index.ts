@@ -19,7 +19,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { toast } from "sonner";
-import { playSound } from "@/components/notifications/sound-effects";
+import { playSound } from "@/components/notifications/audio";
 import type { TPlatform } from "@/constants/platforms";
 import { type TApiError, request } from "@/utils/api";
 import { useAuth, useMay } from "@/stores/auth";
@@ -223,10 +223,11 @@ export function useSendMessage(chatId: string) {
     },
     onSuccess: (message, _sent, { draftId }) => {
       addMessage(client, chatId, message, { replaces: draftId });
-      playSound("messageSent");
+      playSound("sent");
     },
     onError: (error, _sent, context) => {
       if (context) removeMessage(client, chatId, context.draftId);
+      playSound("trouble");
       toast.error((error as unknown as TApiError).message);
     },
     onSettled: () => {

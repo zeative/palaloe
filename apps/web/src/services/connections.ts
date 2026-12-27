@@ -9,6 +9,7 @@ import {
   apiUrl,
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { playSound } from "@/components/notifications/audio";
 import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 
@@ -83,7 +84,9 @@ export function useConnectionActions() {
     }: { service: TConnection } & TConnectRequest) =>
       request<TConnectResult>("put", apiUrl.connections.byId(service), data),
     onSuccess: ({ connections, ask }) => {
-      if (!ask) settle(connections);
+      if (ask) return;
+      settle(connections);
+      playSound("connected");
     },
   });
   const disconnect = useMutation({
