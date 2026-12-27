@@ -656,6 +656,22 @@ describe("the AI", () => {
     expect(JSON.stringify(asked?.body)).toContain(`${size.id}: Size`);
     expect(await prisma.crmDeal.count()).toBe(0);
     expect(await prisma.crmCompany.count()).toBe(0);
+
+    // Nothing in it is nothing to show, however a model says so.
+    model({
+      content: JSON.stringify({
+        name: "",
+        email: "none",
+        company: "",
+        fields: [],
+        deal: { name: "", amount: 0 },
+        tasks: [],
+        note: "",
+      }),
+    });
+    const none = await owner("POST", crm.contactFill(contactId));
+    expect(none.status).toBe(200);
+    expect(none.content).toBeNull();
   });
 });
 
