@@ -5,6 +5,7 @@ import {
   CALL_LANGUAGES,
   HEARS_EARLY,
   SPEAKER_CAN,
+  type TCallInterrupt,
   type TCallPause,
   type TCallSettings,
   type TCallThinking,
@@ -37,6 +38,11 @@ const THINKING: { value: TCallThinking; label: string }[] = [
   { value: "off", label: "No" },
   { value: "little", label: "A little" },
   { value: "normal", label: "Normal" },
+];
+const INTERRUPTS: { value: TCallInterrupt; label: string }[] = [
+  { value: "easily", label: "Easily" },
+  { value: "normal", label: "Normal" },
+  { value: "never", label: "Never" },
 ];
 const PAUSES: { value: TCallPause; label: string }[] = [
   { value: "short", label: "Short" },
@@ -167,6 +173,17 @@ export function Conversation({
             onChange={(pause) => change({ pause })}
           />
         </Row>
+        {can.hears ? null : (
+          <Row label="Can be interrupted">
+            <Segmented
+              label="Can be interrupted"
+              options={INTERRUPTS}
+              value={calls.interrupt}
+              disabled={!canEdit}
+              onChange={(interrupt) => change({ interrupt })}
+            />
+          </Row>
+        )}
         {can.hears ? null : (
           <Row label="Thinks before it speaks">
             <Segmented

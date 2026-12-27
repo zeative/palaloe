@@ -231,6 +231,8 @@ export async function say(
         {
           speak: (pcm) => pieces.push(pcm),
           interrupted: () => 0,
+          left: () => 0,
+          hold: () => undefined,
           said: () => done(),
           run: async () => "{}",
           lost: (reason) => done(new AiError(reason, 502, to.provider)),
@@ -309,6 +311,8 @@ export async function trial(
         isDone();
       },
       interrupted: () => 0,
+      left: () => 0,
+      hold: () => undefined,
       said: ({ who, text }) => {
         if (who === "customer") {
           // It took a breath in the middle for the end, and heard the rest after.

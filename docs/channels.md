@@ -133,6 +133,7 @@ press it again:
 | **Answers with** | The most. A small, quick model is the one for calls; chats keep theirs |
 | **Thinks before it speaks** | "No" is the quickest. A model that cannot do without thinks as little as it can |
 | **Waits when they pause** | How long it is quiet before it answers. "Short" interrupts people who think out loud |
+| **Can be interrupted** | "Normal" takes some words that mean something, or one like "stop" or "tunggu". An "iya", a cough, a radio and its own voice from their speaker do not stop it. After a single word it finishes its sentence and answers |
 | **Starts before they finish** | It thinks when they seem done and speaks once they are. An answer in vain costs its tokens. ElevenLabs, Cartesia and Deepgram |
 | **Speaks with**, **Hears with** | The ones marked "Fast" are made for this. Who hears need not be who speaks |
 | **First words** | Written by you, they are said at once, with no model in between |

@@ -6,6 +6,7 @@ import {
   type TChatMessage,
 } from "$pkg/ai";
 import { log } from "$pkg/logger";
+import { isEcho, isNod, isNoise, isStopping, withoutEcho } from "./overheard";
 import { inSamples } from "./pcm";
 import { Sentences } from "./sentences";
 import { connect } from "./socket";
@@ -23,7 +24,9 @@ import {
  * its answer sentence by sentence, while it is still writing.
  *
  * Silence is what makes a call feel wrong, so nothing waits that need not: the
- * answer is begun when they only seem done, and is kept back until they are.
+ * answer is begun when they only seem done, and is kept back until they are. And so
+ * does stopping for nothing: a sound over its words only makes it wait, and it goes
+ * on from there unless somebody said something.
  */
 
 /** What answers: any chat model, whoever runs it. */
@@ -44,6 +47,12 @@ const THINK_MS = 30_000;
 /** Turns kept, besides the instructions. A long call says old things again. */
 const MEMORY = 60;
 const SAMPLES_IN_MS = 16;
+/** Held, and nobody says any more: it goes on. */
+const HELD_MS = 1_500;
+/** With less than this to say, an "iya" is the answer to what it asked. */
+const NEARLY_DONE_MS = 1_200;
+/** Its own last words can still come back once it is silent. */
+const ECHO_MS = 1_200;
 
 /** One answer: what of it was handed over to be played, and when. */
 type TAnswer = {
@@ -85,6 +94,13 @@ export async function talk(
   let language = brief.language;
   let isSure = brief.hears.length === 1;
   let isOver = false;
+  /** Runs while it is silent to hear whether they mean it. */
+  let held: ReturnType<typeof setTimeout> | null = null;
+  /** Said over its words, and answered once it finished its sentence. */
+  let later: { text: string; timer: ReturnType<typeof setTimeout> } | null =
+    null;
+  /** When the last of its words was, or will be, on the line. */
+  let quietAt = 0;
   let socket: Awaited<ReturnType<typeof connect>> | null = null;
 
   const end = (reason: unknown) => {
@@ -112,6 +128,11 @@ export async function talk(
       isDue,
       release,
     };
+  }
+
+  function speak(pcm: Int16Array) {
+    quietAt = Math.max(quietAt, performance.now()) + pcm.length / SAMPLES_IN_MS;
+    on.speak(pcm);
   }
 
   /** Twice, because one hiccup should not end a call. */
@@ -148,7 +169,7 @@ export async function talk(
           }
           now.ms += pcm.length / SAMPLES_IN_MS;
           if (now.held) now.held.push(pcm);
-          else on.speak(pcm);
+          else speak(pcm);
         }
         return;
       } catch (error) {
@@ -249,20 +270,19 @@ export async function talk(
     }
   }
 
-  /** They speak: it stops, and knows how far it got. */
+  /** It stops for good, and knows how far it got. */
   function listen() {
+    release();
     const now = answer;
     if (!now) return;
     answer = null;
     const isWriting = !now.kept;
     now.stop.abort();
     const heardMs = now.ms - on.interrupted();
+    quietAt = performance.now();
     const isCut = heardMs < now.ms - 50;
     if (!isWriting && !isCut) return;
-    const heard = now.sentences
-      .filter(({ at }) => at < heardMs)
-      .map(({ text }) => text)
-      .join(" ");
+    const heard = saidBy(now, heardMs);
     if (now.kept) {
       now.kept.content = heard ? `${heard}…` : "…";
       now.kept.raw = undefined;
@@ -270,6 +290,85 @@ export async function talk(
       messages.push({ role: "assistant", content: `${heard}…` });
       on.said({ who: "us", text: `${heard}…` });
     }
+  }
+
+  const saidBy = (now: TAnswer, ms: number) =>
+    now.sentences
+      .filter(({ at }) => at < ms)
+      .map(({ text }) => text)
+      .join(" ");
+
+  /** What they may have heard of it: an echo comes late, and all of it at once. */
+  function saying(): string {
+    if (!answer) return "";
+    const at = answer.ms - on.left();
+    const next = answer.sentences.findIndex((one) => one.at > at);
+    return answer.sentences
+      .slice(0, next < 0 ? undefined : next + 1)
+      .map(({ text }) => text)
+      .join(" ");
+  }
+  /** Something of its own may still be on the line, or just was. */
+  const isLoud = () => on.left() > 0 || performance.now() < quietAt + ECHO_MS;
+
+  function hold() {
+    if (held) clearTimeout(held);
+    else on.hold(true);
+    held = setTimeout(release, HELD_MS);
+  }
+  function release() {
+    if (!held) return;
+    clearTimeout(held);
+    held = null;
+    on.hold(false);
+  }
+
+  /** Words that are not finished yet. */
+  function overhear(text: string) {
+    if (!answer || isNod(text)) return;
+    if (on.left() > 0) {
+      if (isStopping(text, saying(), how.interrupt)) hold();
+      // Nothing of it was heard yet: they go on with what they were saying.
+    } else if (!answer.kept) listen();
+  }
+
+  /** No reason to answer, nor to stop: a noise, a nod, or its own voice. */
+  function isPassing(text: string): boolean {
+    if (isNoise(text)) return true;
+    const left = on.left();
+    if (isLoud() && isEcho(text, saying())) return true;
+    // Nodding along, or while it thinks about what they asked.
+    const isWaiting = left === 0 && answer !== null && !answer.kept;
+    return isNod(text) && (left > NEARLY_DONE_MS || isWaiting);
+  }
+
+  /** How long it may go on before it answers this, in ms: 0 stops it. */
+  function graceFor(text: string): number {
+    const left = on.left();
+    if (left === 0 || !answer) return 0;
+    if (how.interrupt === "never") return left;
+    if (isStopping(text, saying(), how.interrupt)) return 0;
+    // One word over it: it finishes its sentence, as anyone would.
+    const at = answer.ms - left;
+    const next = answer.sentences.find((one) => one.at > at);
+    return next ? next.at - at : left;
+  }
+
+  /** They are done, and it is something to answer. */
+  function take(text: string) {
+    const all = later ? `${later.text} ${text}` : text;
+    if (later) clearTimeout(later.timer);
+    later = null;
+    const grace = graceFor(all);
+    if (grace === 0) return hear(all);
+    release();
+    later = {
+      text: all,
+      timer: setTimeout(() => {
+        later = null;
+        if (!isOver) hear(all);
+      }, grace),
+    };
   }
 
   /** Puts what they said in the conversation; answers with how to take it back. */
@@ -299,9 +398,12 @@ export async function talk(
 
   /** They seem done: it thinks already, and says nothing yet. */
   function guess(text: string) {
-    if (!text || (draft && plain(draft.text) === plain(text))) return;
+    if (draft && plain(draft.text) === plain(text)) return;
+    const grace = graceFor(text);
+    // Its own words go into the conversation first.
+    if (later || (grace > 0 && !answer?.kept)) return;
     forgetDraft();
-    listen();
+    if (grace === 0) listen();
     const now = begin(true);
     draft = { text, answer: now, forget: add(text) };
     trim(messages);
@@ -313,9 +415,10 @@ export async function talk(
     if (ready && plain(ready.text) === plain(text)) {
       draft = null;
       const { answer: now } = ready;
+      listen();
       answer = now;
       on.said({ who: "customer", text });
-      for (const pcm of now.held ?? []) on.speak(pcm);
+      for (const pcm of now.held ?? []) speak(pcm);
       now.held = null;
       now.release();
       return;
@@ -332,6 +435,10 @@ export async function talk(
   function close() {
     if (isOver) return;
     isOver = true;
+    if (held) clearTimeout(held);
+    if (later) clearTimeout(later.timer);
+    held = null;
+    later = null;
     draft?.answer.stop.abort();
     draft = null;
     answer?.stop.abort();
@@ -365,13 +472,16 @@ export async function talk(
         const heard = line.read(event);
         if (!heard) return;
         if ("failed" in heard) return end(heard.failed);
-        if ("began" in heard) return listen();
+        if ("hears" in heard) return overhear(heard.hears);
         if ("maybe" in heard) {
-          if (isEarly) guess(heard.maybe.trim());
+          const text = heard.maybe.trim();
+          if (isEarly && !isPassing(text)) guess(text);
           return;
         }
-        if (!heard.said.trim()) {
+        const said = heard.said.trim();
+        if (isPassing(said)) {
           forgetDraft();
+          release();
           // A cough stopped it, and they still wait for an answer.
           if (!answer && messages.at(-1)?.role === "user") {
             answer = begin(false);
@@ -383,7 +493,7 @@ export async function talk(
           language = heard.language.toLowerCase().split(/[-_]/)[0] ?? language;
           isSure = true;
         }
-        hear(heard.said.trim());
+        take(isLoud() ? withoutEcho(said, saying()) : said);
       },
     });
   } catch (error) {

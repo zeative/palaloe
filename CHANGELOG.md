@@ -38,6 +38,9 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **"Provider and model" is three pages,** each by the name you would look for: Models with
   the keys, Calls with the voice, and Chats with where the AI answers, how much and from what.
 - Accounts are under Settings, Connections, and no longer among the pages of each channel.
+- **It no longer stops for nothing.** An "iya", a cough, a radio or its own voice from the
+  caller's speaker does not make the AI stop and think again. Someone who means it is heard
+  at once, and what turns out to be nothing only makes it pause.
 - **Everything about calls can be chosen,** under AI, Calls: the
   model that answers, who hears and who speaks and with which of their models, the language,
   how long it waits, the speed and the tone, and its first words. "Time an answer" measures

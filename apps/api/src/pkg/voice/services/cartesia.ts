@@ -94,8 +94,10 @@ export const cartesia: TService = {
       frame: bytesOf,
       read(event) {
         switch (event.type) {
-          case "turn.start":
-            return { began: true };
+          case "turn.update": {
+            const words = asString(event.transcript);
+            return words ? { hears: words } : null;
+          }
           case "turn.eager_end":
             return { maybe: asString(event.transcript) ?? "" };
           case "turn.end":

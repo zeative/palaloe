@@ -51,6 +51,8 @@ function listening({ model, languages, pause, isEarly }: TListening) {
     // It hears that a sentence is over, not only that it is quiet.
     commit_strategy: isLive ? "turn_prediction" : "vad",
     vad_silence_threshold_secs: String(isLive ? vad : silenceMs / 1000),
+    // A shop, a street, a radio: only whoever holds the phone is meant.
+    filter_background_audio: "true",
     ...(isLive && {
       end_of_turn_silence_ms: String(silenceMs),
       ...(sure && { end_of_turn_threshold: String(sure) }),
@@ -138,7 +140,7 @@ export const elevenlabs: TService = {
       const text = asString(event.text)?.trim();
       switch (event.message_type) {
         case "partial_transcript":
-          return text ? { began: true } : null;
+          return text ? { hears: text } : null;
         case "eager_end_of_turn":
           return text ? { maybe: text } : null;
         case "committed_transcript":

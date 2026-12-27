@@ -275,29 +275,28 @@ export function fakeVoices() {
     },
   });
 
-  const events = (who: TWho, text: string | null): TJson => {
-    const done = text !== null;
-    return {
-      elevenlabs: done
-        ? { message_type: "committed_transcript", text }
-        : { message_type: "partial_transcript", text: "ha" },
+  const events = (who: TWho, text: string, done: boolean): TJson =>
+    ({
+      elevenlabs: {
+        message_type: done ? "committed_transcript" : "partial_transcript",
+        text,
+      },
       cartesia: done
         ? {
             type: "turn.end",
             transcript: text,
             languages: [{ language: "id", confidence: 0.9 }],
           }
-        : { type: "turn.start" },
-      deepgram: done
-        ? { type: "TurnInfo", event: "EndOfTurn", transcript: text }
-        : { type: "TurnInfo", event: "StartOfTurn", transcript: "" },
-      inworld: {
-        result: {
-          transcription: { transcript: done ? text : "ha", isFinal: done },
-        },
+        : { type: "turn.update", transcript: text },
+      deepgram: {
+        type: "TurnInfo",
+        event: done ? "EndOfTurn" : "Update",
+        transcript: text,
       },
-    }[who] as TJson;
-  };
+      inworld: {
+        result: { transcription: { transcript: text, isFinal: done } },
+      },
+    })[who];
 
   /** They seem done; they go on after all. Not everyone tells. */
   const early = (who: TWho, text: string | null): TJson | null =>
@@ -336,10 +335,16 @@ export function fakeVoices() {
     answer: (...next: typeof answers) => {
       answers = next;
     },
-    /** They begin to speak: null. They are done: what they said. */
-    hear: (text: string | null) => {
+    /** They are done, and this is what they said. */
+    hear: (text: string) => {
       for (const socket of sockets) {
-        socket.send(JSON.stringify(events(socket.data.who, text)));
+        socket.send(JSON.stringify(events(socket.data.who, text, true)));
+      }
+    },
+    /** They speak, and these are the words so far. */
+    overhear: (text: string) => {
+      for (const socket of sockets) {
+        socket.send(JSON.stringify(events(socket.data.who, text, false)));
       }
     },
     /** They seem done: what they said so far. They go on: null. */

@@ -448,6 +448,10 @@ async function brief(one: TLive): Promise<void> {
           one.mouth.clear();
           return pending;
         },
+        left: () => (one.talker === talker ? one.mouth.pending : 0),
+        hold: (isHeld) => {
+          if (one.talker === talker) one.mouth.isHeld = isHeld;
+        },
         said: (line) => {
           if (!line.text.trim() || call.lines.length >= MAX_LINES) return;
           call.lines.push({ ...line, text: line.text.trim().slice(0, 2000) });

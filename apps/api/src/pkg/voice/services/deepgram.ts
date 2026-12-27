@@ -71,7 +71,10 @@ export const deepgram: TService = {
       frame: bytesOf,
       read(event) {
         if (event.type === "TurnInfo") {
-          if (event.event === "StartOfTurn") return { began: true };
+          if (event.event === "StartOfTurn" || event.event === "Update") {
+            const words = asString(event.transcript);
+            return words ? { hears: words } : null;
+          }
           if (event.event === "EagerEndOfTurn") {
             return { maybe: asString(event.transcript) ?? "" };
           }
