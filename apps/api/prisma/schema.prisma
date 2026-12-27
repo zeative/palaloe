@@ -331,51 +331,63 @@ model CrmMarketplaceShop {
 }
 
 model CrmContact {
-  id                  String           @id
+  id                  String      @id
   name                String
   /// The platform the contact talks to us on (`category` on the wire).
   category            CrmPlatform
   /// How far they are: one of the team's own stages.
   stageId             String?
   /// International digits ("6281234567890"); null when WhatsApp hides it.
-  noWhatsapp          String?          @unique
+  noWhatsapp          String?     @unique
   /// WhatsApp business-scoped user ID (BSUID), always sent by the webhook. On
   /// a number linked by QR code: the address of a hidden number, or a group's.
-  waUserId            String?          @unique
+  waUserId            String?     @unique
   /// A WhatsApp group rather than a person.
-  isGroup             Boolean          @default(false)
+  isGroup             Boolean     @default(false)
   /// Instagram-scoped user ID (IGSID): what a DM is addressed to.
-  instagramId         String?          @unique
+  instagramId         String?     @unique
   instagramUsername   String?
   /// Shopee buyer user_id.
-  shopeeBuyerId       String?          @unique
+  shopeeBuyerId       String?     @unique
   /// TikTok Shop buyer user id.
-  tiktokBuyerId       String?          @unique
+  tiktokBuyerId       String?     @unique
   /// TikTok's own ID of them, the same under a comment as in a message.
-  tiktokId            String?          @unique
+  tiktokId            String?     @unique
   tiktokUsername      String?
   /// The buyer's name on the marketplace, as the shop sees it.
   marketplaceUsername String?
   email               String?
-  tags                String[]         @default([])
+  tags                String[]    @default([])
+  companyId           String?
+  /// User.id of who looks after them; no foreign key.
+  ownerId             String?
+  /// The team's own fields, by CrmField.id: TFieldValues in the contracts.
+  fields              Json        @default("{}")
   /// Our own address of the picture below; it changes when the picture does.
   avatarUrl           String?
   /// When the platform was last asked for it.
   pictureCheckedAt    DateTime?
   /// Moves on channel activity only, unlike updatedAt.
-  lastUpdated         DateTime         @default(now())
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  lastUpdated         DateTime    @default(now())
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   conversations       CrmConversation[]
   broadcastRecipients CrmBroadcastRecipient[]
   picture             CrmPicture?
   stage               CrmStage?               @relation(fields: [stageId], references: [id], onDelete: SetNull)
   automationRuns      CrmAutomationRun[]
+  company             CrmCompany?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  deals               CrmDeal[]
+  tasks               CrmTask[]
+  notes               CrmNote[]
+  events              CrmEvent[]
 
   @@index([lastUpdated])
   @@index([email])
   @@index([stageId])
+  @@index([companyId])
+  @@index([ownerId])
   @@index([tags], type: Gin)
 }
 
@@ -389,6 +401,173 @@ model CrmStage {
   createdAt DateTime @default(now())
 
   contacts CrmContact[]
+}
+
+/// Who contacts work for or buy for.
+model CrmCompany {
+  id        String   @id
+  name      String
+  website   String?
+  phone     String?
+  address   String?
+  /// By CrmField.id: TFieldValues in the contracts.
+  fields    Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contacts CrmContact[]
+  deals    CrmDeal[]
+  notes    CrmNote[]
+
+  @@index([name])
+}
+
+/// What the team wants to know of its contacts, companies and deals (contracts,
+/// fields.ts). The values are on each of those, under this id.
+model CrmField {
+  id        String   @id
+  /// One of FIELD_SUBJECTS.
+  subject   String
+  name      String
+  /// One of FIELD_KINDS.
+  kind      String
+  /// What there is to choose from.
+  options   String[] @default([])
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@index([subject, position])
+}
+
+/// Where an open deal can be, in the order they come.
+model CrmDealStage {
+  id        String   @id
+  name      String
+  /// One of COLOURS in the contracts.
+  colour    String
+  position  Int
+  createdAt DateTime @default(now())
+
+  deals CrmDeal[]
+}
+
+/// What every amount is in: a single row, id "own". Without it DEFAULT_CURRENCY.
+model CrmDealSettings {
+  id       String @id
+  currency String
+}
+
+/// A sale on its way (contracts, deals.ts).
+model CrmDeal {
+  id          String    @id
+  name        String
+  /// In the currency of CrmDealSettings.
+  amount      Decimal?  @db.Decimal(16, 2)
+  /// open, won or lost.
+  status      String    @default("open")
+  stageId     String?
+  /// Since when it is at that stage.
+  stageAt     DateTime  @default(now())
+  closeOn     DateTime? @db.Date
+  closedAt    DateTime?
+  lostReason  String?
+  contactId   String?
+  companyId   String?
+  /// User.id of whose it is; no foreign key.
+  ownerId     String?
+  /// Nobody on the team made it: the AI or an automation did.
+  isAutomatic Boolean   @default(false)
+  /// By CrmField.id: TFieldValues in the contracts.
+  fields      Json      @default("{}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  stage   CrmDealStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  /// The sale was made, whoever is thrown away later.
+  contact CrmContact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company CrmCompany?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  tasks   CrmTask[]
+  notes   CrmNote[]
+  events  CrmEvent[]
+
+  @@index([status, stageId, stageAt])
+  @@index([contactId])
+  @@index([companyId])
+  @@index([closedAt])
+}
+
+/// What someone has to do (contracts, tasks.ts).
+model CrmTask {
+  id          String    @id
+  title       String
+  /// When it is due and its reminder comes.
+  dueAt       DateTime?
+  /// Some time that day.
+  isAllDay    Boolean   @default(false)
+  doneAt      DateTime?
+  /// User.id, without a foreign key, as is everyone below.
+  doneBy      String?
+  assignedTo  String?
+  createdBy   String?
+  /// The AI or an automation wrote it down.
+  isAutomatic Boolean   @default(false)
+  /// Its reminder went out.
+  remindedAt  DateTime?
+  contactId   String?
+  dealId      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  contact CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  deal    CrmDeal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([doneAt, dueAt])
+  @@index([assignedTo, doneAt])
+  @@index([contactId])
+  @@index([dealId])
+}
+
+/// What the team wrote down about someone, a company or a deal: one of the three.
+model CrmNote {
+  id        String    @id
+  text      String
+  /// [{ url, type, name, size, mimeType? }]
+  files     Json      @default("[]")
+  /// User.id; no foreign key.
+  authorId  String?
+  contactId String?
+  companyId String?
+  dealId    String?
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+
+  contact CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  company CrmCompany? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deal    CrmDeal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([dealId, createdAt])
+}
+
+/// What happened with someone or their deal: THappened in the contracts, with names
+/// as they were then.
+model CrmEvent {
+  id        String   @id
+  at        DateTime @default(now())
+  /// team, ai or automation.
+  by        String
+  /// User.id, when it was someone on the team.
+  userId    String?
+  contactId String?
+  dealId    String?
+  what      Json
+
+  contact CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  deal    CrmDeal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, at])
+  @@index([dealId, at])
 }
 
 /// A tag's colour, and that it exists before anyone has it. Contacts carry the
@@ -502,7 +681,7 @@ model CrmMessage {
   scan              Json?
   createdAt         DateTime           @default(now())
 
-  conversation CrmConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation CrmConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   original     CrmEmailOriginal?
 
   @@index([conversationId, createdAt])

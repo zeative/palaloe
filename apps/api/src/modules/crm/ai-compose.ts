@@ -18,6 +18,7 @@ import {
   mergeToolConfigs,
   runTool,
   type TToolContext,
+  without,
 } from "./ai-tools";
 import type * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
@@ -159,16 +160,18 @@ export async function compose(input: {
     settings,
     isSample(conversation.id)
   );
-  // Whoever asked for the draft is the person it would be handed to.
-  const tools = isDraft
-    ? settings.tools.filter(
-        (tool) => tool.function.name !== "escalate_to_human"
-      )
-    : settings.tools;
+  // Whoever asked for the draft is the person it would be handed to, and nothing
+  // comes of a draft until it is sent. A group is nobody to sell to.
+  const tools = without(settings.tools, {
+    handOver: isDraft,
+    writes: isDraft || contact.isGroup,
+  });
 
   const ctx: TToolContext = {
     platform,
     phone: contact.noWhatsapp,
+    contactId: contact.id,
+    assignedTo: conversation.assignedTo,
     escalation: null,
     used: new Set(),
   };

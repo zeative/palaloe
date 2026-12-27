@@ -58,11 +58,25 @@ async function missing({
   ];
   const known = await prisma.crmStage.count({ where: { id: { in: stages } } });
   if (known < new Set(stages).size) return "Pick another stage: one is gone";
+  const dealStages = [
+    ...conditions.flatMap((one) =>
+      one.field === "deal-stage" ? one.values : []
+    ),
+    ...actions.flatMap((one) => (one.type === "deal" ? one.stageId : [])),
+  ];
+  const there = await prisma.crmDealStage.count({
+    where: { id: { in: dealStages } },
+  });
+  if (there < new Set(dealStages).size) {
+    return "Pick another deal stage: one is gone";
+  }
   const people = actions.flatMap((one) =>
-    one.type === "assign" ? one.userId : []
+    one.type === "assign" || one.type === "task" ? (one.userId ?? []) : []
   );
   const here = await prisma.user.count({ where: { id: { in: people } } });
-  return here < people.length ? "Pick someone else: they left the team" : null;
+  return here < new Set(people).size
+    ? "Pick someone else: they left the team"
+    : null;
 }
 
 /** The accounts whose comments it is about: named, by their posts, or all. */

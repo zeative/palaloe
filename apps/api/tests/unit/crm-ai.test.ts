@@ -15,7 +15,12 @@ import {
   readReply,
   splitForPlatform,
 } from "$modules/crm/ai-prompt";
-import { customerTools, mergeToolConfigs } from "$modules/crm/ai-tools";
+import {
+  customerTools,
+  mergeToolConfigs,
+  whenIn,
+  without,
+} from "$modules/crm/ai-tools";
 import { knowledgeListQuerySchema } from "$modules/crm/crm.validation";
 import { chunkText, documentChunks } from "$modules/crm/knowledge.chunks";
 import { contentHash } from "$modules/crm/knowledge.indexer";
@@ -404,12 +409,14 @@ describe("AI tools", () => {
     expect(configs.map((c) => c.name)).toEqual([
       "search_products",
       "check_order",
+      "save_deal",
+      "remind_team",
       "escalate_to_human",
     ]);
     expect(
       configs.every((c) => c.enabled && c.accessLevel === "EXTERNAL")
     ).toBe(true);
-    expect(customerTools(configs)).toHaveLength(3);
+    expect(customerTools(configs)).toHaveLength(5);
   });
 
   test("disabled, internal and unknown tools are not offered", () => {
@@ -418,10 +425,34 @@ describe("AI tools", () => {
       { name: "search_products", enabled: true, accessLevel: "INTERNAL" },
       { name: "drop_tables", enabled: true, accessLevel: "EXTERNAL" },
     ]);
-    expect(configs).toHaveLength(3);
+    expect(configs).toHaveLength(5);
     expect(customerTools(configs).map((t) => t.function.name)).toEqual([
+      "save_deal",
+      "remind_team",
       "escalate_to_human",
     ]);
+  });
+
+  test("a draft writes nothing down, and nobody sells to a group", () => {
+    const all = customerTools(mergeToolConfigs([]));
+    const names = (tools: typeof all) => tools.map((t) => t.function.name);
+    expect(names(without(all, { handOver: true, writes: true }))).toEqual([
+      "search_products",
+      "check_order",
+    ]);
+    expect(names(without(all, {}))).toHaveLength(5);
+  });
+
+  test("a day to come is one in WIB, and a past one is none", () => {
+    const now = new Date("2026-12-28T18:00:00Z"); // 01:00 on the 29th
+    expect(whenIn("2026-12-30 14:00", now)).toEqual({
+      dueAt: "2026-12-30T07:00:00.000Z",
+      isAllDay: false,
+    });
+    expect(whenIn("2026-12-29", now)?.isAllDay).toBe(true);
+    expect(whenIn("2026-12-28", now)).toBeNull();
+    expect(whenIn("2026-13-40", now)).toBeNull();
+    expect(whenIn("tomorrow", now)).toBeNull();
   });
 });
 

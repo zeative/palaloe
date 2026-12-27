@@ -355,6 +355,12 @@ export async function load(ownerId: string): Promise<Result<string[]>> {
 /** Takes the shop out again, with whatever was done in it. */
 export async function remove(): Promise<Result<null>> {
   await prisma.$transaction([
+    // A deal outlives whoever it was with; not these. Its tasks and notes go along.
+    prisma.crmDeal.deleteMany({
+      where: { OR: [inSample, { contact: inSample }] },
+    }),
+    prisma.crmTask.deleteMany({ where: inSample }),
+    prisma.crmCompany.deleteMany({ where: inSample }),
     // Chats, messages and guard logs go with their channel.
     prisma.crmChannel.deleteMany({ where: inSample }),
     prisma.crmContact.deleteMany({ where: inSample }),

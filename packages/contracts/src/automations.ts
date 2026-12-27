@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CRM_TEXT_MAX } from "./crm";
 import { tagNameSchema } from "./labels";
+import { TASK_TITLE_MAX } from "./tasks";
 
 /**
  * What happens by itself: when something does (one trigger), if it is the right
@@ -14,6 +15,9 @@ export const AUTOMATION_TRIGGERS = [
   "missed-call",
   "stage",
   "tag",
+  "deal-stage",
+  "deal-won",
+  "deal-lost",
 ] as const;
 export type TAutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 
@@ -58,6 +62,8 @@ export const automationConditionSchema = z.discriminatedUnion("field", [
   z.strictObject({ field: z.literal("account"), is, values: some(id) }),
   z.strictObject({ field: z.literal("stage"), is, values: some(id) }),
   z.strictObject({ field: z.literal("tag"), is, values: some(tagNameSchema) }),
+  /** Which stage of the deals it was moved to. */
+  z.strictObject({ field: z.literal("deal-stage"), is, values: some(id) }),
   /** Past midnight when it ends before it starts. */
   z.strictObject({
     field: z.literal("hours"),
@@ -87,26 +93,53 @@ export const automationActionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("untag"), tags: some(tagNameSchema) }),
   z.strictObject({ type: z.literal("assign"), userId: id }),
   z.strictObject({ type: z.literal("hand"), to: z.enum(["AI", "TEAM"]) }),
+  /** Unless they have an open one already. */
+  z.strictObject({ type: z.literal("deal"), stageId: id }),
+  /** Unless the same one is still to be done for them. */
+  z.strictObject({
+    type: z.literal("task"),
+    title: z.string().trim().min(1, "Say what to do").max(TASK_TITLE_MAX),
+    /** Due this many days from then. */
+    days: z.number().int().min(0).max(365),
+    /** Null: whoever has the deal or the chat. */
+    userId: id.nullable(),
+  }),
 ]);
 export type TAutomationAction = z.output<typeof automationActionSchema>;
 export type TActionType = TAutomationAction["type"];
 
 const CHAT = {
   conditions: ["account", "hours", "stage", "tag"],
-  actions: ["message", "stage", "tag", "untag", "assign", "hand"],
+  actions: [
+    "message",
+    "task",
+    "deal",
+    "stage",
+    "tag",
+    "untag",
+    "assign",
+    "hand",
+  ],
+} satisfies TTakes;
+const DEAL = {
+  conditions: ["stage", "tag", "account"],
+  actions: ["message", "task", "stage", "tag", "untag", "assign", "hand"],
 } satisfies TTakes;
 type TTakes = { conditions: TConditionField[]; actions: TActionType[] };
 /** What goes with each trigger, in the order it is offered. */
 export const TRIGGER_TAKES: Record<TAutomationTrigger, TTakes> = {
   comment: {
     conditions: ["words", "post", "account", "hours", "stage", "tag"],
-    actions: ["message", "comment", "stage", "tag", "untag"],
+    actions: ["message", "comment", "deal", "task", "stage", "tag", "untag"],
   },
   "first-message": { ...CHAT, conditions: ["words", ...CHAT.conditions] },
   message: { ...CHAT, conditions: ["words", ...CHAT.conditions] },
   "missed-call": CHAT,
   stage: { ...CHAT, conditions: ["stage", "tag", "account"] },
   tag: { ...CHAT, conditions: ["tag", "stage", "account"] },
+  "deal-stage": { ...DEAL, conditions: ["deal-stage", ...DEAL.conditions] },
+  "deal-won": DEAL,
+  "deal-lost": DEAL,
 };
 
 export const automationSchema = z

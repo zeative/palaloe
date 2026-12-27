@@ -414,6 +414,8 @@ async function brief(one: TLive): Promise<void> {
     const context: TToolContext = {
       platform: "WHATSAPP",
       phone: conversation.contact.noWhatsapp,
+      contactId: conversation.contactId,
+      assignedTo: conversation.assignedTo,
       escalation: null,
       used: new Set(),
     };

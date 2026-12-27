@@ -2,11 +2,14 @@ import {
   CRM_INSTAGRAM_USERNAME_PATTERN,
   CRM_WHATSAPP_DIGITS_PATTERN,
   type crmImportContactsSchema,
+  fieldValueOf,
   formatWhatsappNumber,
   isViaPhone,
   normalizeWhatsappNumber,
   type TCrmImportResult,
   type TCrmPhoneBook,
+  type TField,
+  type TFieldValues,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -17,8 +20,10 @@ import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Web from "$pkg/whatsapp-web";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import * as Companies from "./companies.service";
 import * as ContactRepository from "./contact.repository";
 import type { TContactListQuery } from "./crm.validation";
+import * as Fields from "./fields.service";
 import { firstStage } from "./labels.service";
 
 /** Contacts by the hundreds: in from a file or a phone, and out as a file. */
@@ -30,6 +35,8 @@ type TPerson = {
   instagram: string | null;
   email: string | null;
   tags: string[];
+  company: string | null;
+  fields: TFieldValues;
 };
 
 const EMPTY: TCrmImportResult = { added: 0, updated: 0, kept: 0, invalid: 0 };
@@ -39,8 +46,21 @@ const isEmail = (value: string) => z.email().max(254).safeParse(value).success;
 const handleOf = ({ phone, instagram, email }: TPerson) =>
   phone ?? (instagram ? `@${instagram.toLowerCase()}` : (email as string));
 
+/** What of it fits: one odd value does not hold up a whole person. */
+function valuesIn(
+  row: TImport["rows"][number],
+  fields: TField[]
+): TFieldValues {
+  const values: TFieldValues = {};
+  for (const field of fields) {
+    const value = fieldValueOf(field, row.fields?.[field.id]);
+    if (value !== null && value !== undefined) values[field.id] = value;
+  }
+  return values;
+}
+
 /** A row as it can be kept, or null when nobody could be reached with it. */
-function read(row: TImport["rows"][number]): TPerson | null {
+function read(row: TImport["rows"][number], fields: TField[]): TPerson | null {
   const digits = normalizeWhatsappNumber(row.phone ?? "");
   const phone = CRM_WHATSAPP_DIGITS_PATTERN.test(digits) ? digits : null;
   const username = row.instagram?.trim().replace(/^@/, "") ?? "";
@@ -65,6 +85,8 @@ function read(row: TImport["rows"][number]): TPerson | null {
     instagram,
     email,
     tags: [...new Set(tags)].slice(0, 20),
+    company: row.company?.trim().slice(0, 120) || null,
+    fields: valuesIn(row, fields),
   };
 }
 
@@ -75,8 +97,9 @@ export async function importRows({
   const result = { ...EMPTY };
   // One person once, whatever the file says; their last row counts.
   const people = new Map<string, TPerson>();
+  const fields = await Fields.of("contact");
   for (const row of rows) {
-    const person = read(row);
+    const person = read(row, fields);
     if (person) people.set(handleOf(person), person);
     else result.invalid++;
   }
@@ -106,6 +129,7 @@ export async function importRows({
       instagramUsername: true,
       email: true,
       tags: true,
+      fields: true,
     },
   });
   const byPhone = new Map(existing.map((one) => [one.noWhatsapp, one]));
@@ -116,26 +140,38 @@ export async function importRows({
     existing.map((one) => [one.email?.toLowerCase(), one])
   );
 
-  const fresh: TPerson[] = [];
+  // Each company once, however many people of it are in the file.
+  const companies = new Map<string, string>();
+  const companyOf = async ({ company }: TPerson) => {
+    if (!company) return undefined;
+    const key = company.toLowerCase();
+    const id = companies.get(key) ?? (await Companies.meet(company)).id;
+    companies.set(key, id);
+    return id;
+  };
+
+  const fresh: (TPerson & { companyId?: string })[] = [];
   for (const person of all) {
     const here =
       (person.phone && byPhone.get(person.phone)) ||
       (person.instagram && byUsername.get(person.instagram.toLowerCase())) ||
       (person.email && byEmail.get(person.email));
-    if (!here) fresh.push(person);
+    if (!here) fresh.push({ ...person, companyId: await companyOf(person) });
     else if (known === "keep") result.kept++;
     else {
       await ContactRepository.update(here.id, {
         name: person.name,
         ...(person.email ? { email: person.email } : {}),
         tags: [...new Set([...here.tags, ...person.tags])].slice(0, 20),
+        companyId: await companyOf(person),
+        fields: { ...(here.fields as TFieldValues), ...person.fields },
       });
       result.updated++;
     }
   }
   const stageId = await firstStage();
   const { count } = await prisma.crmContact.createMany({
-    data: fresh.map(({ name, phone, instagram, email, tags }) => ({
+    data: fresh.map(({ name, phone, instagram, email, tags, ...more }) => ({
       id: ulid(),
       name,
       category: phone
@@ -148,6 +184,8 @@ export async function importRows({
       instagramUsername: instagram,
       email,
       tags,
+      companyId: more.companyId,
+      fields: more.fields,
     })),
     skipDuplicates: true,
   });
@@ -217,6 +255,7 @@ const COLUMNS = [
   "Email",
   "Tags",
   "Stage",
+  "Company",
   "Added",
 ];
 const PAGE = 1000;
@@ -227,6 +266,19 @@ function cell(value: string | null): string {
   return /[",\n\r;]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+/** A value of one of the shop's own fields, as an import reads it back. */
+const said = (value: TFieldValues[string] | undefined) =>
+  value === undefined
+    ? ""
+    : typeof value === "boolean"
+      ? value
+        ? "Yes"
+        : "No"
+      : // A number below zero is one, and no formula.
+        typeof value === "number"
+        ? String(value)
+        : cell(value);
+
 /** A CSV with everyone the filters match, a page at a time. */
 export async function exportFile(
   query: TContactListQuery
@@ -235,6 +287,8 @@ export async function exportFile(
   const total = await ContactRepository.exportSize(query);
   await Activity.note("contacts_exported", { note: String(total) });
   const encoder = new TextEncoder();
+  const fields = await Fields.of("contact");
+  const header = [...COLUMNS, ...fields.map(({ name }) => cell(name))];
   const stages = new Map<string, string>();
   let page = 0;
   return new ReadableStream({
@@ -243,7 +297,7 @@ export async function exportFile(
         stages.set(id, name);
       }
       // The mark makes Excel read it as UTF-8.
-      controller.enqueue(encoder.encode(`\uFEFF${COLUMNS.join(",")}\r\n`));
+      controller.enqueue(encoder.encode(`\uFEFF${header.join(",")}\r\n`));
     },
     async pull(controller) {
       page++;
@@ -257,7 +311,9 @@ export async function exportFile(
           cell(one.email),
           cell(one.tags.join(", ")),
           cell(stages.get(one.stageId ?? "") ?? ""),
+          cell(one.company?.name ?? null),
           one.createdAt.toISOString().slice(0, 10),
+          ...fields.map(({ id }) => said((one.fields as TFieldValues)[id])),
         ].join(",")
       );
       if (lines.length > 0) {

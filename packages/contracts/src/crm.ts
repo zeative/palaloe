@@ -7,6 +7,8 @@
 import { z } from "zod";
 import { modelRefSchema } from "./ai-providers";
 import { CALL_MODES, type TCallMode } from "./calls";
+import type { TCompanyRef } from "./companies";
+import { FIELD_TEXT_MAX, fieldValuesSchema, type TFieldValues } from "./fields";
 import { nativeSchema, type TShownNative } from "./native";
 import { normalizeWhatsappNumber } from "./phone";
 import type { TScan } from "./scan";
@@ -268,6 +270,10 @@ const crmContactFields = {
   email: z.email().max(254).nullable().optional(),
   tags: crmTagsSchema.optional(),
   stageId: z.string().max(64).nullable().optional(),
+  companyId: z.string().max(64).nullable().optional(),
+  /** User id of who looks after them. */
+  ownerId: z.string().max(64).nullable().optional(),
+  fields: fieldValuesSchema.optional(),
 };
 
 export const crmCreateContactSchema = z
@@ -315,6 +321,12 @@ export const crmImportContactsSchema = z.strictObject({
         instagram: z.string().max(60).optional(),
         email: z.string().max(300).optional(),
         tags: z.array(z.string().max(100)).max(50).optional(),
+        /** By its name: one that is not here yet is made. */
+        company: z.string().max(300).optional(),
+        /** By the field's id, as it stands in the file. */
+        fields: z
+          .record(z.string().max(64), z.string().max(FIELD_TEXT_MAX))
+          .optional(),
       })
     )
     .min(1)
@@ -832,11 +844,15 @@ export const CRM_AI_LANGUAGES = ["id", "en"] as const;
 
 /**
  * What the AI may do while answering a customer. EXTERNAL tools run in
- * auto-replies; INTERNAL ones are kept for staff-only use.
+ * auto-replies; INTERNAL ones are kept for staff-only use. What it writes down with
+ * `save_deal` and `remind_team` is for the team, and always about whoever it is
+ * talking to.
  */
 export const CRM_AI_TOOLS = [
   "search_products",
   "check_order",
+  "save_deal",
+  "remind_team",
   "escalate_to_human",
 ] as const;
 export type TCrmAiTool = (typeof CRM_AI_TOOLS)[number];
@@ -1170,6 +1186,11 @@ export type TCrmContact = {
   marketplaceUsername: string | null;
   email: string | null;
   tags: string[];
+  company: TCompanyRef | null;
+  /** User id of who looks after them. */
+  ownerId: string | null;
+  /** The team's own fields, by their id. */
+  fields: TFieldValues;
   avatarUrl: string | null;
   lastUpdated: string;
   createdAt: string;

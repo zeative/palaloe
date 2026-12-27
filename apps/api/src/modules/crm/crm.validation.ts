@@ -89,10 +89,8 @@ export const contactListQuerySchema = z
       (CRM_PLATFORMS as readonly string[]).includes(filters.category)
         ? (filters.category as (typeof CRM_PLATFORMS)[number])
         : undefined;
-    const stage =
-      typeof filters.stage === "string" && filters.stage
-        ? filters.stage.slice(0, 64)
-        : undefined;
+    const idIn = (value: unknown) =>
+      typeof value === "string" && value ? value.slice(0, 64) : undefined;
     const tags =
       typeof filters.tags === "string"
         ? filters.tags
@@ -104,7 +102,9 @@ export const contactListQuerySchema = z
     return {
       search: term?.trim().slice(0, 100),
       category,
-      stage,
+      stage: idIn(filters.stage),
+      company: idIn(filters.company),
+      owner: idIn(filters.owner),
       tags,
       orderKey: orderKey ?? "lastUpdated",
       orderRule: orderRule ?? "desc",
@@ -113,6 +113,12 @@ export const contactListQuerySchema = z
     };
   });
 export type TContactListQuery = z.infer<typeof contactListQuerySchema>;
+
+export const companyListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  ...PAGE,
+});
+export type TCompanyListQuery = z.infer<typeof companyListQuerySchema>;
 
 export const snippetListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),

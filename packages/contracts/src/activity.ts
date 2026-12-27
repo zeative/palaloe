@@ -33,6 +33,8 @@ export const ACTIVITIES = {
   contacts_exported: "customers",
   contacts_imported: "customers",
   contact_deleted: "customers",
+  company_deleted: "customers",
+  deal_deleted: "customers",
   chat_cleared: "customers",
   campaign_started: "customers",
 

@@ -173,8 +173,21 @@ export async function remove(
       409
     );
   }
-  // Their open chats go back to the queue instead of staying with nobody.
+  // Their open chats go back to the queue instead of staying with nobody, and so
+  // does what they had to do and whom they looked after.
   await prisma.$transaction([
+    prisma.crmTask.updateMany({
+      where: { assignedTo: id, doneAt: null },
+      data: { assignedTo: null },
+    }),
+    prisma.crmDeal.updateMany({
+      where: { ownerId: id, status: "open" },
+      data: { ownerId: null },
+    }),
+    prisma.crmContact.updateMany({
+      where: { ownerId: id },
+      data: { ownerId: null },
+    }),
     prisma.crmConversation.updateMany({
       where: { assignedTo: id },
       data: { assignedTo: null },

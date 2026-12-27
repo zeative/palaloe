@@ -134,9 +134,12 @@ function promiseRule({ draft, toolNames }: TPromptInput): string {
   if (draft !== undefined) {
     return "A member of the shop's team asked you for this draft; they edit it and send it as their own. Where a fact is missing, leave a short placeholder in [square brackets] for them to fill in.";
   }
+  const later = toolNames.includes("remind_team")
+    ? " When it is for another day, call remind_team first, and only then say that the team will get back to them."
+    : "";
   return toolNames.includes("escalate_to_human")
-    ? "Never promise to check, follow up or get back later on your own: nobody will. When the team is needed, call escalate_to_human and tell the customer a team member will reply."
-    : "Never promise to check, follow up or get back later: nobody will. Say what you do not know and suggest the customer asks again later.";
+    ? `Never promise to check, follow up or get back later on your own: nobody will. When the team is needed now, call escalate_to_human and tell the customer a team member will reply.${later}`
+    : `Never promise to check, follow up or get back later: nobody will. Say what you do not know and suggest the customer asks again later.${later}`;
 }
 
 export function buildSystemPrompt(input: TPromptInput): string {
@@ -185,6 +188,16 @@ export function buildSystemPrompt(input: TPromptInput): string {
     if (input.toolNames.includes("check_order")) {
       lines.push(
         "- Use check_order when the customer asks about an order, payment or delivery."
+      );
+    }
+    if (input.toolNames.includes("save_deal")) {
+      lines.push(
+        "- Use save_deal once the customer clearly wants to buy. It is a note for the team: do not mention it."
+      );
+    }
+    if (input.toolNames.includes("remind_team")) {
+      lines.push(
+        "- Use remind_team when the customer asks to hear back at a certain time, or the team has to do something for them on another day."
       );
     }
     if (input.toolNames.includes("escalate_to_human")) {
@@ -281,6 +294,9 @@ export function buildCallPrompt(input: {
       input.toolNames.includes("escalate_to_human")
         ? "When they want a person, complain, or need something you cannot do, call escalate_to_human and tell them a colleague will get back to them in the chat."
         : "Never promise that someone will call back.",
+      input.toolNames.includes("remind_team")
+        ? "When they want to hear back on another day, call remind_team, and then say the team will."
+        : "",
       "When everything is said, say goodbye and call hang_up.",
       input.customerName ? `The customer's name: ${input.customerName}.` : "",
       `Current time: ${input.now.toLocaleString("en-GB", { timeZone: "Asia/Jakarta", dateStyle: "full", timeStyle: "short" })} (WIB).`,

@@ -11,8 +11,11 @@ import * as AutomationRepository from "./automation.repository";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor, replyBlocker } from "./conversation.service";
+import * as Deals from "./deals.service";
+import * as Events from "./events.service";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
+import * as Tasks from "./tasks.service";
 
 /**
  * Runs what happens by itself. Something happened (`TOccasion`), the automations
@@ -39,6 +42,8 @@ export type THappening = Omit<TOccasion, "stageId" | "tags" | "at"> & {
   /** Writes under their comment. */
   comment?: (text: string) => Promise<void>;
   conversationId?: string;
+  /** What it is about, when it is about a deal. */
+  deal?: { id: string; ownerId: string | null };
   /** The trigger that comes along with this one. */
   also?: TAutomationTrigger;
 };
@@ -58,6 +63,7 @@ export async function run(
     message,
     comment,
     conversationId,
+    deal,
     also,
     ...what
   }: THappening,
@@ -122,6 +128,42 @@ export async function run(
         return handOver(conversationId, action.userId);
       case "hand":
         return handOver(conversationId, action.to);
+      case "deal": {
+        const who = await whoever();
+        // One sale at a time: asking again does not make it two.
+        if (await Deals.openOf(who.id)) return false;
+        const made = await Deals.add(
+          {
+            name: who.name.slice(0, 120),
+            contactId: who.id,
+            stageId: action.stageId,
+          },
+          { isQuiet: true, doer: Events.AUTOMATION }
+        );
+        if (!made.ok) throw new Error(made.message);
+        return true;
+      }
+      case "task": {
+        const who = await whoever();
+        const title = addressed(action.title, who.name);
+        if (await Tasks.isWaiting(who.id, title)) return false;
+        const made = await Tasks.add(
+          {
+            title,
+            ...dueIn(action.days),
+            contactId: who.id,
+            dealId: deal?.id ?? (await Deals.openOf(who.id))?.id,
+            assignedTo:
+              action.userId ??
+              deal?.ownerId ??
+              (await handlerOf(conversationId)) ??
+              null,
+          },
+          Events.AUTOMATION
+        );
+        if (!made.ok) throw new Error(made.message);
+        return true;
+      }
     }
   };
 
@@ -150,6 +192,24 @@ export async function run(
   return { wrote };
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+/** Nine in the morning, that many days from now; by the end of today for none. */
+export function dueIn(days: number, now = new Date()) {
+  const WIB = 7 * 60 * 60_000;
+  const midnight =
+    Math.floor((now.getTime() + WIB) / DAY_MS) * DAY_MS - WIB + days * DAY_MS;
+  const at = midnight + (days === 0 ? 17 : 9) * 60 * 60_000;
+  return {
+    dueAt: new Date(Math.max(at, now.getTime())).toISOString(),
+    isAllDay: true,
+  };
+}
+
+const handlerOf = async (conversationId: string | undefined) =>
+  conversationId
+    ? (await ConversationRepository.findForSending(conversationId))?.assignedTo
+    : null;
+
 /** Moves or tags them, here and in every inbox that is open. */
 async function sort(
   contact: TContact,
@@ -160,8 +220,15 @@ async function sort(
       ? changes.stageId !== contact.stageId
       : changes.tags.length !== contact.tags.length;
   if (!isNews) return false;
+  const { stageId, tags } = contact;
   Object.assign(contact, changes);
   const { category } = await ContactRepository.update(contact.id, changes);
+  await Events.sorted(
+    contact.id,
+    { stageId, tags },
+    contact,
+    Events.AUTOMATION
+  );
   Realtime.publish(category, "contact_updated", {
     contactId: contact.id,
     changes,
@@ -277,3 +344,20 @@ export async function onSorted(
     await run({ ...base, trigger: "tag", contact, newTags });
   }
 }
+
+/** A deal came to a stage, or is over. */
+Deals.whenTurned(async (deal, trigger) => {
+  const contact = deal.contact ? await contactAt(deal.contact.id) : null;
+  // Everything there is to do is for someone.
+  if (!contact) return;
+  const chat = await ConversationRepository.latestOf(contact.id);
+  await run({
+    trigger,
+    channelId: chat?.channelId ?? null,
+    conversationId: chat?.id,
+    contact,
+    deal,
+    dealStageId: deal.stageId,
+    ...(chat ? { message: writeIn(chat.id) } : {}),
+  });
+});
