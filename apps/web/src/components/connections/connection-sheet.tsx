@@ -38,7 +38,7 @@ import { CHANNEL_PLATFORM } from "@/constants/platforms";
 import { useChannels } from "@/services/channels";
 import { blank, connectionOf, useConnections } from "@/services/connections";
 import { useOnboarding } from "@/services/onboarding";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { useSite } from "@/stores/site";
 
 export const DOCS = `${REPOSITORY}/blob/main/docs`;
@@ -623,7 +623,7 @@ function Body({
   onClose: () => void;
 } & TConnect) {
   const { service, id } = shown;
-  const { user } = useAuth();
+  const may = useMay();
   // Meta comes by while this is open, and a seller comes back.
   const {
     data: connections,
@@ -634,7 +634,7 @@ function Body({
   const { data: channels } = useChannels();
   const [again, setAgain] = useState(false);
 
-  if (user.role !== "OWNER")
+  if (!may("connections", "edit"))
     return (
       <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <Icon
@@ -642,7 +642,7 @@ function Body({
           className="size-4 shrink-0"
           aria-hidden
         />
-        Only the owner can see and change these keys.
+        Your role cannot see or change these keys.
       </p>
     );
   if (isError && !connections)

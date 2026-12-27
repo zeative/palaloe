@@ -22,7 +22,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/components/user-shared";
-import { ROLE_META } from "@/constants/roles";
 import { updateProfile } from "@/services/account";
 import { useAuth } from "@/stores/auth";
 
@@ -137,8 +136,7 @@ export default function Container() {
       narrow
       meta={
         <span className="text-subtle-foreground text-sm">
-          {ROLE_META[user.role].label}, since{" "}
-          <Time value={user.createdAt} as="date" />
+          {user.roleName}, since <Time value={user.createdAt} as="date" />
         </span>
       }
     >

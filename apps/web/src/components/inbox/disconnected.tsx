@@ -11,14 +11,14 @@ import {
 } from "@/components/onboarding/add-channel";
 import { Button } from "@/components/ui/button";
 import { PLATFORM_META, isMarketplacePlatform } from "@/constants/platforms";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 
 /**
  * The account a chat came in on is off. Says so where the reply would be
  * written, with the way to put it right for whoever may.
  */
 export function Disconnected({ account }: { account: TCrmChannel }) {
-  const isOwner = useAuth().user.role === "OWNER";
+  const mayConnect = useMay()("connections", "edit");
   const setUp = useAddChannel((state) => state.setUp);
   const { connect, pendingPlatform } = useMarketplaceConnect();
   const platform = account.type as keyof typeof PLATFORM_META;
@@ -36,9 +36,9 @@ export function Disconnected({ account }: { account: TCrmChannel }) {
     <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="min-w-0">
         <span className="text-foreground font-medium">{why}</span>{" "}
-        {isOwner ? null : "Ask the owner to connect it again."}
+        {mayConnect ? null : "Ask whoever looks after the connections."}
       </span>
-      {isOwner ? (
+      {mayConnect ? (
         <Button
           size="xs"
           isLoading={pendingPlatform === platform}

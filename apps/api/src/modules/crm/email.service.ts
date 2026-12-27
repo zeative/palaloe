@@ -11,6 +11,7 @@ import * as Connections from "$modules/connections/service";
 import { accountOf, accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
+import { isUniqueViolation } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
 import * as Automations from "./automation.engine";
 import * as ChannelRepository from "./channel.repository";
@@ -25,7 +26,6 @@ import {
 import {
   announceMessage,
   applyStatus,
-  isUniqueViolation,
   touchConversation,
 } from "./webhook.service";
 

@@ -65,9 +65,9 @@ export async function list(
 
 export async function counts(
   callerId: string,
-  platform?: TCrmPlatform
+  only: { platform?: TCrmPlatform; channelId?: string }
 ): Promise<Result<TCrmConversationCounts>> {
-  return ok(await ConversationRepository.counts(callerId, platform));
+  return ok(await ConversationRepository.counts(callerId, only));
 }
 
 /** Someone on the team opened the thread: nothing in it is unread any more. */

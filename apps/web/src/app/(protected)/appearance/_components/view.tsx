@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { APP_NAME } from "@/constants/brand";
 import { removeLogo, saveAppearance, saveLogo } from "@/services/appearance";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { useSite } from "@/stores/site";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
@@ -229,12 +229,11 @@ function Logo({
 
 /** The install's own name, logo and mood. The whole app wears it as you pick. */
 export function AppearanceView() {
-  const { user } = useAuth();
   const router = useRouter();
   const { appearance, shown, setAppearance, tryOut } = useSite();
   const [draft, setDraft] = useState(appearance);
   const [saving, setSaving] = useState(false);
-  const readOnly = user.role !== "OWNER";
+  const readOnly = !useMay()("app", "edit");
   const dirty = (Object.keys(draft) as (keyof TAppearance)[]).some(
     (key) => draft[key] !== appearance[key],
   );
@@ -417,7 +416,7 @@ export function AppearanceView() {
               className="size-3.5"
               aria-hidden
             />
-            Only the owner can change this.
+            Your role can only look at this.
           </p>
         ) : null}
         <SaveBar

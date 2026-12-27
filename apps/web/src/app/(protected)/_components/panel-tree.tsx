@@ -20,6 +20,7 @@ import { AI_PROVIDER_INFO, parseModelRef } from "@palaloe/contracts";
 import { useAiProviders } from "@/services/ai-providers";
 import { useGetBroadcasts } from "@/services/campaigns";
 import { useGetTemplates } from "@/services/templates";
+import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { formatDate, nf, percent } from "@/utils/format";
 
@@ -97,7 +98,8 @@ function Group({
   title: string;
   href: string;
   icon: string;
-  add: { href: string; label: string };
+  /** Left out for whoever may not. */
+  add?: { href: string; label: string } | false;
   total?: number;
   shown?: number;
   children?: React.ReactNode;
@@ -111,15 +113,17 @@ function Group({
         glyph={glyph(here ? icon.replace("-linear", "-bold") : icon)}
         label={title}
         end={
-          <Link
-            prefetch={false}
-            href={add.href}
-            aria-label={add.label}
-            title={add.label}
-            className="text-subtle-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 absolute top-1 right-1 grid size-6 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <Icon icon="solar:add-linear" className="size-4" aria-hidden />
-          </Link>
+          add ? (
+            <Link
+              prefetch={false}
+              href={add.href}
+              aria-label={add.label}
+              title={add.label}
+              className="text-subtle-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 absolute top-1 right-1 grid size-6 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Icon icon="solar:add-linear" className="size-4" aria-hidden />
+            </Link>
+          ) : null
         }
       />
       {children}
@@ -144,6 +148,7 @@ const glyph = (icon: string) => (
 
 export function AiTree() {
   const pathname = usePathname();
+  const may = useMay();
   const agents = [...(useAgents().data?.content?.entries ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -154,95 +159,117 @@ export function AiTree() {
   const runsOn = parseModelRef(providers?.defaultModel ?? "");
   return (
     <>
-      <Group
-        title="Agents"
-        href="/ai-agents"
-        icon="solar:bot-linear"
-        add={{ href: "/ai-agents/new", label: "New agent" }}
-        total={agents.length}
-        shown={Math.min(agents.length, SHOWN)}
-      >
-        {agents.slice(0, SHOWN).map((agent) => (
-          <PanelLink
-            inside
-            key={agent.id}
-            href={`/ai-agents/${agent.id}`}
-            active={pathname === `/ai-agents/${agent.id}`}
-            glyph={<AgentFace seed={agent.id} on={agent.isActive} size={20} />}
-            label={agent.name}
-            muted={!agent.isActive}
-          />
-        ))}
-      </Group>
-      <Group
-        title="Documents"
-        href="/knowledgebase/documents"
-        icon="solar:book-2-linear"
-        add={{ href: "/knowledgebase/documents/new", label: "New document" }}
-        total={documents?.totalData}
-        shown={documents?.entries.length}
-      >
-        {documents?.entries.map((entry) => {
-          const href = `/knowledgebase/documents/${entry.id}`;
-          return (
+      {may("ai") ? (
+        <Group
+          title="Agents"
+          href="/ai-agents"
+          icon="solar:bot-linear"
+          add={
+            may("ai", "edit") && { href: "/ai-agents/new", label: "New agent" }
+          }
+          total={agents.length}
+          shown={Math.min(agents.length, SHOWN)}
+        >
+          {agents.slice(0, SHOWN).map((agent) => (
             <PanelLink
               inside
-              key={entry.id}
-              href={href}
-              active={pathname === href}
-              glyph={glyph("solar:document-text-linear")}
-              label={nameOf(entry)}
-              muted={!entry.isActive}
-              note={
-                entry.vectorStatus === "FAILED" ? (
-                  <StatusGlyph shape="failed" className="size-3.5" />
-                ) : entry.isActive ? null : (
-                  "Off"
-                )
+              key={agent.id}
+              href={`/ai-agents/${agent.id}`}
+              active={pathname === `/ai-agents/${agent.id}`}
+              glyph={
+                <AgentFace seed={agent.id} on={agent.isActive} size={20} />
               }
+              label={agent.name}
+              muted={!agent.isActive}
             />
-          );
-        })}
-      </Group>
-      <Group
-        title="FAQs"
-        href="/knowledgebase/faqs"
-        icon="solar:question-circle-linear"
-        add={{ href: "/knowledgebase/faqs?new=1", label: "New FAQ" }}
-        total={faqs?.totalData}
-        shown={faqs?.entries.length}
-      >
-        {faqs?.entries.map((entry) => (
+          ))}
+        </Group>
+      ) : null}
+      {may("knowledge") ? (
+        <>
+          <Group
+            title="Documents"
+            href="/knowledgebase/documents"
+            icon="solar:book-2-linear"
+            add={
+              may("knowledge", "edit") && {
+                href: "/knowledgebase/documents/new",
+                label: "New document",
+              }
+            }
+            total={documents?.totalData}
+            shown={documents?.entries.length}
+          >
+            {documents?.entries.map((entry) => {
+              const href = `/knowledgebase/documents/${entry.id}`;
+              return (
+                <PanelLink
+                  inside
+                  key={entry.id}
+                  href={href}
+                  active={pathname === href}
+                  glyph={glyph("solar:document-text-linear")}
+                  label={nameOf(entry)}
+                  muted={!entry.isActive}
+                  note={
+                    entry.vectorStatus === "FAILED" ? (
+                      <StatusGlyph shape="failed" className="size-3.5" />
+                    ) : entry.isActive ? null : (
+                      "Off"
+                    )
+                  }
+                />
+              );
+            })}
+          </Group>
+          <Group
+            title="FAQs"
+            href="/knowledgebase/faqs"
+            icon="solar:question-circle-linear"
+            add={
+              may("knowledge", "edit") && {
+                href: "/knowledgebase/faqs?new=1",
+                label: "New FAQ",
+              }
+            }
+            total={faqs?.totalData}
+            shown={faqs?.entries.length}
+          >
+            {faqs?.entries.map((entry) => (
+              <PanelLink
+                inside
+                key={entry.id}
+                href={`/knowledgebase/faqs#${entry.id}`}
+                active={false}
+                glyph={glyph("solar:chat-round-line-linear")}
+                label={nameOf(entry)}
+                muted={!entry.isActive}
+              />
+            ))}
+          </Group>
+        </>
+      ) : null}
+      {may("ai") ? (
+        <ul className="mt-px flex flex-col">
           <PanelLink
-            inside
-            key={entry.id}
-            href={`/knowledgebase/faqs#${entry.id}`}
-            active={false}
-            glyph={glyph("solar:chat-round-line-linear")}
-            label={nameOf(entry)}
-            muted={!entry.isActive}
+            href="/ai-configuration"
+            active={pathname === "/ai-configuration"}
+            glyph={glyph("solar:cpu-bolt-linear")}
+            label="Provider and model"
+            note={
+              providers && !providers.ready ? (
+                <span className="bg-brand block size-2 rounded-full" />
+              ) : runsOn ? (
+                runsOn.provider === "custom" ? (
+                  "Own"
+                ) : (
+                  AI_PROVIDER_INFO[runsOn.provider].name
+                )
+              ) : null
+            }
           />
-        ))}
-      </Group>
-      <ul className="mt-px flex flex-col">
-        <PanelLink
-          href="/ai-configuration"
-          active={pathname === "/ai-configuration"}
-          glyph={glyph("solar:cpu-bolt-linear")}
-          label="Provider and model"
-          note={
-            providers && !providers.ready ? (
-              <span className="bg-brand block size-2 rounded-full" />
-            ) : runsOn ? (
-              runsOn.provider === "custom" ? (
-                "Own"
-              ) : (
-                AI_PROVIDER_INFO[runsOn.provider].name
-              )
-            ) : null
-          }
-        />
-      </ul>
+        </ul>
+      ) : null}
     </>
   );
 }
@@ -268,6 +295,7 @@ function campaignNote(campaign: Campaign, receipts: boolean) {
 
 export function SendTree({ channel }: { channel: TSendChannel }) {
   const pathname = usePathname();
+  const mayAdd = useMay()("campaigns", "edit");
   const { type, receipts } = SENDING[channel];
   const mine = <T extends { channel?: { type: string } | null }>(items: T[]) =>
     items.filter((item) => (item.channel?.type ?? type) === type);
@@ -282,7 +310,9 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
         title="Campaigns"
         href={`${base}/campaigns`}
         icon="solar:megaphone-linear"
-        add={{ href: `${base}/campaigns/create`, label: "New campaign" }}
+        add={
+          mayAdd && { href: `${base}/campaigns/create`, label: "New campaign" }
+        }
         total={campaigns.length}
         shown={Math.min(campaigns.length, SHOWN)}
       >
@@ -308,7 +338,9 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
         title="Templates"
         href={`${base}/templates`}
         icon="solar:panels-top-left-linear"
-        add={{ href: `${base}/templates/create`, label: "New template" }}
+        add={
+          mayAdd && { href: `${base}/templates/create`, label: "New template" }
+        }
         total={templates.length}
         shown={Math.min(templates.length, SHOWN)}
       >

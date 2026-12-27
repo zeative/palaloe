@@ -184,6 +184,7 @@ export function InboxSample() {
             <ConversationRow
               chat={conversation}
               showChannel
+              showAccount
               active={i === 0}
               onOpen={() => {}}
             />

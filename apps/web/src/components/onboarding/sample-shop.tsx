@@ -8,6 +8,7 @@ import { isFullBleedRoute } from "@/app/(protected)/_constants/nav";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { useOnboarding, useSampleShop } from "@/services/onboarding";
+import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 /** Fills the inbox with the made-up shop and goes there. */
@@ -34,6 +35,7 @@ export function OpenSampleShop(
 /** Above every page while the sample shop is open, so nobody mistakes it. */
 export function SampleShopStrip({ className }: { className?: string }) {
   const { data } = useOnboarding();
+  const mayChange = useMay()("connections", "edit");
   const { remove } = useSampleShop();
   const [asking, setAsking] = useState(false);
   const router = useRouter();
@@ -59,7 +61,12 @@ export function SampleShopStrip({ className }: { className?: string }) {
           . Nothing you send leaves.
         </span>
       </p>
-      <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-1",
+          !mayChange && "hidden",
+        )}
+      >
         {data.steps.channel ? null : (
           <Button asChild variant="ghost" size="xs" className="hover:bg-input">
             <Link href="/get-started">Connect your own</Link>

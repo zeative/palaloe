@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 
@@ -56,6 +57,8 @@ export function RowActions({
   children: React.ReactNode;
   className?: string;
 }) {
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
   return (
     <div
       onClick={(event) => event.stopPropagation()}
@@ -81,6 +84,8 @@ export function RowMenu({
   children: React.ReactNode;
   className?: string;
 }) {
+  const canEdit = useCanEdit();
+  if (!canEdit) return null;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

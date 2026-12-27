@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { Spinner } from "./spinner";
 
@@ -65,12 +68,15 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const Comp = asChild ? Slot : "button";
+    // What a form would send, where someone may only look.
+    const canEdit = useCanEdit();
+    const isBarred = props.type === "submit" && !canEdit;
     return (
       <Comp
         data-slot="button"
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={disabled ?? isLoading}
+        disabled={(disabled ?? isLoading) || isBarred}
         {...props}
       >
         {/* Slot needs exactly one child, so asChild never gets the spinner sibling. */}

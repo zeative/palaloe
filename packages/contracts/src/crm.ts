@@ -192,11 +192,14 @@ export const CRM_CONVERSATION_QUEUES = [
 export type TCrmConversationQueue = (typeof CRM_CONVERSATION_QUEUES)[number];
 
 export type TCrmConversationCounts = {
-  /** Threads per queue on the channel asked for, or on all of them. */
+  /** Threads per queue on the channel or account asked for, or on all of them. */
   queues: Record<TCrmConversationQueue, number>;
   /** What each channel has waiting, whatever channel was asked for. */
-  platforms: Record<TCrmPlatform, { unread: number; escalated: number }>;
+  platforms: Record<TCrmPlatform, TCrmWaiting>;
+  /** The same by account; left out where nothing waits. */
+  accounts: Record<string, TCrmWaiting>;
 };
+export type TCrmWaiting = { unread: number; escalated: number };
 
 /** Who the team's own reactions are stored under. */
 export const CRM_TEAM_REACTION_SENDER = "business";

@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
 import {
+  DEFAULT_ROLES,
+  type TFeature,
+  type TLevel,
+  can,
+} from "@palaloe/contracts";
+import {
+  INBOX_AREA,
   SETTINGS_AREA,
+  WORKSPACE_AREAS,
+  firstPage,
+  openAreas,
   phoneBack,
   tabOf,
 } from "../src/app/(protected)/_constants/nav";
@@ -22,4 +32,38 @@ test("a tab has no arrow back, and what is under it has one", () => {
   });
   for (const { url } of SETTINGS_AREA.items)
     expect(phoneBack(url)?.href).toBe("/menu");
+});
+
+const roleMay = (id: string) => {
+  const { access } = DEFAULT_ROLES.find((role) => role.id === id)!;
+  return (feature: TFeature, level: TLevel = "view") =>
+    can(access, feature, level);
+};
+
+test("the rail has what a role opens", () => {
+  const areas = [INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA];
+  const names = (id: string) =>
+    openAreas(areas, roleMay(id)).map(({ title }) => title);
+  expect(names("OWNER")).toEqual(areas.map(({ title }) => title));
+  expect(names("AGENT")).toEqual([
+    "Inbox",
+    "Contacts",
+    "AI",
+    "Snippets",
+    "Settings",
+  ]);
+  // Your own pages are there whatever the role.
+  const [settings] = openAreas([SETTINGS_AREA], roleMay("TRAINER"));
+  expect(settings?.items.map(({ title }) => title)).toEqual([
+    "Profile",
+    "Password",
+  ]);
+});
+
+test("everyone has somewhere to start", () => {
+  expect(firstPage(roleMay("AGENT"))).toBe("/inbox");
+  expect(firstPage((feature) => feature === "knowledge")).toBe(
+    "/knowledgebase/documents",
+  );
+  expect(firstPage(() => false)).toBe("/profile");
 });

@@ -8,19 +8,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { ACCOUNTS_ITEM, CHANNEL_AREAS } from "@/app/(protected)/_constants/nav";
+import { useChannelEntries } from "@/app/(protected)/_components/channel-entries";
+import {
+  ACCOUNTS_ITEM,
+  CHANNEL_AREAS,
+  isOpen,
+} from "@/app/(protected)/_constants/nav";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,9 +34,11 @@ import {
   useChats,
   useMarkRead,
 } from "@/services/inbox";
-import { useAddedChannels, useChannels } from "@/services/channels";
+import { useChannels } from "@/services/channels";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettled } from "@/hooks/use-settled";
+import { useMay } from "@/stores/auth";
+import { besideLogo } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
 import { ConversationRow } from "./conversation-row";
@@ -113,6 +115,19 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ConversationFilters>(EMPTY_FILTERS);
 
+  // A channel with several accounts is opened at one of them.
+  const entry = useChannelEntries().find(
+    ({ active, accountId }) => active && accountId,
+  );
+  const isUnset = !!platform && !url.accountId && !url.chatId;
+  const pick = isUnset ? entry?.accountId : undefined;
+  useEffect(() => {
+    if (!pick) return;
+    const next = new URLSearchParams(window.location.search);
+    next.set("account", pick);
+    window.history.replaceState(null, "", `?${next}`);
+  }, [pick]);
+
   const query: TChatFilters = {
     platform,
     channelId: url.accountId,
@@ -169,8 +184,6 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
         <ListHeader
           platform={platform}
           accountId={url.accountId}
-          // The open chat may belong to the account being left.
-          onAccountChange={(id) => url.set({ account: id, chat: null })}
           search={search}
           onSearchChange={setSearch}
           filters={filters}
@@ -183,6 +196,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
         <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2 max-md:px-4">
           <Queues
             platform={platform}
+            accountId={url.accountId}
             value={url.queue}
             onChange={(queue) =>
               url.set({ queue: queue === "all" ? null : queue })
@@ -227,6 +241,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
               <ConversationRow
                 chat={chat}
                 showChannel={!platform && mixed}
+                showAccount={!url.accountId}
                 agentName={agentName}
                 active={showChat && chat.id === url.chatId}
                 onOpen={() => openChat(chat.id)}
@@ -354,7 +369,9 @@ function useOpenChat(id: string | null, loaded: TChat[]) {
   const chat = data ?? inList ?? null;
 
   const { mutate: markRead } = useMarkRead();
-  const unread = data?.unreadCount ?? 0;
+  // Whoever only looks leaves it unread for the ones who answer.
+  const mayRead = useMay()("inbox", "edit");
+  const unread = mayRead ? (data?.unreadCount ?? 0) : 0;
   useEffect(() => {
     if (!id || unread === 0) return;
     const read = () => {
@@ -388,14 +405,16 @@ function ThreadSkeleton() {
 
 function Queues({
   platform,
+  accountId,
   value,
   onChange,
 }: {
   platform?: TPlatform;
+  accountId?: string;
   value: (typeof TABS)[number]["value"];
   onChange: (value: (typeof TABS)[number]["value"]) => void;
 }) {
-  const { data } = useChatCounts(platform);
+  const { data } = useChatCounts({ platform, channelId: accountId });
   return (
     <Tabs
       value={value}
@@ -432,14 +451,17 @@ function Queues({
 function ChannelPages({ platform }: { platform: TPlatform }) {
   const { channel, label } = PLATFORM_META[platform];
   const area = CHANNEL_AREAS.find((one) => one.channel === channel);
-  const pages = area?.items.slice(1) ?? [];
+  const may = useMay();
+  const pages = [...(area?.items.slice(1) ?? []), ACCOUNTS_ITEM].filter(
+    (item) => isOpen(item, may),
+  );
   if (pages.length === 0) return null;
   return (
     <nav
       aria-label={`${label} pages`}
       className="grid auto-cols-fr grid-flow-col gap-px"
     >
-      {[...pages, ACCOUNTS_ITEM].map((page) => (
+      {pages.map((page) => (
         <Link
           key={page.url}
           prefetch={false}
@@ -456,115 +478,100 @@ function ChannelPages({ platform }: { platform: TPlatform }) {
   );
 }
 
-/** Which channel and account the list is about. */
-function ChannelPicker({
+const TITLE =
+  "font-display truncate text-[1.0625rem] font-bold tracking-[-0.02em] max-md:text-[1.625rem] max-md:leading-9 max-md:tracking-[-0.025em]";
+
+/**
+ * Whose chats these are. The rail beside it leads to the others; a phone has none,
+ * so there the name opens the list of them.
+ */
+function ChannelTitle({
   platform,
   accountId,
-  onAccountChange,
 }: {
   platform?: TPlatform;
   accountId?: string;
-  onAccountChange: (id: string | null) => void;
 }) {
-  const { data: channels = [] } = useChannels();
-  const added = useAddedChannels();
-  const addChannel = useAddChannel((s) => s.pick);
+  const { data: accounts = [] } = useChannels();
+  const entries = useChannelEntries();
   const meta = platform ? PLATFORM_META[platform] : null;
-  const accounts = channels.filter((channel) => channel.type === platform);
-  const selected = accounts.find((account) => account.id === accountId);
-
+  const account = accounts.find(({ id }) => id === accountId);
+  const name =
+    (account && besideLogo(account.name)) ??
+    meta?.label ??
+    (entries.length > 0 ? "All channels" : "Inbox");
+  const title = (
+    <>
+      {meta ? (
+        <Icon
+          icon={account ? logoOf(account) : meta.logo}
+          className="size-4 shrink-0 max-md:size-5.5"
+          aria-hidden
+        />
+      ) : null}
+      <span className={TITLE}>{name}</span>
+    </>
+  );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring/50 data-[state=open]:bg-sidebar-accent mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:-ml-2 max-md:h-11"
-        >
-          {meta ? (
-            <Icon
-              icon={selected ? logoOf(selected) : meta.logo}
-              className="size-4 shrink-0 max-md:size-5.5"
-              aria-hidden
-            />
-          ) : null}
-          <AccountTag accountId={selected?.id} />
-          <span className="font-display truncate text-[1.0625rem] font-bold tracking-[-0.02em] max-md:text-[1.625rem] max-md:leading-9 max-md:tracking-[-0.025em]">
-            {selected?.name ??
-              meta?.label ??
-              (added.length > 0 ? "All channels" : "Inbox")}
-          </span>
-          <Icon
-            icon="solar:alt-arrow-down-linear"
-            className="text-subtle-foreground size-3.5 shrink-0 max-md:size-4"
-            aria-hidden
-          />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
-        {accounts.length > 1 ? (
-          <>
-            <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
-              {meta?.label} accounts
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={accountId ?? ""}
-              onValueChange={(id) => onAccountChange(id || null)}
+    <>
+      <div
+        className={cn(
+          "mr-auto flex h-8 min-w-0 items-center gap-2 px-2",
+          entries.length > 0 && "max-md:hidden",
+        )}
+      >
+        {title}
+      </div>
+      {entries.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="focus-visible:ring-sidebar-ring/50 data-[state=open]:bg-sidebar-accent mr-auto -ml-2 flex h-11 min-w-0 items-center gap-2 rounded-md px-2 focus-visible:ring-2 focus-visible:outline-none md:hidden"
             >
-              <DropdownMenuRadioItem value="">
-                All accounts
-              </DropdownMenuRadioItem>
-              {accounts.map((account) => (
-                <DropdownMenuRadioItem key={account.id} value={account.id}>
-                  <AccountTag accountId={account.id} />
-                  <span className="truncate">{account.name}</span>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {platform ? (
-          <DropdownMenuItem asChild>
-            <Link href="/inbox">
-              <Icon icon="solar:inbox-linear" className="size-4" aria-hidden />
-              All channels
-            </Link>
-          </DropdownMenuItem>
-        ) : (
-          CHANNEL_AREAS.filter((area) => added.includes(area.channel!)).map(
-            (area) => (
-              <DropdownMenuItem key={area.id} asChild>
-                <Link href={area.items[0].url}>
+              {title}
+              <Icon
+                icon="solar:alt-arrow-down-linear"
+                className="text-subtle-foreground size-4 shrink-0"
+                aria-hidden
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuItem asChild>
+              <Link href="/inbox">
+                <Icon
+                  icon="solar:inbox-linear"
+                  className="size-4"
+                  aria-hidden
+                />
+                All channels
+              </Link>
+            </DropdownMenuItem>
+            {entries.map((entry) => (
+              <DropdownMenuItem key={entry.key} asChild>
+                <Link href={entry.href}>
                   <Icon
-                    icon={PLATFORM_LOGO[area.id]}
+                    icon={PLATFORM_LOGO[entry.area.id]}
                     className="size-4"
                     aria-hidden
                   />
-                  {area.title}
+                  <span className="min-w-0 flex-1 truncate">
+                    {entry.title}
+                    {entry.phone ? (
+                      <span className="text-subtle-foreground ml-2 text-xs">
+                        {entry.phone}
+                      </span>
+                    ) : null}
+                  </span>
+                  <AccountTag accountId={entry.accountId} className="ml-auto" />
                 </Link>
               </DropdownMenuItem>
-            ),
-          )
-        )}
-        {added.length > 0 ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem onSelect={addChannel}>
-          <Icon icon="solar:add-circle-linear" className="size-4" aria-hidden />
-          Add a channel
-        </DropdownMenuItem>
-        {added.length > 0 ? (
-          <DropdownMenuItem asChild>
-            <Link href="/accounts">
-              <Icon
-                icon="solar:plug-circle-linear"
-                className="size-4"
-                aria-hidden
-              />
-              Manage accounts
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </>
   );
 }
 
@@ -581,8 +588,8 @@ function ListHeader({
   onUnreadChange,
   grid,
   onGridChange,
-  ...picker
-}: React.ComponentProps<typeof ChannelPicker> & {
+  ...whose
+}: React.ComponentProps<typeof ChannelTitle> & {
   search: string;
   onSearchChange: (search: string) => void;
   filters: ConversationFilters;
@@ -598,7 +605,7 @@ function ListHeader({
   return (
     <div className="flex shrink-0 flex-col gap-2 px-2 pb-2 max-md:px-4">
       <div className="flex h-12 items-center gap-0.5 max-md:-mr-2 max-md:h-14">
-        <ChannelPicker {...picker} />
+        <ChannelTitle {...whose} />
         <Button
           variant="ghost"
           size="icon"
@@ -628,7 +635,7 @@ function ListHeader({
           <Icon icon="solar:widget-linear" />
         </Button>
       </div>
-      {picker.platform ? <ChannelPages platform={picker.platform} /> : null}
+      {whose.platform ? <ChannelPages platform={whose.platform} /> : null}
       <div className="bg-sidebar-accent/80 focus-within:bg-background focus-within:shadow-lift flex h-9 items-center gap-2 rounded-lg pr-1 pl-2.5 transition-[background-color,box-shadow] duration-(--duration-fast) max-md:h-11 max-md:rounded-xl max-md:pl-3">
         <Icon
           icon="solar:magnifier-linear"

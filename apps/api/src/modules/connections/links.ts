@@ -110,7 +110,7 @@ export async function finish(id: string, phone: string): Promise<void> {
 async function keep(deviceId: string, phone: string): Promise<string> {
   const before = accountOf("whatsapp-web", phone);
   const displayName =
-    (await Web.displayName(deviceId).catch(() => null)) ??
+    (await Web.displayNames().catch(() => null))?.get(deviceId) ??
     before?.displayName ??
     undefined;
   const id = `whatsapp-web:${phone}`;
@@ -124,7 +124,54 @@ async function keep(deviceId: string, phone: string): Promise<string> {
     Web.unlink(before.deviceId).catch(() => undefined);
   }
   log.info("A WhatsApp number was linked");
+  if (!displayName) for (const ms of NAME_COMES_MS) later(ms);
   return id;
+}
+
+/** WhatsApp sends the name on the account some seconds after the yes. */
+const NAME_COMES_MS = [5_000, 20_000, 60_000];
+const NAMES_EVERY_MS = 12 * 60 * 60_000;
+const timers = new Set<ReturnType<typeof setTimeout>>();
+
+function later(ms: number) {
+  const timer = setTimeout(() => {
+    timers.delete(timer);
+    learnNames().catch((error) =>
+      log.warn("The names of the numbers were not asked for", { error })
+    );
+  }, ms);
+  timer.unref();
+  timers.add(timer);
+}
+
+/** Calls each linked number what its phone does now: people rename theirs. */
+export async function learnNames(): Promise<void> {
+  const accounts = accountsOf("whatsapp-web");
+  if (accounts.length === 0 || !Web.isAvailable()) return;
+  const names = await Web.displayNames();
+  let isNew = false;
+  for (const { account, keys } of accounts) {
+    const displayName = names.get(keys.deviceId);
+    if (!displayName || displayName === keys.displayName) continue;
+    await Connections.rename(`whatsapp-web:${account}`, {
+      ...keys,
+      displayName,
+    });
+    isNew = true;
+  }
+  if (isNew) await Connections.apply();
+}
+
+/** Soon after a start, once the engine is up, and now and then. */
+export function scheduleNames() {
+  for (const ms of [20_000, 90_000]) later(ms);
+  const timer = setInterval(() => later(0), NAMES_EVERY_MS);
+  timer.unref();
+  timers.add(timer);
+}
+export function stopNames() {
+  for (const timer of timers) clearTimeout(timer);
+  timers.clear();
 }
 
 /** Closed before the phone said yes, or done with. */

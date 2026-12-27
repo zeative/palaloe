@@ -665,7 +665,7 @@ export function Message({
       className={cn(
         "text-2xs flex items-center gap-1 leading-none tabular-nums",
         isPicture && !text
-          ? "absolute right-2.5 bottom-2.5 rounded-full bg-black/50 px-1.5 py-1 text-white [&_svg]:text-white!"
+          ? "absolute right-2.5 bottom-2.5 rounded-full bg-black/60 px-1.5 py-1 text-white [&_.text-info]:text-[#9bd4ff]!"
           : "text-subtle-foreground float-right mt-[0.4375rem] -mr-0.5 ml-2.5",
       )}
     >

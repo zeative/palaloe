@@ -14,11 +14,12 @@ export const waitingLook = (waiting: TWaiting) =>
     ? "bg-destructive text-destructive-foreground"
     : "bg-brand text-brand-foreground";
 
-/** What waits in an area: its own channel's chats, or everyone's in the inbox. */
+/** What waits in an area: its account's or channel's chats, or everyone's in the inbox. */
 export function useWaiting() {
   const { data: counts } = useChatCounts();
-  return (area: TNavArea): TWaiting => {
+  return (area: TNavArea, accountId?: string): TWaiting => {
     if (!counts) return NOTHING;
+    if (accountId) return counts.accounts[accountId] ?? NOTHING;
     if (area.channel) return counts.platforms[CHANNEL_PLATFORM[area.channel]];
     if (area.id !== INBOX_AREA.id) return NOTHING;
     return Object.values(counts.platforms).reduce((sum, platform) => ({

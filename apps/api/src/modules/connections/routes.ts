@@ -1,15 +1,15 @@
 import { apiPaths, connectSchema, startLinkSchema } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { callerOf, only, signedIn } from "$lib/access";
+import { callerOf, may, signedIn } from "$lib/access";
 import { bodyOf, idOf, send, withBody } from "$lib/http";
 import * as Links from "./links";
 import * as Connections from "./service";
 
-/** The keys are the owner's alone: nobody else even sees which ones end how. */
+/** The keys: whoever may not change them does not see which ones end how. */
 
 const paths = apiPaths.connections;
 const router = new Hono();
-router.use(signedIn, only("OWNER"));
+router.use(signedIn, may("connections", "edit"));
 
 router.get(paths.root, (c) => send(c, Connections.list()));
 

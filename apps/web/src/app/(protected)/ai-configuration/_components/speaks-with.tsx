@@ -11,11 +11,11 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { Button } from "@/components/ui/button";
 import { VoicePicker } from "@/components/voice-picker";
 import { useChooseVoice, useTryVoice } from "@/services/voices";
-import { useAuth } from "@/stores/auth";
+import { useCanEdit } from "@/stores/auth";
 
 /** What the AI sounds like on the phone, and choosing another. */
 export function SpeaksWith({ data }: { data: TAiProviders }) {
-  const { user } = useAuth();
+  const canEdit = useCanEdit();
   const { choice, now } = data.voice;
   const choose = useChooseVoice();
   const hello = useTryVoice();
@@ -34,7 +34,7 @@ export function SpeaksWith({ data }: { data: TAiProviders }) {
           {choice === VOICE_AUTO ? "Automatic" : name}
         </span>
       </span>
-      {user.role === "OWNER" ? (
+      {canEdit ? (
         <span className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
           {ref ? (
             <Button

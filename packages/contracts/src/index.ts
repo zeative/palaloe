@@ -17,5 +17,6 @@ export * from "./native";
 export * from "./onboarding";
 export * from "./phone";
 export * from "./response";
+export * from "./roles";
 export * from "./routes";
 export * from "./updates";

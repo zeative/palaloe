@@ -19,6 +19,7 @@ import { CHANNEL_PLATFORM } from "@/constants/platforms";
 import { useAutomationActions, useAutomations } from "@/services/automations";
 import { useChannels } from "@/services/channels";
 import type { TChannel } from "@/stores/channel";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { plural } from "@/utils/format";
 import { AutomationEditor } from "./editor";
@@ -164,6 +165,7 @@ function Card({
   onEdit: () => void;
   onRemove: () => void;
 }) {
+  const canEdit = useCanEdit();
   const { turn } = useAutomationActions();
   const { id, trigger, conditions, actions, posts, isActive, runs, problem } =
     automation;
@@ -173,7 +175,8 @@ function Card({
       <button
         type="button"
         onClick={onEdit}
-        aria-label={`Change: ${label}`}
+        disabled={!canEdit}
+        aria-label={canEdit ? `Change: ${label}` : label}
         className={cn(
           "focus-visible:ring-ring/50 grid w-full items-center gap-x-4 gap-y-3 rounded-t-2xl p-4 text-left transition-opacity focus-visible:ring-2 focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1.3fr)]",
           !isActive && "opacity-50",
@@ -214,16 +217,18 @@ function Card({
             {runs > 0 ? `Ran ${plural(runs, "time")}` : "Hasn't run yet"}
           </span>
         )}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Delete"
-          title="Delete"
-          className="text-muted-foreground"
-          onClick={onRemove}
-        >
-          <Icon icon="solar:trash-bin-minimalistic-linear" aria-hidden />
-        </Button>
+        {canEdit ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Delete"
+            title="Delete"
+            className="text-muted-foreground"
+            onClick={onRemove}
+          >
+            <Icon icon="solar:trash-bin-minimalistic-linear" aria-hidden />
+          </Button>
+        ) : null}
         <Switch
           checked={isActive}
           aria-label={isActive ? "Turn off" : "Turn on"}

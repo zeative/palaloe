@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import LogoutDialog from "@/app/(protected)/_components/logout-dialog";
+import { useChannelEntries } from "@/app/(protected)/_components/channel-entries";
 import {
   WaitingCount,
   useWaiting,
@@ -14,7 +15,10 @@ import {
   type TNavItem,
   WORKSPACE_AREAS,
   groupsOf,
+  isOpen,
+  openArea,
 } from "@/app/(protected)/_constants/nav";
+import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
@@ -29,7 +33,7 @@ import { useAddedChannels } from "@/services/channels";
 import { signOut } from "@/services/account";
 import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
 import { useUpdates } from "@/services/updates";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 const itemsOf = (id: string) =>
@@ -47,6 +51,7 @@ const PROFILE = "/profile";
 /** Everything the tab bar has no room for, by name. A phone's page. */
 export function Menu() {
   const { user } = useAuth();
+  const may = useMay();
   const { preference, setTheme } = useTheme();
   const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
@@ -55,8 +60,13 @@ export function Menu() {
     ? stepsDone(onboarding) === GUIDE_STEPS.length
     : true;
   const settings = SETTINGS_AREA.items.filter(
-    ({ url }) =>
-      url !== PROFILE && (url !== GUIDE_AREA.items[0].url || !isSetUp),
+    (item) =>
+      item.url !== PROFILE &&
+      (item.url !== GUIDE_AREA.items[0].url || !isSetUp) &&
+      isOpen(item, may),
+  );
+  const ai = [...itemsOf("ai"), ...itemsOf("snippets")].filter((item) =>
+    isOpen(item, may),
   );
 
   return (
@@ -83,11 +93,13 @@ export function Menu() {
 
       <Channels />
 
-      <Group name="AI">
-        {[...itemsOf("ai"), ...itemsOf("snippets")].map((item) => (
-          <Row key={item.url} item={item} />
-        ))}
-      </Group>
+      {ai.length > 0 ? (
+        <Group name="AI">
+          {ai.map((item) => (
+            <Row key={item.url} item={item} />
+          ))}
+        </Group>
+      ) : null}
 
       {groupsOf(settings).map(({ name, items }) => (
         <Group key={name} name={name}>
@@ -210,9 +222,11 @@ function Channels() {
   const added = useAddedChannels();
   const waitingIn = useWaiting();
   const pick = useAddChannel((s) => s.pick);
-  const channels = CHANNEL_AREAS.filter(({ channel }) =>
-    added.includes(channel!),
-  );
+  const may = useMay();
+  const entries = useChannelEntries().filter(({ area }) => openArea(area, may));
+  const canAdd =
+    added.length < CHANNEL_AREAS.length && may("connections", "edit");
+  if (entries.length === 0 && !canAdd) return null;
   const tile =
     "flex w-full flex-col items-center gap-1.5 text-center text-2xs font-medium active:opacity-60 focus-visible:outline-none focus-visible:underline";
   const box =
@@ -223,9 +237,13 @@ function Channels() {
         Channels
       </h2>
       <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
-        {channels.map((area) => (
-          <li key={area.id}>
-            <Link href={area.items[0].url} prefetch={false} className={tile}>
+        {entries.map(({ key, area, href, title, accountId }) => (
+          <li key={key}>
+            <Link
+              href={may("inbox") ? href : openArea(area, may)!.items[0].url}
+              prefetch={false}
+              className={tile}
+            >
               <span className={box}>
                 <Icon
                   icon={PLATFORM_META[CHANNEL_PLATFORM[area.channel!]].logo}
@@ -233,15 +251,20 @@ function Channels() {
                   aria-hidden
                 />
                 <WaitingCount
-                  waiting={waitingIn(area)}
+                  waiting={waitingIn(area, accountId)}
                   className="ring-sidebar absolute -top-1 -right-1 h-4.5 min-w-4.5 ring-2"
                 />
+                <AccountTag
+                  accountId={accountId}
+                  size="mini"
+                  className="absolute right-1.5 bottom-1.5"
+                />
               </span>
-              {area.title}
+              <span className="w-full truncate">{title}</span>
             </Link>
           </li>
         ))}
-        {channels.length < CHANNEL_AREAS.length ? (
+        {canAdd ? (
           <li>
             <button type="button" onClick={pick} className={tile}>
               <span

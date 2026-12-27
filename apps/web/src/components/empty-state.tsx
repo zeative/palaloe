@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 export type TEmptyStateAction =
@@ -37,6 +38,8 @@ function EmptyState({
   children,
   className,
 }: EmptyStateProps) {
+  // Nothing to begin where someone may only look.
+  const canEdit = useCanEdit();
   return (
     <div
       className={cn(
@@ -53,7 +56,7 @@ function EmptyState({
           {description}
         </p>
       ) : null}
-      {action || secondary ? (
+      {(action || secondary) && canEdit ? (
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {action?.href ? (
             <Button asChild size="sm">
@@ -67,7 +70,7 @@ function EmptyState({
           {secondary}
         </div>
       ) : null}
-      {children}
+      {canEdit ? children : null}
     </div>
   );
 }

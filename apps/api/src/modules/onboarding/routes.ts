@@ -1,6 +1,6 @@
 import { apiPaths } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { callerOf, signedIn } from "$lib/access";
+import { callerOf, may, signedIn } from "$lib/access";
 import { send } from "$lib/http";
 import * as Onboarding from "./service";
 
@@ -10,7 +10,7 @@ router.use(signedIn);
 
 router.get(paths.root, async (c) => send(c, await Onboarding.status()));
 
-router.post(paths.sample, async (c) =>
+router.post(paths.sample, may("connections"), async (c) =>
   send(
     c,
     await Onboarding.loadSample(callerOf(c).id),
@@ -18,7 +18,7 @@ router.post(paths.sample, async (c) =>
     201
   )
 );
-router.delete(paths.sample, async (c) =>
+router.delete(paths.sample, may("connections"), async (c) =>
   send(c, await Onboarding.removeSample(), "The sample shop is gone")
 );
 

@@ -49,7 +49,7 @@ router.post(
 );
 
 router.get(paths.session, signedIn, (c) =>
-  send(c, ok({ user: Sessions.userView(callerOf(c)) }))
+  send(c, ok({ user: Sessions.callerView(callerOf(c)) }))
 );
 
 router.delete(paths.session, signedIn, async (c) => {

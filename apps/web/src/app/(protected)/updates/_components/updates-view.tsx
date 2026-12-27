@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateActions, useUpdates } from "@/services/updates";
-import { useAuth } from "@/stores/auth";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 const BY_HAND =
@@ -21,7 +21,6 @@ const BY_HAND =
 
 /** The version that runs, the one that is out, and what each of them brought. */
 export function UpdatesView() {
-  const isOwner = useAuth().user.role === "OWNER";
   const { data, isError, refetch } = useUpdates({ everyMs: 10_000 });
   const { check, install, change } = useUpdateActions();
 
@@ -33,14 +32,6 @@ export function UpdatesView() {
     if (first.current !== data.version) window.location.reload();
   }, [data]);
 
-  if (!isOwner)
-    return (
-      <Page>
-        <p className="text-muted-foreground pt-[12vh] text-center text-sm">
-          The owner looks after updates.
-        </p>
-      </Page>
-    );
   return (
     <Page narrow>
       {isError && !data ? (
@@ -147,6 +138,7 @@ function Now({
   onInstall: () => void;
   installing: boolean;
 }) {
+  const canEdit = useCanEdit();
   const { version, latest, isNew, canUpdate, work } = data;
   const isBusy = work?.state === "asked" || work?.state === "running";
   return (
@@ -207,7 +199,7 @@ function Now({
         >
           Look now
         </Button>
-        {isNew && canUpdate ? (
+        {isNew && canUpdate && canEdit ? (
           <Button
             size="sm"
             isLoading={installing || isBusy}

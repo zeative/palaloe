@@ -55,3 +55,7 @@ export function accountTags(accounts: TAccount[]): Map<string, TAccountTag> {
   }
   return tags;
 }
+
+/** "+62 878 …" out of "WhatsApp +62 878 …", beside a logo that says the rest. */
+export const besideLogo = (name: string) =>
+  name.replace(/^WhatsApp\s+(?=\+?\d)/, "");

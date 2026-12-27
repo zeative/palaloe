@@ -1,7 +1,20 @@
 "use client";
 
-import type { TUser } from "@palaloe/contracts";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  type TFeature,
+  type TLevel,
+  type TResponse,
+  type TUser,
+  can,
+} from "@palaloe/contracts";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { goToLogin } from "@/utils/api";
 
 type TAuth = {
@@ -19,13 +32,30 @@ export function useAuth(): TAuth {
   return auth;
 }
 
+/**
+ * What this person's role lets them see and change. It decides what is drawn;
+ * the API asks again on every request.
+ */
+export function useMay() {
+  const { access } = useAuth().user;
+  return useCallback(
+    (feature: TFeature, level: TLevel = "view") => can(access, feature, level),
+    [access],
+  );
+}
+
+const CanEdit = createContext(true);
+/** Whether what is on the page may be changed; around it, see app-shell. */
+export const useCanEdit = () => useContext(CanEdit);
+export const CanEditProvider = CanEdit.Provider;
+
 const CHECK_EVERY_MS = 5 * 60_000;
 
 /**
- * Notices a session that ended elsewhere while a tab sits open: signed out on
- * another device, password changed, removed from the team.
+ * Notices what changed elsewhere while a tab sits open: signed out on another
+ * device, removed from the team, or given another role.
  */
-function useSessionWatch() {
+function useSessionWatch(onUser: (user: TUser) => void) {
   useEffect(() => {
     let lastCheck = Date.now();
     const check = async () => {
@@ -33,6 +63,11 @@ function useSessionWatch() {
       lastCheck = Date.now();
       const response = await fetch("/api/session").catch(() => null);
       if (response?.status === 401) goToLogin();
+      if (!response?.ok) return;
+      const body = (await response.json().catch(() => null)) as TResponse<{
+        user: TUser;
+      }> | null;
+      if (body?.content) onUser(body.content.user);
     };
     const timer = setInterval(check, CHECK_EVERY_MS);
     document.addEventListener("visibilitychange", check);
@@ -40,7 +75,7 @@ function useSessionWatch() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [onUser]);
 }
 
 export function AuthProvider({
@@ -51,7 +86,14 @@ export function AuthProvider({
   children: React.ReactNode;
 }) {
   const [user, setUser] = useState(initial);
-  useSessionWatch();
+  const onUser = useCallback(
+    (next: TUser) =>
+      setUser((now) =>
+        JSON.stringify(now) === JSON.stringify(next) ? now : next,
+      ),
+    [],
+  );
+  useSessionWatch(onUser);
   const auth = useMemo(() => ({ user, setUser }), [user]);
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }

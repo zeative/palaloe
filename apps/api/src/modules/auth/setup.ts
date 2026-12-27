@@ -1,5 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { createOwnerSchema, TAuthStatus, TUser } from "@palaloe/contracts";
+import {
+  type createOwnerSchema,
+  OWNER,
+  type TAuthStatus,
+  type TUser,
+} from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import * as Team from "$modules/team/service";
@@ -80,7 +85,7 @@ export async function createOwner({
   // Spent before anything is awaited: two people at once make one owner.
   code = null;
   try {
-    const added = await Team.add({ ...person, role: "OWNER" });
+    const added = await Team.create({ ...person, role: OWNER });
     if (added.ok) log.info("Created the first owner in the browser");
     else code = current;
     return added;

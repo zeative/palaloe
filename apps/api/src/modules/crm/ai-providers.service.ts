@@ -245,13 +245,13 @@ const isText = (one: TKnown): one is TKnown & { id: TAiProvider } =>
 const isVoice = (one: TKnown): one is TKnown & { id: TVoiceProvider } =>
   isVoiceProvider(one.id);
 
-/** Where a key ends and an own server is, are for the owner to see. */
-export async function list(isOwner = true): Promise<Result<TAiProviders>> {
+/** Where a key ends and an own server is, are for who may change them. */
+export async function list(seesKeys = true): Promise<Result<TAiProviders>> {
   const view = <T extends TProvider>({
     to: _to,
     ...one
   }: TKnown & { id: T }): TAiProviderConnection<T> =>
-    isOwner ? one : { ...one, keyHint: null, baseUrl: null };
+    seesKeys ? one : { ...one, keyHint: null, baseUrl: null };
   const [connections, defaultModel, ready, by, config] = await Promise.all([
     known(),
     defaultRef(),
@@ -404,7 +404,8 @@ export async function disconnect(id: string): Promise<Result<TAiProviders>> {
  * error would leave all of them unread.
  */
 export async function chooseEmbeddings(
-  choice: string
+  choice: string,
+  seesKeys = true
 ): Promise<Result<TAiProviders>> {
   const isOne = choice !== EMBEDDINGS_AUTO && choice !== EMBEDDINGS_OFF;
   if (isOne) {
@@ -424,7 +425,7 @@ export async function chooseEmbeddings(
   await changing(() =>
     AiSettingsRepository.updateConfig({ embeddingModel: choice })
   );
-  return list();
+  return list(seesKeys);
 }
 
 // --- Voices ---------------------------------------------------------------
@@ -453,7 +454,8 @@ export async function voices(): Promise<Result<TVoiceList[]>> {
 const MOST_VOICES = 500;
 
 export async function chooseVoice(
-  choice: string
+  choice: string,
+  seesKeys = true
 ): Promise<Result<TAiProviders>> {
   let voiceName: string | null = null;
   const chosen = parseVoiceRef(choice);
@@ -476,7 +478,7 @@ export async function chooseVoice(
     voice: chosen ? choice : VOICE_AUTO,
     voiceName,
   });
-  return list();
+  return list(seesKeys);
 }
 
 const HELLO: Record<string, string> = {

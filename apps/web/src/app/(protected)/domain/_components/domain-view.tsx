@@ -15,23 +15,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { CONNECTION_GUIDE } from "@/constants/connections";
 import { useDomain, useDomainActions } from "@/services/domain";
-import { useAuth } from "@/stores/auth";
+import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 /** Where the whole install is opened, and how to give it another name. */
 export function DomainView() {
-  const isOwner = useAuth().user.role === "OWNER";
+  const canEdit = useCanEdit();
   const { data: domain, isError, refetch } = useDomain();
   const [changing, setChanging] = useState(false);
 
   return (
     <Page>
       <div className="mx-auto w-full max-w-[36rem] px-(--gutter) pt-[8vh] pb-14">
-        {!isOwner ? (
-          <p className="text-muted-foreground text-center text-sm">
-            The owner sets the address your team opens.
-          </p>
-        ) : isError && !domain ? (
+        {isError && !domain ? (
           <ErrorState
             title="Couldn't load the domain"
             onRetry={() => void refetch()}
@@ -41,7 +37,7 @@ export function DomainView() {
             <Skeleton className="h-8 w-64" />
             <Skeleton className="h-14 w-full rounded-2xl" />
           </div>
-        ) : domain.state === "none" && !domain.canSet ? (
+        ) : domain.state === "none" && (!domain.canSet || !canEdit) ? (
           <Given domain={domain} />
         ) : domain.state === "none" || changing ? (
           <NameIt

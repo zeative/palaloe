@@ -1,6 +1,6 @@
 import { apiPaths, domainSchema, foundAddressSchema } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { only, signedIn } from "$lib/access";
+import { may, signedIn } from "$lib/access";
 import { bodyOf, send, withBody } from "$lib/http";
 import * as Domain from "./service";
 
@@ -23,7 +23,7 @@ router.get(paths.plain, (c) => {
   return better ? c.redirect(better, 308) : c.body(null, 204);
 });
 
-router.use(signedIn, only("OWNER"));
+router.use(signedIn, may("app"));
 router.get(paths.root, async (c) => send(c, await Domain.current()));
 router.put(paths.root, withBody(domainSchema), async (c) =>
   send(c, await Domain.set(bodyOf(c, domainSchema)))

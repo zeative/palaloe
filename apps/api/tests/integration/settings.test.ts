@@ -85,12 +85,10 @@ describe("connecting an AI provider in the app", () => {
     expect(await prisma.crmAiProvider.count()).toBe(0);
   });
 
-  test("only the owner adds, tries or removes one; the team sees which", async () => {
+  test("only the owner adds or removes one; the team sees which", async () => {
     for (const [method, path, body] of [
       ["PUT", crm.aiProviderById("groq"), { key: "x" }],
       ["DELETE", crm.aiProviderById("openai"), undefined],
-      ["POST", crm.aiProviderTest, { model: "openai:a" }],
-      ["PUT", crm.aiEmbeddings, { model: "words" }],
     ] as const) {
       expect((await admin(method, path, body)).status).toBe(403);
     }
@@ -191,7 +189,7 @@ describe("a voice for the phone", () => {
     expect(speaking?.brain?.to.provider).toBe("openai");
   });
 
-  test("one is chosen after hearing it, by the owner", async () => {
+  test("one is chosen after hearing it, by who may change the AI", async () => {
     voices();
     await connect();
     await owner("POST", crm.aiAgents, {
@@ -223,11 +221,13 @@ describe("a voice for the phone", () => {
     expect(file.headers.get("content-type")).toBe("audio/wav");
     expect((await file.arrayBuffer()).byteLength).toBe(3244);
 
+    const viewer = await addPerson("VIEWER", "rani@shop.test");
+    const { call } = await signIn(viewer.email);
     for (const [method, path] of [
       ["PUT", crm.aiVoice],
       ["POST", crm.aiVoiceTry],
     ] as const) {
-      expect((await admin(method, path, { voice })).status).toBe(403);
+      expect((await call(method, path, { voice })).status).toBe(403);
     }
     expect((await owner("PUT", crm.aiVoice, { voice: "x:y" })).status).toBe(
       400

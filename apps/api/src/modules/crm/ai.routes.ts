@@ -1,5 +1,6 @@
 import {
   apiPaths,
+  can,
   chooseEmbeddingsSchema,
   chooseVoiceSchema,
   connectAiProviderSchema,
@@ -15,8 +16,8 @@ import {
   testAiModelSchema,
   tryVoiceSchema,
 } from "@palaloe/contracts";
-import { Hono } from "hono";
-import { callerOf, only } from "$lib/access";
+import { type Context, Hono } from "hono";
+import { callerOf } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
 import * as Providers from "./ai-providers.service";
 import * as Settings from "./ai-settings.service";
@@ -99,64 +100,50 @@ router.put(paths.aiConfig, withBody(crmUpdateAiConfigSchema), async (c) =>
   )
 );
 
-// The keys are the owner's: the rest of the team sees which providers are
-// connected, never adds, replaces or removes one.
+// Which providers are connected is no secret; how their keys end is.
+const seesKeys = (c: Context) => can(callerOf(c).access, "connections", "edit");
 router.get(paths.aiProviders, async (c) =>
-  send(c, await Providers.list(callerOf(c).role === "OWNER"))
+  send(c, await Providers.list(seesKeys(c)))
 );
-router.post(
-  paths.aiProviderTest,
-  only("OWNER"),
-  withBody(testAiModelSchema),
-  async (c) => send(c, await Providers.test(bodyOf(c, testAiModelSchema).model))
+router.post(paths.aiProviderTest, withBody(testAiModelSchema), async (c) =>
+  send(c, await Providers.test(bodyOf(c, testAiModelSchema).model))
 );
 // Before /:id, or "embeddings" would be read as one.
-router.put(
-  paths.aiEmbeddings,
-  only("OWNER"),
-  withBody(chooseEmbeddingsSchema),
-  async (c) =>
-    send(
-      c,
-      await Providers.chooseEmbeddings(bodyOf(c, chooseEmbeddingsSchema).model),
-      "Saved"
-    )
+router.put(paths.aiEmbeddings, withBody(chooseEmbeddingsSchema), async (c) =>
+  send(
+    c,
+    await Providers.chooseEmbeddings(
+      bodyOf(c, chooseEmbeddingsSchema).model,
+      seesKeys(c)
+    ),
+    "Saved"
+  )
 );
 router.get(paths.aiVoices, async (c) => send(c, await Providers.voices()));
-router.put(
-  paths.aiVoice,
-  only("OWNER"),
-  withBody(chooseVoiceSchema),
-  async (c) =>
-    send(
-      c,
-      await Providers.chooseVoice(bodyOf(c, chooseVoiceSchema).voice),
-      "Saved"
-    )
+router.put(paths.aiVoice, withBody(chooseVoiceSchema), async (c) =>
+  send(
+    c,
+    await Providers.chooseVoice(
+      bodyOf(c, chooseVoiceSchema).voice,
+      seesKeys(c)
+    ),
+    "Saved"
+  )
 );
-router.post(
-  paths.aiVoiceTry,
-  only("OWNER"),
-  withBody(tryVoiceSchema),
-  async (c) => {
-    const result = await Providers.tryVoice(bodyOf(c, tryVoiceSchema).voice);
-    return result.ok
-      ? new Response(result.data, { headers: { "Content-Type": "audio/wav" } })
-      : send(c, result);
-  }
+router.post(paths.aiVoiceTry, withBody(tryVoiceSchema), async (c) => {
+  const result = await Providers.tryVoice(bodyOf(c, tryVoiceSchema).voice);
+  return result.ok
+    ? new Response(result.data, { headers: { "Content-Type": "audio/wav" } })
+    : send(c, result);
+});
+router.put(paths.aiProviderById, withBody(connectAiProviderSchema), async (c) =>
+  send(
+    c,
+    await Providers.connect(idOf(c), bodyOf(c, connectAiProviderSchema)),
+    "Connected"
+  )
 );
-router.put(
-  paths.aiProviderById,
-  only("OWNER"),
-  withBody(connectAiProviderSchema),
-  async (c) =>
-    send(
-      c,
-      await Providers.connect(idOf(c), bodyOf(c, connectAiProviderSchema)),
-      "Connected"
-    )
-);
-router.delete(paths.aiProviderById, only("OWNER"), async (c) =>
+router.delete(paths.aiProviderById, async (c) =>
   send(c, await Providers.disconnect(idOf(c)), "Disconnected")
 );
 

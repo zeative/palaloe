@@ -7,6 +7,7 @@ import {
   getKnowledgeDocument,
 } from "@/services/knowledge-document";
 import type { TKnowledgeDocumentResponse } from "@/services/knowledge-document/types";
+import { useMay } from "@/stores/auth";
 
 export type KnowledgeType = "DOCUMENT" | "FAQ";
 // DISABLED: the entry is switched off and has no vectors, so the AI can't retrieve it.
@@ -70,7 +71,9 @@ export function useKnowledgeList(params: {
   const pendingSince = useRef<number | null>(null);
   const { type, page, rows, search, status } = params;
 
+  const enabled = useMay()("knowledge");
   return useQuery({
+    enabled,
     queryKey: [...KB_KEY, type, { page, rows, search, status }],
     queryFn: async (): Promise<KnowledgePage> => {
       const res = await getAllKnowledgeDocument({

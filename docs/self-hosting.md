@@ -76,8 +76,27 @@ With `LOG_LEVEL=error` or `silent` the log does not show it. To skip the page,
 for an install set up by a script, put `OWNER_EMAIL` and `OWNER_PASSWORD` in
 `.env`: they create the owner once, while the database has nobody in it.
 
-Add the rest of the team under Settings, Team. Get started, in the side bar, has
+Add the rest of the team under Settings, Team, each with a [role](#roles). Get started, in the side bar, has
 what is left to set up.
+
+### Roles
+
+A role says how much of each part someone gets: nothing, to look at it, or to change it.
+There are seven to begin with, under Settings, Roles:
+
+| | |
+|---|---|
+| **Owner** | Everything. This one stays as it is |
+| **Admin** | The whole shop, without the keys, the team and how the app looks |
+| **Manager** | The day's work and the team |
+| **Agent** | Chats, calls, contacts and snippets |
+| **Marketing** | Campaigns, automations and contacts |
+| **AI trainer** | The AI, its voice and what it knows |
+| **Viewer** | Looks at most of it, changes nothing |
+
+The owner changes them, copies one, or makes a new one, and it counts at once for whoever
+has it. Someone who may change the team stays within their own role: they cannot add a
+person, or change the account of one, who may do more than they can.
 
 ### The sample shop
 
@@ -105,8 +124,8 @@ works without a restart:
 
 A key pasted in the app is checked with its service first, and one that does not
 work is not kept. It is stored encrypted in the database, never sent back to a
-browser (only its last four characters are), and only the owner can see or change
-that much.
+browser (only its last four characters are), and only a role that may change
+the connections sees that much.
 
 It is locked with `SECRETS_KEY` when that is set (`openssl rand -base64 32`), and
 otherwise with a key made from the database password. Change either one, and the

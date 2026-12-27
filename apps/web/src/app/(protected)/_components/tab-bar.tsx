@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/icon";
+import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import {
   INBOX_AREA,
   TAB_AREAS,
   isFullBleedRoute,
+  openAreas,
   tabOf,
 } from "../_constants/nav";
 import { WaitingCount, useWaiting } from "./waiting";
@@ -27,16 +29,20 @@ export function TabBar() {
   const pathname = usePathname();
   const inChat = useSearchParams().has("chat") && isFullBleedRoute(pathname);
   const waitingIn = useWaiting();
+  const may = useMay();
   const current = tabOf(pathname)?.id ?? MENU.id;
   if (inChat) return null;
 
   return (
     <nav
       aria-label="Main"
-      className="bg-background/92 fixed inset-x-0 bottom-0 z-40 grid h-(--tab-bar) grid-cols-5 border-t pb-(--safe-bottom) backdrop-blur-lg md:hidden pointer-coarse:in-[:root:has(:is(input,textarea):focus)]:hidden"
+      className="bg-background/92 fixed inset-x-0 bottom-0 z-40 grid h-(--tab-bar) auto-cols-fr grid-flow-col border-t pb-(--safe-bottom) backdrop-blur-lg md:hidden pointer-coarse:in-[:root:has(:is(input,textarea):focus)]:hidden"
     >
       {[
-        ...TAB_AREAS.map((area) => ({ ...area, href: area.items[0].url })),
+        ...openAreas(TAB_AREAS, may).map((area) => ({
+          ...area,
+          href: area.items[0].url,
+        })),
         { ...MENU, href: "/menu" },
       ].map((tab) => {
         const active = tab.id === current;

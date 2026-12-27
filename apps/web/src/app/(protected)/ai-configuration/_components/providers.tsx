@@ -29,7 +29,7 @@ import {
   useAiProviders,
   useProviderActions,
 } from "@/services/ai-providers";
-import { useAuth } from "@/stores/auth";
+import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { ProviderDialog } from "./provider-dialog";
@@ -37,7 +37,7 @@ import { SpeaksWith } from "./speaks-with";
 
 /** What the AI runs on, and whether it answers: one real question says so. */
 function RunsOn({ data }: { data: TAiProviders }) {
-  const { user } = useAuth();
+  const canEdit = useCanEdit();
   const client = useQueryClient();
   const { test } = useProviderActions();
   const [saving, setSaving] = useState<string | null>(null);
@@ -118,7 +118,7 @@ function RunsOn({ data }: { data: TAiProviders }) {
         </div>
         {connected ? (
           <div className="flex shrink-0 items-center gap-2 max-sm:basis-full">
-            {data.ready && user.role === "OWNER" ? (
+            {data.ready && canEdit ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -128,19 +128,21 @@ function RunsOn({ data }: { data: TAiProviders }) {
                 Try it
               </Button>
             ) : null}
-            <ModelPicker
-              value={data.defaultModel || null}
-              onChange={(next) => void choose(next)}
-              trigger={
-                <Button
-                  variant={data.ready ? "outline" : "default"}
-                  size="sm"
-                  isLoading={saving !== null}
-                >
-                  {data.ready ? "Change" : "Choose a model"}
-                </Button>
-              }
-            />
+            {canEdit ? (
+              <ModelPicker
+                value={data.defaultModel || null}
+                onChange={(next) => void choose(next)}
+                trigger={
+                  <Button
+                    variant={data.ready ? "outline" : "default"}
+                    size="sm"
+                    isLoading={saving !== null}
+                  >
+                    {data.ready ? "Change" : "Choose a model"}
+                  </Button>
+                }
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -150,7 +152,7 @@ function RunsOn({ data }: { data: TAiProviders }) {
 
 /** What the knowledge base is searched with: a model of its own, or the words. */
 function SearchedWith({ data }: { data: TAiProviders }) {
-  const { user } = useAuth();
+  const canEdit = useCanEdit();
   const { chooseEmbeddings } = useProviderActions();
   const [trying, setTrying] = useState(false);
   const { choice, model } = data.search;
@@ -197,7 +199,7 @@ function SearchedWith({ data }: { data: TAiProviders }) {
           <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
             Try it
           </Button>
-          {user.role === "OWNER" ? (
+          {canEdit ? (
             <ModelPicker
               of="embeddings"
               value={choice === EMBEDDINGS_AUTO ? null : choice}
@@ -276,11 +278,9 @@ function ProviderTile({
 }
 
 export function Providers() {
-  const { user } = useAuth();
   const { data, isError, refetch } = useAiProviders();
   const [open, setOpen] = useState<TProvider | null>(null);
-  // The keys are the owner's to add and take away.
-  const readOnly = user.role !== "OWNER";
+  const readOnly = !useMay()("connections", "edit");
   if (isError && !data)
     return (
       <ErrorState
@@ -323,11 +323,6 @@ export function Providers() {
       )}
       <Section title="Providers" className="border-t">
         {tilesOf(AI_PROVIDERS)}
-        {readOnly ? (
-          <p className="text-subtle-foreground mt-3 text-xs">
-            Only the owner can change these.
-          </p>
-        ) : null}
       </Section>
       <Section title="Voice" className="border-t">
         {data ? <SpeaksWith data={data} /> : null}

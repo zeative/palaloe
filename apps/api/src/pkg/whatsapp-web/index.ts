@@ -382,12 +382,16 @@ export async function linkedAs(deviceId: string): Promise<string | null> {
   return status.is_logged_in ? phoneOf(status.jid) : null;
 }
 
-/** The name on the account, as the phone has it. */
-export async function displayName(deviceId: string): Promise<string | null> {
+/** The names on the accounts, as their phones have them, by device. */
+export async function displayNames(): Promise<Map<string, string>> {
   const { data } = await call<{
     data: { id: string; display_name?: string }[];
   }>("GET", "/devices");
-  return data.find(({ id }) => id === deviceId)?.display_name || null;
+  return new Map(
+    data.flatMap(({ id, display_name: name }) =>
+      name?.trim() ? [[id, name.trim()]] : []
+    )
+  );
 }
 
 /** Signs the number out, and forgets it. */

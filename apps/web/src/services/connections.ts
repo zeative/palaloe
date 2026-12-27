@@ -9,21 +9,21 @@ import {
   apiUrl,
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/stores/auth";
+import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 
 const KEY = ["connections"] as const;
 
 /**
- * The outside services this install talks to. Only the owner may see them.
+ * The outside services this install talks to, for whoever may change them.
  * `live` keeps asking, for a page that waits for Meta to come by.
  */
 export function useConnections({ live = false } = {}) {
-  const { user } = useAuth();
+  const may = useMay();
   return useQuery({
     queryKey: KEY,
     queryFn: () => request<TConnections>("get", apiUrl.connections.root),
-    enabled: user.role === "OWNER",
+    enabled: may("connections", "edit"),
     refetchInterval: live ? 5_000 : false,
   });
 }

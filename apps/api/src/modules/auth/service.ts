@@ -30,7 +30,10 @@ export async function signIn(
   { email, password }: z.output<typeof signInSchema>,
   userAgent?: string
 ): Promise<Result<TSession>> {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: Sessions.WITH_ROLE,
+  });
   const matches = await Bun.password.verify(
     password,
     user?.password ?? (await decoyHash)
@@ -70,7 +73,11 @@ export async function updateProfile(
   if (data.email && (await isEmailTaken(data.email, caller.id))) {
     return EMAIL_TAKEN();
   }
-  const user = await prisma.user.update({ where: { id: caller.id }, data });
+  const user = await prisma.user.update({
+    where: { id: caller.id },
+    data,
+    include: Sessions.WITH_ROLE,
+  });
   if (data.email) await dropResetLinks(caller.id);
   return ok(Sessions.userView(user));
 }

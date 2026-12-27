@@ -16,6 +16,7 @@ import {
   type TPage,
 } from "@palaloe/contracts";
 import { Client } from "pg";
+import * as Links from "$modules/connections/links";
 import { env } from "$pkg/config";
 import { accountOf } from "$pkg/connections";
 import { prisma } from "$pkg/prisma";
@@ -130,6 +131,36 @@ describe("linking a number", () => {
       phone: PHONE,
       connected: true,
     });
+  });
+
+  test("is called what its phone says, once WhatsApp has told it", async () => {
+    const name = async () =>
+      (
+        await owner<TPage<{ name: string; phone: string | null }>>(
+          "GET",
+          crm.channels
+        )
+      ).content.entries.find(({ phone }) => phone === "6281200000001")?.name;
+    // Right after the yes there is no name yet.
+    const { device } = await link("6281200000001", "");
+    expect(await name()).toBe("WhatsApp +62 812-0000-0001");
+    const rename = (to: string) =>
+      engine("/test/scan", {
+        device,
+        jid: "6281200000001:7@s.whatsapp.net",
+        name: to,
+      });
+    await rename("Kopi Senja");
+    await Links.learnNames();
+    expect(await name()).toBe("Kopi Senja");
+    // It still sends and receives, and follows the next one.
+    await rename("Kopi Senja Bandung");
+    await Links.learnNames();
+    expect(await name()).toBe("Kopi Senja Bandung");
+    await rename("");
+    await Links.learnNames();
+    expect(await name()).toBe("Kopi Senja Bandung");
+    expect((await prisma.connection.findFirstOrThrow()).stopped).toBe(false);
   });
 
   test("a code to type, for someone with only the one phone", async () => {

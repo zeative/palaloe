@@ -342,6 +342,17 @@ export async function keep(
   });
 }
 
+/** The same account by another name; whatever else is known of it stays. */
+export async function rename(id: string, keys: TKeys) {
+  await prisma.connection.updateMany({
+    where: { id },
+    data: {
+      encryptedKeys: encrypt(JSON.stringify(keys)),
+      name: keys.displayName ?? null,
+    },
+  });
+}
+
 /**
  * Points WhatsApp's webhook here, so nobody has to fill in Meta's form. An app
  * whose messages already go somewhere else is left alone: that may be a system

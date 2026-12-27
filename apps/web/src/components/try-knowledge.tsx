@@ -13,13 +13,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CanEditProvider } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
 
 type TFound = TCrmKnowledgeFound["passages"][number];
 
 /** What the AI would be given for a question, before a customer asks it. */
-export function TryKnowledge({ onClose }: { onClose: () => void }) {
+export const TryKnowledge = (props: { onClose: () => void }) => (
+  // Asking changes nothing.
+  <CanEditProvider value>
+    <Question {...props} />
+  </CanEditProvider>
+);
+
+function Question({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const search = useMutation<TCrmKnowledgeFound, TApiError, string>({
     mutationFn: (asked) =>

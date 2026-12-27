@@ -25,21 +25,34 @@ import { FILL } from "@/utils/colours";
 const PILL =
   "text-2xs inline-flex h-4 min-w-5 shrink-0 items-center justify-center rounded-[5px] px-1 leading-none font-bold tracking-[0.01em] text-[#1a1a19] uppercase";
 
+/** On a logo it is a speck in the corner: which one it is, and no more. */
+const SIZE = {
+  normal: "",
+  mini: "h-[11px] min-w-3 rounded-[3px] px-[2.5px] text-[7.5px] leading-none",
+  micro:
+    "h-2 min-w-[9px] rounded-[2px] px-[1.5px] text-[6px] leading-none tracking-normal",
+};
+
 /**
  * Which of several accounts on one platform: next to its logo wherever chats of
  * more than one come together. Nothing where there is only one.
  */
 export function AccountTag({
   accountId,
+  size = "normal",
   className,
 }: {
   accountId: string | undefined;
+  size?: keyof typeof SIZE;
   className?: string;
 }) {
   const tag = useAccountTag(accountId);
   if (!tag) return null;
   return (
-    <span className={cn(PILL, FILL[tag.colour], className)} title={tag.name}>
+    <span
+      className={cn(PILL, SIZE[size], FILL[tag.colour], className)}
+      title={tag.name}
+    >
       <span aria-hidden>{tag.text}</span>
       <span className="sr-only">{tag.name}, </span>
     </span>

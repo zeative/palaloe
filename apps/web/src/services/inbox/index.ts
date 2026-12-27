@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { playSound } from "@/components/notifications/sound-effects";
 import type { TPlatform } from "@/constants/platforms";
 import { type TApiError, request } from "@/utils/api";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { mediaSrc } from "@/utils/media-url";
 import {
   addMessage,
@@ -79,16 +79,26 @@ export const useChats = (filters: TChatFilters) =>
     refetchInterval: 60_000,
   });
 
-export const useChatCounts = (platform?: TPlatform) =>
-  useQuery({
-    queryKey: [...inboxKeys.counts, platform ?? "all"],
+export function useChatCounts({
+  platform,
+  channelId,
+}: { platform?: TPlatform; channelId?: string } = {}) {
+  const enabled = useMay()("inbox");
+  const query = new URLSearchParams({
+    ...(platform ? { platform } : {}),
+    ...(channelId ? { channelId } : {}),
+  }).toString();
+  return useQuery({
+    enabled,
+    queryKey: [...inboxKeys.counts, query],
     queryFn: () =>
       request<TCrmConversationCounts>(
         "get",
-        `${crm.conversationCounts}${platform ? `?platform=${platform}` : ""}`,
+        `${crm.conversationCounts}?${query}`,
       ),
     refetchInterval: 60_000,
   });
+}
 
 /** One chat with its recent messages, oldest first. */
 export const useChat = (id: string | null) =>

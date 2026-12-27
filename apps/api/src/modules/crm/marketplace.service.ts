@@ -14,6 +14,7 @@ import { fail, ok, type Result } from "$lib/result";
 import { apiAddress, webAddress } from "$pkg/address";
 import { keysOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
+import { isUniqueViolation } from "$pkg/prisma";
 import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
 import * as Shopee from "$pkg/shopee";
 import * as Storage from "$pkg/storage";
@@ -31,7 +32,6 @@ import { syncAccount as syncTiktok } from "./tiktok.service";
 import {
   announceMessage,
   fromUnixSeconds,
-  isUniqueViolation,
   MAX_CONTENT,
   storeMessage,
   touchConversation,

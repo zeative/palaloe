@@ -53,6 +53,9 @@ export const apiPaths = {
   team: {
     base: "/team",
     root: "/",
+    /** Before the people: "roles" is nobody's id. */
+    roles: "/roles",
+    roleById: "/roles/:id",
     byId: "/:id",
   },
   /** GET is public: the sign-in page wears the install's colours too. */
@@ -244,6 +247,9 @@ export const apiUrl = {
   },
   team: {
     list: apiPaths.team.base,
+    roles: join(apiPaths.team.base, apiPaths.team.roles),
+    roleById: (id: string) =>
+      `${apiPaths.team.base}${apiPaths.team.roles}/${id}`,
     byId: (id: string) => `${apiPaths.team.base}/${id}`,
   },
   appearance: {

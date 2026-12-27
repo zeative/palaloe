@@ -10,6 +10,7 @@ import { fail, ok, type Result } from "$lib/result";
 import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import { isUniqueViolation } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
 import * as ChannelRepository from "./channel.repository";
 import { isSample } from "./sample-id";
@@ -61,11 +62,6 @@ const NOT_CONFIGURED = () =>
   UNPROCESSABLE(
     "Templates need the WhatsApp account's ID. Add it under Settings, Connections."
   );
-
-const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  (error as { code?: unknown }).code === "P2002";
 
 const metaReason = (error: unknown) =>
   error instanceof Meta.MetaApiError ? error.message : "could not reach Meta";

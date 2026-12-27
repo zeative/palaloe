@@ -4,7 +4,7 @@ import {
   updateAppearanceSchema,
 } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { only, signedIn } from "$lib/access";
+import { may, signedIn } from "$lib/access";
 import { bodyOf, refuse, send, withBody } from "$lib/http";
 import * as Appearance from "./service";
 
@@ -26,7 +26,7 @@ router.get(paths.logo, async (c) => {
 router.put(
   paths.root,
   signedIn,
-  only("OWNER"),
+  may("app"),
   withBody(updateAppearanceSchema),
   async (c) =>
     send(c, await Appearance.update(bodyOf(c, updateAppearanceSchema)), "Saved")
@@ -34,12 +34,12 @@ router.put(
 router.put(
   paths.logo,
   signedIn,
-  only("OWNER"),
+  may("app"),
   withBody(setLogoSchema),
   async (c) =>
     send(c, await Appearance.setLogo(bodyOf(c, setLogoSchema).png), "Saved")
 );
-router.delete(paths.logo, signedIn, only("OWNER"), async (c) =>
+router.delete(paths.logo, signedIn, may("app"), async (c) =>
   send(c, await Appearance.removeLogo(), "Saved")
 );
 

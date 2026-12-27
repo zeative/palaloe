@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { TRole, TUser } from "@palaloe/contracts";
+import { accessOf, can, type TAccess, type TUser } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { prisma } from "$pkg/prisma";
 
@@ -18,7 +18,9 @@ export type Caller = {
   id: string;
   fullName: string;
   email: string;
-  role: TRole;
+  role: string;
+  roleName: string;
+  access: TAccess;
   sessionId: string;
   sessionExpiresAt: Date;
   createdAt: Date;
@@ -58,9 +60,11 @@ export async function find(token: string): Promise<Caller | null> {
   // One question to the database, where Prisma would ask two: every request
   // starts here.
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
-    SELECT u.id, u."fullName", u.email, u.role::text AS role, u."createdAt",
+    SELECT u.id, u."fullName", u.email, u.role, u."createdAt",
+      r.name AS "roleName", r.access,
       s.id AS "sessionId", s."expiresAt", s."lastSeenAt"
     FROM "Session" s JOIN "User" u ON u.id = s."userId"
+      JOIN "TeamRole" r ON r.id = u.role
     WHERE s."tokenHash" = ${hashToken(token)}`;
   const now = Date.now();
   if (!session || session.expiresAt.getTime() <= now) return null;
@@ -74,12 +78,14 @@ export async function find(token: string): Promise<Caller | null> {
       data: { lastSeenAt: new Date(now), expiresAt },
     });
   }
-  const { id, fullName, email, role, createdAt, sessionId } = session;
+  const { id, fullName, email, role, roleName, createdAt, sessionId } = session;
   return {
     id,
     fullName,
     email,
     role,
+    roleName,
+    access: accessOf(role, session.access),
     createdAt,
     sessionId,
     sessionExpiresAt: expiresAt,
@@ -94,25 +100,54 @@ export const endAll = (userId: string, keep?: string) =>
     where: { userId, ...(keep ? { id: { not: keep } } : {}) },
   });
 
-/** The given sessions that are still live, for sockets opened with them. */
+/**
+ * The given sessions that are still live and may still see the inbox, for
+ * sockets opened with them.
+ */
 export async function stillLive(ids: string[]): Promise<Set<string>> {
   const rows = await prisma.session.findMany({
     where: { id: { in: ids }, expiresAt: { gt: new Date() } },
-    select: { id: true },
+    select: { id: true, user: { select: { teamRole: true } } },
   });
-  return new Set(rows.map((row) => row.id));
+  return new Set(
+    rows
+      .filter(({ user: { teamRole } }) =>
+        can(accessOf(teamRole.id, teamRole.access), "inbox")
+      )
+      .map((row) => row.id)
+  );
 }
 
-export const userView = (user: {
+/** What `userView` needs of a person. */
+export const WITH_ROLE = { teamRole: true } as const;
+
+export const userView = ({
+  id,
+  fullName,
+  email,
+  role,
+  createdAt,
+  teamRole,
+}: {
   id: string;
   fullName: string;
   email: string;
-  role: TRole;
+  role: string;
   createdAt: Date;
+  teamRole: { name: string; access: unknown };
 }): TUser => ({
-  id: user.id,
-  fullName: user.fullName,
-  email: user.email,
-  role: user.role,
-  createdAt: user.createdAt.toISOString(),
+  id,
+  fullName,
+  email,
+  role,
+  roleName: teamRole.name,
+  access: accessOf(role, teamRole.access),
+  createdAt: createdAt.toISOString(),
 });
+
+/** The same of whoever is asking. */
+export const callerView = (caller: Caller): TUser =>
+  userView({
+    ...caller,
+    teamRole: { name: caller.roleName, access: caller.access },
+  });
