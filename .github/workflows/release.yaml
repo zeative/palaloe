@@ -1,0 +1,92 @@
+# A tag such as v0.2.0 becomes images on ghcr.io, for amd64 and arm64, and a release
+# with its part of CHANGELOG.md. The updater (apps/updater) fetches those images.
+#
+#   1. Write the version in CHANGELOG.md, and set it in every package.json.
+#   2. Merge, then: git tag v0.2.0 && git push origin v0.2.0
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGES: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        name: The tag, package.json and the changelog agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$(jq -r .version package.json)" = "$version"
+          test "$(grep -m1 -oP '^## \K\d+\.\d+\.\d+' CHANGELOG.md)" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: check
+    strategy:
+      matrix:
+        target: [api, web, proxy, updater]
+        machine: [{ runner: ubuntu-latest, arch: amd64 }, { runner: ubuntu-24.04-arm, arch: arm64 }]
+    runs-on: ${{ matrix.machine.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Sign in to ghcr.io
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          provenance: false
+          tags: ${{ env.IMAGES }}/palaloe-${{ matrix.target }}:${{ needs.check.outputs.version }}-${{ matrix.machine.arch }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.machine.arch }}
+          cache-to: type=gha,scope=${{ matrix.target }}-${{ matrix.machine.arch }},mode=max
+
+  release:
+    needs: [check, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to ghcr.io
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # Both machines under one name. "latest" moves last, when all four are there.
+      - name: One tag for every machine
+        run: |
+          for tag in "$VERSION" latest; do
+            for part in api web proxy updater; do
+              image="$IMAGES/palaloe-$part"
+              docker buildx imagetools create -t "$image:$tag" "$image:$VERSION-amd64" "$image:$VERSION-arm64"
+            done
+          done
+      - name: The release, with its part of the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v version="$VERSION" '$1 == "##" { on = ($2 == version); next } on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" --title "$VERSION" --notes-file notes.md

@@ -13,6 +13,7 @@ import {
   ConnectionSheet,
   type TOpenConnection,
 } from "@/components/connections/connection-sheet";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -96,7 +97,7 @@ export function AddChannel() {
           <DialogHeader className="pb-0">
             <DialogTitle>Add a channel</DialogTitle>
           </DialogHeader>
-          <ul className="grid grid-cols-2 gap-2">
+          <ul className="custom-scrollbar -mx-1 grid max-h-[70dvh] grid-cols-2 gap-2 overflow-y-auto p-1">
             {CHANNELS.map((channel) => {
               const platform = CHANNEL_PLATFORM[channel];
               const { label, logo } = PLATFORM_META[platform];
@@ -134,29 +135,30 @@ export function AddChannel() {
                 </li>
               );
             })}
-          </ul>
-          {/* Dark in both themes, as on the landing page: not yours yet. */}
-          <section
-            aria-label="Coming soon"
-            className="rounded-2xl bg-[#0b0b0d] px-2 pt-4 pb-3 text-white ring-1 ring-white/8"
-          >
-            <h3 className="text-brand px-2 text-xs font-semibold">
-              Coming soon
-            </h3>
-            <ul className="mt-2 grid grid-cols-4">
-              {COMING_CHANNELS.map(({ name, logo }) => (
-                <li
-                  key={name}
-                  className="hover:text-brand flex min-w-0 flex-col items-center gap-2 py-3 text-white/60 transition-colors duration-(--duration-slow)"
-                >
-                  <Icon icon={logo} className="size-6" aria-hidden />
-                  <span className="text-2xs max-w-full truncate font-medium">
-                    {name}
+            {COMING_CHANNELS.map(({ name, logo, colour }) => (
+              <li
+                key={name}
+                className="text-muted-foreground flex h-14 items-center gap-3 rounded-xl border px-3.5 text-sm font-medium"
+              >
+                <Icon
+                  icon={logo}
+                  className="size-6 shrink-0"
+                  style={{ color: colour }}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{name}</span>
+                  {/* Beside the name there is no room for it on a phone. */}
+                  <span className="text-subtle-foreground text-2xs block font-normal md:hidden">
+                    Soon
                   </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+                </span>
+                <Badge variant="secondary" className="max-md:hidden">
+                  Soon
+                </Badge>
+              </li>
+            ))}
+          </ul>
         </DialogContent>
       </Dialog>
       <ConnectionSheet

@@ -88,21 +88,26 @@ export function logoOf(account: {
 }
 
 /** Announced, and not there yet. The landing page and the README list the same. */
-export const COMING_CHANNELS: { name: string; logo: string }[] = [
-  { name: "Tokopedia", logo: "brand:tokopedia" },
-  { name: "Lazada", logo: "brand:lazada" },
-  { name: "Blibli", logo: "simple-icons:blibli" },
-  { name: "Telegram", logo: "simple-icons:telegram" },
-  { name: "Messenger", logo: "simple-icons:messenger" },
-  { name: "LINE", logo: "simple-icons:line" },
-  { name: "WeChat", logo: "simple-icons:wechat" },
-  { name: "Zalo", logo: "simple-icons:zalo" },
-  { name: "KakaoTalk", logo: "simple-icons:kakaotalk" },
-  { name: "Viber", logo: "simple-icons:viber" },
-  { name: "Discord", logo: "simple-icons:discord" },
+export const COMING_CHANNELS: {
+  name: string;
+  logo: string;
+  /** Its own; the others are drawn in the colour of the text. */
+  colour?: string;
+}[] = [
+  { name: "Tokopedia", logo: "brand:tokopedia", colour: "#03ac0e" },
+  { name: "Lazada", logo: "brand:lazada", colour: "#f0306c" },
+  { name: "Blibli", logo: "simple-icons:blibli", colour: "#0095da" },
+  { name: "Telegram", logo: "simple-icons:telegram", colour: "#26a5e4" },
+  { name: "Messenger", logo: "simple-icons:messenger", colour: "#0866ff" },
+  { name: "LINE", logo: "simple-icons:line", colour: "#06c755" },
+  { name: "WeChat", logo: "simple-icons:wechat", colour: "#07c160" },
+  { name: "Zalo", logo: "simple-icons:zalo", colour: "#0068ff" },
+  { name: "KakaoTalk", logo: "simple-icons:kakaotalk", colour: "#f2c200" },
+  { name: "Viber", logo: "simple-icons:viber", colour: "#7360f2" },
+  { name: "Discord", logo: "simple-icons:discord", colour: "#5865f2" },
   { name: "X", logo: "simple-icons:x" },
-  { name: "Amazon", logo: "simple-icons:amazon" },
-  { name: "eBay", logo: "simple-icons:ebay" },
-  { name: "Shopify", logo: "simple-icons:shopify" },
+  { name: "Amazon", logo: "simple-icons:amazon", colour: "#ff9900" },
+  { name: "eBay", logo: "simple-icons:ebay", colour: "#e53238" },
+  { name: "Shopify", logo: "simple-icons:shopify", colour: "#7ab55c" },
   { name: "Website chat", logo: "solar:chat-round-dots-bold" },
 ];

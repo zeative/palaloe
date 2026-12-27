@@ -35,6 +35,7 @@ import {
   SETTINGS_AREA,
   WORKSPACE_AREAS,
   findNav,
+  groupsOf,
   type TNavArea,
 } from "../_constants/nav";
 import { AccountMenu } from "./account-menu";
@@ -273,37 +274,51 @@ export function AppSidebar() {
             {panel.id === "ai" ? (
               <AiTree />
             ) : (
-              <ul className="flex flex-col gap-px">
-                {panel.items
+              groupsOf(
+                panel.items
                   // Campaigns and templates list what is on them, below.
                   .filter(({ title }) => !IN_GROUPS.has(title))
-                  .concat(panel.channel ? ACCOUNTS_ITEM : [])
-                  .map((item) => {
-                    const active = item.url === current?.item.url;
-                    return (
-                      <PanelLink
-                        key={item.url}
-                        href={item.url}
-                        active={active}
-                        label={item.title}
-                        glyph={
-                          <Icon
-                            icon={active ? item.iconOn : item.icon}
-                            className="size-[1.125rem]"
-                            aria-hidden
-                          />
-                        }
-                        note={
-                          panel.channel && item.title === "Inbox" ? (
-                            <WaitingCount waiting={waitingIn(panel)} />
-                          ) : item.url === "/updates" && updates?.isNew ? (
-                            <Badge variant="brand">{updates.latest}</Badge>
-                          ) : null
-                        }
-                      />
-                    );
-                  })}
-              </ul>
+                  .concat(panel.channel ? ACCOUNTS_ITEM : []),
+              ).map(({ name: group, items }) => (
+                <section
+                  key={group ?? ""}
+                  aria-label={group}
+                  className="not-first:mt-5"
+                >
+                  {group ? (
+                    <h2 className="text-subtle-foreground flex h-7 items-center px-2 text-xs font-medium">
+                      {group}
+                    </h2>
+                  ) : null}
+                  <ul className="flex flex-col gap-px">
+                    {items.map((item) => {
+                      const active = item.url === current?.item.url;
+                      return (
+                        <PanelLink
+                          key={item.url}
+                          href={item.url}
+                          active={active}
+                          label={item.title}
+                          glyph={
+                            <Icon
+                              icon={active ? item.iconOn : item.icon}
+                              className="size-[1.125rem]"
+                              aria-hidden
+                            />
+                          }
+                          note={
+                            panel.channel && item.title === "Inbox" ? (
+                              <WaitingCount waiting={waitingIn(panel)} />
+                            ) : item.url === "/updates" && updates?.isNew ? (
+                              <Badge variant="brand">{updates.latest}</Badge>
+                            ) : null
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))
             )}
             {panel.channel === "whatsapp" || panel.channel === "instagram" ? (
               <SendTree channel={panel.channel} />

@@ -13,6 +13,7 @@ import {
   SETTINGS_AREA,
   type TNavItem,
   WORKSPACE_AREAS,
+  groupsOf,
 } from "@/app/(protected)/_constants/nav";
 import { Icon } from "@/components/icon";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
@@ -88,34 +89,42 @@ export function Menu() {
         ))}
       </Group>
 
-      <Group name="Settings">
-        {settings.map((item) => (
-          <Row
-            key={item.url}
-            item={item}
-            note={
-              item.url === "/updates" && updates?.isNew ? updates.latest : null
-            }
-          />
-        ))}
-        <li>
-          <NotificationSettings>
-            <button type="button" className={ROW}>
-              <Label icon="solar:bell-linear">Notifications</Label>
-              <Chevron />
-            </button>
-          </NotificationSettings>
-        </li>
-        <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
-          <Label icon="solar:moon-stars-linear">Theme</Label>
-          <Segmented
-            label="Theme"
-            options={THEMES}
-            value={preference}
-            onChange={setTheme}
-          />
-        </li>
-      </Group>
+      {groupsOf(settings).map(({ name, items }) => (
+        <Group key={name} name={name}>
+          {items.map((item) => (
+            <Row
+              key={item.url}
+              item={item}
+              note={
+                item.url === "/updates" && updates?.isNew
+                  ? updates.latest
+                  : null
+              }
+            />
+          ))}
+          {name === "You" ? (
+            <>
+              <li>
+                <NotificationSettings>
+                  <button type="button" className={ROW}>
+                    <Label icon="solar:bell-linear">Notifications</Label>
+                    <Chevron />
+                  </button>
+                </NotificationSettings>
+              </li>
+              <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
+                <Label icon="solar:moon-stars-linear">Theme</Label>
+                <Segmented
+                  label="Theme"
+                  options={THEMES}
+                  value={preference}
+                  onChange={setTheme}
+                />
+              </li>
+            </>
+          ) : null}
+        </Group>
+      ))}
 
       <Group>
         <li>
