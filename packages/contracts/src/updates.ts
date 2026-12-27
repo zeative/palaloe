@@ -24,6 +24,8 @@ export type TUpdates = {
   isAutomatic: boolean;
   /** The updater runs beside it (compose.yaml), so a button is enough. */
   canUpdate: boolean;
+  /** The panel it runs on, such as "Dokploy": there is no folder to pull in. */
+  panel: string | null;
   work: TUpdateWork | null;
 };
 

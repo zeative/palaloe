@@ -43,7 +43,7 @@ Every release is on GitHub's registry, for amd64 and arm64, and anyone may pull 
 | `ghcr.io/zeative/palaloe-updater` | The button under Settings, Updates |
 
 The same are on Docker Hub, as `docker.io/zeative/palaloe-…`.
-`0.5.1` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
+`0.5.2` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
 registry, such as a mirror of your own.
 
 Ports 80 and 443 have to be free and open. The certificate renews itself, and a domain
@@ -55,7 +55,9 @@ A panel has ports 80 and 443 itself, and gives apps their domains.
 
 On Dokploy, [`deploy/dokploy`](../deploy/dokploy) is a template: a compose file made of the
 images, and the passwords it makes up. Open your domain once it runs: the setup code it
-asks for is `SETUP_CODE`, among the environment variables.
+asks for is `SETUP_CODE`, among the environment variables. `COMPOSE_PROFILES=updates` there
+makes a [new version](#new-versions) one press in the app; its container may talk to Docker,
+so take the line out if you would rather not have it.
 
 Anywhere else:
 
@@ -307,4 +309,7 @@ they do not come up healthy it puts the version from before back, and the page s
   into an empty database.
 - **`compose.yaml` itself** is not touched. When a version needs a change in it, the
   changelog says so, and `git pull` brings it.
-- **On a panel** such as Dokploy or Coolify, update there: it owns the containers.
+- **On Dokploy** the line goes under Environment, and the template comes with it. When a
+  deploy there starts the version its own file names, the updater puts the newer one back
+  two minutes later. To stay on an older one, take the line out and deploy.
+- **On another panel** update there: it owns the containers.

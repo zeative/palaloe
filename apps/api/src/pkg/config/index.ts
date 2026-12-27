@@ -71,6 +71,9 @@ export const envSchema = z
       "at least 8 letters or digits"
     ),
 
+    /** The panel that started it (deploy/dokploy), so the app knows how to update. */
+    INSTALLED_ON: optional,
+
     // Password reset emails, over SMTP. Off until MAIL_HOST is set.
     MAIL_HOST: optional,
     MAIL_PORT: port(587),

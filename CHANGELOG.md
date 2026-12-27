@@ -2,6 +2,15 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.5.2 - 2026-12-28
+
+### Better
+
+- **One press to update on Dokploy too.** Settings, Updates puts a new version in place by
+  itself, with a copy of the database first and the old version back if the new one does not
+  start. The template comes with it. Installed before? Add `COMPOSE_PROFILES=updates` under
+  Environment and deploy once.
+
 ## 0.5.1 - 2026-12-28
 
 ### Better
