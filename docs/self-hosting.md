@@ -42,7 +42,8 @@ Every release is on GitHub's registry, for amd64 and arm64, and anyone may pull 
 | `ghcr.io/zeative/palaloe-proxy` | Caddy with our settings: the one way in |
 | `ghcr.io/zeative/palaloe-updater` | The button under Settings, Updates |
 
-`0.4.0` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
+The same are on Docker Hub, as `docker.io/zeative/palaloe-…`.
+`0.5.0` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
 registry, such as a mirror of your own.
 
 Ports 80 and 443 have to be free and open. The certificate renews itself, and a domain

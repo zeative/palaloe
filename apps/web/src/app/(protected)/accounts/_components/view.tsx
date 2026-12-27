@@ -228,10 +228,10 @@ export default function AccountsView() {
                     health={health}
                     note={
                       isViaPhone(account)
-                        ? "linked by QR code"
+                        ? "Linked by QR code"
                         : market &&
                             marketplaceStatus?.[market].replies === false
-                          ? "replies go through Seller Centre"
+                          ? "Replies go through Seller Centre"
                           : undefined
                     }
                     shop={
