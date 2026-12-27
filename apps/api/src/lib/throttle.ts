@@ -68,9 +68,9 @@ export function createBucket(burst: number, perMs: number) {
   };
 }
 
-/** Slows down guessing: ten tries, then one every six seconds, per address. */
-export function throttleGuesses(): MiddlewareHandler {
-  const take = createBucket(10, 60_000);
+/** Slows down guessing: ten tries a minute, then one every six seconds, per address. */
+export function throttleGuesses(aMinute = 10): MiddlewareHandler {
+  const take = createBucket(aMinute, 60_000);
   return async (c, next) => {
     const wait = take(callerKey(addressOf(c)));
     if (wait > 0) {

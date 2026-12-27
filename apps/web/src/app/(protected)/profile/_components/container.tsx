@@ -3,7 +3,6 @@
 import { type TUser, updateProfileSchema } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -11,7 +10,6 @@ import type { z } from "zod";
 import { Page, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
 import { Time } from "@/components/time";
-import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -113,11 +111,6 @@ function PersonalInfo({ profile }: { profile: TUser }) {
               </FormItem>
             )}
           />
-        </Section>
-        <Section title="Password">
-          <Button asChild variant="outline" size="sm" className="w-fit">
-            <Link href="/change-password">Change password</Link>
-          </Button>
         </Section>
         <SaveBar
           show={isDirty}

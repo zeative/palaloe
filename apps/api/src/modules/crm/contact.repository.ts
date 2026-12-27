@@ -64,6 +64,9 @@ export async function exportPage(
   });
 }
 
+export const exportSize = (query: TContactListQuery) =>
+  prisma.crmContact.count({ where: peopleWhere(query) });
+
 export async function list(query: TContactListQuery) {
   const where = peopleWhere(query);
   const [entries, totalData] = await Promise.all([

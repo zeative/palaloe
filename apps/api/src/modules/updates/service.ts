@@ -11,6 +11,7 @@ import {
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -138,6 +139,7 @@ export async function install(): Promise<Result<TUpdates>> {
     update: { wanted: version, state: "asked", problem: null },
   });
   log.info("An update was asked for", { from: VERSION, to: version });
+  await Activity.note("update_asked", { note: `${VERSION} to ${version}` });
   return get();
 }
 

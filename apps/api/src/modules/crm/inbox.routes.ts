@@ -21,6 +21,7 @@ import { type Context, Hono } from "hono";
 import { callerOf } from "$lib/access";
 import { bodyOf, idOf, refuse, send, withBody, withQuery } from "$lib/http";
 import { ok } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import * as Storage from "$pkg/storage";
 import * as AiDraft from "./ai-draft.service";
 import * as Analytics from "./analytics.service";
@@ -90,9 +91,9 @@ router.post(paths.contacts, withBody(crmCreateContactSchema), async (c) =>
 // Before the ones about a single contact, whose paths these would match.
 router.get(
   paths.contactsExport,
-  withQuery(contactListQuerySchema, (_c, query) => {
+  withQuery(contactListQuerySchema, async (_c, query) => {
     const name = `contacts-${new Date().toISOString().slice(0, 10)}.csv`;
-    return new Response(ContactImport.exportFile(query), {
+    return new Response(await ContactImport.exportFile(query), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${name}"`,
@@ -101,13 +102,19 @@ router.get(
     });
   })
 );
+const imported = async (run: ReturnType<typeof ContactImport.importRows>) =>
+  Activity.noted(await run, "contacts_imported", ({ added, updated }) => ({
+    note: String(added + updated),
+  }));
 router.post(
   paths.contactsImport,
   withBody(crmImportContactsSchema),
   async (c) =>
     send(
       c,
-      await ContactImport.importRows(bodyOf(c, crmImportContactsSchema)),
+      await imported(
+        ContactImport.importRows(bodyOf(c, crmImportContactsSchema))
+      ),
       "Contacts imported"
     )
 );
@@ -122,7 +129,7 @@ router.post(
     const { channelId } = bodyOf(c, crmPhoneContactsSchema);
     return send(
       c,
-      await ContactImport.importPhone(channelId),
+      await imported(ContactImport.importPhone(channelId)),
       "Contacts imported"
     );
   }

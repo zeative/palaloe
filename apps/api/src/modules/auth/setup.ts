@@ -67,7 +67,13 @@ export async function invite(): Promise<void> {
 export async function status(): Promise<Result<TAuthStatus>> {
   const needsOwner = await hasNobody();
   if (needsOwner) announce();
-  return ok({ needsOwner, passwordReset: isPasswordResetConfigured() });
+  const passkeys =
+    (await prisma.passkey.findFirst({ select: { id: true } })) !== null;
+  return ok({
+    needsOwner,
+    passwordReset: isPasswordResetConfigured(),
+    passkeys,
+  });
 }
 
 export async function createOwner({

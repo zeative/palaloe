@@ -17,6 +17,9 @@ something that cannot be merged.
   return a `Result`: a failure is a value with a sentence for the person using
   the app, not an exception. Routes come after `signedIn`; only webhooks and
   sign-in are public.
+- **What matters is written down.** Something that changes who may do what, takes data out
+  or connects an account ends with `Activity.note(…)`, and has its words in
+  `apps/web/src/constants/activity.ts`.
 - **Never log** message texts, tokens or request bodies.
 - **The web app** never holds a token. The browser calls `/api/proxy`, which
   adds the session from an httpOnly cookie.

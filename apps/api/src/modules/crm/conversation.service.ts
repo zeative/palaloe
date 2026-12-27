@@ -15,6 +15,7 @@ import {
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import * as Connections from "$modules/connections/service";
 import { isLive, whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
@@ -533,6 +534,7 @@ export async function reset(id: string): Promise<Result<unknown>> {
   const conversation = await ConversationRepository.findDetail(id);
   if (!conversation) return NOT_FOUND();
   await ConversationRepository.clearMessages(id);
+  await Activity.note("chat_cleared", { about: conversation.contact.name });
   const updated = await ConversationRepository.update(id, {
     status: conversation.contact.isGroup
       ? "AGENT_HANDLED"

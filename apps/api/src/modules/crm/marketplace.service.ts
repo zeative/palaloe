@@ -11,6 +11,7 @@ import type {
   CrmSender,
 } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { apiAddress, webAddress } from "$pkg/address";
 import { keysOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
@@ -221,6 +222,10 @@ export async function connect(
       // Fill the inbox with recent chats; Palaloe does not wait for it.
       void syncChannel(connected.channel.id).catch(() => undefined);
     }
+    await Activity.note("account_connected", {
+      about: connected.channel.name,
+      note: CRM_PLATFORM_LABELS[platform],
+    });
     return ok({
       channelId: connected.channel.id,
       platform,
@@ -379,6 +384,10 @@ export async function disconnect(channelId: string): Promise<Result<unknown>> {
   // AI off; threads it was answering go to the team.
   await AiSettingsRepository.setChannelAutomation(channelId, {
     chatbotEnabled: false,
+  });
+  await Activity.note("account_disconnected", {
+    about: shop.channel.name,
+    note: CRM_PLATFORM_LABELS[shop.platform],
   });
   return ok({ channelId });
 }

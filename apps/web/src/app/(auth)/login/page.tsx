@@ -11,14 +11,15 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default async function Page() {
   // Nobody could sign in to a new install: it starts with its owner.
-  if ((await authStatus())?.needsOwner) redirect("/setup");
+  const status = await authStatus();
+  if (status?.needsOwner) redirect("/setup");
   const { name } = await appearance();
   return (
     <AuthCard
       title={`Sign in to ${name ?? APP_NAME}`}
       footer={<Link href="/forgot-password">Forgot your password?</Link>}
     >
-      <LoginForm />
+      <LoginForm hasPasskeys={status?.passkeys ?? false} />
     </AuthCard>
   );
 }

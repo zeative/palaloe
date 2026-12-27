@@ -2,7 +2,7 @@ import type { TLink } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { fail, ok, type Result } from "$lib/result";
 import { accountOf, accountsOf } from "$pkg/connections";
-import { log } from "$pkg/logger";
+import { log, requestContext } from "$pkg/logger";
 import * as Web from "$pkg/whatsapp-web";
 import * as Connections from "./service";
 
@@ -22,6 +22,8 @@ type TOpen = {
   qr: { image: string; until: number } | null;
   connection: string | null;
   finishing: Promise<string> | null;
+  /** Who began it: the phone says yes on its own. */
+  by: { id: string; name: string } | null;
   forget: ReturnType<typeof setTimeout>;
 };
 const open = new Map<string, TOpen>();
@@ -60,6 +62,7 @@ export async function start(phone?: string): Promise<Result<TLink>> {
     qr: null,
     connection: null,
     finishing: null,
+    by: requestContext.getStore()?.who ?? null,
     forget: setTimeout(() => void cancel(id), LIFETIME_MS),
   };
   link.forget.unref();
@@ -104,7 +107,16 @@ export async function finish(id: string, phone: string): Promise<void> {
   link.finishing ??= keep(id, phone).finally(() => {
     link.finishing = null;
   });
-  link.connection = await link.finishing;
+  const connection = await link.finishing;
+  // Whoever else was waiting for it came first.
+  if (link.connection) return;
+  link.connection = connection;
+  await Connections.noteAccount(
+    "account_connected",
+    link.connection,
+    accountOf("whatsapp-web", phone)?.displayName,
+    link.by
+  );
 }
 
 async function keep(deviceId: string, phone: string): Promise<string> {

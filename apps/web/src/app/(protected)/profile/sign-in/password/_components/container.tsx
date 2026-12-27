@@ -126,6 +126,7 @@ export default function Container() {
     <Page
       narrow
       title="Password"
+      back={{ href: "/profile/sign-in", label: "Sign-in" }}
       actions={
         <Button
           type="submit"

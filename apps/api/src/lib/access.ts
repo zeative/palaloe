@@ -1,12 +1,14 @@
 import {
   can,
   OWNER,
+  PROOF_NEEDED,
   type TAccess,
   type TFeature,
   type TLevel,
 } from "@palaloe/contracts";
 import type { Context, MiddlewareHandler } from "hono";
 import * as Sessions from "$modules/auth/sessions";
+import { requestContext } from "$pkg/logger";
 import { refuse } from "./http";
 
 const CALLER = "caller";
@@ -28,6 +30,24 @@ export const signedIn: MiddlewareHandler = async (c, next) => {
   const caller = token ? await Sessions.find(token) : null;
   if (!caller) return refuse(c, 401, "Sign in to continue");
   c.set(CALLER, caller);
+  const context = requestContext.getStore();
+  if (context) context.who = { id: caller.id, name: caller.fullName };
+  await next();
+};
+
+/** For this long after someone showed who they are, nobody asks again. */
+const PROOF_MS = 10 * 60_000;
+
+/** Whether it is still them, or a stranger at a laptop that was left open. */
+export const isProven = (caller: Sessions.Caller) =>
+  Date.now() - caller.provenAt.getTime() < PROOF_MS;
+
+export const askProof = (c: Context) =>
+  refuse(c, PROOF_NEEDED, "Confirm it's you first");
+
+/** After `signedIn`, on what a stranger could keep an account with. */
+export const proven: MiddlewareHandler = async (c, next) => {
+  if (!isProven(callerOf(c))) return askProof(c);
   await next();
 };
 

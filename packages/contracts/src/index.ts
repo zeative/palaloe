@@ -4,6 +4,7 @@
  * else.
  */
 export * from "./account";
+export * from "./activity";
 export * from "./ai-providers";
 export * from "./appearance";
 export * from "./automations";

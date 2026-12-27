@@ -4,6 +4,7 @@ import type {
 } from "@palaloe/contracts";
 import { isViaPhone } from "@palaloe/contracts";
 import { type Failure, fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as AiSettingsRepository from "./ai-settings.repository";
@@ -187,5 +188,6 @@ export async function remove(id: string): Promise<Result<unknown>> {
   const existing = await ContactRepository.findById(id);
   if (!existing) return NOT_FOUND();
   await ContactRepository.remove(id);
+  await Activity.note("contact_deleted", { about: existing.name });
   return ok({ id });
 }

@@ -2,6 +2,8 @@ import "dotenv/config";
 
 import { migrate } from "$lib/migrate";
 import { onShutdown, shutdown } from "$lib/shutdown";
+import * as Activity from "$modules/activity/service";
+import { rescue } from "$modules/auth/rescue";
 import { invite } from "$modules/auth/setup";
 import * as Links from "$modules/connections/links";
 import * as Connections from "$modules/connections/service";
@@ -31,6 +33,12 @@ import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import * as WhatsappWeb from "$pkg/whatsapp-web";
 import { createApp } from "./server";
+
+// `bun index.js rescue someone@shop.com`, for whoever locked themselves out.
+if (process.argv[2] === "rescue") {
+  await Domain.load();
+  process.exit(await rescue(process.argv[3]));
+}
 
 // While developing, `bun run db:migrate` is in charge of the database.
 if (process.env.NODE_ENV === "production") await migrate();
@@ -90,6 +98,8 @@ Updates.schedule();
 onShutdown("updates", Updates.stop);
 Links.scheduleNames();
 onShutdown("account names", Links.stopNames);
+Activity.schedule();
+onShutdown("activity", Activity.stop);
 Connections.scheduleRenewals();
 onShutdown("token renewals", Connections.stopRenewals);
 

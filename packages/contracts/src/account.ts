@@ -12,6 +12,8 @@ export type TUser = {
   roleName: string;
   access: TAccess;
   createdAt: string;
+  /** Has a second step. In the team's list only, for whoever may change it. */
+  hasTwoStep?: boolean;
 };
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -44,6 +46,8 @@ export type TAuthStatus = {
   needsOwner: boolean;
   /** Whether "Forgot your password?" can send an email. */
   passwordReset: boolean;
+  /** Someone here signs in with a passkey, so the page offers it. */
+  passkeys: boolean;
 };
 
 export const createOwnerSchema = z.strictObject({
@@ -64,6 +68,16 @@ export type TSession = {
   token: string;
   expiresAt: string;
 };
+/** The password was right. The ticket comes back with a code. */
+export type TSecondStep = { ticket: string };
+
+const ticket = z.string().min(1).max(100);
+export const signInCodeSchema = z.strictObject({
+  ticket,
+  /** Six digits from the app, or one of the recovery codes. */
+  code: z.string().trim().min(6, "Enter the code").max(20),
+});
+export type TSignInCodeRequest = z.input<typeof signInCodeSchema>;
 
 export const updateProfileSchema = z
   .strictObject({ fullName, email })
@@ -103,3 +117,76 @@ export const updateMemberSchema = z
   })
   .partial();
 export type TUpdateMemberRequest = z.input<typeof updateMemberSchema>;
+
+// --- Passkeys, the second step and where you are signed in ------------------------
+
+/**
+ * What the browser says of a passkey, in the words of WebAuthn's own JSON. The API
+ * checks what is in it against the key; here only that it is one.
+ */
+const credential = z.looseObject({
+  id: z.string().min(1).max(2_000),
+  rawId: z.string().min(1).max(2_000),
+  type: z.literal("public-key"),
+  response: z.looseObject({ clientDataJSON: z.string().max(10_000) }),
+});
+/** The answer to a TPasskeyAsk: to sign in, to confirm it is you, or a new one. */
+export const passkeyAnswerSchema = z.strictObject({ ticket, credential });
+export type TPasskeyAnswer = z.input<typeof passkeyAnswerSchema>;
+/** What the browser is asked, once: `options` go to WebAuthn as they are. */
+export type TPasskeyAsk = {
+  ticket: string;
+  options: Record<string, unknown>;
+};
+
+/**
+ * What only you may change asks who you are once more, unless you just said so. The
+ * answer then has this status, and nothing was changed.
+ */
+export const PROOF_NEEDED = 428;
+export const proofSchema = z.union([
+  z.strictObject({
+    password: z.string().min(1, "Enter your password").max(200),
+  }),
+  passkeyAnswerSchema,
+]);
+export type TProofRequest = z.input<typeof proofSchema>;
+
+export type TSignedInDevice = {
+  id: string;
+  /** "Chrome on Windows"; null when the browser did not say. */
+  device: string | null;
+  isPhone: boolean;
+  address: string | null;
+  startedAt: string;
+  seenAt: string;
+  /** The one that asks. */
+  isThis: boolean;
+};
+export type TPasskey = {
+  id: string;
+  /** Where it is kept: "Apple Passwords", or the device it was made on. */
+  name: string;
+  /** The address it opens. Another one now, and it is of no use. */
+  host: string;
+  addedAt: string;
+  usedAt: string | null;
+};
+export type TSignInWays = {
+  passkeys: TPasskey[];
+  twoStep: { isOn: boolean; codesLeft: number };
+  /** The latest first. */
+  devices: TSignedInDevice[];
+};
+
+/** For an app that makes codes: to scan, or to type. */
+export type TTwoStepStart = { link: string; secret: string };
+export const twoStepSchema = z.strictObject({
+  code: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ""))
+    .pipe(z.string().regex(/^\d{6}$/, "Enter the 6 digits")),
+});
+export type TTwoStepRequest = z.input<typeof twoStepSchema>;
+/** Shown once. Each opens the account a single time, when the phone is gone. */
+export type TRecoveryCodes = { codes: string[] };

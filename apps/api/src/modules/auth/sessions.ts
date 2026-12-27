@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { accessOf, can, type TAccess, type TUser } from "@palaloe/contracts";
 import { ulid } from "ulid";
+import { requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 
 /**
@@ -23,6 +24,8 @@ export type Caller = {
   access: TAccess;
   sessionId: string;
   sessionExpiresAt: Date;
+  /** When they last showed who they are. */
+  provenAt: Date;
   createdAt: Date;
 };
 
@@ -35,7 +38,8 @@ export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 
-export async function start(userId: string, userAgent?: string) {
+export async function start(userId: string) {
+  const { address, userAgent } = requestContext.getStore() ?? {};
   const token = newToken();
   const now = Date.now();
   const expiresAt = new Date(now + SESSION_IDLE_MS);
@@ -45,6 +49,7 @@ export async function start(userId: string, userAgent?: string) {
       tokenHash: hashToken(token),
       userId,
       userAgent: userAgent?.slice(0, 300),
+      address,
       expiresAt,
     },
   });
@@ -62,7 +67,7 @@ export async function find(token: string): Promise<Caller | null> {
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
     SELECT u.id, u."fullName", u.email, u.role, u."createdAt",
       r.name AS "roleName", r.access,
-      s.id AS "sessionId", s."expiresAt", s."lastSeenAt"
+      s.id AS "sessionId", s."expiresAt", s."lastSeenAt", s."provenAt"
     FROM "Session" s JOIN "User" u ON u.id = s."userId"
       JOIN "TeamRole" r ON r.id = u.role
     WHERE s."tokenHash" = ${hashToken(token)}`;
@@ -75,7 +80,11 @@ export async function find(token: string): Promise<Caller | null> {
     // updateMany: signing out in another tab may have just deleted the row.
     await prisma.session.updateMany({
       where: { id: session.sessionId },
-      data: { lastSeenAt: new Date(now), expiresAt },
+      data: {
+        lastSeenAt: new Date(now),
+        expiresAt,
+        address: requestContext.getStore()?.address,
+      },
     });
   }
   const { id, fullName, email, role, roleName, createdAt, sessionId } = session;
@@ -89,8 +98,24 @@ export async function find(token: string): Promise<Caller | null> {
     createdAt,
     sessionId,
     sessionExpiresAt: expiresAt,
+    provenAt: session.provenAt,
   };
 }
+
+/** They just showed who they are. */
+export const prove = (id: string) =>
+  prisma.session.updateMany({ where: { id }, data: { provenAt: new Date() } });
+
+/** Everywhere someone is signed in, the latest first. */
+export const listOf = (userId: string) =>
+  prisma.session.findMany({
+    where: { userId, expiresAt: { gt: new Date() } },
+    orderBy: { lastSeenAt: "desc" },
+  });
+
+/** Ends one of someone's own. */
+export const endOne = (userId: string, id: string) =>
+  prisma.session.deleteMany({ where: { userId, id } });
 
 export const end = (id: string) => prisma.session.deleteMany({ where: { id } });
 

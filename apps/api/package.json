@@ -1,6 +1,6 @@
 {
   "name": "@palaloe/api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -22,6 +22,7 @@
     "@palaloe/contracts": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@simplewebauthn/server": "^14.2.1",
     "dotenv": "^18.0.10",
     "hono": "^4.13.19",
     "imapflow": "2.15.1",

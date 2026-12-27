@@ -1,6 +1,7 @@
 import {
   accessOf,
   type addMemberSchema,
+  can,
   isWithin,
   OWNER,
   type TUser,
@@ -9,6 +10,7 @@ import {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import {
   dropResetLinks,
   EMAIL_TAKEN,
@@ -16,6 +18,7 @@ import {
   isEmailTaken,
 } from "$modules/auth/service";
 import * as Sessions from "$modules/auth/sessions";
+import * as TwoStep from "$modules/auth/two-step";
 import { names } from "$modules/crm/automation.repository";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
@@ -49,12 +52,19 @@ async function mayHandle(
     : TOO_MUCH();
 }
 
-export async function list(): Promise<Result<TUser[]>> {
+export async function list(caller: Sessions.Caller): Promise<Result<TUser[]>> {
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "asc" },
-    include: Sessions.WITH_ROLE,
+    include: { ...Sessions.WITH_ROLE, twoStep: { select: { onAt: true } } },
   });
-  return ok(users.map(Sessions.userView));
+  // Whose account is easier to get into is not for everyone to know.
+  const tells = can(caller.access, "team", "edit");
+  return ok(
+    users.map((user) => ({
+      ...Sessions.userView(user),
+      ...(tells ? { hasTwoStep: user.twoStep?.onAt != null } : {}),
+    }))
+  );
 }
 
 export async function add(
@@ -62,7 +72,12 @@ export async function add(
   data: z.output<typeof addMemberSchema>
 ): Promise<Result<TUser>> {
   const allowed = await mayHandle(caller, data.role);
-  return allowed.ok ? create(data) : allowed;
+  if (!allowed.ok) return allowed;
+  return Activity.noted(
+    await create(data),
+    "member_added",
+    ({ fullName, roleName }) => ({ about: fullName, note: roleName })
+  );
 }
 
 /** Without asking who does it: for the first owner. */
@@ -86,7 +101,10 @@ export async function update(
   id: string,
   { password, ...data }: z.output<typeof updateMemberSchema>
 ): Promise<Result<TUser>> {
-  const member = await prisma.user.findUnique({ where: { id } });
+  const member = await prisma.user.findUnique({
+    where: { id },
+    include: Sessions.WITH_ROLE,
+  });
   if (!member) return NOT_FOUND();
   // There is always an owner: nobody can step down themselves.
   if (id === caller.id && data.role && data.role !== member.role) {
@@ -113,7 +131,31 @@ export async function update(
   });
   if (password || data.email) await dropResetLinks(id);
   if (password) await Sessions.endAll(id);
+  const changes = [
+    user.role !== member.role &&
+      `${member.teamRole.name} to ${user.teamRole.name}`,
+    password && "New password",
+    user.email !== member.email && `${member.email} to ${user.email}`,
+    user.fullName !== member.fullName && `Was ${member.fullName}`,
+  ].filter(Boolean);
+  if (changes.length > 0) {
+    await Activity.note("member_changed", {
+      about: user.fullName,
+      note: changes.join(", "),
+    });
+  }
   return ok(Sessions.userView(user));
+}
+
+/** Their phone is gone, and the recovery codes with it. */
+export async function turnOffTwoStep(
+  caller: Sessions.Caller,
+  id: string
+): Promise<Result<null>> {
+  const member = await prisma.user.findUnique({ where: { id } });
+  if (!member) return NOT_FOUND();
+  const allowed = await mayHandle(caller, member.role);
+  return allowed.ok ? TwoStep.turnOff(id, member.fullName) : allowed;
 }
 
 export async function remove(
@@ -139,6 +181,7 @@ export async function remove(
     }),
     prisma.user.delete({ where: { id } }),
   ]);
+  await Activity.note("member_removed", { about: member.fullName });
   return ok(null);
 }
 

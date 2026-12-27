@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/icon";
+import { useUpdates } from "@/services/updates";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import {
@@ -30,6 +31,7 @@ export function TabBar() {
   const inChat = useSearchParams().has("chat") && isFullBleedRoute(pathname);
   const waitingIn = useWaiting();
   const may = useMay();
+  const { data: updates } = useUpdates();
   const current = tabOf(pathname)?.id ?? MENU.id;
   if (inChat) return null;
 
@@ -66,6 +68,12 @@ export function TabBar() {
                 <WaitingCount
                   waiting={waitingIn(INBOX_AREA)}
                   className="ring-background absolute -top-1 -right-2 ring-2"
+                />
+              ) : tab.id === MENU.id && updates?.isNew ? (
+                // A new version is out: which one is in the menu.
+                <span
+                  aria-hidden
+                  className="bg-brand ring-background absolute -top-0.5 -right-1 size-2 rounded-full ring-2"
                 />
               ) : null}
             </span>

@@ -7,6 +7,7 @@ import {
 import type { z } from "zod";
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as BroadcastQueue from "./broadcast.queue";
@@ -300,6 +301,7 @@ export async function start(id: string): Promise<Result<unknown>> {
   );
   if (!started) return CONFLICT("The campaign changed meanwhile; reload it");
   BroadcastQueue.kick();
+  await Activity.note("campaign_started", { about: row.name });
   return getById(id);
 }
 
