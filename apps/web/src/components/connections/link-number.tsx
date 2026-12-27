@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/components/notifications/audio";
 import {
   type TConnectionView,
   type TCrmChannel,
@@ -86,6 +87,7 @@ function Waiting({
   useEffect(() => {
     if (!connection || told.current) return;
     told.current = true;
+    playSound("connected");
     onLinked(connection);
   }, [connection, onLinked]);
   // Closed before the phone said yes: that code must open nothing any more.

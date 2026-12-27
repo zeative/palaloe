@@ -1,167 +1,142 @@
-// One shared Web Audio context for the ringtone and sound effects, so every sound comes from the same palette.
+import { readNotificationPrefs } from "./notification-prefs";
 
-let ctx: AudioContext | null = null;
+/**
+ * The app's own sounds: all of them one instrument, and parts of one phrase
+ * (design/sound/build.ts, "Sound" in DESIGN.md). What each is for is said there.
+ */
+export type TSound =
+  | "handover"
+  | "message"
+  | "sent"
+  | "delivered"
+  | "ring"
+  | "ringback"
+  | "connected"
+  | "ended"
+  | "trouble";
 
-export function audioContext(): AudioContext | null {
-  if (typeof window === "undefined" || !("AudioContext" in window)) return null;
-  ctx ??= new AudioContext();
-  return ctx;
-}
+let context: AudioContext | null = null;
+const loaded = new Map<TSound, Promise<AudioBuffer>>();
 
-// Browsers keep audio suspended until the page has seen a click or key press.
-export function unlockAudio() {
-  const audio = audioContext();
-  if (audio && audio.state === "suspended") void audio.resume().catch(() => {});
-}
-
-export function roomReverb(audio: AudioContext, seconds = 1.8): ConvolverNode {
-  const length = Math.floor(audio.sampleRate * seconds);
-  const impulse = audio.createBuffer(2, length, audio.sampleRate);
-  for (let channel = 0; channel < 2; channel++) {
-    const data = impulse.getChannelData(channel);
-    for (let i = 0; i < length; i++)
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+/** Fetched once, and kept ready to play the moment it is needed. */
+function load(audio: AudioContext, sound: TSound) {
+  let buffer = loaded.get(sound);
+  if (!buffer) {
+    buffer = fetch(`/sounds/${sound}.mp3`)
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => audio.decodeAudioData(bytes));
+    // Not there now, such as without a connection: asked for again next time.
+    buffer.catch(() => loaded.delete(sound));
+    loaded.set(sound, buffer);
   }
-  const convolver = audio.createConvolver();
-  convolver.buffer = impulse;
-  return convolver;
+  return buffer;
 }
 
-// Sine plus quiet upper partials, fast attack and long decay: rings like a small bell, not a beep.
-const PARTIALS: [ratio: number, share: number][] = [
-  [1, 1],
-  [2, 0.22],
-  [3.01, 0.07],
-];
+/** Browsers keep a page silent until someone has pressed something on it. */
+async function running(): Promise<AudioContext | null> {
+  if (!("AudioContext" in window)) return null;
+  context ??= new AudioContext();
+  if (context.state !== "running") {
+    // Without a press it never answers: what waits for it is late, not lost.
+    await Promise.race([
+      context.resume().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 300)),
+    ]);
+  }
+  return (context.state as AudioContextState) === "running" ? context : null;
+}
 
-export function bell(
-  audio: AudioContext,
-  out: AudioNode,
-  at: number,
-  frequency: number,
-  peak = 0.2,
-  decay = 1.4,
-) {
-  for (const [ratio, share] of PARTIALS) {
-    const osc = audio.createOscillator();
+async function start(sound: TSound): Promise<AudioBufferSourceNode | null> {
+  const audio = await running();
+  if (!audio) return null;
+  const node = audio.createBufferSource();
+  node.buffer = await load(audio, sound);
+  node.connect(audio.destination);
+  node.start();
+  return node;
+}
+
+/** Plays it, for whoever has sounds on. */
+export function playSound(sound: TSound) {
+  if (!readNotificationPrefs().sounds) return;
+  start(sound).catch(() => undefined);
+}
+
+/** Those that have to be there at once. Asked for with the first press. */
+const AT_ONCE: TSound[] = ["handover", "message", "sent", "delivered", "ring"];
+
+/** Gets the sounds ready the first time something is pressed. Returns how to stop. */
+export function prepareSounds(): () => void {
+  const ready = () => {
+    stop();
+    void running().then((audio) => {
+      if (audio) for (const sound of AT_ONCE) void load(audio, sound);
+    });
+  };
+  const stop = () => {
+    window.removeEventListener("pointerdown", ready);
+    window.removeEventListener("keydown", ready);
+  };
+  window.addEventListener("pointerdown", ready);
+  window.addEventListener("keydown", ready);
+  return stop;
+}
+
+/** Four bars at 118 beats a minute: where the tune begins again (design/sound/build.ts). */
+const TUNE_S = (60 / 118) * 16;
+const TONE_S = 4;
+
+/**
+ * For as long as it rings, here or on the customer's side. Returns how to stop it.
+ * Each round is set on the clock of the sound itself while the one before still plays,
+ * so there is no gap, and it comes up over the first few seconds instead of startling.
+ */
+export function ring(direction: "in" | "out"): () => void {
+  // The tone of waiting is part of the call, like the voice after it.
+  if (direction === "in" && !readNotificationPrefs().sounds) return () => {};
+  const [sound, every] =
+    direction === "in"
+      ? (["ring", TUNE_S] as const)
+      : (["ringback", TONE_S] as const);
+  let isOver = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let volume: GainNode | null = null;
+  const begin = async () => {
+    const audio = await running();
+    if (!audio || isOver) return;
+    const buffer = await load(audio, sound);
+    if (isOver) return;
     const gain = audio.createGain();
-    osc.type = "sine";
-    osc.frequency.value = frequency * ratio;
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(peak * share, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
-    osc.connect(gain).connect(out);
-    osc.start(at);
-    osc.stop(at + decay + 0.1);
-  }
-}
-
-/** A gain node wired dry + a little reverb, glued by a soft compressor; disconnect it once the sound has finished. */
-export function soundBus(
-  audio: AudioContext,
-  volume: number,
-  wetLevel = 0.2,
-): GainNode {
-  const bus = audio.createGain();
-  bus.gain.value = volume;
-  const glue = audio.createDynamicsCompressor();
-  glue.threshold.value = -18;
-  glue.ratio.value = 3;
-  glue.attack.value = 0.01;
-  glue.release.value = 0.25;
-  const wet = audio.createGain();
-  wet.gain.value = wetLevel;
-  bus.connect(glue);
-  bus.connect(roomReverb(audio)).connect(wet).connect(glue);
-  glue.connect(audio.destination);
-  return bus;
-}
-
-// Round sub bass with its octave on top, so it still reads on laptop speakers that can't reproduce the fundamental.
-export function bass(
-  audio: AudioContext,
-  out: AudioNode,
-  at: number,
-  frequency: number,
-  peak = 0.35,
-  decay = 1.1,
-) {
-  const lowpass = audio.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.value = 420;
-  lowpass.connect(out);
-  for (const [ratio, share, type] of [
-    [1, 1, "sine"],
-    [2, 0.35, "triangle"],
-  ] as const) {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(frequency * ratio * 1.03, at);
-    // A tiny downward pitch glide gives the note a soft "thump" instead of a flat hum.
-    osc.frequency.exponentialRampToValueAtTime(frequency * ratio, at + 0.08);
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(peak * share, at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
-    osc.connect(gain).connect(lowpass);
-    osc.start(at);
-    osc.stop(at + decay + 0.1);
-  }
-}
-
-// Warm chord bed: slightly detuned saws behind a lowpass, slow swell in and out.
-export function pad(
-  audio: AudioContext,
-  out: AudioNode,
-  at: number,
-  frequencies: number[],
-  duration: number,
-  peak = 0.05,
-) {
-  const lowpass = audio.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.setValueAtTime(700, at);
-  lowpass.frequency.linearRampToValueAtTime(1500, at + duration * 0.5);
-  lowpass.Q.value = 0.7;
-  const env = audio.createGain();
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.linearRampToValueAtTime(peak, at + 0.35);
-  env.gain.setValueAtTime(peak, at + duration - 0.6);
-  env.gain.exponentialRampToValueAtTime(0.0001, at + duration + 0.8);
-  lowpass.connect(env).connect(out);
-  for (const frequency of frequencies) {
-    for (const detune of [-7, 7]) {
-      const osc = audio.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.value = frequency;
-      osc.detune.value = detune;
-      osc.connect(lowpass);
-      osc.start(at);
-      osc.stop(at + duration + 0.9);
+    volume = gain;
+    gain.connect(audio.destination);
+    let next = audio.currentTime + 0.05;
+    if (direction === "in") {
+      gain.gain.setValueAtTime(0.45, next);
+      gain.gain.linearRampToValueAtTime(1, next + 5);
     }
-  }
-}
-
-/** Soft dark echo; route bells into the returned node. */
-export function echo(
-  audio: AudioContext,
-  out: AudioNode,
-  time = 0.3,
-  feedback = 0.32,
-): AudioNode {
-  const input = audio.createGain();
-  const delay = audio.createDelay(1);
-  delay.delayTime.value = time;
-  const damp = audio.createBiquadFilter();
-  damp.type = "lowpass";
-  damp.frequency.value = 2200;
-  const loop = audio.createGain();
-  loop.gain.value = feedback;
-  const send = audio.createGain();
-  send.gain.value = 0.35;
-  input.connect(out);
-  input.connect(delay);
-  delay.connect(damp).connect(loop).connect(delay);
-  damp.connect(send).connect(out);
-  return input;
+    const add = () => {
+      // Timers of a tab in the back come a second apart: be ahead of them.
+      while (next < audio.currentTime + 2.5) {
+        const node = audio.createBufferSource();
+        node.buffer = buffer;
+        node.connect(gain);
+        node.start(next);
+        next += every;
+      }
+    };
+    add();
+    timer = setInterval(add, 500);
+  };
+  begin().catch(() => undefined);
+  return () => {
+    isOver = true;
+    clearInterval(timer);
+    const gain = volume;
+    if (!gain) return;
+    // Let go of, not cut off.
+    const now = gain.context.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, 0.04);
+    setTimeout(() => gain.disconnect(), 400);
+  };
 }

@@ -10,7 +10,7 @@ import {
 import { useEffect } from "react";
 import { create } from "zustand";
 import { alertAbout } from "@/components/notifications/message-notifications";
-import { playSound } from "@/components/notifications/sound-effects";
+import { playSound, prepareSounds } from "@/components/notifications/audio";
 import type { TPlatform } from "@/constants/platforms";
 import {
   WS_AUTH_RECONNECT_MS,
@@ -93,6 +93,8 @@ function apply(client: QueryClient, event: TLiveEvent) {
         ?.messages.find((m) => m.id === messageId)?.deliveryStatus;
       if (deliveryStatus === "DELIVERED" && before === "SENT")
         playSound("delivered");
+      if (deliveryStatus === "FAILED" && before && before !== "FAILED")
+        playSound("trouble");
       patchMessage(client, conversationId, messageId, {
         deliveryStatus,
         deliveryError,
@@ -222,6 +224,7 @@ function openLive(onEvent: (event: TLiveEvent) => void, onReopen: () => void) {
 export function useLiveInbox() {
   const client = useQueryClient();
   const mayListen = useMay()("inbox");
+  useEffect(prepareSounds, []);
   useEffect(
     () =>
       mayListen

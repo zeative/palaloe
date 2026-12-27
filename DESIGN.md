@@ -338,6 +338,33 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
 - **Toasts** are for what cannot be seen: not for a switch that has moved or a
   row that has gone.
 
+## Sound
+
+One phrase of three notes says the name: *pa*, *la*, *loe*. High, low, and up past where
+it began (E, B, F sharp). It is played on an instrument of its own: a soft mallet on a
+small wooden bar over a bronze kettle, every note a pair a few hertz apart that drift in
+and out of each other, as in a gamelan, and the last note comes up from below like a
+bubble. Every sound is a part of that phrase, so the app is known by ear.
+
+| Sound | What is played | When |
+|---|---|---|
+| `handover` | the whole name | The AI gives a chat to a person |
+| `message` | *la-loe* | Someone wrote, for whoever wants to hear of it |
+| `ring` | a tune of four bars, opened by the name | A customer calls |
+| `ringback` | two low notes, every four seconds | Their phone rings |
+| `connected` | three notes up | They pick up, or an account is linked |
+| `ended` | two notes down | The call is over |
+| `sent` | the bubble alone | Your message is on its way |
+| `delivered` | two taps on the wood | It is on their phone |
+| `trouble` | two dull knocks | It did not go out |
+
+- **What comes often is quiet.** `delivered` is some 18 dB under `handover`.
+- **Never for what is on the screen.** A message in the chat you have open is silent, and
+  five messages in a row are heard once.
+- **A new one is a part of the phrase, on the same instrument.** They are made by
+  `apps/web/design/sound/build.ts`, which says how, and played by
+  `components/notifications/audio.ts`. "Hear it" beside the switch plays the name.
+
 ## Getting around
 
 - **The rail** (56px) is on every page: the logo, the inbox of every channel,

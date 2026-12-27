@@ -21,3 +21,7 @@ next-env.d.ts
 
 # Files uploaded while developing.
 /apps/api/.files/
+
+# What design/sound/build.ts renders on the way to public/sounds.
+/apps/web/design/sound/wav/
+/apps/web/design/sound/raw/
