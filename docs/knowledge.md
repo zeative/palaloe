@@ -22,8 +22,8 @@ provider, which needs a model that can see.
 A question finds what it means and the words in it: "kekecilan" finds the FAQ about
 exchanging sizes, and "KL-02" finds KL-02.
 
-Meaning needs an **embedding model**. It is chosen under **Provider and model**, **Knowledge
-search**, apart from the model that answers: chats can run on Qwen or Claude and the search
+Meaning needs an **embedding model**. It is chosen under AI, Chats,
+**Knowledge**, apart from the model that answers: chats can run on Qwen or Claude and the search
 on another.
 
 - **Automatic** takes the first that is connected of OpenAI, Gemini, Mistral, Qwen,

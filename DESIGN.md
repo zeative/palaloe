@@ -384,11 +384,18 @@ bubble. Every sound is a part of that phrase, so the app is known by ear.
   latest things on it, seven at most. "+" makes a new one, and what stands at the
   end of a line is a few characters. In an inbox the conversation list takes its
   place, with the channel's other pages in a row of icons over it: nothing is found
-  only behind a menu. An area with one page has no panel.
+  only behind a menu. An area with one page has no panel. Pages of several kinds stand in segments
+  with a small name over each, as in Settings and under AI.
 - **Open source, in sight.** `GithubStar` is in the corner of the dashboard and of
   the sign-in page, with the stars when GitHub says how many.
 - **On a phone** there is no rail and no panel, but a tab bar and a menu:
   [On a phone](#on-a-phone).
+- **Pages are named after what someone looks for,** not after what they are made of: whoever
+  wants another voice on the phone guesses "Calls". One subject to a page.
+- **Find a setting** (`components/find.tsx`, Ctrl or ⌘ and K, first in a phone's menu) leads
+  to a page or a part of one by any name for it. The names are in `constants/find.ts`, in
+  English and Indonesian; a part is the `id` of its `Section`. A new setting gets a line there,
+  with a wrong guess or two.
 - A new page is one entry in `_constants/nav.ts`, with its icon in both weights and the
   `feature` a role has to open for it.
 

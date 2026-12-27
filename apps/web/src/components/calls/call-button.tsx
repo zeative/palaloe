@@ -91,7 +91,7 @@ export function CallButton({
               {ready.canAi ? null : (
                 <DropdownMenuItem asChild>
                   <Link
-                    href="/ai-configuration"
+                    href="/ai-calls"
                     className="text-muted-foreground text-xs"
                   >
                     It needs a voice first

@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   // `next dev` would write an AGENTS.md into the working tree.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // One page until 0.5, which is in people's bookmarks.
+  redirects: async () => [
+    { source: "/ai-configuration", destination: "/ai-models", permanent: true },
+  ],
   headers: async () => [
     {
       source: "/:path*",

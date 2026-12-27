@@ -337,44 +337,10 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
           className="relative flex flex-col pb-16"
           noValidate
         >
-          <Section title="Replies">
-            {hasCreativity ? (
-              <SliderRow
-                control={form.control}
-                name="defaultTemperature"
-                label="Creativity"
-                max={2}
-                step={0.1}
-                digits={1}
-              />
-            ) : null}
-            <NumberRow
-              control={form.control}
-              name="defaultMaxTokens"
-              label="Longest reply, in tokens"
-            />
-            <NumberRow
-              control={form.control}
-              name="maxHistoryMessages"
-              label="Messages it remembers"
-            />
-          </Section>
-          <Section title="At most, a day">
-            <NumberRow
-              control={form.control}
-              name="maxRepliesPerChat"
-              label="Replies to one customer"
-              isLimit
-            />
-            <NumberRow
-              control={form.control}
-              name="maxRepliesPerDay"
-              label="Replies to everyone"
-              isLimit
-            />
-          </Section>
-
-          <Section title="Knowledge">
+          <Section
+            title={<span className="sr-only">What it looks up</span>}
+            className="pt-0! md:pt-0!"
+          >
             <FormField
               control={form.control}
               name="ragEnabled"
@@ -405,9 +371,45 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               disabled={!ragEnabled}
             />
           </Section>
+          <Section id="replies" title="Replies">
+            {hasCreativity ? (
+              <SliderRow
+                control={form.control}
+                name="defaultTemperature"
+                label="Creativity"
+                max={2}
+                step={0.1}
+                digits={1}
+              />
+            ) : null}
+            <NumberRow
+              control={form.control}
+              name="defaultMaxTokens"
+              label="Longest reply, in tokens"
+            />
+            <NumberRow
+              control={form.control}
+              name="maxHistoryMessages"
+              label="Messages it remembers"
+            />
+          </Section>
+          <Section id="limits" title="At most, a day">
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerChat"
+              label="Replies to one customer"
+              isLimit
+            />
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerDay"
+              label="Replies to everyone"
+              isLimit
+            />
+          </Section>
 
           {tools.length > 0 ? (
-            <Section title="What it can do">
+            <Section id="tools" title="What it can do">
               <ToolRows
                 tools={tools}
                 onChange={(next) =>
@@ -450,7 +452,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
 }
 
 /** What every channel and agent does unless it says otherwise. */
-export function AiDefaults() {
+export function Defaults() {
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: GLOBAL_CONFIG_KEY,
     queryFn: async () => (await getAiGlobalConfig()).content,

@@ -16,7 +16,7 @@ export function AiOffNotice() {
       tone="brand"
       action={
         <Button asChild variant="outline" size="xs">
-          <Link href="/ai-configuration">Connect a provider</Link>
+          <Link href="/ai-models">Connect a provider</Link>
         </Button>
       }
     >

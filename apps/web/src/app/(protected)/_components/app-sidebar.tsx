@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { AccountTag } from "@/components/account-tag";
 import { AppMark } from "@/components/app-mark";
+import { useFind } from "@/components/find";
 import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import {
@@ -40,7 +41,6 @@ import { useChannel } from "@/stores/channel";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 import {
-  ACCOUNTS_ITEM,
   CHANNEL_AREAS,
   GUIDE_AREA,
   INBOX_AREA,
@@ -56,7 +56,7 @@ import {
 } from "../_constants/nav";
 import { AccountMenu } from "./account-menu";
 import { useChannelEntries } from "./channel-entries";
-import { AiTree, PanelLink, SendTree } from "./panel-tree";
+import { AiTree, PanelLink, Segment, SendTree } from "./panel-tree";
 import {
   NOTHING,
   type TWaiting,
@@ -179,7 +179,7 @@ function AreaPages({
   accountId?: string;
 }) {
   const may = useMay();
-  const pages = area.channel ? [...area.items, ACCOUNTS_ITEM] : area.items;
+  const pages = area.items;
   return (
     <>
       <ContextMenuItem asChild>
@@ -211,6 +211,31 @@ function AreaPages({
     </>
   );
 }
+
+function FindButton() {
+  const setOpen = useFind((s) => s.setOpen);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="Find a page or a setting"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={() => setOpen(true)}
+          className={RAIL_BUTTON_CLASS}
+        >
+          <Icon icon="solar:magnifier-linear" className="size-5" aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        Find a setting · {isMac() ? "⌘K" : "Ctrl K"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+/** Read when the tooltip is drawn, which a server never does. */
+const isMac = () =>
+  typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform);
 
 /** To what this browser tells you of; struck through while that is nothing. */
 function Bell() {
@@ -337,6 +362,7 @@ export function AppSidebar() {
             />
           ))}
           <span className="min-h-2 flex-1" />
+          <FindButton />
           {showGuide ? (
             <RailLink
               area={GUIDE_AREA}
@@ -406,19 +432,9 @@ export function AppSidebar() {
                 panel.items
                   // Campaigns and templates list what is on them, below.
                   .filter(({ title }) => !IN_GROUPS.has(title))
-                  .concat(panel.channel ? ACCOUNTS_ITEM : [])
                   .filter((item) => isOpen(item, may)),
               ).map(({ name: group, items }) => (
-                <section
-                  key={group ?? ""}
-                  aria-label={group}
-                  className="not-first:mt-5"
-                >
-                  {group ? (
-                    <h2 className="text-subtle-foreground flex h-7 items-center px-2 text-xs font-medium">
-                      {group}
-                    </h2>
-                  ) : null}
+                <Segment key={group ?? ""} name={group}>
                   <ul className="flex flex-col gap-px">
                     {items.map((item) => {
                       const active = item.url === current?.item.url;
@@ -446,7 +462,7 @@ export function AppSidebar() {
                       );
                     })}
                   </ul>
-                </section>
+                </Segment>
               ))
             )}
             {may("campaigns") &&

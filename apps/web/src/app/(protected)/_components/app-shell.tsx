@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CallCenter } from "@/components/calls/call-center";
 import { AddChannel } from "@/components/onboarding/add-channel";
 import { SampleShopStrip } from "@/components/onboarding/sample-shop";
+import { Find } from "@/components/find";
 import { ProofDialog } from "@/components/proof-dialog";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useChannels } from "@/services/channels";
@@ -68,6 +69,7 @@ export function AppShell({
       <AppSidebar />
       <AddChannel />
       <ProofDialog />
+      <Find />
       {may("calls", "edit") ? <CallCenter /> : null}
       {isFullBleedRoute(pathname) && canOpen ? (
         // An inbox brings its own sheet, for the chat; the strip stays above it.

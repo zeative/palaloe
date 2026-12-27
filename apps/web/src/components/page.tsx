@@ -4,6 +4,7 @@ import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
+import { useEffect, useRef } from "react";
 import { findNav, hasPanel, phoneBack } from "@/app/(protected)/_constants/nav";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -205,6 +206,7 @@ export function Page({
  * thing itself on the right, a line between it and the next.
  */
 export function Section({
+  id,
   title,
   description,
   action,
@@ -212,6 +214,8 @@ export function Section({
   className,
   bodyClassName,
 }: {
+  /** Its address on the page, for whoever is led to it (constants/find.ts). */
+  id?: string;
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -219,10 +223,17 @@ export function Section({
   className?: string;
   bodyClassName?: string;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  // It may be drawn only after the browser looked for it.
+  useEffect(() => {
+    if (id && window.location.hash === `#${id}`) ref.current?.scrollIntoView();
+  }, [id]);
   return (
     <section
+      ref={ref}
+      id={id}
       className={cn(
-        "@container border-b px-(--gutter) py-5 not-has-[~section]:border-b-0 md:py-6",
+        "@container scroll-mt-14 border-b px-(--gutter) py-5 not-has-[~section]:border-b-0 md:py-6",
         className,
       )}
     >

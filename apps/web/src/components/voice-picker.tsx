@@ -1,6 +1,12 @@
 "use client";
 
-import { AI_PROVIDER_INFO, VOICE_AUTO, voiceRef } from "@palaloe/contracts";
+import {
+  AI_PROVIDER_INFO,
+  SPEAKERS,
+  type TSpeaker,
+  VOICE_AUTO,
+  voiceRef,
+} from "@palaloe/contracts";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/icon";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -19,11 +25,14 @@ const MOST = 80;
 export function VoicePicker({
   value,
   onChange,
+  onConnect,
   trigger,
 }: {
   /** VOICE_AUTO or "speaker:voice". */
   value: string;
   onChange: (value: string) => void;
+  /** Offers those who have voices and are not connected yet. */
+  onConnect?: (provider: TSpeaker) => void;
   trigger: React.ReactElement;
 }) {
   const [open, setOpen] = useState(false);
@@ -45,6 +54,11 @@ export function VoicePicker({
       return { speaker, shown, hidden: all.length - shown.length, problem };
     });
   }, [data, query]);
+
+  const missing =
+    onConnect && data && !query
+      ? SPEAKERS.filter((id) => !data.some(({ speaker }) => speaker === id))
+      : [];
 
   const change = (isOpen: boolean) => {
     setOpen(isOpen);
@@ -173,6 +187,33 @@ export function VoicePicker({
                   </section>
                 ) : null,
               )}
+              {missing.length > 0 ? (
+                <p className="text-subtle-foreground px-2 pt-2.5 pb-1 text-xs">
+                  Connect another
+                </p>
+              ) : null}
+              {missing.map((speaker) => (
+                <div key={speaker} className={row}>
+                  <button
+                    type="button"
+                    className={`${press} pl-2`}
+                    onClick={() => {
+                      change(false);
+                      onConnect?.(speaker);
+                    }}
+                  >
+                    <ProviderLogo provider={speaker} className="size-4" />
+                    <span className="flex-1">
+                      {AI_PROVIDER_INFO[speaker].name}
+                    </span>
+                    <Icon
+                      icon="solar:add-linear"
+                      className="text-subtle-foreground size-4"
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+              ))}
               {query && groups.every(({ shown }) => shown.length === 0) ? (
                 <p className="text-muted-foreground px-2 py-6 text-center text-sm">
                   No voice like that
