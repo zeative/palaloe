@@ -80,6 +80,10 @@ const DropdownMenuItem = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
+    // One that opened under a right click: letting go of it is no choice.
+    onPointerUp={(event) => {
+      if (event.button === 2) event.preventDefault();
+    }}
     className={cn(
       "focus:bg-accent focus:text-accent-foreground touch:min-h-11 touch:gap-3 touch:px-3 relative flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       inset && "pl-8",

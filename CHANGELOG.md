@@ -9,6 +9,9 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Palaloe has a sound of its own.** Three notes on an instrument made for it, and every
   sound is a part of them: a message, a chat the AI hands over, a call that comes in with a
   tune of its own. The bell has a button to hear it, and the switch that turns it off.
+- **Right-click menus.** On a chat in the list: take it over, give it to the AI or a
+  colleague, its stage, copy the number, end it. On a phone, hold it. Rows everywhere else
+  and the icons on the side have theirs.
 
 ## 0.4.0 - 2026-12-27
 

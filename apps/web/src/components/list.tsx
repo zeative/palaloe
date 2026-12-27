@@ -1,10 +1,14 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,7 +78,10 @@ export function RowActions({
   );
 }
 
-/** The "…" at the end of a row. */
+/**
+ * The "…" at the end of a row. A right click anywhere on the row (`group/row`) opens
+ * the same menu under the pointer.
+ */
 export function RowMenu({
   label,
   children,
@@ -85,29 +92,92 @@ export function RowMenu({
   className?: string;
 }) {
   const canEdit = useCanEdit();
+  const button = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<TPlace | null>(null);
+  useEffect(() => {
+    const row = button.current?.closest<HTMLElement>(".group\\/row");
+    if (!row) return;
+    const open = (event: MouseEvent) => {
+      // Shift is for the browser's own, and marked text is to be copied.
+      if (event.shiftKey || window.getSelection()?.toString()) return;
+      event.preventDefault();
+      setAt({
+        x: event.clientX,
+        y: event.clientY,
+        link: row.querySelector<HTMLAnchorElement>("a[href]")?.href,
+      });
+    };
+    row.addEventListener("contextmenu", open);
+    return () => row.removeEventListener("contextmenu", open);
+  }, [canEdit]);
   if (!canEdit) return null;
+  const content = (
+    <DropdownMenuContent
+      align={at ? "start" : "end"}
+      className={cn("min-w-40", className)}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {at?.link ? (
+        <>
+          <DropdownMenuItem asChild>
+            <a href={at.link} target="_blank" rel="noreferrer">
+              <Icon
+                icon="solar:arrow-right-up-linear"
+                className="size-4"
+                aria-hidden
+              />
+              Open in a new tab
+            </a>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
+      {children}
+    </DropdownMenuContent>
+  );
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={label}
-          className="text-muted-foreground"
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            ref={button}
+            variant="ghost"
+            size="icon-xs"
+            aria-label={label}
+            className="text-muted-foreground"
+          >
+            <Icon icon="solar:menu-dots-bold" className="size-4" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        {at ? null : content}
+      </DropdownMenu>
+      {at ? (
+        <DropdownMenu
+          // Another place is another menu, even while one is open.
+          key={`${at.x}-${at.y}`}
+          modal={false}
+          open
+          onOpenChange={(open) => !open && setAt(null)}
         >
-          <Icon icon="solar:menu-dots-bold" className="size-4" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className={cn("min-w-40", className)}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {createPortal(
+            <DropdownMenuTrigger asChild>
+              <span
+                aria-hidden
+                className="pointer-events-none fixed size-0"
+                style={{ left: at.x, top: at.y }}
+              />
+            </DropdownMenuTrigger>,
+            document.body,
+          )}
+          {content}
+        </DropdownMenu>
+      ) : null}
+    </>
   );
 }
+
+/** Where the pointer was, and the page the row leads to. */
+type TPlace = { x: number; y: number; link?: string };
 
 /** Rows on their way: the same height as the ones that come. */
 export function SkeletonRows({

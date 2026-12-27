@@ -41,6 +41,7 @@ import { useMay } from "@/stores/auth";
 import { besideLogo } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
+import { ChatMenu } from "./chat-menu";
 import { ConversationRow } from "./conversation-row";
 import { AccountOff, AccountOffBar } from "./disconnected";
 import {
@@ -258,14 +259,16 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
             isFiltered={countActiveFilters(filters) > 0}
             onClearFilters={() => setFilters(EMPTY_FILTERS)}
             renderRow={(chat) => (
-              <ConversationRow
-                chat={chat}
-                showChannel={!platform && mixed}
-                showAccount={!url.accountId}
-                agentName={agentName}
-                active={showChat && chat.id === url.chatId}
-                onOpen={() => openChat(chat.id)}
-              />
+              <ChatMenu chat={chat}>
+                <ConversationRow
+                  chat={chat}
+                  showChannel={!platform && mixed}
+                  showAccount={!url.accountId}
+                  agentName={agentName}
+                  active={showChat && chat.id === url.chatId}
+                  onOpen={() => openChat(chat.id)}
+                />
+              </ChatMenu>
             )}
           />
         </div>
