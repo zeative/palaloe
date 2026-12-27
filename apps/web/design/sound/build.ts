@@ -303,7 +303,7 @@ function room(dry: TStereo, seconds: number, wet: number): TStereo {
     // Without the low end, which would only make it muddy.
     bassL += 0.035 * (inL - bassL);
     bassR += 0.035 * (inR - bassR);
-    const taps = lines.map((line, k) => line[i % line.length]!);
+    const taps = lines.map((line) => line[i % line.length]!);
     const sum = taps.reduce((a, b) => a + b, 0) / 4;
     let left = 0;
     let right = 0;
