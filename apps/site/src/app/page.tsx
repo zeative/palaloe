@@ -2,6 +2,7 @@ import { Ai } from "@/components/ai";
 import { Automations } from "@/components/automations";
 import { Call } from "@/components/call";
 import { Channels } from "@/components/channels";
+import { Deals } from "@/components/deals";
 import { Enterprise } from "@/components/enterprise";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -27,6 +28,7 @@ export default function Page() {
         <div className="bg-background mx-0 rounded-[1.75rem] pb-28 md:mx-3 md:rounded-[2.25rem] md:pb-44">
           <Channels />
           <Ai />
+          <Deals />
           <Call />
           <Automations />
           <Safe />

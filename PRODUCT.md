@@ -20,11 +20,12 @@ who is on it.
 
 ## Product Purpose
 
-One inbox for every buyer conversation: WhatsApp, Instagram, TikTok, email and
-marketplace buyer chats, side by side. AI agents answer from the shop's own
+One inbox for every buyer conversation, and the CRM behind it: WhatsApp, Instagram,
+TikTok, email and marketplace buyer chats, side by side, and the deals, tasks and records
+that come out of them. AI agents answer from the shop's own
 knowledge base, in chats and on calls; automations do what is the same every time;
-broadcasts and templates reach customers in bulk, and contacts, with stages and tags of
-the shop's own, keep the team on top of it. Success is a shop that answers
+broadcasts and templates reach customers in bulk, and contacts, companies, deals and
+tasks, with stages, tags and fields of the shop's own, keep the team on top of it. Success is a shop that answers
 faster, misses no chat, and hands routine questions to the AI.
 
 ## Positioning
@@ -52,8 +53,9 @@ policy page.
 - One repository: a Next.js web app, an API on Bun and Postgres, and the
   contract between them.
 - Areas: one inbox for WhatsApp, Instagram, TikTok, email, Shopee and TikTok Shop,
-  contacts with stages and tags, automations, calls, campaigns, templates, AI agents and
+  contacts and companies with stages, tags and own fields, deals, tasks, automations, calls, campaigns, templates, AI agents and
   configuration, knowledge base, snippets, dashboard, accounts, team.
+- It leaves out what is an ERP's: quotes, invoices, stock, HR.
 - The AI answers from the knowledge base and from the shop's own store, through
   two endpoints the shop serves. It shows its sources and can be corrected.
 - A new install starts with its owner's account and a guide, Get started, whose

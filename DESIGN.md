@@ -19,6 +19,8 @@ Where things live, under `apps/web/`:
 | Keys of outside services                      | `src/components/connections`, and where each value is found in `src/constants/connections.ts`                       |
 | Automations                                   | `src/components/automations`: how each part looks is in `parts.tsx`, one editor for all of them                     |
 | Stages and tags, shown and picked             | `src/components/labels.tsx`; their colours, and those of accounts, in `src/utils/colours.ts`                        |
+| Contacts, companies, deals, tasks             | `src/components/records`: their page, the line of time, what is edited where it stands                              |
+| Lists of the shop's own words                 | `src/components/word-list.tsx`: stages, tags, fields, changed and ordered where they stand                          |
 | Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
 | Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
 | What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, the Appearance page                                                  |
@@ -255,7 +257,9 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
   | Connections, team | a logo or a face, a name, where it stands |
   | Activity | a sentence each, "Budi downloaded 1,204 contacts", under its day |
   | Automations | what happens: this on the left, an arrow, that on the right |
-  | Stages and tags | their name and colour, changed where they stand |
+  | Stages, tags and fields | their name and colour, changed where they stand |
+  | Deals | slips on a board, stage by stage |
+  | Tasks | what to do with a ring to tick, under the day it is due |
   | Contacts, recipients | rows: there are hundreds, and people compare them |
 
   A thing is opened by any part of it; what else can be done shows in its corner
@@ -283,7 +287,7 @@ One sentence in three parts, *when, if, then*, and the same three wherever it is
   follows, in order. Each is drawn as itself: a word as the bubble it comes in, a post
   as its picture, an account with its logo, a message as the bubble it will be. Under
   it: how often it ran, or why it last failed, and its switch.
-- **The editor** is one sheet with its name and "Save" always in sight. The six triggers
+- **The editor** is one sheet with its name and "Save" always in sight. The nine triggers
   are all there to press. A condition or an action is added from a menu that only has what
   goes with the trigger, and taken off with its ×.
 - **A condition is turned around** by pressing the word after its name: "any of" becomes
@@ -291,6 +295,29 @@ One sentence in three parts, *when, if, then*, and the same three wherever it is
 - **Nothing is explained.** The one line of help is a rule nobody could guess and that
   looks like a fault: TikTok holds a message back.
 - **The same list, filtered,** is a channel's Comments page. There is no second editor.
+
+### Contacts, companies and deals
+
+Each has a page, and all three are the same one (`RecordColumns`).
+
+- **What happened is in the middle, what is known is down the side.** A narrow window shows
+  one of the two at a time.
+- **Nothing is a form.** A value is text until it is pressed (`InlineText`, `InlineNumber`, the
+  pickers), Enter or leaving it keeps it, Escape does not, and what is empty says "Add". There
+  is no "Edit" and no "Save".
+- **The line of time** (`Timeline`) has one line for each thing, under its day: a sign, a
+  sentence that begins with who did it, the clock. A chat is one line a day with its last
+  words, and leads there. A note is the one thing in it with a ground of its own: someone
+  wrote it to be read.
+- **Names are as they were.** A stage that was renamed since is called what it was called then.
+- **The board** has what is open. While a slip is carried, "Won" and "Lost" come up from the
+  bottom; a finger picks one up by resting on it. What dragging does is in the slip's menu too.
+- **A card says what comes next,** not how long it has been there: the next task's day, red
+  once it is late.
+- **What the AI or an automation made** has the sparkles.
+- **"Fill in"** shows what the AI found as a list to keep or leave. It never writes over what
+  someone entered, and leaves out what is known already.
+- **A face is only shown where there are several:** on a team of one nothing says whose it is.
 
 ### The dashboard
 
@@ -373,18 +400,19 @@ bubble. Every sound is a part of that phrase, so the app is known by ear.
 
 - **The rail** (56px) is on every page: the logo, the inbox of every channel,
   one icon for each account someone added and a "+" to add another, the workspace
-  (contacts, automations, dashboard, AI, snippets), then the source on GitHub, notifications, settings
+  (contacts, deals, tasks, automations, dashboard, AI, snippets), then the source on GitHub, notifications, settings
   and your account. Every icon has a tooltip. Where you are is white, with its
   icon filled.
 - **What waits** is one number, on the inbox: red for escalated chats, or saffron
   for unread ones when none are escalated. A channel gets a dot of the same
-  colour, and its tooltip the numbers.
+  colour, and its tooltip the numbers. On the tasks red is late, and saffron is for today.
 - **The side panel** (`sidebar`) is a tree, like the channels of a server
   (`panel-tree.tsx`): an area's pages, each a row with its icon, and under it the
   latest things on it, seven at most. "+" makes a new one, and what stands at the
   end of a line is a few characters. In an inbox the conversation list takes its
   place, with the channel's other pages in a row of icons over it: nothing is found
-  only behind a menu. An area with one page has no panel. Pages of several kinds stand in segments
+  only behind a menu. An area with one page has no panel, and neither have two lists that are
+  one press apart beside their name (people and companies, `isOnePage`). Pages of several kinds stand in segments
   with a small name over each, as in Settings and under AI.
 - **Open source, in sight.** `GithubStar` is in the corner of the dashboard and of
   the sign-in page, with the stars when GitHub says how many.
@@ -423,7 +451,7 @@ A phone gets a layout of its own, not the desktop's made smaller. The same pages
 the same words, put where a hand expects them. Under 768px (`max-md:`):
 
 - **A tab bar** at the foot (`tab-bar.tsx`, 56px and the phone's own margin): Inbox,
-  Contacts, Automations, Dashboard, Menu. It steps aside in a chat and while something is
+  Contacts, Deals, Tasks, Menu. It steps aside in a chat and while something is
   typed.
 - **The menu** (`/menu`) is a page with everything else by name, in groups like a phone's
   own settings: you, the channels, the AI, settings, theme, sign out.
@@ -514,7 +542,7 @@ quote, the files it takes, when replies are closed) is data in
 `src/components/inbox/channels.tsx`; no channel draws its own list or thread.
 
 - **Three columns:** conversation list (328px), thread, customer details
-  (288px, from 1280px up; a sheet below that). Under 1024px the list and the
+  (288px, from 1280px up; a sheet below that) with their deals and tasks. Under 1024px the list and the
   thread take turns, and on a phone the back button goes from one to the other.
 - **What matters stays put.** Lists and chats go by behind what holds them
   together: whom the chat is with, the day, the face of who is speaking in a group,
@@ -711,5 +739,5 @@ policy it is comes from the environment: `OPERATOR_NAME` and `OPERATOR_EMAIL`.
 
 - **The message in a preview** (WhatsApp and Instagram) keeps the platform's own
   colours: it shows what the customer will see. What it lies on is ours.
-- **Times** outside the inbox are in WIB (UTC+7), and say so. The inbox uses
-  the reader's own time zone.
+- **Times** outside the inbox are in WIB (UTC+7), and say so. The inbox and when a task
+  is due use the reader's own time zone.

@@ -59,10 +59,13 @@ const list = (items: string[]) =>
 
 // --- Starting over ----------------------------------------------------------
 for (const table of [
+  "CrmDeal",
+  "CrmTask",
   "CrmBroadcast",
   "CrmTemplate",
   "CrmConversation",
   "CrmContact",
+  "CrmCompany",
   "CrmKnowledgeDocument",
   "CrmSnippet",
   "CrmAiAgent",
@@ -245,6 +248,83 @@ for (const [i, name] of NAMES.entries()) {
 await insert("CrmContact", contacts);
 await insert("CrmConversation", conversations);
 await insert("CrmMessage", messages);
+
+// --- What comes of the chats ------------------------------------------------
+const dealStages: string[] = await sql`
+  select id from "CrmDealStage" order by position`
+  .then((rows: { id: string }[]) => rows.map((row) => row.id))
+  .catch(() => []);
+const COMPANIES = ["Kedai Pagi", "Studio Rimba", "Sekolah Cendana"];
+const companies = COMPANIES.map((name) => ({
+  id: id(),
+  name,
+  updatedAt: ago(0),
+}));
+/** Name, amount, stage, hours at it, days until what comes next. */
+const DEALS = [
+  ["Aprons for the bar, 12", 2_160_000, 0, 3, 1],
+  ["Olive linen shirt, 2 pieces", 578_000, 0, 6, null],
+  ["Wholesale, 60 pieces", 11_400_000, 1, 9, 2],
+  ["Linen dress, sand", 389_000, 1, 20, null],
+  ["Shirts for a wedding, 18", 5_202_000, 1, 26, 0],
+  ["School uniforms, sample", 1_750_000, 2, 30, 4],
+  ["Gift boxes, 25", 4_125_000, 2, 44, 1],
+  ["Tote bags with a logo, 100", 6_500_000, 3, 12, 3],
+  ["Curtains for the studio", 3_900_000, 3, 50, null],
+  ["December order", 7_300_000, "won", 28, null],
+  ["Linen shirts, 8", 2_312_000, "won", 60, null],
+  ["Tablecloths, 6", 1_140_000, "won", 90, null],
+  ["Robes, 40", 8_800_000, "lost", 70, null],
+] as const; // prettier-ignore
+const deals = DEALS.map(([name, amount, at, hours], i) => ({
+  id: id(),
+  name,
+  amount,
+  status: typeof at === "string" ? at : "open",
+  stageId: dealStages[typeof at === "string" ? 3 : at] ?? null,
+  stageAt: ago(hours * HOUR),
+  closedAt: typeof at === "string" ? ago(hours * HOUR) : null,
+  lostReason: at === "lost" ? "Found it cheaper elsewhere" : null,
+  contactId: contacts[i * 3]?.id,
+  companyId: i % 4 === 0 ? companies[(i / 4) % 3]?.id : null,
+  ownerId: owner.id,
+  isAutomatic: i === 1 || i === 3,
+  createdAt: ago((hours + 5) * HOUR),
+  updatedAt: ago(hours * HOUR),
+}));
+const TODO = [
+  "Send the size chart",
+  "Call about the delivery day",
+  "Ask which colour",
+  "Send the invoice",
+  "Check the stock of olive",
+  "Confirm the logo",
+];
+await insert("CrmCompany", companies);
+await insert("CrmDeal", deals);
+await insert(
+  "CrmTask",
+  DEALS.flatMap(([, , , , days], i) =>
+    days === null
+      ? []
+      : [
+          {
+            id: id(),
+            title: TODO[i % TODO.length],
+            dueAt: new Date(now + days * 24 * HOUR + 2 * HOUR),
+            isAllDay: true,
+            assignedTo: owner.id,
+            createdBy: owner.id,
+            // Nobody is reminded of what is made up.
+            remindedAt: ago(0),
+            contactId: deals[i]?.contactId,
+            dealId: deals[i]?.id,
+            createdAt: ago(5 * HOUR),
+            updatedAt: ago(5 * HOUR),
+          },
+        ],
+  ),
+);
 
 // --- What the AI knows ------------------------------------------------------
 const FAQS = [

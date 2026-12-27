@@ -26,6 +26,12 @@ const chat = (name) => async (page) => {
   await page.waitForTimeout(1500);
 };
 
+const contact = (name) => async (page) => {
+  await page.getByText(name).first().click();
+  await page.waitForURL(/\/contacts\/./);
+  await page.waitForTimeout(1500);
+};
+
 /**
  * What is seen (`view`, at that size), and how it lies on the picture (`size`).
  * `at` is where the window's corner is; it may run off the edge.
@@ -55,6 +61,21 @@ const PICTURES = [
     at: [100, 64],
   },
   {
+    name: "deals",
+    path: "/deals",
+    view: [1220, 640],
+    size: [1200, 720],
+    at: [72, 64],
+  },
+  {
+    name: "contact",
+    path: "/contacts",
+    prepare: contact("Andi Saputra"),
+    view: [1120, 640],
+    size: [1200, 720],
+    at: [72, 64],
+  },
+  {
     name: "contacts",
     path: "/contacts",
     view: [1056, 640],
@@ -75,10 +96,7 @@ const PHONES = [
   { path: "/inbox", prepare: chat("Sari Wulandari") },
   {
     path: "/contacts",
-    prepare: async (page) => {
-      await page.getByText("Raka Pradana").first().click();
-      await page.waitForTimeout(900);
-    },
+    prepare: contact("Andi Saputra"),
   },
 ];
 const GROUND = {
