@@ -1,3 +1,4 @@
+import type { TCrmMarketplacePlatform } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type {
   CrmMarketplaceShopStatus,
@@ -5,8 +6,8 @@ import type {
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
 
-/** Marketplace platforms; the DB enum carries them among the Meta ones. */
-export type TMarketplace = "SHOPEE" | "TIKTOK_SHOP";
+/** Where accounts sign in; the DB enum carries them among the Meta ones. */
+export type TMarketplace = TCrmMarketplacePlatform;
 
 /**
  * Connected marketplace shops. Token columns hold ciphertext ($pkg/secrets);

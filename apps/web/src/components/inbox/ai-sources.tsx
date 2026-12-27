@@ -38,7 +38,7 @@ export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
             {isKnowledge ? (
               <Link
                 href={`/knowledgebase/${source.kind === "FAQ" ? "faqs" : "documents"}?q=${encodeURIComponent(source.title)}`}
-                className={`${className} hover:text-foreground transition-colors`}
+                className={`${className} tap hover:text-foreground transition-colors`}
               >
                 {body}
               </Link>

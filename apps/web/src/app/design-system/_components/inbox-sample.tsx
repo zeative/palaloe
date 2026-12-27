@@ -27,6 +27,7 @@ function message(
     conversationId: "sample",
     sender,
     senderUserId: null,
+    isAutomatic: false,
     content,
     mediaUrl: null,
     mediaType: null,
@@ -57,10 +58,7 @@ function row(
   platform: TPlatform,
   status: TChat["status"],
   last: TChatMessage,
-  {
-    unread = 0,
-    label = null,
-  }: { unread?: number; label?: "IN_CONTACT" | "WON" | null } = {},
+  { unread = 0 }: { unread?: number } = {},
 ): TChat {
   const at = last.createdAt;
   return {
@@ -85,10 +83,11 @@ function row(
       id: name,
       name,
       isGroup: false,
-      label,
+      stageId: null,
       category: platform,
       noWhatsapp: null,
       instagramUsername: null,
+      tiktokUsername: null,
       marketplaceUsername: null,
       email: null,
       avatarUrl: null,
@@ -121,7 +120,7 @@ export function InboxSample() {
       "WHATSAPP",
       "ESCALATED",
       message("r1", "USER", "I'm in Bandung.", now - 12 * MINUTE),
-      { unread: 2, label: "IN_CONTACT" },
+      { unread: 2 },
     ),
     row(
       "Andre Wijaya",
@@ -144,7 +143,7 @@ export function InboxSample() {
         "Can we do cream instead of white?",
         now - 35 * MINUTE,
       ),
-      { unread: 1, label: "WON" },
+      { unread: 1 },
     ),
     row(
       "Hana Putri",

@@ -17,15 +17,17 @@ import { log } from "$pkg/logger";
 import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
 import * as Shopee from "$pkg/shopee";
 import * as Storage from "$pkg/storage";
+import * as Tiktok from "$pkg/tiktok";
 import * as TiktokShop from "$pkg/tiktok-shop";
-import * as AiReply from "./ai-reply";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import * as Automations from "./automation.engine";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import type { TMarketplace } from "./marketplace.repository";
 import * as MarketplaceRepository from "./marketplace.repository";
 import * as Pictures from "./pictures.service";
 import { asString, isObject } from "./read";
+import { syncAccount as syncTiktok } from "./tiktok.service";
 import {
   announceMessage,
   fromUnixSeconds,
@@ -36,7 +38,8 @@ import {
 } from "./webhook.service";
 
 /**
- * Marketplace buyer chat: Shopee and TikTok Shop.
+ * Where an account is connected by signing in there: Shopee's and TikTok Shop's
+ * buyer chat, and TikTok itself (its events and comments: tiktok.service).
  *
  * A shop is connected from Palaloe: the admin starts OAuth here, the
  * marketplace sends the seller back to Palaloe, and Palaloe hands the code
@@ -55,9 +58,10 @@ type TJson = Record<string, unknown>;
 const PLATFORM_SLUG: Record<TMarketplace, string> = {
   SHOPEE: "shopee",
   TIKTOK_SHOP: "tiktok-shop",
+  TIKTOK: "tiktok",
 };
 
-const externalMessageId = (platform: TMarketplace, id: string) =>
+export const externalMessageId = (platform: TMarketplace, id: string) =>
   `${platform.toLowerCase()}:${id}`;
 
 // ---------------------------------------------------------------------------
@@ -67,10 +71,12 @@ const externalMessageId = (platform: TMarketplace, id: string) =>
 /** Sellers are sent back to one, and webhooks are built on the other. */
 const ADDRESSES = { WEB_URL: webAddress, API_PUBLIC_URL: apiAddress };
 
-const hasApp = (platform: TMarketplace) =>
-  platform === "SHOPEE"
-    ? Shopee.isShopeeConfigured()
-    : TiktokShop.isTiktokShopConfigured();
+const HAS_APP: Record<TMarketplace, () => boolean> = {
+  SHOPEE: Shopee.isShopeeConfigured,
+  TIKTOK_SHOP: TiktokShop.isTiktokShopConfigured,
+  TIKTOK: Tiktok.isTiktokConfigured,
+};
+const hasApp = (platform: TMarketplace) => HAS_APP[platform]();
 
 const isConfigured = (platform: TMarketplace) =>
   hasApp(platform) && canKeepSecrets() && missing().length === 0;
@@ -86,14 +92,15 @@ export function redirectUrl(platform: TMarketplace) {
   return base && `${base}/accounts/connect/${PLATFORM_SLUG[platform]}`;
 }
 
+const WEBHOOK: Record<TMarketplace, string> = {
+  SHOPEE: apiUrl.crm.shopeeWebhook,
+  TIKTOK_SHOP: apiUrl.crm.tiktokShopWebhook,
+  TIKTOK: apiUrl.crm.tiktokWebhook,
+};
 /** The webhook URL, exactly as registered: Shopee signs over it. */
 export function webhookUrl(platform: TMarketplace) {
   const base = apiAddress();
-  const path =
-    platform === "SHOPEE"
-      ? apiUrl.crm.shopeeWebhook
-      : apiUrl.crm.tiktokShopWebhook;
-  return base && `${base}${path}`;
+  return base && `${base}${WEBHOOK[platform]}`;
 }
 
 /** What a marketplace can do here, and what it is still short of. */
@@ -107,13 +114,17 @@ export function setup(platform: TMarketplace) {
     redirectUrl: redirectUrl(platform),
     // Shopee's chat send API is in a reference only approved apps can
     // read, and its terms prohibit chatbot replies.
-    replies: platform === "TIKTOK_SHOP",
-    aiReplies: platform === "TIKTOK_SHOP",
+    replies: platform !== "SHOPEE",
+    aiReplies: platform !== "SHOPEE",
   };
 }
 
 export function status(): Result<TCrmMarketplaceStatus> {
-  return ok({ SHOPEE: setup("SHOPEE"), TIKTOK_SHOP: setup("TIKTOK_SHOP") });
+  return ok({
+    SHOPEE: setup("SHOPEE"),
+    TIKTOK_SHOP: setup("TIKTOK_SHOP"),
+    TIKTOK: setup("TIKTOK"),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -163,10 +174,13 @@ export function authorizeUrl(
     );
   }
   const state = mintState(platform, userId);
+  const back = redirectUrl(platform) as string;
   const authorizationUrl =
     platform === "SHOPEE"
-      ? Shopee.authorizationUrl(redirectUrl(platform) as string, state)
-      : TiktokShop.authorizationUrl(state);
+      ? Shopee.authorizationUrl(back, state)
+      : platform === "TIKTOK"
+        ? Tiktok.authorizationUrl(back, state)
+        : TiktokShop.authorizationUrl(state);
   return ok({ authorizationUrl });
 }
 
@@ -176,11 +190,12 @@ export function authorizeUrl(
 
 const describe = (error: unknown) =>
   error instanceof Shopee.ShopeeApiError ||
-  error instanceof TiktokShop.TiktokShopApiError
+  error instanceof TiktokShop.TiktokShopApiError ||
+  error instanceof Tiktok.TiktokApiError
     ? error.message
     : error instanceof Error && error.name === "TimeoutError"
-      ? "the marketplace did not answer in time"
-      : "could not reach the marketplace";
+      ? "it did not answer in time"
+      : "it could not be reached";
 
 export async function connect(
   data: TCrmMarketplaceConnectRequest,
@@ -201,11 +216,8 @@ export async function connect(
   }
 
   try {
-    const connected =
-      platform === "SHOPEE"
-        ? await connectShopee(data, userId)
-        : await connectTiktokShop(data, userId);
-    if (platform === "TIKTOK_SHOP") {
+    const connected = await CONNECT[platform](data, userId);
+    if (platform !== "SHOPEE") {
       // Fill the inbox with recent chats; Palaloe does not wait for it.
       void syncChannel(connected.channel.id).catch(() => undefined);
     }
@@ -296,6 +308,59 @@ async function connectTiktokShop(
   });
 }
 
+async function connectTiktok(
+  data: TCrmMarketplaceConnectRequest,
+  userId: string
+) {
+  const tokens = await Tiktok.getAccessToken(
+    data.code,
+    redirectUrl("TIKTOK") as string
+  );
+  const account = { id: tokens.accountId, accessToken: tokens.accessToken };
+  const { username, name } = await Tiktok.profile(account);
+  const connected = await MarketplaceRepository.upsertConnected({
+    platform: "TIKTOK",
+    shopId: account.id,
+    name: username ? `@${username}` : (name ?? "TikTok"),
+    shop: {
+      accessToken: encrypt(tokens.accessToken),
+      refreshToken: encrypt(tokens.refreshToken),
+      accessTokenExpiresAt: tokens.accessTokenExpiresAt,
+      refreshTokenExpiresAt: tokens.refreshTokenExpiresAt,
+      authorizationExpiresAt: tokens.refreshTokenExpiresAt,
+      status: "ACTIVE",
+      lastRefreshedAt: new Date(),
+      connectedById: userId,
+    },
+  });
+  // Without them its chats are still read, every few minutes.
+  await hearTiktok().catch((error) =>
+    MarketplaceRepository.update(connected.shop.id, {
+      lastError: `New messages come in late: ${describe(error)}`.slice(0, 500),
+    })
+  );
+  return connected;
+}
+
+/** Has TikTok tell this install of messages and comments as they come. */
+export async function hearTiktok() {
+  const url = webhookUrl("TIKTOK") as string;
+  await Tiktok.listen(url, "DIRECT_MESSAGE");
+  await Tiktok.listen(url, "COMMENT");
+}
+
+const CONNECT: Record<
+  TMarketplace,
+  (
+    data: TCrmMarketplaceConnectRequest,
+    userId: string
+  ) => Promise<{ channel: { id: string; name: string } }>
+> = {
+  SHOPEE: connectShopee,
+  TIKTOK_SHOP: connectTiktokShop,
+  TIKTOK: connectTiktok,
+};
+
 /**
  * Stops using the shop: tokens wiped, AI off. The channel and its history
  * stay; connecting the shop again picks them back up.
@@ -328,6 +393,8 @@ const REFRESH_MARGIN_MS: Record<TMarketplace, number> = {
   SHOPEE: 30 * 60_000,
   // Access tokens last 7 days.
   TIKTOK_SHOP: 24 * 60 * 60_000,
+  // Access tokens last a day.
+  TIKTOK: 4 * 60 * 60_000,
 };
 
 const refreshing = new Map<string, Promise<CrmMarketplaceShop>>();
@@ -337,7 +404,9 @@ class ShopUnavailableError extends Error {}
 /** A token refusal (not a network fault) means the seller must reconnect. */
 const isAuthRefusal = (error: unknown) =>
   error instanceof Shopee.ShopeeApiError ||
-  (error instanceof TiktokShop.TiktokShopApiError && error.status < 500);
+  ((error instanceof TiktokShop.TiktokShopApiError ||
+    error instanceof Tiktok.TiktokApiError) &&
+    error.status < 500);
 
 async function refreshShop(shop: CrmMarketplaceShop) {
   const platform = shop.platform as TMarketplace;
@@ -346,7 +415,9 @@ async function refreshShop(shop: CrmMarketplaceShop) {
     const tokens =
       platform === "SHOPEE"
         ? await Shopee.refreshAccessToken(refreshToken, shop.shopId)
-        : await TiktokShop.refreshAccessToken(refreshToken);
+        : platform === "TIKTOK"
+          ? await Tiktok.refreshAccessToken(refreshToken)
+          : await TiktokShop.refreshAccessToken(refreshToken);
     return await MarketplaceRepository.update(shop.id, {
       accessToken: encrypt(tokens.accessToken),
       refreshToken: encrypt(tokens.refreshToken),
@@ -354,7 +425,7 @@ async function refreshShop(shop: CrmMarketplaceShop) {
       ...(tokens.refreshTokenExpiresAt
         ? { refreshTokenExpiresAt: tokens.refreshTokenExpiresAt }
         : {}),
-      ...(platform === "TIKTOK_SHOP" && tokens.refreshTokenExpiresAt
+      ...(platform !== "SHOPEE" && tokens.refreshTokenExpiresAt
         ? { authorizationExpiresAt: tokens.refreshTokenExpiresAt }
         : {}),
       lastRefreshedAt: new Date(),
@@ -430,11 +501,29 @@ async function withTiktokShop<T>(
   }
 }
 
+/** The same for an account of TikTok itself. */
+export async function withTiktok<T>(
+  channelId: string,
+  call: (account: Tiktok.TTiktokAccount) => Promise<T>
+): Promise<T> {
+  const account = ({ row, accessToken }: TLiveShop) => ({
+    id: row.shopId,
+    accessToken,
+  });
+  const live = await liveShop(channelId);
+  try {
+    return await call(account(live));
+  } catch (error) {
+    if (!Tiktok.isExpiredToken(error)) throw error;
+    return call(account(await liveShop(channelId, true)));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Ingest (shared by webhooks and the reconciliation poll)
 // ---------------------------------------------------------------------------
 
-type TIncoming = {
+export type TIncoming = {
   platform: TMarketplace;
   channelId: string;
   conversationExternalId: string;
@@ -443,6 +532,8 @@ type TIncoming = {
   buyer: {
     id: string;
     name: string | null;
+    /** TikTok: their @name. */
+    username?: string | null;
     avatar?: string | null;
   };
   at: Date;
@@ -452,7 +543,7 @@ type TIncoming = {
 
 const ECHO_WAIT_MS = 3_000;
 
-async function upsertBuyer(
+export async function upsertBuyer(
   platform: TMarketplace,
   buyer: TIncoming["buyer"]
 ): Promise<string> {
@@ -460,15 +551,25 @@ async function upsertBuyer(
     platform,
     buyer.id
   );
-  const fallbackName = `${CRM_PLATFORM_LABELS[platform]} buyer`;
+  const fallbackName =
+    platform === "TIKTOK"
+      ? "TikTok user"
+      : `${CRM_PLATFORM_LABELS[platform]} buyer`;
   if (existing) {
     if (buyer.avatar)
       Pictures.wantOfContact(existing.id, async () => buyer.avatar);
     // Fill in what the first message did not carry.
-    if (buyer.name && existing.name === fallbackName) {
+    const isUnnamed =
+      existing.name === fallbackName ||
+      // TikTok says in a chat only their @name, and under a video the other.
+      (existing.tiktokUsername !== null &&
+        existing.name === existing.tiktokUsername);
+    if (buyer.name && isUnnamed && buyer.name !== existing.name) {
       await ContactRepository.update(existing.id, {
         name: buyer.name,
-        marketplaceUsername: buyer.name,
+        ...(platform === "TIKTOK"
+          ? { tiktokUsername: buyer.username }
+          : { marketplaceUsername: buyer.name }),
       });
     }
     return existing.id;
@@ -477,11 +578,11 @@ async function upsertBuyer(
     const created = await ContactRepository.create({
       name: buyer.name ?? fallbackName,
       category: platform,
-      label: "NEW_LEAD",
-      marketplaceUsername: buyer.name,
-      ...(platform === "SHOPEE"
-        ? { shopeeBuyerId: buyer.id }
-        : { tiktokBuyerId: buyer.id }),
+      ...(platform === "TIKTOK"
+        ? { tiktokId: buyer.id, tiktokUsername: buyer.username }
+        : platform === "SHOPEE"
+          ? { shopeeBuyerId: buyer.id, marketplaceUsername: buyer.name }
+          : { tiktokBuyerId: buyer.id, marketplaceUsername: buyer.name }),
     });
     if (buyer.avatar)
       Pictures.wantOfContact(created.id, async () => buyer.avatar);
@@ -498,7 +599,7 @@ async function upsertBuyer(
 }
 
 /** Stores one marketplace message; returns whether it was new. */
-async function ingest(incoming: TIncoming): Promise<boolean> {
+export async function ingest(incoming: TIncoming): Promise<boolean> {
   const messageKey = externalMessageId(incoming.platform, incoming.messageId);
   if (await ConversationRepository.findMessageByExternalId(messageKey)) {
     return false;
@@ -544,12 +645,13 @@ async function ingest(incoming: TIncoming): Promise<boolean> {
       })
     : stored;
   await announceMessage(incoming.platform, conversation.id, message, created);
-  if (
-    incoming.platform === "TIKTOK_SHOP" &&
-    incoming.sender === "USER" &&
-    conversation.status === "AI_HANDLED"
-  ) {
-    AiReply.schedule(conversation.id);
+  if (incoming.platform !== "SHOPEE" && incoming.sender === "USER") {
+    await Automations.onMessage({
+      ...conversation,
+      text: incoming.content,
+      at: incoming.at,
+      isFirst: created,
+    });
   }
   return true;
 }
@@ -1024,6 +1126,7 @@ async function syncChannel(channelId: string) {
   const shop = await MarketplaceRepository.findByChannelId(channelId);
   if (!shop) throw new ShopUnavailableError("Marketplace shop not found");
   if (shop.platform === "TIKTOK_SHOP") return syncTiktokShop(channelId);
+  if (shop.platform === "TIKTOK") return syncTiktok(shop);
   // Shopee has no public chat list API to read; recover missed pushes.
   const messages = await recoverShopeePushes();
   await MarketplaceRepository.update(shop.id, {
@@ -1052,36 +1155,47 @@ export async function sync(
 /** Why a reply to this marketplace thread cannot go out, or null. */
 export function replyBlocker(
   platform: TMarketplace,
-  shop: { status: string } | null
+  shop: { status: string } | null,
+  conversationExternalId = ""
 ): string | null {
   if (platform === "SHOPEE") {
     return "Replying to Shopee chats from Palaloe is not available yet. Reply in Shopee Seller Centre for now.";
   }
-  if (!TiktokShop.isTiktokShopConfigured()) {
-    return "TikTok Shop's app is not connected";
+  if (!hasApp(platform)) {
+    return `${CRM_PLATFORM_LABELS[platform]}'s app is not connected`;
   }
+  const what = platform === "TIKTOK" ? "account" : "shop";
   if (!shop || shop.status === "DISCONNECTED") {
-    return "This shop is not connected";
+    return `This ${what} is not connected`;
   }
   if (shop.status === "REAUTH_REQUIRED") {
-    return "This shop's authorization ended. Reconnect it from Connections.";
+    return `This ${what}'s authorization ended. Reconnect it from Connections.`;
+  }
+  // Written to because of a comment: one message, until they answer.
+  if (conversationExternalId.startsWith(COMMENT_CHAT)) {
+    return "TikTok opens replies once they write back.";
   }
   return null;
 }
 
+/** Stands in for the ID of a chat that began with our answer to a comment. */
+export const COMMENT_CHAT = "comment:";
+
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 /** Only files this API stored (CRM uploads) are fetched and re-sent. */
-async function fetchOwnUpload(url: string) {
+async function fetchOwnUpload(url: string, max = MAX_IMAGE_BYTES) {
   if (!Storage.isOwnFile(url)) {
     throw new SendError(
       "Only images uploaded through Palaloe can be sent here"
     );
   }
   try {
-    return new Blob([await Storage.read(url, MAX_IMAGE_BYTES)]);
+    return new Blob([await Storage.read(url, max)]);
   } catch {
-    throw new SendError("The image could not be read, or is over 10 MB");
+    throw new SendError(
+      `The image could not be read, or is over ${max / 1024 / 1024} MB`
+    );
   }
 }
 
@@ -1107,6 +1221,24 @@ export async function send(input: {
     : "CUSTOMER_SERVICE";
   const conversationId = input.conversationExternalId;
   const text = input.text.trim();
+  if (input.platform === "TIKTOK") {
+    return withTiktok(input.channelId, async (account) => {
+      const { image } = input;
+      // A picture and a text are two messages there.
+      const sent = [
+        image &&
+          (await Tiktok.sendImage(
+            account,
+            conversationId,
+            await fetchOwnUpload(image.url, Tiktok.MAX_IMAGE_BYTES),
+            image.filename || "image.jpg"
+          )),
+        text && (await Tiktok.sendText(account, conversationId, text)),
+      ].find(Boolean);
+      if (!sent) throw new SendError("Nothing to send");
+      return externalMessageId("TIKTOK", sent);
+    });
+  }
 
   return withTiktokShop(input.channelId, async (shop) => {
     // The docs suggest marking the buyer's messages read before replying.
@@ -1195,7 +1327,7 @@ async function reconcile() {
         // Lost pushes are per app, not per shop: once is enough.
         if (shopeeDone || !hasApp("SHOPEE")) continue;
         shopeeDone = true;
-      } else if (!hasApp("TIKTOK_SHOP")) {
+      } else if (!hasApp(shop.platform as TMarketplace)) {
         continue;
       }
       try {

@@ -4,7 +4,7 @@ import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
-import { findNav, hasPanel } from "@/app/(protected)/_constants/nav";
+import { findNav, hasPanel, phoneBack } from "@/app/(protected)/_constants/nav";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
@@ -39,22 +39,22 @@ type PageProps = {
   narrow?: boolean;
   children: React.ReactNode;
   className?: string;
+  /** Of the bar on a phone, where the page has another ground. */
+  barClassName?: string;
 };
 
 /** Opens the side panel where it is closed: from the bar it would cover. */
 function PanelButton() {
   const pathname = usePathname();
   const { open, toggleSidebar } = useSidebar();
+  if (open || !hasPanel(pathname)) return null;
   return (
     <Button
       variant="ghost"
       size="icon-xs"
       aria-label="Open the side panel"
       onClick={toggleSidebar}
-      className={cn(
-        "text-muted-foreground -ml-1.5",
-        (open || !hasPanel(pathname)) && "md:hidden",
-      )}
+      className="text-muted-foreground -ml-1.5 max-md:hidden"
     >
       <Icon icon="solar:panel-left-linear" className="size-4" aria-hidden />
     </Button>
@@ -79,60 +79,93 @@ export function Page({
   narrow,
   children,
   className,
+  barClassName,
 }: PageProps) {
   const pathname = usePathname();
   const name = title ?? findNav(pathname)?.item.title ?? APP_NAME;
+  const up = back ?? phoneBack(pathname);
 
   return (
     <>
       {/* One line: what it is, what narrows it, what can be done. The hairline
-          under it only comes once something has gone behind it. */}
-      <header className="page-bar bg-background/90 sticky top-0 z-30 shrink-0 border-b backdrop-blur-md">
-        <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-(--gutter) py-2.5">
+          under it only comes once something has gone behind it. On a phone
+          that line is the name and what can be done, and what narrows the
+          page lies under it and goes by with the rest. */}
+      <header className="page-bar bg-background/90 sticky top-0 z-30 shrink-0 border-b backdrop-blur-md max-md:contents">
+        <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-(--gutter) py-2.5 max-md:contents">
           <PanelButton />
-          <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-32">
-            {back ? (
-              <>
+          <div
+            className={cn(
+              "page-bar bg-background/90 sticky top-0 z-30 flex min-h-14 shrink-0 items-center gap-2 border-b px-(--gutter) backdrop-blur-md md:contents",
+              barClassName,
+            )}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {up ? (
                 <Link
-                  href={back.href}
-                  onClick={back.onClick}
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 shrink-0 rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  href={up.href}
+                  onClick={back?.onClick}
+                  aria-label={`Back to ${up.label}`}
+                  className="active:bg-accent focus-visible:ring-ring/50 -ml-2.5 grid size-10 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none md:hidden"
                 >
-                  {back.label}
+                  <Icon
+                    icon="solar:arrow-left-linear"
+                    className="size-6"
+                    aria-hidden
+                  />
                 </Link>
-                <span className="text-subtle-foreground/60" aria-hidden>
-                  /
+              ) : null}
+              {back ? (
+                <>
+                  <Link
+                    href={back.href}
+                    onClick={back.onClick}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 shrink-0 rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:hidden"
+                  >
+                    {back.label}
+                  </Link>
+                  <span
+                    className="text-subtle-foreground/60 max-md:hidden"
+                    aria-hidden
+                  >
+                    /
+                  </span>
+                </>
+              ) : null}
+              <h1
+                className={cn(
+                  "font-display truncate font-bold",
+                  up
+                    ? "max-md:text-[1.1875rem] max-md:leading-7 max-md:tracking-[-0.015em]"
+                    : "max-md:text-[1.625rem] max-md:leading-9 max-md:tracking-[-0.025em]",
+                  back
+                    ? "md:text-[0.9375rem] md:leading-6 md:tracking-[-0.012em]"
+                    : "md:text-[1.1875rem] md:leading-7 md:tracking-[-0.02em]",
+                )}
+              >
+                {name}
+              </h1>
+              {count ? (
+                <span className="text-subtle-foreground text-sm tabular-nums">
+                  {nf.format(count)}
                 </span>
-              </>
-            ) : null}
-            <h1
-              className={cn(
-                "font-display truncate font-bold",
-                back
-                  ? "text-[0.9375rem] leading-6 tracking-[-0.012em]"
-                  : "text-[1.1875rem] leading-7 tracking-[-0.02em]",
-              )}
-            >
-              {name}
-            </h1>
-            {count ? (
-              <span className="text-subtle-foreground text-sm tabular-nums">
-                {nf.format(count)}
-              </span>
-            ) : null}
-            {meta}
-            {busy ? (
-              // Only once it takes a while: most answers are quicker.
-              <Spinner className="animate-in fade-in text-subtle-foreground fill-mode-backwards size-3.5 delay-500" />
+              ) : null}
+              {meta}
+              {busy ? (
+                // Only once it takes a while: most answers are quicker.
+                <Spinner className="animate-in fade-in text-subtle-foreground fill-mode-backwards size-3.5 delay-500" />
+              ) : null}
+            </div>
+            {actions ? (
+              <div className="flex shrink-0 items-center gap-1.5 max-md:*:rounded-full md:order-last">
+                {actions}
+              </div>
             ) : null}
           </div>
           {toolbar ? (
-            <div className="custom-scrollbar flex items-center gap-1 overflow-x-auto max-lg:order-last max-lg:-mx-1 max-lg:basis-full max-lg:px-1">
+            <div className="custom-scrollbar flex items-center max-md:flex-wrap max-md:gap-2 max-md:px-(--gutter) max-md:pb-2 md:gap-1 md:overflow-x-auto md:max-lg:order-last md:max-lg:-mx-1 md:max-lg:basis-full md:max-lg:px-1">
               {toolbar}
             </div>
-          ) : null}
-          {actions ? (
-            <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
           ) : null}
         </div>
       </header>

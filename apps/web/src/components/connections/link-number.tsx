@@ -61,9 +61,8 @@ export function LinkNumber({ onLinked }: { onLinked: (id: string) => void }) {
         </button>
       )}
       <p className="text-subtle-foreground border-t pt-4 text-xs text-pretty">
-        This is WhatsApp Web, not Meta&apos;s official way. WhatsApp can block
-        numbers that write to many people who never wrote to them, so campaigns
-        are not possible here.
+        Not Meta&apos;s official way: WhatsApp can block a number that writes to
+        many strangers.
       </p>
     </div>
   );

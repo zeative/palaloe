@@ -97,7 +97,7 @@ export function useDeleteAgent({ onDeleted }: { onDeleted?: () => void } = {}) {
       open={!!target}
       onOpenChange={(open) => !open && !remove.isPending && setTarget(null)}
       title={`Delete ${target?.name}?`}
-      description="Its channels answer with the default instructions. This can't be undone."
+      description="Its channels go back to the default instructions."
       confirmLabel="Delete"
       confirmVariant="destructive"
       isConfirming={remove.isPending}

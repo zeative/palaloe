@@ -34,6 +34,7 @@ import { withReaction } from "./reaction";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
+import * as TiktokService from "./tiktok.service";
 
 /**
  * Where a new or reopened conversation lands: with the AI when the channel
@@ -109,12 +110,15 @@ export function replyBlocker(
   // Replies in the sample shop are acted out, so nothing has to be connected.
   // Shopee stays closed there, as it is for a real shop.
   const sample = isSample(conversation.id);
-  if (sample && platform === "TIKTOK_SHOP") return null;
+  if (sample && platform !== "SHOPEE" && isCrmMarketplacePlatform(platform)) {
+    return null;
+  }
   // Marketplaces have no 24-hour window: the platform enforces its own rules.
   if (isCrmMarketplacePlatform(platform)) {
     return MarketplaceService.replyBlocker(
       platform,
-      conversation.channel.marketplaceShop
+      conversation.channel.marketplaceShop,
+      conversation.externalId
     );
   }
   if (sample) {
@@ -641,7 +645,10 @@ export async function media(messageId: string): Promise<
   }
   // A marketplace image or video kept as its link (TikTok Shop needs
   // the shop's token to read it); a WhatsApp media id otherwise.
-  if (message.mediaId.startsWith("https://")) {
+  if (
+    message.mediaId.startsWith("https://") ||
+    message.externalMessageId?.startsWith("tiktok:")
+  ) {
     return marketplaceMedia(message);
   }
   const conversation = await ConversationRepository.findForSending(
@@ -688,14 +695,12 @@ async function marketplaceMedia(
   const conversation = await ConversationRepository.findForSending(
     message.conversationId
   );
-  if (conversation?.platform !== "TIKTOK_SHOP") {
-    return fail("Media not found", 404);
-  }
+  if (!conversation) return fail("Media not found", 404);
+  const { channelId, externalId } = conversation;
   try {
-    const res = await MarketplaceService.downloadMedia(
-      conversation.channelId,
-      message.mediaId as string
-    );
+    const res = message.mediaId?.startsWith("https://")
+      ? await MarketplaceService.downloadMedia(channelId, message.mediaId)
+      : await TiktokService.download(channelId, message, externalId);
     const size = Number(res.headers.get("content-length"));
     return ok({
       body: res.body,

@@ -14,6 +14,7 @@ export const CONNECTIONS = [
   // An address customers write to, read and answered here.
   "mailbox",
   "shopee",
+  "tiktok",
   "tiktok-shop",
   "store",
   "storage",
@@ -84,15 +85,9 @@ const secureAddress = z
   .max(300)
   .transform((value) => value.replace(/\/+$/, ""));
 
-/** Who can carry a mailbox's answers, besides its own server. */
-export const MAIL_CARRIERS = [
-  "mailbox",
-  "resend",
-  "mailtrap",
-  "brevo",
-  "other",
-] as const;
-export type TMailCarrier = (typeof MAIL_CARRIERS)[number];
+/** Services that send and take in mail for a domain, without a mailbox. */
+export const MAIL_SERVICES = ["resend", "mailtrap"] as const;
+export type TMailService = (typeof MAIL_SERVICES)[number];
 
 export const CONNECTION_FIELDS = {
   whatsapp: {
@@ -128,7 +123,10 @@ export const CONNECTION_FIELDS = {
         .toLowerCase()
         .pipe(z.email("An address like hello@example.com").max(254)),
     },
-    password: { schema: password, secret: true },
+    /** Of the mailbox; a service has a key instead. */
+    password: { schema: password, secret: true, optional: true },
+    via: { schema: z.enum(MAIL_SERVICES), optional: true },
+    key: { schema: key, secret: true, optional: true },
     /** What customers see next to the address. */
     name: { schema: z.string().trim().max(100), optional: true },
     /** Found by the address, mostly. */
@@ -136,16 +134,16 @@ export const CONNECTION_FIELDS = {
     smtp: { schema: mailServer, optional: true },
     /** Where that is not the address. */
     user: { schema: text, optional: true },
-    /** Who carries the answers: the mailbox's own server, or another service. */
-    via: { schema: z.enum(MAIL_CARRIERS), optional: true },
-    carrierServer: { schema: mailServer, optional: true },
-    carrierUser: { schema: text, optional: true },
-    carrierKey: { schema: key, secret: true, optional: true },
   },
   shopee: {
     partnerId: { schema: digits("2001234") },
     partnerKey: { schema: key, secret: true },
     environment: { schema: z.enum(["live", "sandbox"]) },
+  },
+  /** An app of TikTok's API for Business; the accounts sign in to it. */
+  tiktok: {
+    appId: { schema: digits("7212345678901234567") },
+    appSecret: { schema: key, secret: true },
   },
   "tiktok-shop": {
     serviceId: { schema: digits("7212345678901234567") },
@@ -256,16 +254,19 @@ export type TMailTrust = {
   /** Gmail's or Yahoo's own: they answer for it, and nobody else can. */
   isTheirs: boolean;
   checks: {
-    id: "spf" | "dkim" | "dmarc";
+    /** "mx": whether what customers write gets to the service at all. */
+    id: "mx" | "spf" | "dkim" | "dmarc";
     /** Null: it is not where it usually is, which says little. */
     isThere: boolean | null;
     /** What to add, where that can be told. */
-    record: { type: "TXT"; name: string; value: string } | null;
+    record: { type: "TXT" | "MX"; name: string; value: string } | null;
     /** Where it is switched on, when it is not a record to copy. */
     url: string | null;
   }[];
   /** Who keeps the domain's DNS, and where that is changed. */
   dns: { name: string; url: string } | null;
+  /** Where the address has to be forwarded to, when its mail goes elsewhere. */
+  forwardTo: string | null;
 };
 
 // --- Linking a number by QR code ----------------------------------------------

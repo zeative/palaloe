@@ -44,7 +44,7 @@ export function SampleShopStrip({ className }: { className?: string }) {
     <aside
       aria-label="Sample shop"
       className={cn(
-        "bg-background flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-(--gutter) py-1 text-xs",
+        "bg-background flex shrink-0 items-center gap-x-2 border-b px-(--gutter) py-1 text-xs max-md:h-10 max-md:pr-1.5",
         className,
       )}
     >
@@ -54,8 +54,10 @@ export function SampleShopStrip({ className }: { className?: string }) {
         aria-hidden
       />
       <p className="min-w-0 flex-1">
-        <span className="font-medium">Sample shop.</span>{" "}
-        <span className="text-muted-foreground">Nothing you send leaves.</span>
+        <span className="font-medium">Sample shop</span>
+        <span className="text-muted-foreground max-md:hidden">
+          . Nothing you send leaves.
+        </span>
       </p>
       <div className="flex shrink-0 items-center gap-1">
         {data.steps.channel ? null : (

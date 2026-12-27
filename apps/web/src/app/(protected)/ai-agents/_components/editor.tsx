@@ -186,7 +186,7 @@ function Prose({
               placeholder={placeholder}
               className={cn(
                 ON_PAGE,
-                "-mx-2.5 w-[calc(100%+1.25rem)] px-2.5 py-1.5 text-[0.9375rem] leading-6",
+                "touch:text-base -mx-2.5 w-[calc(100%+1.25rem)] px-2.5 py-1.5 text-[0.9375rem] leading-6",
                 className,
               )}
             />
@@ -535,7 +535,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
         >
           <AiOffNotice />
           <div className="mx-auto flex w-full max-w-[44rem] flex-1 flex-col gap-9 px-(--gutter) pt-6 pb-20 sm:px-10 lg:pt-9">
-            <header className="flex items-center gap-5">
+            <header className="flex items-center gap-5 max-md:gap-4">
               <AgentFace seed={seed} on={on} size={64} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <FormField
@@ -552,7 +552,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                           autoFocus={!isEdit}
                           className={cn(
                             ON_PAGE,
-                            "font-display -ml-2 px-2 py-0.5 text-[1.625rem] leading-9 font-bold tracking-[-0.03em]",
+                            "font-display -ml-2 px-2 py-0.5 text-[1.625rem] leading-9 font-bold tracking-[-0.03em] max-md:text-[1.375rem]",
                           )}
                         />
                       </FormControl>

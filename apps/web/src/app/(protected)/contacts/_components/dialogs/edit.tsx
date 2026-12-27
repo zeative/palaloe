@@ -6,6 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -41,11 +43,16 @@ export default function DialogEdit({
   open,
   onOpenChange,
   contact,
+  onChat,
+  onDelete,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contact: ContactRow | null;
+  /** The row's own actions, which a phone's row has no room for. */
+  onChat: (contact: ContactRow) => void;
+  onDelete: (contact: ContactRow) => void;
   onSaved?: (id: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +132,22 @@ export default function DialogEdit({
         <DialogHeader>
           <DialogTitle>Edit contact</DialogTitle>
         </DialogHeader>
+        {contact ? (
+          <div className="grid grid-cols-2 gap-2 md:hidden">
+            <Button variant="secondary" onClick={() => onChat(contact)}>
+              <Icon icon="solar:chat-round-dots-linear" aria-hidden />
+              Message
+            </Button>
+            <Button
+              variant="secondary"
+              className="text-destructive"
+              onClick={() => onDelete(contact)}
+            >
+              <Icon icon="solar:trash-bin-minimalistic-linear" aria-hidden />
+              Delete
+            </Button>
+          </div>
+        ) : null}
         <ContactForm
           form={form}
           onSubmit={onSubmit}

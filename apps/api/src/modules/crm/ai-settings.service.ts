@@ -1,11 +1,12 @@
 import {
-  ACCOUNT_COLOURS,
+  COLOURS,
   connectionBehind,
   type crmChannelAgentSchema,
   type crmChannelAutomationSchema,
   type crmCreateAiAgentSchema,
   type crmUpdateAiAgentSchema,
   type crmUpdateAiConfigSchema,
+  isCrmMarketplacePlatform,
   type TCrmChannel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -133,8 +134,7 @@ function marketplaceView(
   shop: TChannelRow["marketplaceShop"]
 ): TCrmChannel["marketplace"] {
   if (!shop) return null;
-  if (shop.platform !== "SHOPEE" && shop.platform !== "TIKTOK_SHOP")
-    return null;
+  if (!isCrmMarketplacePlatform(shop.platform)) return null;
   return {
     platform: shop.platform,
     shopId: shop.shopId,
@@ -184,7 +184,7 @@ export function channelView(row: TChannelRow): TCrmChannel {
     connected: isConnected(row),
     canSend: isSample(row.id) || canSend(row),
     label: row.label,
-    colour: ACCOUNT_COLOURS.find((colour) => colour === row.colour) ?? null,
+    colour: COLOURS.find((colour) => colour === row.colour) ?? null,
     groups: row.groups,
     automatic: row.automatic,
     calls: row.calls,

@@ -22,6 +22,7 @@ export const MESSAGE_SELECT = {
   conversationId: true,
   sender: true,
   senderUserId: true,
+  isAutomatic: true,
   content: true,
   mediaUrl: true,
   mediaType: true,
@@ -216,8 +217,16 @@ export const latestOf = (contactId: string) =>
   prisma.crmConversation.findFirst({
     where: { contactId },
     orderBy: { lastMessageAt: "desc" },
-    select: { id: true },
+    select: { id: true, channelId: true },
   });
+
+export async function statusOf(id: string) {
+  const row = await prisma.crmConversation.findUnique({
+    where: { id },
+    select: { status: true },
+  });
+  return row?.status ?? null;
+}
 
 export async function create(data: {
   platform: CrmPlatform;

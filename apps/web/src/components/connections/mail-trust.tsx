@@ -1,7 +1,7 @@
 "use client";
 
 import type { TMailTrust } from "@palaloe/contracts";
-import { CopyButton } from "@/components/copy";
+import { CopyButton, CopyValue } from "@/components/copy";
 import { OutLink } from "@/components/out-link";
 import { StatusGlyph } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ const CHECKS: Record<
   TMailTrust["checks"][number]["id"],
   { name: string; about: string }
 > = {
+  mx: { name: "MX", about: "Brings your mail here" },
   spf: { name: "SPF", about: "Who may send for your domain" },
   dkim: { name: "DKIM", about: "A signature on every mail" },
   dmarc: { name: "DMARC", about: "What to do with forged mail" },
@@ -22,12 +23,19 @@ export function MailTrust({ address }: { address: string }) {
   const { data: trust, isFetching, refetch } = useMailTrust(address);
   if (!trust) return <Skeleton className="h-24 w-full rounded-xl" />;
   const isFine = trust.checks.every(({ isThere }) => isThere);
+  const comesIn = trust.checks.every(
+    ({ id, isThere }) => id !== "mx" || isThere,
+  );
   return (
     <section className="flex flex-col gap-3 rounded-xl border px-3.5 py-3">
       <header className="flex items-center gap-2 text-sm">
         <StatusGlyph shape={isFine ? "done" : "waiting"} />
         <h3 className="flex-1 font-medium">
-          {isFine ? "Your domain vouches for this mail" : "It may land in spam"}
+          {isFine
+            ? "Your domain vouches for this mail"
+            : comesIn
+              ? "It may land in spam"
+              : "Mail doesn't come in yet"}
         </h3>
         {trust.isTheirs ? null : (
           <Button
@@ -40,10 +48,11 @@ export function MailTrust({ address }: { address: string }) {
           </Button>
         )}
       </header>
+      {trust.forwardTo ? (
+        <CopyValue label={`Forward ${address} to`} value={trust.forwardTo} />
+      ) : null}
       {trust.isTheirs ? (
-        <p className="text-muted-foreground text-xs">
-          Your provider sends it as its own. Nothing to set up.
-        </p>
+        <p className="text-muted-foreground text-xs">Nothing to set up.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {trust.checks.map(({ id, isThere, record, url }) => (
@@ -70,7 +79,7 @@ export function MailTrust({ address }: { address: string }) {
               {record ? (
                 <dl className="bg-muted/60 flex flex-col gap-1 rounded-lg py-1.5 pr-1.5 pl-3 text-xs">
                   {[
-                    ["TXT", record.name],
+                    [record.type, record.name],
                     ["Value", record.value],
                   ].map(([label, value]) => (
                     <div key={label} className="flex items-center gap-2">

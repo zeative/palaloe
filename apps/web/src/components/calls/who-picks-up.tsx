@@ -40,7 +40,7 @@ export function WhoPicksUp({ channel }: { channel: TCrmChannel }) {
       <p className="text-muted-foreground text-xs text-pretty">
         {mode === "OFF"
           ? isViaPhone(channel)
-            ? "The phone rings as always. Missed calls show up in the chat."
+            ? "Missed calls show up in the chat."
             : "Customers see no call button."
           : mode === "TEAM"
             ? "It rings here for everyone on the team."

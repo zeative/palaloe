@@ -1,6 +1,7 @@
 import { createTransport } from "nodemailer";
 import { webAddress } from "$pkg/address";
 import { accountsOf, keysOf, type TConnectionKeys } from "$pkg/connections";
+import { smtpOf } from "$pkg/mailbox/services";
 
 /** The server set up for it, or else a mailbox customers write to. */
 function sender(): TConnectionKeys["email"] | null {
@@ -8,9 +9,9 @@ function sender(): TConnectionKeys["email"] | null {
   if (own) return own;
   const [mailbox] = accountsOf("mailbox");
   if (!mailbox) return null;
-  const { address, password, user, smtp } = mailbox.keys;
-  const [host = "", port = "465"] = smtp.split(":");
-  return { host, port, user: user ?? address, password, from: address };
+  const { server, user, password } = smtpOf(mailbox.keys);
+  const [host = "", port = "465"] = server.split(":");
+  return { host, port, user, password, from: mailbox.keys.address };
 }
 
 /** A reset email needs a mailer, and a web app to link to. */

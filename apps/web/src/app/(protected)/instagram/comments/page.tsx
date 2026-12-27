@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { CommentRules } from "@/components/comments/comment-rules";
+import { Automations } from "@/components/automations/automations";
 
 export const metadata: Metadata = { title: "Comments" };
 
 export default function Page() {
-  return <CommentRules />;
+  return <Automations channel="instagram" />;
 }

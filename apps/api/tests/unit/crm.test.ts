@@ -37,14 +37,14 @@ describe("CRM query parsing", () => {
       searchFilters: JSON.stringify({ name: "ani", noWhatsapp: "ani" }),
       filters: JSON.stringify({
         category: "WHATSAPP",
-        label: "NOT_A_LABEL",
+        stage: { not: "a string" },
         tags: "vip, reseller",
       }),
     });
     expect(query.search).toBe("ani");
     expect(query.category).toBe("WHATSAPP");
-    // An unknown enum value is dropped, never passed to Prisma.
-    expect(query.label).toBeUndefined();
+    // Anything but a string is dropped, never passed to Prisma.
+    expect(query.stage).toBeUndefined();
     expect(query.tags).toEqual(["vip", "reseller"]);
     expect(query.orderKey).toBe("lastUpdated");
   });

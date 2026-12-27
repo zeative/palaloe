@@ -1,7 +1,6 @@
 import {
   CRM_AGENT_TYPES,
   CRM_ANALYTICS_RANGES,
-  CRM_CONTACT_LABELS,
   CRM_CONVERSATION_QUEUES,
   CRM_CONVERSATION_STATUSES,
   CRM_KNOWLEDGE_TYPES,
@@ -89,10 +88,9 @@ export const contactListQuerySchema = z
       (CRM_PLATFORMS as readonly string[]).includes(filters.category)
         ? (filters.category as (typeof CRM_PLATFORMS)[number])
         : undefined;
-    const label =
-      typeof filters.label === "string" &&
-      (CRM_CONTACT_LABELS as readonly string[]).includes(filters.label)
-        ? (filters.label as (typeof CRM_CONTACT_LABELS)[number])
+    const stage =
+      typeof filters.stage === "string" && filters.stage
+        ? filters.stage.slice(0, 64)
         : undefined;
     const tags =
       typeof filters.tags === "string"
@@ -105,7 +103,7 @@ export const contactListQuerySchema = z
     return {
       search: term?.trim().slice(0, 100),
       category,
-      label,
+      stage,
       tags,
       orderKey: orderKey ?? "lastUpdated",
       orderRule: orderRule ?? "desc",
@@ -146,7 +144,7 @@ const csvList = z
 
 export const broadcastPreviewQuerySchema = z.object({
   channelId: z.string().trim().min(1).max(64),
-  filterLabels: csvList.pipe(z.array(z.enum(CRM_CONTACT_LABELS))),
+  filterStages: csvList.pipe(z.array(z.string().max(64))),
   filterTags: csvList.pipe(z.array(z.string().max(40))),
 });
 export type TBroadcastPreviewQuery = z.infer<

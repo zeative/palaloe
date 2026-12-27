@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { AddButton } from "@/components/add-button";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
@@ -12,7 +13,6 @@ import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { RowMenu } from "@/components/list";
 import { Page } from "@/components/page";
 import { Time } from "@/components/time";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenuItem,
@@ -56,10 +56,7 @@ export function TeamView() {
       count={team?.length}
       actions={
         isOwner ? (
-          <Button size="sm" onClick={() => setEditing("new")}>
-            <Icon icon="solar:add-linear" aria-hidden />
-            Add someone
-          </Button>
+          <AddButton onClick={() => setEditing("new")}>Add someone</AddButton>
         ) : null
       }
     >

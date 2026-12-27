@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/icon";
@@ -10,24 +11,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import {
-  contactLabelName,
-  type ContactLabel,
-} from "@/components/contact-label-badge";
-import { FilterTabs, SearchField } from "@/components/filters";
-import { Pager } from "@/components/list";
+  FilterMenu,
+  Filters,
+  FilterTabs,
+  SearchField,
+} from "@/components/filters";
+import { Dot } from "@/components/labels";
+import { Pager, RowMenu } from "@/components/list";
 import { Page, RefreshFailed } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META } from "@/constants/platforms";
 import { useListParams } from "@/hooks/use-list-params";
 import { useContactChoice } from "@/services/channels";
+import { useSortContact, useStages, useTags } from "@/services/labels";
 import { PROXY_PREFIX, getParams } from "@/utils/api";
 
-import {
-  getContactById,
-  useGetContacts,
-  useOpenChat,
-  useUpdateContact,
-} from "../_api";
+import { getContactById, useGetContacts, useOpenChat } from "../_api";
 import type { ContactRow } from "../_types/contact";
 import DialogContacts, { type IContactsRef } from "./dialogs";
 import { ContactsTable } from "./table/contacts-table";
@@ -76,14 +76,13 @@ export default function Container({
 
   const { data, isLoading, isError, isFetching, refetch } =
     useGetContacts(effectiveParams);
-  const updateContact = useUpdateContact();
+  const sortContact = useSortContact();
+  const stages = useStages();
+  const tags = useTags();
   const openChat = useOpenChat();
 
   const [searchInput, setSearchInput] = useState<string>(
     () => searchParams.get("search") ?? searchValue,
-  );
-  const [tagInput, setTagInput] = useState<string>(
-    (params.filters?.tags as string) || "",
   );
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
@@ -101,25 +100,12 @@ export default function Container({
   const categoryFilter =
     (params.filters?.category as ContactCategoryFilter) || "all";
   const tagFilter = (params.filters?.tags as string) || "";
+  const stageFilter = (params.filters?.stage as string) || "";
   const isFiltered =
-    !!searchValue || !!tagFilter || (!channel && categoryFilter !== "all");
-
-  // Debounced in the handler, not an effect, so browser back/forward can't be overwritten by a stale input.
-  const tagTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onTagChange = (value: string) => {
-    setTagInput(value);
-    if (tagTimer.current) clearTimeout(tagTimer.current);
-    tagTimer.current = setTimeout(
-      () => setFilter("tags", value.trim() || undefined),
-      350,
-    );
-  };
-  useEffect(
-    () => () => {
-      if (tagTimer.current) clearTimeout(tagTimer.current);
-    },
-    [],
-  );
+    !!searchValue ||
+    !!tagFilter ||
+    !!stageFilter ||
+    (!channel && categoryFilter !== "all");
 
   // Inbox links arrive as `?search=…&edit=<id>`: fold `search` into the list query, open the contact by id, then drop both.
   const handledLink = useRef<string | null>(null);
@@ -166,24 +152,13 @@ export default function Container({
   }, [highlightId]);
 
   const clearFilters = () => {
-    if (tagTimer.current) clearTimeout(tagTimer.current);
     setSearchInput("");
-    setTagInput("");
     update({ searchFilters: undefined, filters: undefined });
   };
 
-  // Optimistic: the stage is fully known client-side, so the badge moves on select and rolls back on failure.
-  const handleUpdateLabel = async (
-    contact: ContactRow,
-    label: ContactLabel,
-  ) => {
-    const nextName = contactLabelName(label);
-    const who = contact.name || "Contact";
-
+  // Its place in the list is seen at once, and taken back when it did not work.
+  const moveTo = async (contact: ContactRow, stageId: string) => {
     await queryClient.cancelQueries({ queryKey: ["contacts"] });
-    const snapshot = queryClient.getQueriesData<ContactsPage>({
-      queryKey: ["contacts"],
-    });
     queryClient.setQueriesData<ContactsPage>(
       { queryKey: ["contacts"] },
       (old) =>
@@ -193,30 +168,19 @@ export default function Container({
               content: {
                 ...old.content,
                 entries: old.content.entries.map((e) =>
-                  e.id === contact.id ? { ...e, label } : e,
+                  e.id === contact.id ? { ...e, stageId } : e,
                 ),
               },
             }
           : old,
     );
     setHighlightId(contact.id);
-
-    updateContact.mutate(
-      { id: contact.id, label },
-      {
-        onError: () => {
-          snapshot.forEach(([key, value]) =>
-            queryClient.setQueryData(key, value),
-          );
-          toast.error(`Couldn't move ${who} to ${nextName}`);
-        },
-        onSettled: () =>
-          queryClient.invalidateQueries({ queryKey: ["contacts"] }),
-      },
-    );
+    sortContact.mutate({ id: contact.id, stageId });
   };
 
   const openAdd = () => dialogRef.current?.openDialogAdd();
+  const openImport = () => dialogRef.current?.openDialogImport();
+  const exportHref = `${PROXY_PREFIX}${apiUrl.crm.contactsExport}?${getParams(effectiveParams)}`;
   const isEmpty = !isLoading && rows.length === 0;
 
   return (
@@ -228,11 +192,8 @@ export default function Container({
         <>
           {totalData > 0 ? (
             // Everyone the filters match, not only this page.
-            <Button asChild variant="ghost" size="sm" className="max-sm:hidden">
-              <a
-                href={`${PROXY_PREFIX}${apiUrl.crm.contactsExport}?${getParams(effectiveParams)}`}
-                download
-              >
+            <Button asChild variant="ghost" size="sm" className="max-md:hidden">
+              <a href={exportHref} download>
                 Export
               </a>
             </Button>
@@ -240,14 +201,36 @@ export default function Container({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => dialogRef.current?.openDialogImport()}
+            className="max-md:hidden"
+            onClick={openImport}
           >
             Import
           </Button>
-          <Button size="sm" onClick={openAdd}>
-            <Icon icon="solar:add-linear" aria-hidden />
-            Add contact
-          </Button>
+          <span className="md:hidden">
+            <RowMenu label="More">
+              <DropdownMenuItem onSelect={openImport}>
+                <Icon
+                  icon="solar:download-minimalistic-linear"
+                  className="size-4"
+                  aria-hidden
+                />
+                Import
+              </DropdownMenuItem>
+              {totalData > 0 ? (
+                <DropdownMenuItem asChild>
+                  <a href={exportHref} download>
+                    <Icon
+                      icon="solar:upload-minimalistic-linear"
+                      className="size-4"
+                      aria-hidden
+                    />
+                    Export
+                  </a>
+                </DropdownMenuItem>
+              ) : null}
+            </RowMenu>
+          </span>
+          <AddButton onClick={openAdd}>Add contact</AddButton>
         </>
       }
       toolbar={
@@ -262,31 +245,46 @@ export default function Container({
               placeholder="Search contacts"
               label="Search contacts"
             />
-            <SearchField
-              value={tagInput}
-              onChange={onTagChange}
-              icon="solar:tag-linear"
-              shortcut={false}
-              placeholder="Tag"
-              label="Filter by an exact tag"
-              className="w-36"
-            />
-            {channel || choice.length === 0 ? null : (
-              <FilterTabs
-                label="Channel"
-                value={categoryFilter}
-                onChange={(value) =>
-                  setFilter("category", value === "all" ? undefined : value)
-                }
-                options={[
-                  { value: "all" as const, label: "All" },
-                  ...choice.map((value) => ({
-                    value,
-                    label: PLATFORM_META[value].label,
-                  })),
-                ]}
+            <Filters>
+              <FilterMenu
+                label="Stage"
+                edit={{ href: "/labels", label: "Edit stages" }}
+                value={stageFilter}
+                onChange={(id) => setFilter("stage", id || undefined)}
+                options={stages.map(({ id, name, colour }) => ({
+                  value: id,
+                  label: name,
+                  mark: <Dot colour={colour} />,
+                }))}
               />
-            )}
+              <FilterMenu
+                label="Tag"
+                edit={{ href: "/labels", label: "Edit tags" }}
+                value={tagFilter}
+                onChange={(name) => setFilter("tags", name || undefined)}
+                options={tags.map(({ name, colour }) => ({
+                  value: name,
+                  label: name,
+                  mark: <Dot colour={colour} />,
+                }))}
+              />
+              {channel || choice.length === 0 ? null : (
+                <FilterTabs
+                  label="Channel"
+                  value={categoryFilter}
+                  onChange={(value) =>
+                    setFilter("category", value === "all" ? undefined : value)
+                  }
+                  options={[
+                    { value: "all" as const, label: "All" },
+                    ...choice.map((value) => ({
+                      value,
+                      label: PLATFORM_META[value].label,
+                    })),
+                  ]}
+                />
+              )}
+            </Filters>
           </>
         )
       }
@@ -314,10 +312,9 @@ export default function Container({
               <Icon icon="solar:users-group-rounded-bold-duotone" aria-hidden />
             }
             title="No contacts yet"
-            description="Whoever writes to you shows up here. Bring in the ones you have already."
             action={{
               label: "Import",
-              onClick: () => dialogRef.current?.openDialogImport(),
+              onClick: openImport,
             }}
           />
         )
@@ -339,7 +336,7 @@ export default function Container({
             onEdit={(c) => dialogRef.current?.openDialogEdit(c)}
             onDelete={(c) => dialogRef.current?.openDialogDelete(c)}
             onChat={(c) => openChat.mutate(c.id)}
-            onUpdateLabel={handleUpdateLabel}
+            onStage={(contact, stageId) => void moveTo(contact, stageId)}
           />
           <Pager
             page={page}
@@ -355,6 +352,7 @@ export default function Container({
       <DialogContacts
         ref={dialogRef}
         channel={channel}
+        onChat={(c) => openChat.mutate(c.id)}
         onSaved={(id) => setHighlightId(id)}
         onDeleted={() => {
           if (rows.length === 1 && page > 1) setPage(page - 1);

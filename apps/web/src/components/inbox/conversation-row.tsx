@@ -80,7 +80,7 @@ export function ConversationRow({
       onClick={onOpen}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "focus-visible:ring-sidebar-ring/50 grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:ring-sidebar-ring/50 active:bg-sidebar-accent grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
         active
           ? "bg-background shadow-lift dark:bg-sidebar-accent"
           : "hover:bg-sidebar-accent/60",
@@ -99,6 +99,7 @@ export function ConversationRow({
             : undefined
         }
         size={44}
+        className="max-md:size-13! max-md:text-lg!"
         ring={active ? "ring-background dark:ring-sidebar-accent" : undefined}
       />
 
@@ -107,7 +108,7 @@ export function ConversationRow({
           <AccountTag accountId={chat.channelId} />
           <span
             className={cn(
-              "truncate text-[0.875rem] leading-5",
+              "truncate text-[0.875rem] leading-5 max-md:text-base max-md:leading-6",
               waiting || chat.unreadCount > 0 ? "font-semibold" : "font-medium",
               ended && "text-muted-foreground font-normal",
             )}
@@ -117,7 +118,7 @@ export function ConversationRow({
         </span>
         <span
           className={cn(
-            "flex min-w-0 items-center gap-1 text-[0.8125rem] leading-5",
+            "flex min-w-0 items-center gap-1 text-[0.8125rem] leading-5 max-md:text-[0.9375rem]",
             waiting || chat.unreadCount > 0
               ? "text-muted-foreground"
               : "text-subtle-foreground",

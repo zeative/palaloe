@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,6 @@ import { ErrorState } from "@/components/error-state";
 import { Pager } from "@/components/list";
 import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
 import { Page, RefreshFailed } from "@/components/page";
-import { Button } from "@/components/ui/button";
 import { StatusGlyph } from "@/components/status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/utils/classname";
@@ -112,12 +112,7 @@ export default function DocumentsView() {
       actions={
         <>
           <PageMenu actions={actions} />
-          <Button asChild size="sm">
-            <Link href={`${BASE}/new`}>
-              <Icon icon="solar:add-linear" aria-hidden />
-              New document
-            </Link>
-          </Button>
+          <AddButton href={`${BASE}/new`}>New document</AddButton>
         </>
       }
       toolbar={
@@ -163,7 +158,6 @@ export default function DocumentsView() {
         <EmptyState
           icon={<Icon icon="solar:book-2-bold-duotone" aria-hidden />}
           title="Give the AI something to read"
-          description="A return policy, a size chart, a price list."
           action={{ label: "New document", href: `${BASE}/new` }}
         />
       ) : (

@@ -178,7 +178,7 @@ const chatsOf = (shipping: TFaq, exchange: TFaq): TChat[] => [
 ];
 
 /** Everything the shop is made of, ready to insert. */
-function shop(ownerId: string, now = Date.now()) {
+function shop(ownerId: string, stageId: string | null, now = Date.now()) {
   const minutesAgo = (minutes: number) => new Date(now - minutes * MINUTE);
   const agent = {
     id: sampleId(),
@@ -234,7 +234,7 @@ function shop(ownerId: string, now = Date.now()) {
       id: contactId,
       name: chat.name,
       category: platform,
-      label: "IN_CONTACT",
+      stageId,
       tags: chat.tags ?? [],
       noWhatsapp: platform === "WHATSAPP" ? chat.handle : null,
       instagramUsername: platform === "INSTAGRAM" ? chat.handle : null,
@@ -264,7 +264,7 @@ function shop(ownerId: string, now = Date.now()) {
         chat.lines.filter((line) => line.from === "customer")
       ),
     });
-    for (const line of lines) {
+    for (const [i, line] of lines.entries()) {
       messages.push({
         id: line.id,
         conversationId,
@@ -275,7 +275,8 @@ function shop(ownerId: string, now = Date.now()) {
           line.from === "customer" ? null : line.failed ? "FAILED" : "READ",
         deliveryError: line.failed ?? null,
         ...(line.sources ? { aiSources: line.sources } : {}),
-        createdAt: minutesAgo(line.at),
+        // In the same minute, they still come one after the other.
+        createdAt: new Date(minutesAgo(line.at).getTime() + i * 1000),
       });
     }
   }
@@ -333,7 +334,12 @@ export async function load(ownerId: string): Promise<Result<string[]>> {
   if (!(await status()).available) {
     return fail("Sample chats are only for an inbox without any chats", 409);
   }
-  const rows = shop(ownerId);
+  // Past the first stage: they have been spoken to.
+  const [, next] = await prisma.crmStage.findMany({
+    orderBy: { position: "asc" },
+    take: 2,
+  });
+  const rows = shop(ownerId, next?.id ?? null);
   await prisma.$transaction([
     prisma.crmAiAgent.create({ data: rows.agent }),
     prisma.crmChannel.createMany({ data: rows.channels }),

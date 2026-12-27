@@ -19,6 +19,7 @@ const message = (
   conversationId: "a",
   sender: "USER",
   senderUserId: null,
+  isAutomatic: false,
   content: id,
   mediaUrl: null,
   mediaType: null,

@@ -20,10 +20,11 @@ who is on it.
 
 ## Product Purpose
 
-One inbox for every buyer conversation: WhatsApp, Instagram DMs and
+One inbox for every buyer conversation: WhatsApp, Instagram, TikTok, email and
 marketplace buyer chats, side by side. AI agents answer from the shop's own
-knowledge base, broadcasts and templates reach customers in bulk, and contacts,
-labels and insights keep the team on top of it. Success is a shop that answers
+knowledge base, in chats and on calls; automations do what is the same every time;
+broadcasts and templates reach customers in bulk, and contacts, with stages and tags of
+the shop's own, keep the team on top of it. Success is a shop that answers
 faster, misses no chat, and hands routine questions to the AI.
 
 ## Positioning
@@ -32,8 +33,10 @@ What a neighbour like Chatwoot, respond.io or Trengo cannot truthfully claim
 all at once:
 
 - Marketplace buyer chats (Shopee, Tokopedia & TikTok Shop) in the same inbox
-  as WhatsApp and Instagram.
-- AI agents grounded in the shop's own knowledge base.
+  as WhatsApp, Instagram, TikTok and email.
+- AI agents grounded in the shop's own knowledge base, which also pick up WhatsApp
+  calls and can be taken over in the middle of one.
+- Comments on Instagram and TikTok answered with a message, by rules of the shop's own.
 - Open source under AGPL-3.0 and self-hostable, also sold as a hosted SaaS.
 - Broadcast campaigns and message templates from the same tool.
 
@@ -48,9 +51,9 @@ policy page.
 
 - One repository: a Next.js web app, an API on Bun and Postgres, and the
   contract between them.
-- Areas: one inbox for WhatsApp, Instagram, Shopee and TikTok Shop,
-  contacts, campaigns, templates, AI agents and configuration, knowledge base,
-  snippets, dashboard, accounts, team.
+- Areas: one inbox for WhatsApp, Instagram, TikTok, email, Shopee and TikTok Shop,
+  contacts with stages and tags, automations, calls, campaigns, templates, AI agents and
+  configuration, knowledge base, snippets, dashboard, accounts, team.
 - The AI answers from the knowledge base and from the shop's own store, through
   two endpoints the shop serves. It shows its sources and can be corrected.
 - A new install starts with its owner's account and a guide, Get started, whose
@@ -58,8 +61,7 @@ policy page.
   is acted out, and never reaches a customer.
 - One shop per install, set up by whoever runs the server. A hosted SaaS needs
   many shops in one install, and channels connected from the app.
-- Screens for a calendar, MCP keys, insights and Instagram comment
-  automations exist, turned off: no API serves them.
+- Screens for a calendar, MCP keys and insights exist, turned off: no API serves them.
 - Undecided: the hosted SaaS's pricing, plans and marketing site.
 
 ## Brand Commitments

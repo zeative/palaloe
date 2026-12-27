@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Toaster } from "sonner";
 import { StatusGlyph } from "@/components/status";
+import { Touch } from "@/components/touch";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { TApiError } from "@/utils/api";
 
@@ -29,9 +30,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={client}>
       <TooltipProvider>
         {children}
+        <Touch />
         <Toaster
           position="bottom-center"
           gap={8}
+          mobileOffset={{ bottom: "calc(var(--tab-bar) + 0.75rem)" }}
           icons={{
             success: <StatusGlyph shape="done" className="size-4" />,
             error: <StatusGlyph shape="failed" className="size-4" />,

@@ -17,6 +17,8 @@ Where things live, under `apps/web/`:
 | Inbox                                         | `src/components/inbox`, one set for every channel                                                                   |
 | Adding a channel                              | `src/components/onboarding/add-channel.tsx`: the choice and its steps, open from anywhere                           |
 | Keys of outside services                      | `src/components/connections`, and where each value is found in `src/constants/connections.ts`                       |
+| Automations                                   | `src/components/automations`: how each part looks is in `parts.tsx`, one editor for all of them                     |
+| Stages and tags, shown and picked             | `src/components/labels.tsx`; their colours, and those of accounts, in `src/utils/colours.ts`                        |
 | Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
 | Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
 | What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, the Appearance page                                                  |
@@ -40,15 +42,16 @@ Where things live, under `apps/web/`:
    is the exception: what the shop wrote lies on it.
 4. **Actions are ink.** Primary buttons are near-black in light mode and
    near-white in dark. They never compete with saffron for attention.
-5. **Same work, every channel.** WhatsApp, Instagram, Shopee and TikTok
-   Shop are told apart by a small coloured dot or logo; layout and controls
-   do not change between them.
+5. **Same work, every channel.** WhatsApp, Instagram, TikTok, email, Shopee and
+   TikTok Shop are told apart by a small coloured dot or logo; layout and
+   controls do not change between them.
 6. **Only what is yours.** A channel shows once someone has added it. Until
    then it is nowhere but in "Add a channel".
 7. **The AI is visible.** Anything the AI wrote carries its name and its saffron
    sparkles, and one switch says whether it is answering.
 8. **Say it once, and only if it has to be said.** A page's name is in its bar
-   and nowhere else. No sentence explains what the screen already shows.
+   and nowhere else. No sentence explains what the screen already shows: see
+   [Copy](#copy), which every new screen is held to.
 9. **Everything in its own shape.** A template looks like the message a customer
    gets, an FAQ like the exchange it is, a document like a sheet of paper. A
    table of "name, status, date" is what is left when nobody asked what the
@@ -177,8 +180,9 @@ soft fill; every status colour at least 4.8:1 on its soft fill. Check any new pa
 - **Inter** sets the interface. **Figtree**, the wordmark's typeface, sets
   page titles, figures and display text. Both are self-hosted with their OFL
   licences in `src/styles/fonts/`.
-- The interface reads at **13px** (`text-sm`). Tailwind's `text-sm` is
-  redefined to 13/20 and a `text-2xs` (11/16) is added.
+- The interface reads at **13px** (`text-sm`), and at 15px in the hand. Tailwind's
+  `text-sm` is redefined to 13/20 and a `text-2xs` (11/16) is added; under a finger
+  they are 15/22 and 12/16, and `text-xs` 13/18.
 - **Sentence case** everywhere: titles, buttons, menu items, labels. No
   uppercase with wide tracking.
 - Numbers that change or line up (counts, times, money) use
@@ -205,7 +209,8 @@ soft fill; every status colour at least 4.8:1 on its soft fill. Check any new pa
 - **Spacing** is Tailwind's 4px scale. A page's bar, filters and rows all start
   at `--gutter` (24px, 16px on a phone), so everything lines up on one edge.
 - **Control heights:** 36px in forms (`Button`, `Input`, `Select`), 32px in a
-  bar or a dialog's foot, 28px inside rows.
+  bar or a dialog's foot, 28px inside rows. Under a finger 44, 40 and 36 to 40
+  ([On a phone](#on-a-phone)).
 - **Radius** (10px base): 5 badges, 8 controls, 10 menus and list rows, 14 the
   sheet and the drawers, 18 dialogs; avatars and pills are round.
 - **Elevation:** `shadow-key` and `shadow-ink` for what can be pressed, a hair
@@ -220,9 +225,9 @@ soft fill; every status colour at least 4.8:1 on its soft fill. Check any new pa
 
 The rail and the side panel lie on one ground, with no line between them, and the
 page is a white sheet on it with 8px of ground around. From a tablet up the sheet
-scrolls, not the window (`AppShell`); going back finds the place you left. On a
-phone there is only the sheet, and the window scrolls. `--sheet-height` is the
-room a page has.
+scrolls, not the window (`AppShell`); going back finds the place you left.
+`--sheet-height` is the room a page has. A phone has another frame:
+[On a phone](#on-a-phone).
 
 In an inbox the conversation list lies on the ground and the open chat is the
 sheet. What is selected on the ground is white with `shadow-lift`, and its icon
@@ -248,6 +253,8 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
   | Templates | messages on a drafting board, variables marked |
   | Campaigns | one dot for every person (`PeopleDots`), as dark as the message got far |
   | Connections, team | a logo or a face, a name, where it stands |
+  | Automations | what happens: this on the left, an arrow, that on the right |
+  | Stages and tags | their name and colour, changed where they stand |
   | Contacts, recipients | rows: there are hundreds, and people compare them |
 
   A thing is opened by any part of it; what else can be done shows in its corner
@@ -262,7 +269,25 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
 - **Saving** is in the bar for something new, and a `SaveBar` that comes up when
   something changed for what is there already. Switches say it at once.
 - **No cards.** Nothing gets a border, a radius and a shadow to stand apart; space
-  does it. The sheets of the documents page are paper, not cards.
+  does it. The sheets of the documents page are paper, not cards. An automation has a
+  border and no shadow: it holds two sides together that would drift apart without.
+
+### Automations
+
+One sentence in three parts, *when, if, then*, and the same three wherever it is seen.
+
+- **On the page** the left side is the trigger with its conditions, the right what
+  follows, in order. Each is drawn as itself: a word as the bubble it comes in, a post
+  as its picture, an account with its logo, a message as the bubble it will be. Under
+  it: how often it ran, or why it last failed, and its switch.
+- **The editor** is one sheet with its name and "Save" always in sight. The six triggers
+  are all there to press. A condition or an action is added from a menu that only has what
+  goes with the trigger, and taken off with its ×.
+- **A condition is turned around** by pressing the word after its name: "any of" becomes
+  "none of", "during" becomes "outside". No second kind of condition for "not".
+- **Nothing is explained.** The one line of help is a rule nobody could guess and that
+  looks like a fault: TikTok holds a message back.
+- **The same list, filtered,** is a channel's Comments page. There is no second editor.
 
 ### The dashboard
 
@@ -293,8 +318,11 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
   for AI actions ("Draft with AI"). `destructive` only to confirm a delete,
   inside the dialog that asks; the first button that opens it is `outline`.
 - **Badge.** `outline` and `secondary` for tags; the soft fills only in the
-  inbox, for who is answering. Elsewhere a status is a `Status`, and a
-  contact's stage a dot and its word.
+  inbox, for who is answering. Elsewhere a status is a `Status`.
+- **Stages and tags** are the shop's own words in its own colours. A stage is a dot and
+  its name (`StageBadge`), a tag an outline with its name (`TagBadge`). Wherever one is
+  shown on a contact it can be changed: `StagePicker`, `TagPicker`. The picker makes a new
+  tag as it is typed, and its last line leads to where all of them are.
 - **Fields.** Label above, error below, in words that say how to fix it. Help
   only for what people get wrong. Not "(required)" but "optional", on the few
   that are. Focus shows a darker border and a soft halo, never a colour.
@@ -313,7 +341,7 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
 
 - **The rail** (56px) is on every page: the logo, the inbox of every channel,
   one icon for each channel someone added and a "+" to add another, the workspace
-  (dashboard, AI, snippets), then the source on GitHub, notifications, settings
+  (contacts, automations, dashboard, AI, snippets), then the source on GitHub, notifications, settings
   and your account. Every icon has a tooltip. Where you are is white, with its
   icon filled.
 - **What waits** is one number, on the inbox: red for escalated chats, or saffron
@@ -327,9 +355,48 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
   only behind a menu. An area with one page has no panel.
 - **Open source, in sight.** `GithubStar` is in the corner of the dashboard and of
   the sign-in page, with the stars when GitHub says how many.
-- **On a phone** the rail and the panel open together from the button at the
-  top left.
+- **On a phone** there is no rail and no panel, but a tab bar and a menu:
+  [On a phone](#on-a-phone).
 - A new page is one entry in `_constants/nav.ts`, with its icon in both weights.
+
+## On a phone
+
+A phone gets a layout of its own, not the desktop's made smaller. The same pages and
+the same words, put where a hand expects them. Under 768px (`max-md:`):
+
+- **A tab bar** at the foot (`tab-bar.tsx`, 56px and the phone's own margin): Inbox,
+  Contacts, Automations, Dashboard, Menu. It steps aside in a chat and while something is
+  typed.
+- **The menu** (`/menu`) is a page with everything else by name, in groups like a phone's
+  own settings: you, the channels, the AI, settings, theme, sign out.
+- **A page's name is large** on a tab. Everything under a tab has an arrow back in its
+  place (`phoneBack` in `nav.ts`), and only the name in the bar: search and filters lie
+  under it and go by with the page. Filters are a row to swipe along.
+- **What makes a new one is a round plus** at the top right (`AddButton`). What saves is
+  in the same place, by its word. There is no "Cancel": that is the arrow, or the pull
+  down.
+- **Whatever opens comes up from the bottom**, as wide as the screen: dialogs, sheets,
+  menus, pickers, the menu of a message that is held. It has a grip, and is pulled down
+  again, or tapped away, or left with the back button. The parts in
+  `components/ui` do this by themselves (`data-rises`), so never build another.
+- **Rows, not tables.** A face, a name, one line under it, and one thing at the end.
+  What else can be done with it is in what opens.
+- **A chat is the whole screen.** Its name opens the details. The reply box is one line:
+  a plus with everything there is to send, what is written, and send. A swipe to the
+  right answers a message.
+- **It does not zoom.** The viewport says so and `touch-action` keeps to it. That is
+  only fair while nothing has to be zoomed: text at 15px, fields at 16px (an iPhone
+  zooms in on anything smaller), and pictures that grow when they are tapped.
+- **The keyboard** takes its room from the chat, not from the reply box
+  (`--view-height`), and does not come up before a field is tapped.
+
+Two variants, and they are not the same. `max-md:` is the layout of a phone. `touch:` is
+size, for any finger, a wide tablet's too: controls at least 40px, or `tap` on a small
+one, which makes it easier to hit without drawing it larger. What shows on hover is
+always there where nothing hovers. What a phone expects and a browser does not do is in
+`components/touch.tsx`.
+
+Check a new screen at 360px and at 390px, with a finger.
 
 ## Channels
 
@@ -343,8 +410,9 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
 - **Several of one.** An account with a neighbour on its platform has a tag, two or three
   letters on a bright colour (`AccountTag`), right after the logo: in the list, over a
   chat, wherever accounts are picked. One on its own has none. The app picks letters and
-  colour and never the same twice; pressing it in Connections changes them. These are the
-  only bright fills there are, and none of them is saffron.
+  colour and never the same twice; pressing it in Connections changes them. These eight
+  colours are the only bright fills there are, on accounts, stages and tags alike, and none
+  of them is saffron.
 - **Two WhatsApps, two logos** (`logoOf`). Solid with Meta's blue mark goes through Meta; a
   green outline is linked by its QR code, and can do less.
 - **The sample shop's do not count.** Its chats are in the inbox; nobody added
@@ -359,6 +427,9 @@ file, a terminal or a manual.
   other site's own name for the place ("App settings, Basic"), and it links to that
   very page, inside their app once its ID is filled in. In `constants/connections.ts`,
   from the site's own documentation; never a guessed address.
+- **Another way in is another tab,** not another field: an email address is at Gmail, at
+  Resend, at Mailtrap or elsewhere, and each asks for its own two or three things. Whoever
+  has a key is never asked for a password.
 - **Ask only what cannot be found out.** The number, its name, whose account it is and
   the webhook come from the service. A question that only some have to answer (which
   number, a PIN) appears when it does.
@@ -378,7 +449,7 @@ quote, the files it takes, when replies are closed) is data in
 
 - **Three columns:** conversation list (328px), thread, customer details
   (288px, from 1280px up; a sheet below that). Under 1024px the list and the
-  thread take turns.
+  thread take turns, and on a phone the back button goes from one to the other.
 - **What matters stays put.** Lists and chats go by behind what holds them
   together: whom the chat is with, the day, the face of who is speaking in a group,
   the reply box, "Today" and "Yesterday" in the list. Bars over content are a blur of
@@ -388,7 +459,8 @@ quote, the files it takes, when replies are closed) is data in
   hue), name, last message, time. The corner of the avatar is the channel, when
   the list holds more than one. A red mark says it was escalated, a tick that it
   has ended, and an ended chat is grey. Ticks before the message say it was ours.
-  Stage and who is answering are in the chat, not in the list.
+  Stage, tags and who is answering are in the chat, not in the list, and are changed
+  there, in the details beside it.
 - **Unread** is a saffron count of what the customer wrote since anyone on the
   team opened the chat or the AI answered it. It is the team's, not each
   person's: once one of you has read it, it is read. In the chat a line marks where
@@ -421,8 +493,8 @@ quote, the files it takes, when replies are closed) is data in
   they do not come and go. Whoever has none keeps their initials.
 - **Delivery** is a tick after the text. A failure is a line of words under
   the message, never only an icon.
-- **Names:** your own replies need none; a colleague's say their name, and ones sent
-  outside Palaloe say "The team". In a group everyone has theirs, in the colour of
+- **Names:** your own replies need none; a colleague's say their name, ones sent
+  outside Palaloe say "The team", and what nobody typed says "Automation". In a group everyone has theirs, in the colour of
   their avatar.
 - **The AI** signs with the install's name, "Palaloe AI", and saffron sparkles. Under an answer,
   "Based on" lists the FAQs, documents and lookups it used, each a link.
@@ -435,7 +507,8 @@ quote, the files it takes, when replies are closed) is data in
   reason, which also opens the details panel, marked as written by the AI.
 - **Who answers** is one switch in the composer, "AI replies". The header
   holds the one next step: "Take over" while someone else or the AI has the
-  chat, "End chat" while you have it, "Reopen" once it has ended. Ending keeps
+  chat, "End chat" while you have it, "Reopen" once it has ended. On a phone
+  both are over the reply box, under the thumb. Ending keeps
   the messages and offers an undo; deleting them is in the menu, in red, and
   asks first.
 - **Closed replies** say why above the reply box and what to do instead. The
@@ -503,7 +576,7 @@ find out which kind of empty it is:
   means something. Solar has no brands: these are Tabler's, thinned to Solar's
   line by `design/icons.mjs`.
 - **Channel logos** are the platforms' own marks (`logos:whatsapp-icon`,
-  and `brand:instagram`, `brand:shopee`, `brand:tiktok-shop` drawn in
+  and `brand:instagram`, `brand:tiktok`, `brand:shopee`, `brand:tiktok-shop` drawn in
   `src/components/brand/brand-icons.ts`), used only to name the channel.
   They are their owners' trademarks: never alter them or use them as
   Palaloe's.
@@ -530,8 +603,15 @@ the rail, "Theme"; until they do, they see what the owner chose.
 
 - Plain, warm, short. Say what happened and what to do next: "Can't reach
   the server. Check your connection and try again."
-- Cut first. If the screen still works without a sentence, it goes. Two lines
+- **Cut first.** If the screen still works without a sentence, it goes. Two lines
   of help are a sign that the control needs another name.
+- **No descriptions** under a page's title, a section's or an empty page's. A label, an
+  example in the field, or the thing itself drawn small says it.
+- **A sentence stays only where leaving it out costs someone** money, data, an account or an
+  hour of looking: "WhatsApp can block a number that writes to many strangers", what a
+  delete takes along, what a refusal means and where to fix it. Then it is one, and short.
+- **Before a screen is done, read every word on it** and take out each one that the
+  control, the icon or the line next to it already says.
 - Sentence case, no exclamation marks in the interface, no jokes about the
   name. The pun is in the name only.
 - Sample data in screenshots and marketing is labelled as sample data.

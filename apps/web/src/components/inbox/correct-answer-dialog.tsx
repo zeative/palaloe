@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -116,14 +117,7 @@ export function CorrectAnswerDialog({
           </form>
         </Form>
         <DialogFooter>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={correct.isPending}
-          >
-            Cancel
-          </Button>
+          <DialogCancel onClick={onClose} disabled={correct.isPending} />
           <Button
             type="submit"
             form="correct-answer"

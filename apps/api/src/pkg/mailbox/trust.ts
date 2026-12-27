@@ -1,7 +1,8 @@
-import { resolveTxt } from "node:dns/promises";
-import type { TMailCarrier, TMailTrust } from "@palaloe/contracts";
+import { resolveMx, resolveTxt } from "node:dns/promises";
+import type { TMailService, TMailTrust } from "@palaloe/contracts";
 import { keeperOf, zoneOf } from "$lib/dns";
 import type { TMailboxKeys } from "./index";
+import { SERVICES } from "./services";
 
 /**
  * Whether others believe that mail from an address is from it. The domain says
@@ -61,15 +62,11 @@ const AT_HOME: [match: RegExp, sender: TSender][] = [
   [/\.yandex\.com$/, { include: "_spf.yandex.net", selectors: ["mail"] }],
 ];
 /** These answer for the sender themselves, so only the signature is ours. */
-const CARRIED: Record<Exclude<TMailCarrier, "mailbox" | "other">, TSender> = {
+const CARRIED: Record<TMailService, TSender> = {
   resend: { selectors: ["resend"], url: "https://resend.com/domains" },
   mailtrap: {
     selectors: ["rwmt1", "rwmt2"],
     url: "https://mailtrap.io/sending/domains",
-  },
-  brevo: {
-    selectors: ["brevo1", "brevo2", "mail"],
-    url: "https://app.brevo.com/senders/domain/list",
   },
 };
 const USUAL = ["default", "mail", "dkim", "selector1", "selector2", "s1", "k1"];
@@ -84,15 +81,15 @@ const textsAt = async (name: string) =>
 export async function trustOf(keys: TMailboxKeys): Promise<TMailTrust> {
   const domain = keys.address.slice(keys.address.lastIndexOf("@") + 1);
   if (THEIRS.test(domain)) {
-    return { domain, isTheirs: true, checks: [], dns: null };
+    return { domain, isTheirs: true, checks: [], dns: null, forwardTo: null };
   }
   const { via } = keys;
-  const host = keys.smtp.split(":")[0] ?? "";
-  const atHome = via
-    ? undefined
-    : AT_HOME.find(([match]) => match.test(host))?.[1];
-  const sender: TSender =
-    via && via !== "other" ? CARRIED[via] : (atHome ?? { selectors: USUAL });
+  const host = via ? "" : (keys.smtp.split(":")[0] ?? "");
+  const sender: TSender = via
+    ? CARRIED[via]
+    : (AT_HOME.find(([match]) => match.test(host))?.[1] ?? {
+        selectors: USUAL,
+      });
 
   const zone = await zoneOf(domain);
   /** "mail" for mail.example.com kept at example.com; "@" for that itself. */
@@ -108,6 +105,29 @@ export async function trustOf(keys: TMailboxKeys): Promise<TMailTrust> {
     !sender.include ||
     [sender.include, sender.orInclude].some((one) => one && spf?.includes(one));
   const checks: TMailTrust["checks"] = [];
+  const forwardTo = (via && keys.forwardTo) ?? null;
+  if (via && !forwardTo) {
+    const [wanted, there] = await Promise.all([
+      SERVICES[via].incoming(keys).catch(() => null),
+      resolveMx(domain).catch(() => []),
+    ]);
+    const isThere =
+      wanted !== null &&
+      there.some(({ exchange }) => exchange.toLowerCase() === wanted.host);
+    checks.push({
+      id: "mx",
+      isThere,
+      record:
+        isThere || !wanted
+          ? null
+          : {
+              type: "MX",
+              name: nameOf(domain),
+              value: `${wanted.priority} ${wanted.host}`,
+            },
+      url: null,
+    });
+  }
   if (!via) {
     checks.push({
       id: "spf",
@@ -154,5 +174,6 @@ export async function trustOf(keys: TMailboxKeys): Promise<TMailTrust> {
     isTheirs: false,
     checks,
     dns: zone && keeperOf(zone.servers),
+    forwardTo,
   };
 }

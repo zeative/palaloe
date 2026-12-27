@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  CRM_CONTACT_LABELS,
-  type TCrmContactLabel,
   type TCrmCreateBroadcastRequest,
   isViaPhone,
 } from "@palaloe/contracts";
@@ -13,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useGetChannels } from "@/app/(protected)/accounts/_api";
-import { contactLabelName } from "@/components/contact-label-badge";
+import { StagePills, TagPicker } from "@/components/labels";
 import { DetailList, DetailRow } from "@/components/detail-list";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/field";
@@ -34,7 +32,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   useCreateBroadcast,
   usePreviewContacts,
@@ -85,12 +82,6 @@ function unwrap<T>(data: unknown): T | undefined {
 
 // The picker is labelled WIB, so read its value as +07:00 whatever the browser's timezone is.
 const wibToDate = (local: string) => new Date(`${local}:00+07:00`);
-
-const splitTags = (text: string) =>
-  text
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
 
 /** A template to pick, with the first words of what it says. */
 function TemplateOption({
@@ -153,8 +144,8 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     name: "",
     channelId: "",
     templateId: "",
-    labels: [] as TCrmContactLabel[],
-    tags: "",
+    stages: [] as string[],
+    tags: [] as string[],
     variables: {} as Record<string, string>,
     scheduledAt: "",
   });
@@ -183,8 +174,8 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     channelId && source === "filter"
       ? {
           channelId,
-          filterLabels: form.labels.join(",") || undefined,
-          filterTags: form.tags || undefined,
+          filterStages: form.stages.join(",") || undefined,
+          filterTags: form.tags.join(",") || undefined,
         }
       : undefined,
   );
@@ -234,8 +225,8 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
       channelId,
       templateId: template.id,
       variableMapping: form.variables,
-      filterLabels: source === "filter" ? form.labels : [],
-      filterTags: source === "filter" ? splitTags(form.tags) : [],
+      filterStages: source === "filter" ? form.stages : [],
+      filterTags: source === "filter" ? form.tags : [],
       ...(source === "import"
         ? {
             importedContacts: imported.map(({ phone, name }) => ({
@@ -291,7 +282,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
         title="New campaign"
         actions={
           <>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="max-md:hidden">
               <Link href={back.href}>Cancel</Link>
             </Button>
             <Button
@@ -492,6 +483,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
         <Section title="Recipients" bodyClassName="gap-4">
           {onWhatsApp ? (
             <Segmented
+              wide
               label="Recipients from"
               value={source}
               onChange={setSource}
@@ -503,37 +495,13 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
           ) : null}
           {source === "filter" ? (
             <>
-              <ToggleGroup
-                type="multiple"
-                variant="outline"
-                size="sm"
-                value={form.labels}
-                onValueChange={(labels) =>
-                  setForm((f) => ({
-                    ...f,
-                    labels: labels as TCrmContactLabel[],
-                  }))
-                }
-                className="flex-wrap justify-start"
-                aria-label="Only these stages"
-              >
-                {CRM_CONTACT_LABELS.map((label) => (
-                  <ToggleGroupItem
-                    key={label}
-                    value={label}
-                    className="rounded-full px-2.5"
-                  >
-                    {contactLabelName(label)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <Input
-                aria-label="Only these tags, separated by commas"
+              <StagePills
+                value={form.stages}
+                onChange={(stages) => setForm((f) => ({ ...f, stages }))}
+              />
+              <TagPicker
                 value={form.tags}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, tags: e.target.value }))
-                }
-                placeholder="Only tags: vip, reseller"
+                onChange={(tags) => setForm((f) => ({ ...f, tags }))}
               />
               {previewQuery.isError && !matching ? (
                 <Button
@@ -574,6 +542,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
 
         <Section title="When" bodyClassName="gap-3">
           <Segmented
+            wide
             label="When it goes out"
             value={when}
             onChange={setWhen}

@@ -20,7 +20,7 @@ export function DisconnectDialog({
       open={!!account}
       onOpenChange={(open) => !open && !isPending && onClose()}
       title={`Disconnect ${account?.name}?`}
-      description="New chats stop coming in. The old ones stay in the inbox."
+      description="New chats stop coming in. The old ones stay."
       confirmLabel="Disconnect"
       confirmVariant="destructive"
       isConfirming={isPending}

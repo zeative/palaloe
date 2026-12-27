@@ -136,6 +136,25 @@ address; when they are not, it asks.
 
 ### Not landing in spam
 
+### Without a mailbox: Resend or Mailtrap
+
+If your domain is at [Resend](https://resend.com) or [Mailtrap](https://mailtrap.io),
+there is no password to give: pick it instead of Gmail, and paste a key. Answers go out
+through it, and what customers write comes in through it as well.
+
+| | Key | For mail to come in |
+|---|---|---|
+| Resend | With full access: one that can only send cannot read | One MX record at your domain, which the page shows. Palaloe switches receiving on |
+| Mailtrap | A token with admin access to the account | The same, once "Inbound domain receiving" is on there. Without it you get an address to forward yours to |
+
+When the domain's mail already goes somewhere, to Google say, leave its MX records alone.
+Use a subdomain, such as `hello@support.example.com`, or have that mailbox forward to an
+address at the service.
+
+New mail is asked for every twenty seconds, so this works on your own computer too.
+
+### Not landing in spam
+
 Answers are sent by the mailbox's own server, the one your mail program uses. They are as
 trusted as any other mail from that address. For an address at your own domain, the page
 of the mailbox reads what the domain says and shows what to add:
@@ -146,9 +165,8 @@ of the mailbox reads what the domain says and shows what to add:
 | DKIM | that a mail was signed by it. Switched on at your mail provider |
 | DMARC | what others should do with mail that fails both |
 
-If mail still lands in spam, or your provider allows only a few a day, let another service
-carry the answers: Resend, Mailtrap, Brevo or any SMTP server, under "Answers go out
-through". Verify your domain there first. Reading stays with the mailbox.
+If mail still lands in spam, or your provider allows only a few a day, use Resend or
+Mailtrap for the address, as above.
 
 ## Instagram
 
@@ -169,16 +187,36 @@ Instagram's tokens last 60 days. Palaloe renews yours a month ahead, and
 Connections says so if Meta ever refuses. The 24-hour rule applies here too,
 without templates.
 
-### Answering comments
+Comments can be [answered with a message](#comments): Instagram allows one for each,
+within a week of it, and no second one until they write back. The token needs
+`instagram_business_manage_comments` ticked when it is generated; an older one may lack
+it, which the page says.
 
-Under Instagram, Comments: someone writes "price?" under a post, and gets a message with
-the answer, and a reply under the comment if you like. For one post or all of them, for
-certain words or any. It turns up in the inbox over the comment it answers, and the team
-or the AI goes on from there.
+## TikTok
 
-Instagram allows one message for each comment, within a week of it, and no second one until
-they write back. The token needs `instagram_business_manage_comments` ticked when it is
-generated; an older one may lack it, which the page says.
+The messages to a TikTok Business Account, and the comments under its videos. TikTok Shop's
+buyer chat is [another thing](#shopee-and-tiktok-shop), with an app of its own.
+
+1. On [TikTok for Business](https://business-api.tiktok.com/portal/apps), make an app with
+   *TikTok Accounts* and *Business Messaging*. TikTok reviews the second one, which can
+   take a while.
+2. Paste its App ID and secret in Palaloe.
+3. Give the app the redirect URL shown there:
+   `https://inbox.example.com/accounts/connect/tiktok`.
+4. Sign in with the account. Palaloe sets the webhook itself.
+
+In the TikTok app, let everyone send the account messages, or each new one waits for your
+yes there first.
+
+TikTok has rules of its own, which nobody can get around:
+
+- **Customers go first.** You can answer a first message ten times within 48 hours, and as
+  often as you like once they write again. After 48 hours of silence, three times more.
+- **A comment can be answered with a message** only when TikTok itself finds whoever left it
+  eager to buy, within 48 hours, and by accounts in Indonesia, Vietnam and Thailand. A
+  public reply under it always goes out.
+- **A text or a picture,** never both in one message: Palaloe sends two.
+- **Not in the EEA, Switzerland and the UK.** There TikTok lets no app near messages.
 
 ## Shopee and TikTok Shop
 
@@ -196,6 +234,39 @@ sign-in.
 | Answers by the AI | never: Shopee's terms forbid it | yes, labelled as automatic |
 
 TikTok Shop cannot say whether its keys are right until a seller signs in.
+
+## Automations
+
+Things that go the same way every time: *when* something happens, *if* it is the right one,
+*then* do this. Under Automations; the ones about comments are on a channel's own Comments
+page as well.
+
+| When | If (all of them, each can be turned around) | Then |
+|---|---|---|
+| A new comment, on Instagram or TikTok | words, post, account, time, stage, tag | send a message, reply under it, move to a stage, add or remove tags |
+| The first message, any message | words, account, time, stage, tag | send a message, move, tag, assign, hand over to the team or the AI |
+| A missed call | account, time, stage, tag | the same |
+| Someone on the team moves a contact, or gives them a tag | stage, tag, account | the same |
+
+- **Several can fit.** All of them do their part, but only one writes: the one that says most
+  about what happened. Where two disagree about a stage, that one wins.
+- **It does not go on about it.** One that answers any message writes to the same person once
+  in twelve hours. One that waits for certain words answers each time.
+- **The AI stays out** of a message that was answered this way, and takes the next one.
+- **They set off nothing else.** A stage an automation gives does not start another one.
+- **`{name}`** in a message is their first name.
+
+### Comments
+
+Someone writes "price?" under a post, and gets a message with the answer. It turns up in the
+inbox over the comment it answers, and the team or the AI goes on from there.
+
+## Stages and tags
+
+Where a contact is on the way to buying, and whatever else you want to find them by. Both are
+your own, under Settings: name them, colour them, drag the stages in order. A new contact
+starts at the first. A tag that is renamed is renamed everywhere, and given the name of
+another it becomes one with it.
 
 ## On the server instead
 

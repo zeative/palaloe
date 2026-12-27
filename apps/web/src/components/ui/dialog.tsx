@@ -3,7 +3,9 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as React from "react";
 import { cn } from "@/utils/classname";
+import { focusOnOpen } from "@/utils/touch";
 import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -34,7 +36,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 grid max-h-screen place-items-center overflow-y-auto bg-black/30 dark:bg-black/60",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 max-h-screen overflow-y-auto bg-black/30 md:grid md:place-items-center dark:bg-black/60",
         className,
       )}
       {...props}
@@ -47,24 +49,30 @@ function DialogContent({
   overlayClassName,
   children,
   showCloseButton = true,
+  rises = true,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string;
   showCloseButton?: boolean;
+  /** On a phone it comes up from the bottom. Off for one that fills the screen. */
+  rises?: boolean;
 }) {
   return (
     <DialogPortal>
       <DialogOverlay className={overlayClassName ?? ""}>
         <DialogPrimitive.Content
+          data-rises={rises ? "" : undefined}
+          onOpenAutoFocus={focusOnOpen(onOpenAutoFocus)}
           className={cn(
-            "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 shadow-elevated relative z-50 my-8 grid w-full max-w-lg gap-4 p-5 duration-200 sm:rounded-2xl md:w-full",
+            "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 shadow-elevated z-50 grid w-full max-w-lg gap-4 p-5 duration-200 max-md:pt-6 md:relative md:my-8 md:rounded-2xl",
             className,
           )}
           {...props}
         >
           {children}
           {showCloseButton && (
-            <DialogPrimitive.Close className="text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
+            <DialogPrimitive.Close className="touch:size-10 touch:top-3 touch:right-2.5 text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
               <Icon icon="solar:close-linear" className="size-4" aria-hidden />
               <span className="sr-only">Close</span>
             </DialogPrimitive.Close>
@@ -90,11 +98,28 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 pt-2 max-md:*:data-[slot=button]:h-11 sm:flex-row sm:justify-end",
         className,
       )}
       {...props}
     />
+  );
+}
+
+/** Beside what saves it. A phone has the pull down and the cross for it. */
+function DialogCancel(
+  props: Pick<React.ComponentProps<"button">, "onClick" | "disabled">,
+) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="max-md:hidden"
+      {...props}
+    >
+      Cancel
+    </Button>
   );
 }
 
@@ -126,6 +151,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogCancel,
   DialogClose,
   DialogContent,
   DialogDescription,

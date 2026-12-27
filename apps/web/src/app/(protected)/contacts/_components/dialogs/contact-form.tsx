@@ -1,10 +1,10 @@
 "use client";
 
 import { getError } from "@/utils/api";
-import { useState, type BaseSyntheticEvent } from "react";
+import type { BaseSyntheticEvent } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { Icon } from "@/components/icon";
+import { TagPicker } from "@/components/labels";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,9 +16,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { DialogFooter } from "@/components/ui/dialog";
+import { DialogCancel, DialogFooter } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
-import { cn } from "@/utils/classname";
 
 /**
  * Sentinel for a stored category the form cannot represent (e.g. `WEB`). It means
@@ -119,78 +118,6 @@ export const serverMessage = (err: unknown, fallback: string) => {
   return status && status < 500 ? message : fallback;
 };
 
-function TagInput({
-  value,
-  onChange,
-  onBlur,
-  id,
-  invalid,
-}: {
-  value: string[];
-  onChange: (val: string[]) => void;
-  onBlur?: () => void;
-  id?: string;
-  invalid?: boolean;
-}) {
-  const [draft, setDraft] = useState("");
-
-  const commit = () => {
-    const parts = draft
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean);
-    if (parts.length)
-      onChange(Array.from(new Set([...(value || []), ...parts])));
-    setDraft("");
-  };
-
-  return (
-    <div
-      className={cn(
-        "border-input bg-background hover:border-subtle-foreground/45 flex min-h-9 flex-wrap items-center gap-1 rounded-md border px-2 py-1 transition-[border-color,box-shadow]",
-        "focus-within:border-subtle-foreground focus-within:ring-ring/8 focus-within:ring-3",
-        invalid && "border-destructive",
-      )}
-    >
-      {(value || []).map((tag) => (
-        <span
-          key={tag}
-          className="bg-accent inline-flex h-5 items-center gap-1 rounded-[5px] px-1.5 text-xs"
-        >
-          {tag}
-          <button
-            type="button"
-            onClick={() => onChange(value.filter((t) => t !== tag))}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
-            aria-label={`Remove tag ${tag}`}
-          >
-            <Icon icon="solar:close-linear" className="size-3" aria-hidden />
-          </button>
-        </span>
-      ))}
-      <input
-        id={id}
-        className="placeholder:text-subtle-foreground min-w-24 flex-1 border-0 bg-transparent px-1 py-0.5 text-sm outline-none"
-        placeholder={value?.length ? "" : "vip, reseller"}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            commit();
-          } else if (e.key === "Backspace" && !draft && value?.length) {
-            onChange(value.slice(0, -1));
-          }
-        }}
-        onBlur={() => {
-          commit();
-          onBlur?.();
-        }}
-      />
-    </div>
-  );
-}
-
 /**
  * Fields shared by the add and edit dialogs.
  * `lockedCategory` pins the channel (channel-scoped pages).
@@ -240,6 +167,7 @@ export function ContactForm({
                 <FormItem>
                   <FormLabel>Channel</FormLabel>
                   <Segmented
+                    wide
                     label="Channel"
                     value={field.value}
                     onChange={field.onChange}
@@ -315,7 +243,7 @@ export function ContactForm({
           <FormField
             control={form.control}
             name="tags"
-            render={({ field, fieldState }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormLabel>
                   Tags{" "}
@@ -324,11 +252,9 @@ export function ContactForm({
                   </span>
                 </FormLabel>
                 <FormControl>
-                  <TagInput
+                  <TagPicker
                     value={field.value || []}
                     onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    invalid={!!fieldState.error}
                   />
                 </FormControl>
                 <FormMessage />
@@ -342,15 +268,7 @@ export function ContactForm({
           </p>
         ) : null}
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onCancel}
-            disabled={pending}
-          >
-            Cancel
-          </Button>
+          <DialogCancel onClick={onCancel} disabled={pending} />
           <Button type="submit" size="sm" isLoading={pending}>
             {submitLabel}
           </Button>

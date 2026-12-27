@@ -181,7 +181,7 @@ function MetaWebhook({
               Paste both at Meta, save, then switch on <Said>messages</Said>.
             </>
           ) : (
-            "Palaloe pastes both at Meta for you, once it has the keys."
+            "Filled in at Meta for you, once it has the keys."
           )
         ) : (
           "Paste both at Meta, then save."
@@ -256,9 +256,7 @@ function MetaSteps({
       </Step>
       <Step n={4} title="Write to yourself">
         <Text>
-          {id === "whatsapp"
-            ? "From your own phone. It's in the inbox within seconds."
-            : "From another account. It's in the inbox within seconds."}
+          {id === "whatsapp" ? "From your own phone." : "From another account."}
         </Text>
         <Text>
           Nothing? <Said>Publish</Said> the app at Meta. It asks for a privacy
@@ -289,15 +287,26 @@ function MetaSteps({
 // --- Marketplaces -------------------------------------------------------------
 
 const MARKETPLACE_APP = {
+  tiktok: {
+    href: "https://business-api.tiktok.com/portal/apps",
+    site: "TikTok for Business",
+    kind: "an app with TikTok Accounts and Business Messaging",
+    signIn: "Sign in with your account",
+    another: "Add another account",
+  },
   shopee: {
     href: "https://open.shopee.com",
     site: "Shopee Open Platform",
     kind: "a “Seller In House System” app with the Chat API approved",
+    signIn: "Sign in as the seller",
+    another: "Add another shop",
   },
   "tiktok-shop": {
     href: "https://partner.tiktokshop.com",
     site: "TikTok Shop Partner Center",
     kind: "an app with the customer service scope",
+    signIn: "Sign in as the seller",
+    another: "Add another shop",
   },
 } as const;
 
@@ -314,7 +323,7 @@ function MarketplaceSteps({
   onConnect,
   connecting,
 }: {
-  id: "shopee" | "tiktok-shop";
+  id: "shopee" | "tiktok" | "tiktok-shop";
   connection: TConnectionView;
   onboarding: TOnboarding;
 } & TConnect) {
@@ -348,7 +357,7 @@ function MarketplaceSteps({
             pasteAt={PASTE_AT[id].redirect}
           />
         ) : null}
-        {info?.webhookUrl ? (
+        {info?.webhookUrl && PASTE_AT[id].webhook ? (
           <CopyValue
             label="Webhook URL"
             value={info.webhookUrl}
@@ -356,7 +365,7 @@ function MarketplaceSteps({
           />
         ) : null}
       </Step>
-      <Step n={4} title="Sign in as the seller" done={signedIn}>
+      <Step n={4} title={app.signIn} done={signedIn}>
         {info?.configured ? (
           <Button
             size="sm"
@@ -365,7 +374,7 @@ function MarketplaceSteps({
             isLoading={connecting}
             onClick={() => onConnect(platform)}
           >
-            {signedIn ? "Add another shop" : "Sign in"}
+            {signedIn ? app.another : "Sign in"}
           </Button>
         ) : (
           <Text>Once it has its keys.</Text>
@@ -479,13 +488,13 @@ const WAYS = [
     service: "whatsapp-web",
     icon: "brand:whatsapp-qr",
     title: "Scan a QR code",
-    about: "The number on your phone, in a minute. Chats only.",
+    about: "Chats only. Takes a minute.",
   },
   {
     service: "whatsapp",
     icon: "brand:whatsapp-meta",
     title: "Through Meta",
-    about: "WhatsApp's official way, for campaigns too. Takes an hour or so.",
+    about: "With campaigns. Takes an hour or so.",
   },
 ] as const;
 
@@ -552,10 +561,11 @@ export function ConnectionSheet({
   return (
     <Sheet open={open !== null} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
+        tall
         aria-describedby={undefined}
         className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
       >
-        <header className="flex h-12 shrink-0 items-center gap-1 border-b pr-12 pl-5">
+        <header className="flex h-12 shrink-0 items-center gap-1 border-b pr-12 pl-5 max-md:h-14">
           {isChosen ? (
             <Button
               variant="ghost"
@@ -712,7 +722,9 @@ function Body({
           onboarding={onboarding}
           onConnected={(made) => onOpen({ service, id: made })}
         />
-      ) : service === "shopee" || service === "tiktok-shop" ? (
+      ) : service === "shopee" ||
+        service === "tiktok" ||
+        service === "tiktok-shop" ? (
         <MarketplaceSteps
           id={service}
           connection={connection}

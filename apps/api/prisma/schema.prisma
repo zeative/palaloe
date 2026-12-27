@@ -75,6 +75,8 @@ enum CrmPlatform {
   /// TikTok Shop buyer chat, "Tokopedia & Shop" to buyers in Indonesia.
   TIKTOK_SHOP
   EMAIL
+  /// A TikTok account: its messages, and the comments under its videos.
+  TIKTOK
 }
 
 enum CrmSender {
@@ -88,16 +90,6 @@ enum CrmConversationStatus {
   ESCALATED
   AGENT_HANDLED
   RESOLVED
-}
-
-enum CrmContactLabel {
-  NEW_LEAD
-  IN_CONTACT
-  CALL_BOOKED
-  CALL_FINISHED
-  CALL_CANCELED
-  WON
-  LOST
 }
 
 enum CrmDeliveryStatus {
@@ -231,7 +223,6 @@ model CrmChannel {
   conversations   CrmConversation[]
   templates       CrmTemplate[]
   broadcasts      CrmBroadcast[]
-  commentRules    CrmCommentRule[]
   replyGuardLogs  CrmReplyGuardLog[]
   marketplaceShop CrmMarketplaceShop?
 }
@@ -275,7 +266,8 @@ model CrmContact {
   name                String
   /// The platform the contact talks to us on (`category` on the wire).
   category            CrmPlatform
-  label               CrmContactLabel?
+  /// How far they are: one of the team's own stages.
+  stageId             String?
   /// International digits ("6281234567890"); null when WhatsApp hides it.
   noWhatsapp          String?          @unique
   /// WhatsApp business-scoped user ID (BSUID), always sent by the webhook. On
@@ -290,6 +282,9 @@ model CrmContact {
   shopeeBuyerId       String?          @unique
   /// TikTok Shop buyer user id.
   tiktokBuyerId       String?          @unique
+  /// TikTok's own ID of them, the same under a comment as in a message.
+  tiktokId            String?          @unique
+  tiktokUsername      String?
   /// The buyer's name on the marketplace, as the shop sees it.
   marketplaceUsername String?
   email               String?
@@ -306,9 +301,33 @@ model CrmContact {
   conversations       CrmConversation[]
   broadcastRecipients CrmBroadcastRecipient[]
   picture             CrmPicture?
+  stage               CrmStage?               @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  automationRuns      CrmAutomationRun[]
 
   @@index([lastUpdated])
   @@index([email])
+  @@index([stageId])
+  @@index([tags], type: Gin)
+}
+
+/// Where a contact is on the way to buying. The first one is where they start.
+model CrmStage {
+  id        String   @id
+  name      String
+  /// One of COLOURS in the contracts.
+  colour    String
+  position  Int
+  createdAt DateTime @default(now())
+
+  contacts CrmContact[]
+}
+
+/// A tag's colour, and that it exists before anyone has it. Contacts carry the
+/// names themselves (CrmContact.tags).
+model CrmTag {
+  name      String   @id
+  colour    String?
+  createdAt DateTime @default(now())
 }
 
 /// What a contact looks like, small and in WebP. In a table of its own, so it is
@@ -369,6 +388,8 @@ model CrmMessage {
   sender            CrmSender
   /// User.id of the admin who sent it, for AGENT messages.
   senderUserId      String?
+  /// Nobody did: an automation.
+  isAutomatic       Boolean            @default(false)
   content           String             @default("")
   mediaUrl          String?
   /// image, document, video, audio, sticker, location, contacts, unsupported.
@@ -414,35 +435,55 @@ model CrmMessage {
   @@index([createdAt, sender])
 }
 
-/// Instagram: what is sent to whoever comments.
-model CrmCommentRule {
-  id        String   @id
-  channelId String
-  /// Null: on any post.
-  postId    String?
-  /// The post as it is shown in the app: TInstagramPost, with a small picture.
-  post      Json?
-  /// One of these is in the comment, lower case; none: every comment.
-  words     String[] @default([])
-  message   String
-  /// Under the comment, for everyone.
-  reply     String?
-  isActive  Boolean  @default(true)
-  sent      Int      @default(0)
-  /// Why the last one did not go out.
-  problem   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+/// What happens by itself: when, if, then. The shapes are in the contracts
+/// (automations.ts).
+model CrmAutomation {
+  id         String   @id
+  /// One of AUTOMATION_TRIGGERS.
+  trigger    String
+  /// TAutomationCondition[], which all have to hold.
+  conditions Json     @default("[]")
+  /// TAutomationAction[], in order.
+  actions    Json
+  /// The posts its conditions name, with a small picture: TPost[].
+  posts      Json     @default("[]")
+  isActive   Boolean  @default(true)
+  runs       Int      @default(0)
+  /// Why the last time failed.
+  problem    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  lastRuns CrmAutomationRun[]
 
-  @@index([channelId])
+  @@index([trigger, isActive])
 }
 
-/// Comments that got their message: Instagram allows one each.
-model CrmAnsweredComment {
-  id        String   @id
-  createdAt DateTime @default(now())
+/// When an automation last wrote to someone, so one without any words to wait for
+/// does not answer every message.
+model CrmAutomationRun {
+  automationId String
+  contactId    String
+  at           DateTime
+
+  automation CrmAutomation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contact    CrmContact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([automationId, contactId])
+}
+
+/// Comments that were seen, by the platform's ID: each gets one answer.
+model CrmComment {
+  id         String    @id
+  postId     String?
+  text       String?
+  /// TikTok lets us write to whoever left it.
+  mayMessage Boolean   @default(false)
+  /// They got their message.
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
 }
 
 /// An email as it was laid out. In a table of its own, so it is read only when
@@ -517,7 +558,7 @@ model CrmBroadcast {
   /// Null once the template is deleted; the campaign keeps its history.
   templateId      String?
   channelId       String
-  filterLabels    CrmContactLabel[]  @default([])
+  filterStages    String[]           @default([])
   filterTags      String[]           @default([])
   /// { variable: "{{contact.name}}" | literal text }
   variableMapping Json?

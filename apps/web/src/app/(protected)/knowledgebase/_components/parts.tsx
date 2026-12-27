@@ -129,7 +129,7 @@ export function ListToolbar({
       >
         <SelectTrigger
           aria-label="Status"
-          className="hover:bg-accent/60 h-8 w-fit gap-1.5 border-transparent bg-transparent px-2.5 shadow-none"
+          className="hover:bg-accent/60 h-8 w-fit shrink-0 gap-1.5 border-transparent bg-transparent px-2.5 shadow-none max-md:-mr-2.5"
         >
           <SelectValue />
         </SelectTrigger>

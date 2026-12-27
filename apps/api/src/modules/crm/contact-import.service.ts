@@ -18,6 +18,7 @@ import * as Web from "$pkg/whatsapp-web";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import * as ContactRepository from "./contact.repository";
 import type { TContactListQuery } from "./crm.validation";
+import { firstStage } from "./labels.service";
 
 /** Contacts by the hundreds: in from a file or a phone, and out as a file. */
 
@@ -131,6 +132,7 @@ export async function importRows({
       result.updated++;
     }
   }
+  const stageId = await firstStage();
   const { count } = await prisma.crmContact.createMany({
     data: fresh.map(({ name, phone, instagram, email, tags }) => ({
       id: ulid(),
@@ -140,7 +142,7 @@ export async function importRows({
         : instagram
           ? ("INSTAGRAM" as const)
           : ("EMAIL" as const),
-      label: "NEW_LEAD" as const,
+      stageId,
       noWhatsapp: phone,
       instagramUsername: instagram,
       email,
@@ -229,9 +231,13 @@ export function exportFile(
   query: TContactListQuery
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+  const stages = new Map<string, string>();
   let page = 0;
   return new ReadableStream({
-    start(controller) {
+    async start(controller) {
+      for (const { id, name } of await prisma.crmStage.findMany()) {
+        stages.set(id, name);
+      }
       // The mark makes Excel read it as UTF-8.
       controller.enqueue(encoder.encode(`\uFEFF${COLUMNS.join(",")}\r\n`));
     },
@@ -246,7 +252,7 @@ export function exportFile(
           cell(one.instagramUsername),
           cell(one.email),
           cell(one.tags.join(", ")),
-          one.label?.toLowerCase().replaceAll("_", " ") ?? "",
+          cell(stages.get(one.stageId ?? "") ?? ""),
           one.createdAt.toISOString().slice(0, 10),
         ].join(",")
       );

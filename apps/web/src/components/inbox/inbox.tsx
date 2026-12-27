@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PLATFORM_META, logoOf, type TPlatform } from "@/constants/platforms";
@@ -36,6 +35,7 @@ import {
   useMarkRead,
 } from "@/services/inbox";
 import { useAddedChannels, useChannels } from "@/services/channels";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettled } from "@/hooks/use-settled";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
@@ -63,7 +63,7 @@ const TABS: { value: "all" | TCrmConversationQueue; label: string }[] = [
 // The grid shows the latest chats, in the same order and filters as the list.
 const GRID_SIZE = 6;
 const ICON_BUTTON_CLASS =
-  "text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-foreground hover:bg-sidebar-accent relative size-7 [&_svg]:size-[1.125rem]";
+  "text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-foreground hover:bg-sidebar-accent relative size-7 max-md:rounded-full [&_svg]:size-[1.125rem] max-md:[&_svg]:size-6";
 
 /** Kept in this browser. */
 const useGrid = create<{ grid: boolean; setGrid: (grid: boolean) => void }>()(
@@ -88,14 +88,17 @@ function useInboxUrl() {
     queue: TABS.some((tab) => tab.value === queue)
       ? (queue as (typeof TABS)[number]["value"])
       : "all",
-    set(changes: Record<string, string | null>) {
+    /** `isStep`: the back button takes it back. */
+    set(changes: Record<string, string | null>, isStep = false) {
       const next = new URLSearchParams(params.toString());
       for (const [key, value] of Object.entries(changes)) {
         if (value === null) next.delete(key);
         else next.set(key, value);
       }
       // The server has no part in it, so it is not asked.
-      window.history.replaceState(null, "", `${pathname}?${next}`);
+      const to = `${pathname}${next.size > 0 ? `?${next}` : ""}`;
+      if (isStep) window.history.pushState(null, "", to);
+      else window.history.replaceState(null, "", to);
     },
   };
 }
@@ -140,9 +143,18 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   const open = useOpenChat(url.chatId, loaded);
   const showChat = !!url.chatId && !grid;
 
+  // On a phone a chat is a screen of its own, which the back button leaves.
+  const isPhone = useIsMobile();
+  const stepped = useRef(false);
   const openChat = (id: string) => {
     setGrid(false);
-    url.set({ chat: id });
+    stepped.current = isPhone && !url.chatId;
+    url.set({ chat: id }, stepped.current);
+  };
+  const closeChat = () => {
+    if (stepped.current) window.history.back();
+    else url.set({ chat: null });
+    stepped.current = false;
   };
 
   return (
@@ -168,7 +180,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           grid={grid}
           onGridChange={setGrid}
         />
-        <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2">
+        <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2 max-md:px-4">
           <Queues
             platform={platform}
             value={url.queue}
@@ -184,7 +196,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           ) : null}
         </div>
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[7px] pb-2">
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[7px] pb-[calc(var(--tab-bar)+0.5rem)]">
           <ListBody
             list={list}
             chats={chats}
@@ -233,11 +245,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
         {grid ? (
           <Grid chats={chats} isLoading={list.isLoading} onOpen={openChat} />
         ) : open.chat ? (
-          <Thread
-            key={open.chat.id}
-            chat={open.chat}
-            onClose={() => url.set({ chat: null })}
-          />
+          <Thread key={open.chat.id} chat={open.chat} onClose={closeChat} />
         ) : open.isMissing ? (
           <EmptyState
             icon={
@@ -404,7 +412,7 @@ function Queues({
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="flex-auto gap-1 px-1.5 text-xs"
+              className="flex-auto gap-1 px-1.5 text-xs max-md:text-sm"
             >
               {tab.label}
               {count ? (
@@ -436,7 +444,7 @@ function ChannelPages({ platform }: { platform: TPlatform }) {
           key={page.url}
           prefetch={false}
           href={page.url}
-          className="text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 flex min-w-0 flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none"
+          className="text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 active:bg-sidebar-accent flex min-w-0 flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none"
         >
           <Icon icon={page.icon} className="size-5" aria-hidden />
           <span className="text-2xs max-w-full truncate font-medium">
@@ -470,24 +478,24 @@ function ChannelPicker({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring/50 data-[state=open]:bg-sidebar-accent mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring/50 data-[state=open]:bg-sidebar-accent mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:-ml-2 max-md:h-11"
         >
           {meta ? (
             <Icon
               icon={selected ? logoOf(selected) : meta.logo}
-              className="size-4 shrink-0"
+              className="size-4 shrink-0 max-md:size-5.5"
               aria-hidden
             />
           ) : null}
           <AccountTag accountId={selected?.id} />
-          <span className="font-display truncate text-[1.0625rem] font-bold tracking-[-0.02em]">
+          <span className="font-display truncate text-[1.0625rem] font-bold tracking-[-0.02em] max-md:text-[1.625rem] max-md:leading-9 max-md:tracking-[-0.025em]">
             {selected?.name ??
               meta?.label ??
               (added.length > 0 ? "All channels" : "Inbox")}
           </span>
           <Icon
             icon="solar:alt-arrow-down-linear"
-            className="text-subtle-foreground size-3.5 shrink-0"
+            className="text-subtle-foreground size-3.5 shrink-0 max-md:size-4"
             aria-hidden
           />
         </button>
@@ -588,9 +596,8 @@ function ListHeader({
   const filterCount = countActiveFilters(filters);
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 px-2 pb-2">
-      <div className="flex h-12 items-center gap-0.5">
-        <SidebarTrigger className="text-muted-foreground shrink-0 md:hidden" />
+    <div className="flex shrink-0 flex-col gap-2 px-2 pb-2 max-md:px-4">
+      <div className="flex h-12 items-center gap-0.5 max-md:-mr-2 max-md:h-14">
         <ChannelPicker {...picker} />
         <Button
           variant="ghost"
@@ -622,7 +629,7 @@ function ListHeader({
         </Button>
       </div>
       {picker.platform ? <ChannelPages platform={picker.platform} /> : null}
-      <div className="bg-sidebar-accent/80 focus-within:bg-background focus-within:shadow-lift flex h-9 items-center gap-2 rounded-lg pr-1 pl-2.5 transition-[background-color,box-shadow] duration-(--duration-fast)">
+      <div className="bg-sidebar-accent/80 focus-within:bg-background focus-within:shadow-lift flex h-9 items-center gap-2 rounded-lg pr-1 pl-2.5 transition-[background-color,box-shadow] duration-(--duration-fast) max-md:h-11 max-md:rounded-xl max-md:pl-3">
         <Icon
           icon="solar:magnifier-linear"
           className="text-subtle-foreground size-4 shrink-0"
@@ -635,7 +642,7 @@ function ListHeader({
           aria-label="Search chats"
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onSearchChange("")}
-          className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+          className="placeholder:text-subtle-foreground touch:text-base min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {search ? (
           <Button

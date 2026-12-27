@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Segmented } from "@/components/ui/segmented";
 import {
-  CARRIER_FIELDS,
   CONNECTION_GUIDE,
   type TFieldGuide,
   answeredBy,
@@ -82,15 +81,13 @@ export function ConnectionForm({
   const [open, setOpen] = useState(!connection.on);
 
   const answered = answeredBy(id, preset);
-  /** What the service that carries the answers asks for. */
-  const carrier = CARRIER_FIELDS[values.via ?? ""];
   const failure = connect.error as TApiError | null;
   const showsServers =
     id !== "mailbox" ||
     (preset?.id === "other" &&
       (!!connection.values.imap ||
         !!failure?.errors.some(({ field }) => SERVERS.includes(field))));
-  const names = Object.keys(guides).filter(
+  const names = (preset?.asks ?? Object.keys(guides)).filter(
     (name) =>
       !answered.includes(name) &&
       // Taken from the other account: only what is this one's own is left.
@@ -98,13 +95,11 @@ export function ConnectionForm({
       (!sameAs || id === "instagram" || ON_REQUEST.includes(name)) &&
       (!ON_REQUEST.includes(name) || ask?.field === name) &&
       // Found by the address, unless it said they were not.
-      (!SERVERS.includes(name) || showsServers) &&
-      (!name.startsWith("carrier") || (!!carrier && name in carrier)),
+      (!SERVERS.includes(name) || showsServers),
   );
   const fieldGuide = (name: string): TFieldGuide => ({
     ...guides[name],
     ...preset?.fields[name],
-    ...carrier?.[name],
   });
 
   const errorOn = (name: string) =>
@@ -135,7 +130,7 @@ export function ConnectionForm({
   const said =
     connection.problem ??
     (connection.source === "server"
-      ? "Connected with the keys on the server. Ones pasted here win."
+      ? "Connected with the keys on the server"
       : // An account's name is over all of this already.
         connection.on && !hasAccounts(id)
         ? (connection.name ?? "Connected")
@@ -224,6 +219,7 @@ export function ConnectionForm({
         ) : null}
         {open && guide.presets ? (
           <Segmented
+            wide
             label="Which service"
             value={presetId ?? ""}
             onChange={(next) => {
@@ -235,7 +231,15 @@ export function ConnectionForm({
               setValues(
                 picked.matches(connection.values)
                   ? { ...connection.values }
-                  : { ...picked.values },
+                  : id === "mailbox"
+                    ? // The same address, reached another way.
+                      {
+                        via: "",
+                        address: values.address ?? "",
+                        name: values.name ?? "",
+                        ...picked.values,
+                      }
+                    : { ...picked.values },
               );
             }}
             options={guide.presets.map((one) => ({
@@ -394,6 +398,7 @@ const NAMED: Record<TConnection, string> = {
   whatsapp: "WhatsApp",
   "whatsapp-web": "WhatsApp",
   instagram: "Instagram",
+  tiktok: "TikTok",
   shopee: "Shopee",
   "tiktok-shop": "TikTok Shop",
   store: "your store",
@@ -403,21 +408,17 @@ const NAMED: Record<TConnection, string> = {
 };
 
 const WHAT_ENDS: Record<TConnection, string> = {
-  whatsapp:
-    "The keys are erased, and new messages stop coming in. The old ones stay in the inbox.",
-  "whatsapp-web":
-    "Palaloe signs out of it, and new messages stop coming in. The old ones stay in the inbox.",
-  instagram:
-    "The keys are erased, and new messages stop coming in. The old ones stay in the inbox.",
-  shopee: "The keys are erased, and its shops stop getting new chats.",
-  "tiktok-shop": "The keys are erased, and its shops stop getting new chats.",
-  store:
-    "The key is erased, and the AI can no longer look up products and orders.",
+  whatsapp: "New messages stop coming in. The old ones stay.",
+  "whatsapp-web": "New messages stop coming in. The old ones stay.",
+  instagram: "New messages stop coming in. The old ones stay.",
+  tiktok: "New messages and comments stop coming in. The old ones stay.",
+  shopee: "Its shops stop getting new chats.",
+  "tiktok-shop": "Its shops stop getting new chats.",
+  store: "The AI can no longer look up products and orders.",
   storage:
-    "The keys are erased, and files can no longer be sent. The ones in the bucket stay there.",
-  email: "The password is erased, and nobody can reset theirs by email.",
-  mailbox:
-    "The password is erased, and new mail stops coming in. The old ones stay in the inbox.",
+    "New files are kept on this server. The ones in the bucket stay there.",
+  email: "Nobody can reset their password by email.",
+  mailbox: "New mail stops coming in. The old ones stay.",
 };
 
 export function DisconnectConnection({

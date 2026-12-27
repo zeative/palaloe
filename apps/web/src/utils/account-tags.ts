@@ -1,4 +1,4 @@
-import { ACCOUNT_COLOURS, type TAccountColour } from "@palaloe/contracts";
+import { COLOURS, type TColour } from "@palaloe/contracts";
 
 type TAccount = {
   id: string;
@@ -6,10 +6,10 @@ type TAccount = {
   name: string;
   sample: boolean;
   label: string | null;
-  colour: TAccountColour | null;
+  colour: TColour | null;
   createdAt: string;
 };
-export type TAccountTag = { text: string; colour: TAccountColour };
+export type TAccountTag = { text: string; colour: TColour };
 
 /** "Kopi Senja Bandung" is KSB, "@kopi.senja" KS, "+62 812 …" its last two. */
 function initials(name: string): string {
@@ -47,9 +47,8 @@ export function accountTags(accounts: TAccount[]): Map<string, TAccountTag> {
         for (let n = 2; texts.has(text); n++) text = `${base.slice(0, 2)}${n}`;
         texts.add(text);
       }
-      const free = ACCOUNT_COLOURS.find((one) => !colours.has(one));
-      const shown =
-        colour ?? free ?? ACCOUNT_COLOURS[tags.size % ACCOUNT_COLOURS.length];
+      const free = COLOURS.find((one) => !colours.has(one));
+      const shown = colour ?? free ?? COLOURS[tags.size % COLOURS.length];
       colours.add(shown);
       tags.set(id, { text, colour: shown });
     }

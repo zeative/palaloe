@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import {
   keepPreviousData,
@@ -12,14 +13,13 @@ import { toast } from "sonner";
 import { EmptyState, Starters } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FilterTabs, SearchField } from "@/components/filters";
+import { Filters, FilterTabs, SearchField } from "@/components/filters";
 import { Pager } from "@/components/list";
 import { Page } from "@/components/page";
 import {
   SNIPPET_CHANNEL_META,
   SNIPPET_KEY,
 } from "@/components/snippets/channel-meta";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMetaChoice } from "@/services/channels";
 import { deleteSnippet, getAllSnippet } from "@/services/snippet";
@@ -139,12 +139,7 @@ export default function SnippetsView() {
     <Page
       count={filtered ? undefined : data?.totalData}
       busy={isFetching && !isLoading}
-      actions={
-        <Button size="sm" onClick={() => openNew()}>
-          <Icon icon="solar:add-linear" aria-hidden />
-          New snippet
-        </Button>
-      }
+      actions={<AddButton onClick={() => openNew()}>New snippet</AddButton>}
       toolbar={
         isEmpty && !filtered ? null : (
           <>
@@ -155,21 +150,23 @@ export default function SnippetsView() {
               label="Search snippets"
             />
             {channels.length > 0 ? (
-              <FilterTabs
-                label="Channel"
-                value={channel ?? "ANY"}
-                onChange={(v) => {
-                  setChannel(v === "ANY" ? null : v);
-                  setPage(1);
-                }}
-                options={[
-                  { value: "ANY" as const, label: "All" },
-                  ...channels.map((c) => ({
-                    value: c,
-                    label: SNIPPET_CHANNEL_META[c].label,
-                  })),
-                ]}
-              />
+              <Filters>
+                <FilterTabs
+                  label="Channel"
+                  value={channel ?? "ANY"}
+                  onChange={(v) => {
+                    setChannel(v === "ANY" ? null : v);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: "ANY" as const, label: "All" },
+                    ...channels.map((c) => ({
+                      value: c,
+                      label: SNIPPET_CHANNEL_META[c].label,
+                    })),
+                  ]}
+                />
+              </Filters>
             ) : null}
           </>
         )
@@ -201,7 +198,7 @@ export default function SnippetsView() {
         <EmptyState
           icon={<Icon icon="solar:bolt-bold-duotone" aria-hidden />}
           title="No snippets yet"
-          description="Type / in a chat to put a saved reply in."
+          description="Type / in a chat to use one."
           action={{ label: "New snippet", onClick: () => openNew() }}
         >
           <Starters

@@ -18,7 +18,7 @@ export function SaveBar({
     <div
       inert={!visible}
       className={cn(
-        "pointer-events-none sticky bottom-4 z-20 mt-6 flex justify-center transition-[opacity,translate] duration-(--duration-base) ease-(--ease-out)",
+        "pointer-events-none sticky bottom-[calc(var(--tab-bar)+0.75rem)] z-20 mt-6 flex justify-center transition-[opacity,translate] duration-(--duration-base) ease-(--ease-out) md:bottom-4",
         !visible && "translate-y-2 opacity-0",
       )}
     >

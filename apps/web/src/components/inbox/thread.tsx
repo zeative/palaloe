@@ -12,12 +12,11 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ContactLabelBadge } from "@/components/contact-label-badge";
+import { StagePicker, TagPicker } from "@/components/labels";
 import {
   CustomerOrders,
   useContactCustomer,
 } from "@/components/customer/customer-orders";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -55,6 +54,7 @@ import {
   useTyping,
 } from "@/services/inbox";
 import { useChannels } from "@/services/channels";
+import { useSortContact } from "@/services/labels";
 import { useAiTyping } from "@/services/inbox/live";
 import { useNow } from "@/hooks/use-now";
 import { useAuth } from "@/stores/auth";
@@ -95,7 +95,7 @@ function Day({ iso, children }: { iso: string; children: React.ReactNode }) {
     <section className="flex flex-col">
       <time
         dateTime={iso}
-        className="bg-background/85 text-muted-foreground ring-border text-2xs sticky top-16.5 z-10 mx-auto mt-5 mb-1 flex h-6 items-center rounded-full px-2.5 font-medium ring-1 backdrop-blur-sm"
+        className="bg-background/85 text-muted-foreground ring-border text-2xs sticky top-16.5 z-10 mx-auto mt-5 mb-1 flex h-6 items-center rounded-full px-2.5 font-medium ring-1 backdrop-blur-sm max-md:top-17.5"
       >
         {formatDay(iso)}
       </time>
@@ -183,6 +183,7 @@ export function Thread({
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const team = useTeam();
+  const sortContact = useSortContact();
   const agentName = useAgentName();
   const aiName = useAiName();
 
@@ -218,6 +219,7 @@ export function Thread({
   const [editing, setEditing] = useState<TChatMessage | null>(null);
   const [deleting, setDeleting] = useState<TChatMessage | null>(null);
   const [correcting, setCorrecting] = useState<TChatMessage | null>(null);
+  const [onSheet, setOnSheet] = useState(false);
   const [showDetails, setShowDetails] = useState(
     searchParams.get("sidebar") !== "false",
   );
@@ -340,6 +342,33 @@ export function Thread({
       customerName,
   )}${contact ? `&edit=${contact.id}` : ""}`;
 
+  const sortBy = (changes: { stageId?: string; tags?: string[] }) => {
+    if (contact) sortContact.mutate({ id: contact.id, ...changes });
+  };
+
+  /** Takes it, ends it or opens it again: whichever it is waiting for. */
+  const handle =
+    handler.kind === "mine" ? (
+      <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
+        <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
+        End chat
+      </Button>
+    ) : (
+      <Button
+        size="sm"
+        variant={
+          handler.kind === "escalated" ||
+          (handler.kind === "nobody" && !isGroup)
+            ? "default"
+            : "outline"
+        }
+        className="rounded-lg max-md:h-9"
+        onClick={takeOver}
+      >
+        {handler.kind === "ended" ? "Reopen" : "Take over"}
+      </Button>
+    );
+
   const details = (
     <>
       <div className="flex flex-col items-center px-4 pt-6 pb-4 text-center">
@@ -383,7 +412,7 @@ export function Thread({
           isGroup ? null : (
             <Link
               href={contactsHref}
-              className="text-muted-foreground hover:text-foreground text-xs font-medium transition-colors"
+              className="text-muted-foreground hover:text-foreground touch:-my-3 touch:-mr-3 touch:p-3 text-xs font-medium transition-colors"
             >
               Edit
             </Link>
@@ -421,27 +450,18 @@ export function Thread({
             <>
               <dt className="text-muted-foreground">Stage</dt>
               <dd>
-                {contact?.label ? (
-                  <ContactLabelBadge label={contact.label} />
-                ) : (
-                  <span className="text-subtle-foreground">—</span>
-                )}
+                <StagePicker
+                  label="Stage"
+                  value={contact?.stageId ?? null}
+                  onChange={(stageId) => sortBy({ stageId })}
+                />
               </dd>
               <dt className="text-muted-foreground self-start">Tags</dt>
-              <dd className="flex flex-wrap gap-1">
-                {contact?.tags?.length ? (
-                  contact.tags.map((tag) => (
-                    <Badge
-                      key={tag}
-                      variant="outline"
-                      className="bg-background"
-                    >
-                      {tag}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-subtle-foreground">—</span>
-                )}
+              <dd className="px-2">
+                <TagPicker
+                  value={contact?.tags ?? []}
+                  onChange={(tags) => sortBy({ tags })}
+                />
               </dd>
             </>
           )}
@@ -465,25 +485,36 @@ export function Thread({
         className="custom-scrollbar min-w-0 flex-1 overflow-y-auto"
       >
         <div ref={contentRef} className="flex min-h-full flex-col">
-          <header className="page-bar bg-background/85 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-2.5 backdrop-blur-md sm:pr-3 lg:pl-4">
+          <header className="page-bar bg-background/85 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-2.5 backdrop-blur-md max-md:h-15 max-md:gap-1 max-md:px-1.5 sm:pr-3 lg:pl-4">
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground size-7 lg:hidden"
+              className="text-muted-foreground max-md:text-foreground size-7 max-md:rounded-full lg:hidden"
               aria-label="Back to chats"
               onClick={onClose}
             >
-              <Icon icon="solar:arrow-left-linear" />
+              <Icon
+                icon="solar:arrow-left-linear"
+                className="size-4 max-md:size-6"
+              />
             </Button>
+            {/* On a phone the name is what opens the details. */}
+            <button
+              type="button"
+              aria-label={`Details of ${customerName}`}
+              onClick={() => setOnSheet(true)}
+              className="active:bg-accent focus-visible:ring-ring/50 absolute inset-y-1.5 right-24 left-12 rounded-xl focus-visible:ring-2 focus-visible:outline-none md:hidden"
+            />
             <ContactAvatar
               name={customerName}
               src={avatarUrl}
               isGroup={isGroup}
               size={36}
+              className="pointer-events-none relative max-md:size-10!"
             />
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col max-md:pl-2">
               <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate text-[0.9375rem] leading-5 font-semibold">
+                <h1 className="truncate text-[0.9375rem] leading-5 font-semibold max-md:text-base">
                   {customerName}
                 </h1>
                 {isGroup && handler.kind === "nobody" ? null : (
@@ -511,34 +542,7 @@ export function Thread({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              {handler.kind === "mine" ? (
-                <Button
-                  size="sm"
-                  className="mr-1 h-8 rounded-lg px-3 text-[0.8125rem]"
-                  onClick={endChat}
-                >
-                  <Icon
-                    icon="solar:check-linear"
-                    className="size-3.5"
-                    aria-hidden
-                  />
-                  End chat
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant={
-                    handler.kind === "escalated" ||
-                    (handler.kind === "nobody" && !isGroup)
-                      ? "default"
-                      : "outline"
-                  }
-                  className="mr-1 h-8 rounded-lg px-3 text-[0.8125rem]"
-                  onClick={takeOver}
-                >
-                  {handler.kind === "ended" ? "Reopen" : "Take over"}
-                </Button>
-              )}
+              <span className="mr-1 max-md:hidden">{handle}</span>
 
               {platform === "WHATSAPP" && !isGroup ? (
                 <CallButton
@@ -558,12 +562,12 @@ export function Thread({
               >
                 <Icon icon="solar:panel-right-linear" />
               </Button>
-              <Sheet>
+              <Sheet open={onSheet} onOpenChange={setOnSheet}>
                 <SheetTrigger asChild>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-7 xl:hidden"
+                    className="text-muted-foreground size-7 max-md:hidden xl:hidden"
                     title="Customer details"
                     aria-label="Customer details"
                   >
@@ -587,11 +591,14 @@ export function Thread({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-7"
+                    className="text-muted-foreground size-7 max-md:rounded-full"
                     title="More"
                     aria-label="Conversation options"
                   >
-                    <Icon icon="solar:menu-dots-bold" />
+                    <Icon
+                      icon="solar:menu-dots-bold"
+                      className="size-4 max-md:size-5.5"
+                    />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
@@ -715,7 +722,7 @@ export function Thread({
               <button
                 type="button"
                 onClick={jumpToEnd}
-                className="bg-popover shadow-elevated text-muted-foreground hover:text-foreground animate-in fade-in slide-in-from-bottom-1 mx-auto mb-1.5 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
+                className="bg-popover shadow-elevated text-muted-foreground hover:text-foreground animate-in fade-in slide-in-from-bottom-1 touch:h-10 touch:px-4 mx-auto mb-1.5 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
               >
                 <Icon
                   icon="solar:arrow-down-linear"
@@ -732,13 +739,14 @@ export function Thread({
                 locked
                   ? "Replies are closed"
                   : chat.status === "AI_HANDLED"
-                    ? "The AI is answering. Write to take over…"
+                    ? "Write to take over…"
                     : isGroup
                       ? `Message ${customerName}…`
                       : "Write a reply…"
               }
               locked={locked}
               natives={nativesOf(chat)}
+              handle={handle}
               envelope={platform === "EMAIL" ? envelopeOf(messages) : undefined}
               onTyping={typing}
               aiReplying={chat.status === "AI_HANDLED"}

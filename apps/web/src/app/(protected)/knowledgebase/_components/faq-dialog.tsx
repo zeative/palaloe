@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -197,15 +198,10 @@ export function FaqDialog({
                   </FormItem>
                 )}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
+              <DialogCancel
                 onClick={() => onOpenChange(false)}
                 disabled={saving}
-              >
-                Cancel
-              </Button>
+              />
               <Button
                 type="submit"
                 size="sm"

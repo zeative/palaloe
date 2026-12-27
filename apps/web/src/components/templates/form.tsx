@@ -349,6 +349,7 @@ export function TemplateForm({
               type="button"
               variant="ghost"
               size="sm"
+              className="max-md:hidden"
               disabled={isPending}
               onClick={() =>
                 isDirty ? setLeaveTo(back.href) : router.push(back.href)
@@ -484,6 +485,7 @@ export function TemplateForm({
 
         <Section title="Header" bodyClassName="gap-3">
           <Segmented
+            wide
             label="Header"
             options={headers}
             value={form.headerType}

@@ -8,6 +8,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Pressed with a finger: every phone, and a tablet however wide it is. */
+@custom-variant touch {
+  @media (pointer: coarse), (width < 48rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   /* Inter for the interface; Figtree, the wordmark's face, for display
 	   titles only (page titles, sign-in, empty states). */
@@ -21,11 +28,13 @@
     var(--font-inter-latin), var(--font-inter-rest), ui-sans-serif, system-ui,
     sans-serif;
 
-  /* Compact type: the interface reads at 13px (`text-sm`). */
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.25rem;
+  /* Compact type: the interface reads at 13px (`text-sm`), 15px in the hand. */
+  --text-2xs: var(--text-2xs);
+  --text-2xs--line-height: var(--text-2xs--line-height);
+  --text-xs: var(--text-xs);
+  --text-xs--line-height: var(--text-xs--line-height);
+  --text-sm: var(--text-sm);
+  --text-sm--line-height: var(--text-sm--line-height);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -209,6 +218,12 @@ a {
   --text-body--line-height: 1.5;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.4;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
 
   --duration-fast: 120ms;
   --duration-base: 180ms;
@@ -220,6 +235,12 @@ a {
   --gutter: 1rem;
   /* The room a page has: the window, less the ground around the sheet. */
   --sheet-height: 100svh;
+  /* What the window shows: less than all of it while a keyboard is up. */
+  --view-height: 100dvh;
+  --view-top: 0px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* What the tab bar takes at the foot of a phone. */
+  --tab-bar: 0px;
 
   /* A drafting sheet: dots where something will be put or is only shown. */
   --dot: rgb(0 0 0 / 11%);
@@ -247,6 +268,28 @@ a {
   :root {
     --gutter: 1.5rem;
     --sheet-height: calc(100svh - 1rem);
+  }
+}
+
+@media (width < 48rem) {
+  :root {
+    --tab-bar: calc(3.5rem + var(--safe-bottom));
+  }
+}
+
+/* In the hand type is read from further away, and fields under 16px make
+   iPhones zoom in. */
+@media (pointer: coarse), (width < 48rem) {
+  :root {
+    --text-h2: 1.1875rem;
+    --text-body: 0.9375rem;
+    --text-caption: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: 1.375rem;
+    --text-xs: 0.8125rem;
+    --text-xs--line-height: 1.125rem;
+    --text-2xs: 0.75rem;
+    --text-2xs--line-height: 1rem;
   }
 }
 
@@ -329,6 +372,18 @@ a {
     0 0 0 1px rgb(255 255 255 / 20%), 0 12px 28px -14px rgb(0 0 0 / 70%);
 }
 
+/* A small thing that is easy to hit: a finger may miss it by this much. */
+@utility tap {
+  @media (pointer: coarse), (width < 48rem) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.75rem -0.5rem;
+    }
+  }
+}
+
 @utility texture-dots {
   background-image: radial-gradient(var(--dot) 1px, transparent 1px);
   background-size: 14px 14px;
@@ -392,6 +447,21 @@ a {
        Linux spaces 13px text unevenly on an ordinary screen. */
     text-rendering: geometricPrecision;
   }
+  @media (pointer: coarse), (width < 48rem) {
+    html {
+      /* It is an app: it scrolls, but it does not zoom, and nothing flashes
+         under a finger. */
+      touch-action: pan-x pan-y;
+      text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      /* Pulling the page down is not a reload. */
+      overscroll-behavior-y: none;
+      /* On its side, a phone's notch is beside the page. */
+      padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    }
+  }
   body {
     @apply bg-canvas text-foreground font-sans;
     /* Inter is drawn loose for small sizes; at 13px it reads better drawn in. */
@@ -431,6 +501,98 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Under 16px an iPhone zooms in on the field that is tapped. One drawn at a
+   size of its own (`text-[…]`) sees to it itself. */
+@media (pointer: coarse), (width < 48rem) {
+  :is(input, textarea, select):not([class*="text-["]) {
+    font-size: 1rem;
+  }
+}
+
+/* On a phone everything that opens over the page comes up from the bottom, as
+   wide as the screen, and is pulled down again (components/touch):
+   dialogs, sheets, menus, pickers. They say so with data-rises. */
+@keyframes rise {
+  from {
+    translate: 0 100%;
+    box-shadow: 0 0 0 100vmax transparent;
+  }
+}
+@keyframes sink {
+  to {
+    translate: 0 100%;
+    box-shadow: 0 0 0 100vmax transparent;
+  }
+}
+
+@media (width < 48rem) {
+  [data-radix-popper-content-wrapper]:has(> [data-rises]) {
+    position: fixed !important;
+    inset: auto 0 var(--keyboard, 0) !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+  [data-rises] {
+    position: fixed;
+    inset: auto 0 var(--keyboard, 0);
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    max-height: calc(var(--view-height) - 2.75rem);
+    margin: 0;
+    padding-bottom: max(var(--safe-bottom), 0.75rem);
+    overflow-y: auto;
+    overscroll-behavior: none;
+    border: 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    translate: 0 0;
+    transform: none;
+    transform-origin: bottom;
+    outline: none;
+    scrollbar-width: none;
+  }
+  /* One that is filled in step by step keeps its height between them. */
+  [data-rises="tall"] {
+    height: calc(var(--view-height) - 2.75rem);
+  }
+  [data-rises][data-state="open"] {
+    animation: rise var(--duration-slow) var(--ease-out);
+  }
+  [data-rises][data-state="closed"] {
+    animation: sink 180ms ease-in forwards;
+  }
+  [data-rises] * {
+    overscroll-behavior: none;
+  }
+  /* What it is pulled down by. */
+  [data-rises]::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0.375rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 1rem;
+    background: var(--input);
+    translate: -50% 0;
+  }
+  /* A menu has no ground of its own to dim the page with. */
+  [data-rises="menu"],
+  [data-rises="panel"] {
+    padding: 1.125rem 0.5rem max(var(--safe-bottom), 0.75rem);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 30%);
+  }
+  [data-rises="panel"] {
+    padding-inline: 1.25rem;
+    padding-top: 1.5rem;
+  }
+  .dark :is([data-rises="menu"], [data-rises="panel"]) {
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 60%);
   }
 }
 

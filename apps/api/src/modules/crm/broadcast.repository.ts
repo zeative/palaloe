@@ -1,12 +1,12 @@
 import { ulid } from "ulid";
 import type {
   CrmBroadcastStatus,
-  CrmContactLabel,
   CrmPlatform,
   CrmRecipientStatus,
   Prisma,
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
+import { firstStage } from "./labels.service";
 import { SAMPLE_PREFIX } from "./sample-id";
 
 /** The most contacts one campaign is made for. */
@@ -33,7 +33,7 @@ const COUNTER: Record<CrmRecipientStatus, string | null> = {
 export type TAudienceFilter = {
   channelId: string;
   channelType: "WHATSAPP" | "INSTAGRAM";
-  filterLabels: CrmContactLabel[];
+  filterStages: string[];
   filterTags: string[];
   /**
    * Instagram only takes a message within 24 hours of the contact's last;
@@ -73,8 +73,8 @@ export function audienceWhere(
             },
           },
         }),
-    ...(filter.filterLabels.length > 0
-      ? { label: { in: filter.filterLabels } }
+    ...(filter.filterStages.length > 0
+      ? { stageId: { in: filter.filterStages } }
       : {}),
     ...(filter.filterTags.length > 0
       ? { tags: { hasSome: filter.filterTags } }
@@ -127,6 +127,7 @@ export async function findContactsByPhones(phones: string[]) {
 export async function createContacts(
   contacts: { name: string; noWhatsapp: string }[]
 ) {
+  const stageId = await firstStage();
   for (let i = 0; i < contacts.length; i += RECIPIENT_CHUNK) {
     await prisma.crmContact.createMany({
       data: contacts.slice(i, i + RECIPIENT_CHUNK).map((contact) => ({
@@ -134,7 +135,7 @@ export async function createContacts(
         name: contact.name,
         noWhatsapp: contact.noWhatsapp,
         category: "WHATSAPP" as const,
-        label: "NEW_LEAD" as const,
+        stageId,
       })),
       // A number added since it was looked up stays as it is.
       skipDuplicates: true,

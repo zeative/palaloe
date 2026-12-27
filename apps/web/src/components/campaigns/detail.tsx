@@ -3,7 +3,7 @@
 import { useNow } from "@/hooks/use-now";
 import { Icon } from "@/components/icon";
 import { useState } from "react";
-import { contactLabelName } from "@/components/contact-label-badge";
+import { StageBadge, TagBadge } from "@/components/labels";
 import { DetailList, DetailRow } from "@/components/detail-list";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
@@ -12,7 +12,6 @@ import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { Pager, SkeletonRows } from "@/components/list";
 import { Notice, Page, RefreshFailed } from "@/components/page";
 import { Time } from "@/components/time";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -118,6 +117,13 @@ function Progress({
   );
 }
 
+const Swatch = ({ look }: { look: { swatch: string } }) => (
+  <span
+    aria-hidden
+    className={cn("size-2 shrink-0 rounded-full", look.swatch)}
+  />
+);
+
 function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
   const [status, setStatus] = useState<"ALL" | RecipientStatus>("ALL");
   const [page, setPage] = useState(1);
@@ -209,7 +215,7 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
             isPlaceholderData && "opacity-60",
           )}
         >
-          <TableHeader>
+          <TableHeader className="max-md:hidden">
             <TableRow className="hover:bg-transparent">
               <TableHead>Recipient</TableHead>
               <TableHead>Status</TableHead>
@@ -228,10 +234,25 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
                 const name = r.contact?.name || "Unknown";
                 return (
                   <TableRow key={r.id}>
-                    <TableCell>
-                      <span className="flex items-center gap-2.5">
-                        <ContactAvatar name={name} size={24} />
-                        <span className="font-medium">{name}</span>
+                    <TableCell className="max-md:w-full max-md:max-w-0">
+                      <span className="flex items-center gap-2.5 max-md:gap-3">
+                        <ContactAvatar
+                          name={name}
+                          size={24}
+                          className="max-md:size-10! max-md:text-sm!"
+                        />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate font-medium">{name}</span>
+                          <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs md:hidden">
+                            <Swatch look={look} />
+                            <span className="truncate">
+                              {r.errorMessage
+                                ? (REASON_COPY[r.errorMessage] ??
+                                  r.errorMessage)
+                                : look.label}
+                            </span>
+                          </span>
+                        </span>
                         {r.contact?.noWhatsapp ? (
                           <span className="text-subtle-foreground text-xs tabular-nums max-sm:hidden">
                             {r.contact.noWhatsapp}
@@ -239,12 +260,9 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
                         ) : null}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-md:hidden">
                       <span className="flex items-center gap-2">
-                        <span
-                          aria-hidden
-                          className={cn("size-2 rounded-full", look.swatch)}
-                        />
+                        <Swatch look={look} />
                         {look.label}
                       </span>
                     </TableCell>
@@ -258,7 +276,7 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
                           : null}
                       </TableCell>
                     ) : null}
-                    <TableCell className="text-muted-foreground text-right">
+                    <TableCell className="text-muted-foreground text-right whitespace-nowrap max-md:text-xs">
                       <Time value={r.sentAt} as="datetime" />
                     </TableCell>
                   </TableRow>
@@ -281,7 +299,7 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
 }
 
 function Details({ campaign }: { campaign: Campaign }) {
-  const labels = campaign.filterLabels ?? [];
+  const stages = campaign.filterStages ?? [];
   const tags = campaign.filterTags ?? [];
   return (
     <DetailList className="lg:sticky lg:top-12">
@@ -290,19 +308,15 @@ function Details({ campaign }: { campaign: Campaign }) {
       </DetailRow>
       <DetailRow label="Sent from">{campaign.channel?.name ?? "—"}</DetailRow>
       <DetailRow label="Audience">
-        {labels.length + tags.length === 0 ? (
+        {stages.length + tags.length === 0 ? (
           "Everyone"
         ) : (
           <span className="flex flex-wrap justify-end gap-1">
-            {labels.map((label) => (
-              <Badge key={label} variant="secondary">
-                {contactLabelName(label)}
-              </Badge>
+            {stages.map((id) => (
+              <StageBadge key={id} id={id} className="mr-1.5" />
             ))}
             {tags.map((tag) => (
-              <Badge key={tag} variant="outline">
-                {tag}
-              </Badge>
+              <TagBadge key={tag} name={tag} />
             ))}
           </span>
         )}

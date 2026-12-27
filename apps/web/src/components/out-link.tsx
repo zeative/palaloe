@@ -13,7 +13,7 @@ export function OutLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-foreground group/out focus-visible:ring-ring/50 flex min-w-0 items-center gap-1 rounded text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+      className="tap text-foreground group/out focus-visible:ring-ring/50 flex min-w-0 items-center gap-1 rounded text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
     >
       <span className="decoration-subtle-foreground/50 group-hover/out:decoration-foreground truncate underline underline-offset-4 transition-colors">
         {children}

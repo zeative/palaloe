@@ -54,7 +54,7 @@ export type Campaign = {
   readCount: number;
   failedCount: number;
   skippedCount: number;
-  filterLabels?: string[];
+  filterStages?: string[];
   filterTags?: string[];
   scheduledAt?: string | null;
   startedAt?: string | null;

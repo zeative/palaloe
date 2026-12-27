@@ -82,10 +82,15 @@ export type TCrmRealtimeEvents = {
     escalatedAt?: Date | null;
     unreadCount?: number;
   };
-  /** Their picture has come in, or a group was given another name. */
+  /** Their picture has come in, or someone sorted or renamed them. */
   contact_updated: {
     contactId: string;
-    changes: { name?: string; avatarUrl?: string | null };
+    changes: {
+      name?: string;
+      avatarUrl?: string | null;
+      stageId?: string | null;
+      tags?: string[];
+    };
   };
   /** The picture of someone who writes in a group. */
   author_picture: { authorId: string; url: string | null };

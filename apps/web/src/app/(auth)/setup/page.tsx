@@ -13,10 +13,7 @@ export default async function Page() {
   if (!(await authStatus())?.needsOwner) redirect("/login");
   const { name } = await appearance();
   return (
-    <AuthCard
-      title={`Welcome to ${name ?? APP_NAME}`}
-      description="Make the owner's account."
-    >
+    <AuthCard title={`Welcome to ${name ?? APP_NAME}`}>
       <SetupForm />
     </AuthCard>
   );

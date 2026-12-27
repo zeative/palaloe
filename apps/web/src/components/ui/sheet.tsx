@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Icon } from "@/components/icon";
 
 import { cn } from "@/utils/classname";
+import { focusOnOpen } from "@/utils/touch";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -52,27 +53,37 @@ const sheetVariants = cva(
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /** On a phone it takes all the height it may, whatever is in it. */
+  tall?: boolean;
+}
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-    >
-      {children}
-      <SheetPrimitive.Close className="text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
-        <Icon icon="solar:close-linear" className="size-4" aria-hidden />
-        <span className="sr-only">Close</span>
-      </SheetPrimitive.Close>
-    </SheetPrimitive.Content>
-  </SheetPortal>
-));
+>(
+  (
+    { side = "right", tall, className, children, onOpenAutoFocus, ...props },
+    ref,
+  ) => (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={ref}
+        data-rises={tall ? "tall" : ""}
+        onOpenAutoFocus={focusOnOpen(onOpenAutoFocus)}
+        className={cn(sheetVariants({ side }), className)}
+        {...props}
+      >
+        {children}
+        <SheetPrimitive.Close className="text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 touch:size-10 touch:top-2 touch:right-2 absolute top-2.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
+          <Icon icon="solar:close-linear" className="size-4" aria-hidden />
+          <span className="sr-only">Close</span>
+        </SheetPrimitive.Close>
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  ),
+);
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = ({
@@ -106,7 +117,10 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("text-h2 text-foreground font-semibold", className)}
+    className={cn(
+      "text-h2 text-foreground font-semibold max-md:text-base!",
+      className,
+    )}
     {...props}
   />
 ));

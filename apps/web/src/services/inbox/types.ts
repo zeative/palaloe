@@ -55,7 +55,9 @@ export type TLiveEvents = {
   >;
   contact_updated: {
     contactId: string;
-    changes: Partial<Pick<TCrmContact, "name" | "avatarUrl">>;
+    changes: Partial<
+      Pick<TCrmContact, "name" | "avatarUrl" | "stageId" | "tags">
+    >;
   };
   author_picture: { authorId: string; url: string | null };
   channels_changed: Record<string, never>;

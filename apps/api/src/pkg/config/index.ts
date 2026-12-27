@@ -194,6 +194,9 @@ export const envSchema = z
     SHOPEE_PARTNER_KEY: optional,
     /** "sandbox" uses Shopee's test hosts and the Test partner_id/key. */
     SHOPEE_ENV: z.enum(["live", "sandbox"]).default("live"),
+    /** An app of TikTok's API for Business, with Business Messaging. */
+    TIKTOK_APP_ID: optional,
+    TIKTOK_APP_SECRET: optional,
     /** TikTok Shop Partner Center app with the customer service scope. */
     TIKTOK_SHOP_APP_KEY: optional,
     TIKTOK_SHOP_APP_SECRET: optional,
@@ -232,6 +235,7 @@ export const envSchema = z
     together(["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN"]);
     together(["INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"]);
     together(["SHOPEE_PARTNER_ID", "SHOPEE_PARTNER_KEY"]);
+    together(["TIKTOK_APP_ID", "TIKTOK_APP_SECRET"]);
     together([
       "TIKTOK_SHOP_APP_KEY",
       "TIKTOK_SHOP_APP_SECRET",

@@ -1,0 +1,243 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import LogoutDialog from "@/app/(protected)/_components/logout-dialog";
+import {
+  WaitingCount,
+  useWaiting,
+} from "@/app/(protected)/_components/waiting";
+import {
+  CHANNEL_AREAS,
+  GUIDE_AREA,
+  SETTINGS_AREA,
+  type TNavItem,
+  WORKSPACE_AREAS,
+} from "@/app/(protected)/_constants/nav";
+import { Icon } from "@/components/icon";
+import { ContactAvatar } from "@/components/inbox/contact-avatar";
+import { NotificationSettings } from "@/components/notifications/notification-settings";
+import { useAddChannel } from "@/components/onboarding/add-channel";
+import { Page } from "@/components/page";
+import { type TThemePreference, useTheme } from "@/components/theme";
+import { Segmented } from "@/components/ui/segmented";
+import { REPOSITORY } from "@/constants/brand";
+import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
+import { useAddedChannels } from "@/services/channels";
+import { signOut } from "@/services/account";
+import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
+import { useAuth } from "@/stores/auth";
+import { cn } from "@/utils/classname";
+
+const itemsOf = (id: string) =>
+  WORKSPACE_AREAS.find((area) => area.id === id)?.items ?? [];
+
+const THEMES: { value: TThemePreference; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+];
+
+/** On the picture at the top, so not once more in the list. */
+const PROFILE = "/profile";
+
+/** Everything the tab bar has no room for, by name. A phone's page. */
+export function Menu() {
+  const { user } = useAuth();
+  const { preference, setTheme } = useTheme();
+  const { data: onboarding } = useOnboarding();
+  const [leaving, setLeaving] = useState(false);
+  const isSetUp = onboarding
+    ? stepsDone(onboarding) === GUIDE_STEPS.length
+    : true;
+  const settings = SETTINGS_AREA.items.filter(
+    ({ url }) =>
+      url !== PROFILE && (url !== GUIDE_AREA.items[0].url || !isSetUp),
+  );
+
+  return (
+    <Page
+      title="Menu"
+      barClassName="bg-sidebar/90"
+      className="bg-sidebar gap-6 px-(--gutter) pt-1 pb-8"
+    >
+      <Link
+        href={PROFILE}
+        className="flex items-center gap-3 active:opacity-60"
+      >
+        <ContactAvatar name={user.fullName} size={52} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-base font-semibold">
+            {user.fullName}
+          </span>
+          <span className="text-muted-foreground truncate text-sm">
+            {user.email}
+          </span>
+        </span>
+        <Chevron />
+      </Link>
+
+      <Channels />
+
+      <Group name="AI">
+        {[...itemsOf("ai"), ...itemsOf("snippets")].map((item) => (
+          <Row key={item.url} item={item} />
+        ))}
+      </Group>
+
+      <Group name="Settings">
+        {settings.map((item) => (
+          <Row key={item.url} item={item} />
+        ))}
+        <li>
+          <NotificationSettings>
+            <button type="button" className={ROW}>
+              <Label icon="solar:bell-linear">Notifications</Label>
+              <Chevron />
+            </button>
+          </NotificationSettings>
+        </li>
+        <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
+          <Label icon="solar:moon-stars-linear">Theme</Label>
+          <Segmented
+            label="Theme"
+            options={THEMES}
+            value={preference}
+            onChange={setTheme}
+          />
+        </li>
+      </Group>
+
+      <Group>
+        <li>
+          <a href={REPOSITORY} target="_blank" rel="noreferrer" className={ROW}>
+            <Label icon="tabler:brand-github">Source code</Label>
+            <Icon
+              icon="solar:arrow-right-up-linear"
+              className="text-subtle-foreground size-4"
+              aria-hidden
+            />
+          </a>
+        </li>
+        <li>
+          <button
+            type="button"
+            className={cn(ROW, "text-destructive")}
+            onClick={() => setLeaving(true)}
+          >
+            <Label icon="solar:logout-2-linear">Sign out</Label>
+          </button>
+        </li>
+      </Group>
+      <LogoutDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        onConfirm={() => void signOut()}
+      />
+    </Page>
+  );
+}
+
+const ROW =
+  "active:bg-accent focus-visible:bg-accent flex min-h-12 w-full items-center gap-3 px-4 text-left focus-visible:outline-none";
+
+const Chevron = () => (
+  <Icon
+    icon="solar:alt-arrow-right-linear"
+    className="text-subtle-foreground size-4 shrink-0"
+    aria-hidden
+  />
+);
+
+const Label = ({ icon, children }: { icon: string; children: string }) => (
+  <>
+    <Icon icon={icon} className="size-5 shrink-0" aria-hidden />
+    <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{children}</span>
+  </>
+);
+
+function Group({
+  name,
+  children,
+}: {
+  name?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={name}>
+      {name ? (
+        <h2 className="text-muted-foreground mb-2 px-1 text-xs font-medium">
+          {name}
+        </h2>
+      ) : null}
+      <ul className="bg-card shadow-panel divide-y overflow-hidden rounded-2xl">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+const Row = ({ item }: { item: TNavItem }) => (
+  <li>
+    <Link href={item.url} prefetch={false} className={ROW}>
+      <Label icon={item.icon}>{item.title}</Label>
+      <Chevron />
+    </Link>
+  </li>
+);
+
+/** The ones someone added, by their logos, and a place for the next. */
+function Channels() {
+  const added = useAddedChannels();
+  const waitingIn = useWaiting();
+  const pick = useAddChannel((s) => s.pick);
+  const channels = CHANNEL_AREAS.filter(({ channel }) =>
+    added.includes(channel!),
+  );
+  const tile =
+    "flex w-full flex-col items-center gap-1.5 text-center text-2xs font-medium active:opacity-60 focus-visible:outline-none focus-visible:underline";
+  const box =
+    "bg-card shadow-panel relative grid size-14 place-items-center rounded-2xl";
+  return (
+    <section aria-label="Channels">
+      <h2 className="text-muted-foreground mb-2 px-1 text-xs font-medium">
+        Channels
+      </h2>
+      <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
+        {channels.map((area) => (
+          <li key={area.id}>
+            <Link href={area.items[0].url} prefetch={false} className={tile}>
+              <span className={box}>
+                <Icon
+                  icon={PLATFORM_META[CHANNEL_PLATFORM[area.channel!]].logo}
+                  className="size-7"
+                  aria-hidden
+                />
+                <WaitingCount
+                  waiting={waitingIn(area)}
+                  className="ring-sidebar absolute -top-1 -right-1 h-4.5 min-w-4.5 ring-2"
+                />
+              </span>
+              {area.title}
+            </Link>
+          </li>
+        ))}
+        {channels.length < CHANNEL_AREAS.length ? (
+          <li>
+            <button type="button" onClick={pick} className={tile}>
+              <span
+                className={cn(
+                  box,
+                  "border-input border border-dashed bg-transparent shadow-none",
+                )}
+              >
+                <Icon icon="solar:add-linear" className="size-6" aria-hidden />
+              </span>
+              Add
+            </button>
+          </li>
+        ) : null}
+      </ul>
+    </section>
+  );
+}

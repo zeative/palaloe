@@ -6,6 +6,7 @@ import { persist } from "zustand/middleware";
 export const CHANNELS = [
   "whatsapp",
   "instagram",
+  "tiktok",
   "shopee",
   "tiktok-shop",
   "email",

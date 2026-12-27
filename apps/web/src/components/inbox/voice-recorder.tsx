@@ -100,7 +100,7 @@ export function VoiceRecorder({
   };
 
   return (
-    <div className="flex h-24 items-center gap-3 px-3">
+    <div className="flex h-24 items-center gap-3 px-3 max-md:h-13 max-md:px-1">
       <Button
         variant="ghost"
         size="icon"

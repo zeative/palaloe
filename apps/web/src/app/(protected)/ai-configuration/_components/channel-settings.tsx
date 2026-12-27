@@ -336,7 +336,7 @@ export function ChannelSettings() {
         open={!!confirmActive}
         onOpenChange={(open) => !open && setConfirmActive(null)}
         title={`Stay silent on ${confirmActive?.name}?`}
-        description="Your team answers what your documents and FAQs don't cover."
+        description="Your team answers what the AI doesn't know."
         confirmLabel="Stay silent"
         onConfirm={() => {
           if (!confirmActive) return;

@@ -292,7 +292,7 @@ export function EmojiPickerButton({
               }}
               placeholder="Search emoji"
               aria-label="Search emoji"
-              className="placeholder:text-muted-foreground/70 h-full w-full bg-transparent text-[13px] outline-none"
+              className="placeholder:text-muted-foreground/70 touch:text-base h-full w-full bg-transparent text-[13px] outline-none"
             />
           </div>
         </div>

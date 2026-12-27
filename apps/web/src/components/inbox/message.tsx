@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/popover";
 import { useSite } from "@/stores/site";
 import type { TChat, TChatMessage } from "@/services/inbox";
+import { useSwipe } from "@/hooks/use-swipe";
 import { cn } from "@/utils/classname";
 import { parseTemplateContent } from "@/utils/parse-template-content";
 import { AiSources } from "./ai-sources";
@@ -157,18 +158,26 @@ function Lightbox({
   alt: string;
   children: React.ReactNode;
 }) {
+  // The page does not zoom on a phone, so the picture does it by itself.
+  const [isClose, setIsClose] = useState(false);
   return (
-    <Dialog>
+    <Dialog onOpenChange={() => setIsClose(false)}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent
         showCloseButton={false}
-        className="my-0 flex h-screen w-screen max-w-none items-center justify-center border-none bg-transparent p-0 shadow-none"
+        rises={false}
+        className="flex h-(--view-height) w-screen max-w-none overflow-auto border-none bg-transparent p-0 shadow-none md:my-0 md:rounded-none"
         overlayClassName="bg-black/70 overflow-hidden"
       >
         <DialogTitle className="sr-only">{alt}</DialogTitle>
         <DialogClose
+          tabIndex={-1}
+          aria-hidden
+          className="fixed inset-0 cursor-default"
+        />
+        <DialogClose
           aria-label="Close"
-          className="absolute top-5 right-5 z-50 grid size-9 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          className="touch:size-11 touch:top-3 touch:right-3 fixed top-5 right-5 z-50 grid size-9 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
         >
           <Icon icon="solar:close-linear" className="size-5" />
         </DialogClose>
@@ -176,7 +185,13 @@ function Lightbox({
         <img
           src={src}
           alt={alt}
-          className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain"
+          onClick={() => setIsClose(!isClose)}
+          className={cn(
+            "relative m-auto rounded-lg object-contain",
+            isClose
+              ? "w-[250vw] max-w-none cursor-zoom-out md:w-[140vw]"
+              : "max-h-[88dvh] max-w-[92vw] cursor-zoom-in",
+          )}
         />
       </DialogContent>
     </Dialog>
@@ -627,9 +642,12 @@ export function Message({
       !!menu.copyText ||
       !!menu.onCorrect ||
       !!menu.onDelete);
+  const swipe = useSwipe<HTMLDivElement>(
+    menu?.canReply ? menu.onReply : undefined,
+  );
 
   // Yours need no name: they are the ones on the right.
-  const written = agentName(msg.senderUserId);
+  const written = msg.isAutomatic ? "Automation" : agentName(msg.senderUserId);
   const by =
     msg.sender === "AI"
       ? aiName
@@ -660,7 +678,8 @@ export function Message({
   const bubble = (
     <div
       className={cn(
-        "relative max-w-full min-w-0 rounded-2xl",
+        // Held, it opens its menu, which copies too.
+        "relative max-w-full min-w-0 rounded-2xl pointer-coarse:select-none",
         compact
           ? "text-sm"
           : "text-[0.9375rem] leading-[1.4] sm:text-[0.875rem]",
@@ -843,8 +862,9 @@ export function Message({
   const row = (
     <div
       id={compact ? undefined : `msg-${msg.id}`}
+      {...swipe}
       className={cn(
-        "group/msg flex gap-2",
+        "group/msg flex gap-2 pointer-coarse:touch-pan-y",
         isOurs ? "justify-end" : "justify-start",
         continued ? "pt-0.5" : compact ? "pt-2.5" : "pt-3.5",
       )}
@@ -947,6 +967,7 @@ export function isContinuation(
 ) {
   if (!previous || previous.sender !== msg.sender) return false;
   if (previous.senderUserId !== msg.senderUserId) return false;
+  if (previous.isAutomatic !== msg.isAutomatic) return false;
   if (previous.authorId !== msg.authorId) return false;
   if (/\[(?:📢\s*)?BROADCAST:/i.test(msg.content || "")) return false;
   const [a, b] = [new Date(previous.createdAt), new Date(msg.createdAt)];

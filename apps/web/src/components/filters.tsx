@@ -1,12 +1,20 @@
 "use client";
 
 import { Icon } from "@/components/icon";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import {
   StatusGlyph,
   type TStatusShape,
   type TStatusTone,
 } from "@/components/status";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 
@@ -53,8 +61,8 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "group/search hover:bg-accent/60 focus-within:bg-background focus-within:border-subtle-foreground focus-within:ring-ring/8 relative flex h-7 w-56 shrink-0 items-center gap-2 rounded-md border border-transparent pr-1 pl-2 transition-[background-color,border-color,box-shadow] duration-(--duration-fast) focus-within:ring-3",
-        "first:-ml-2",
+        "touch:h-11 touch:rounded-xl touch:bg-muted touch:pl-3 group/search hover:bg-accent/60 focus-within:bg-background focus-within:border-subtle-foreground focus-within:ring-ring/8 relative flex h-7 w-56 shrink-0 items-center gap-2 rounded-md border border-transparent pr-1 pl-2 transition-[background-color,border-color,box-shadow] duration-(--duration-fast) focus-within:ring-3 max-md:w-auto max-md:flex-1 max-md:basis-60",
+        "md:first:-ml-2",
         value && "bg-accent/60",
         className,
       )}
@@ -77,7 +85,7 @@ export function SearchField({
         placeholder={placeholder}
         aria-label={label}
         aria-keyshortcuts={shortcut ? "/" : undefined}
-        className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
+        className="placeholder:text-subtle-foreground touch:text-base min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
@@ -87,7 +95,7 @@ export function SearchField({
             onChange("");
             input.current?.focus();
           }}
-          className="text-subtle-foreground hover:text-foreground grid size-5 shrink-0 place-items-center rounded"
+          className="text-subtle-foreground hover:text-foreground touch:size-9 grid size-5 shrink-0 place-items-center rounded"
         >
           <Icon icon="solar:close-linear" className="size-3.5" aria-hidden />
         </button>
@@ -100,6 +108,100 @@ export function SearchField({
         </kbd>
       ) : null}
     </div>
+  );
+}
+
+/** In a page's toolbar, all but the search: on a phone a row to swipe along. */
+export const Filters = ({ children }: { children: React.ReactNode }) => (
+  <div className="custom-scrollbar max-md:-mx-(--gutter) max-md:flex max-md:w-[calc(100%+2*var(--gutter))] max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:px-(--gutter) md:contents">
+    {children}
+  </div>
+);
+
+/** What narrows a list looks the same everywhere: a chip once it is a finger's. */
+const CHIP =
+  "focus-visible:ring-ring/50 touch:h-9 touch:rounded-full touch:border touch:px-3.5 flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none";
+const CHIP_ON =
+  "bg-accent text-foreground touch:border-transparent font-medium";
+const CHIP_OFF =
+  "text-muted-foreground hover:text-foreground hover:bg-accent/60";
+
+/** One of many, or any of them: its name until one is picked, then that one. */
+export function FilterMenu({
+  label,
+  options,
+  value,
+  onChange,
+  edit,
+}: {
+  label: string;
+  options: readonly { value: string; label: string; mark?: React.ReactNode }[];
+  /** Where what is listed here is changed. */
+  edit?: { href: string; label: string };
+  /** "" for any. */
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const picked = options.find((option) => option.value === value);
+  if (options.length === 0) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={picked ? `${label}: ${picked.label}` : label}
+          className={cn(
+            CHIP,
+            "data-[state=open]:bg-accent max-w-44",
+            picked ? CHIP_ON : CHIP_OFF,
+          )}
+        >
+          {picked?.mark}
+          <span className="truncate">{picked?.label ?? label}</span>
+          <Icon
+            icon="solar:alt-arrow-down-linear"
+            className="text-subtle-foreground size-3 shrink-0"
+            aria-hidden
+          />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 w-48">
+        {picked ? (
+          <DropdownMenuItem onSelect={() => onChange("")}>Any</DropdownMenuItem>
+        ) : null}
+        {options.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            onSelect={() => onChange(option.value)}
+          >
+            {option.mark}
+            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+            {option.value === value ? (
+              <Icon
+                icon="solar:check-linear"
+                className="size-3.5"
+                aria-label="Now"
+              />
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+        {edit ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="text-muted-foreground">
+              <Link href={edit.href} prefetch={false}>
+                <Icon
+                  icon="solar:pen-linear"
+                  className="size-3.5"
+                  aria-hidden
+                />
+                {edit.label}
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -130,7 +232,7 @@ export function FilterTabs<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex items-center gap-0.5 first:-ml-2"
+      className="touch:gap-2 flex items-center gap-0.5 md:first:-ml-2"
     >
       {options.map((option) => {
         const on = option.value === value;
@@ -140,12 +242,7 @@ export function FilterTabs<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={cn(
-              "focus-visible:ring-ring/50 flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
-              on
-                ? "bg-accent text-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground hover:bg-accent/60",
-            )}
+            className={cn(CHIP, on ? CHIP_ON : CHIP_OFF)}
           >
             {option.shape ? (
               <StatusGlyph

@@ -1,7 +1,11 @@
 "use client";
 
 import { formatWhatsappNumber } from "@palaloe/contracts";
-import type { TPlatform } from "@/constants/platforms";
+import {
+  type TMarketplacePlatform,
+  type TPlatform,
+  isMarketplacePlatform,
+} from "@/constants/platforms";
 import type { TStatusShape, TStatusTone } from "@/components/status";
 import { getError } from "@/utils/api";
 import { formatDate } from "@/utils/format";
@@ -9,7 +13,7 @@ import { formatDate } from "@/utils/format";
 export type Platform = TPlatform;
 
 export type MarketplaceShop = {
-  platform: "SHOPEE" | "TIKTOK_SHOP";
+  platform: TMarketplacePlatform;
   shopId: string;
   region: string | null;
   status: "ACTIVE" | "REAUTH_REQUIRED" | "DISCONNECTED";
@@ -37,7 +41,7 @@ export type Account = {
 };
 
 export const isMarketplaceAccount = (a: Pick<Account, "type">) =>
-  a.type === "SHOPEE" || a.type === "TIKTOK_SHOP";
+  isMarketplacePlatform(a.type);
 
 export type AccountsResponse = { content?: { entries?: Account[] } };
 
@@ -55,6 +59,8 @@ export const handleOf = (
   if (a.type === "INSTAGRAM")
     return a.instagramUsername ? `@${a.instagramUsername}` : null;
   if (a.type === "EMAIL") return a.externalChannelId;
+  // Its name is its handle.
+  if (a.type === "TIKTOK") return null;
   if (!a.marketplace) return null;
   return `Shop ${a.marketplace.shopId}`;
 };

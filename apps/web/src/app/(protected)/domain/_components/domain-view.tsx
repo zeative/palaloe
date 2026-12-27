@@ -292,7 +292,7 @@ function Named({
         title={`Stop using ${domain.host}?`}
         description={
           isReady
-            ? "Your team opens it at the address before again, and channels stop delivering here until they are told."
+            ? "Channels stop delivering here until they are told the new address."
             : "You can add it again at any time."
         }
         confirmLabel="Remove"

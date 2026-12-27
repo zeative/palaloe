@@ -13,7 +13,7 @@ const TITLE: Record<(typeof EXTRA_CONNECTIONS)[number], string> = {
 };
 
 const ACTION =
-  "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded text-xs focus-visible:ring-2 focus-visible:outline-none";
+  "tap text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded text-xs focus-visible:ring-2 focus-visible:outline-none";
 
 function Row({
   title,

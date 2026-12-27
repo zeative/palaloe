@@ -33,10 +33,14 @@ const CHANNEL_GLYPH: Record<TChannel, Pick<TNavItem, "icon" | "iconOn">> = {
     icon: "tabler:brand-instagram",
     iconOn: "tabler:brand-instagram-filled",
   },
-  shopee: { icon: "solar:bag-4-linear", iconOn: "solar:bag-4-bold" },
-  "tiktok-shop": {
+  tiktok: {
     icon: "tabler:brand-tiktok",
     iconOn: "tabler:brand-tiktok-filled",
+  },
+  shopee: { icon: "solar:bag-4-linear", iconOn: "solar:bag-4-bold" },
+  "tiktok-shop": {
+    icon: "solar:bag-music-2-linear",
+    iconOn: "solar:bag-music-2-bold",
   },
   email: { icon: "solar:letter-linear", iconOn: "solar:letter-bold" },
 };
@@ -60,8 +64,8 @@ function channelArea(channel: TChannel): TNavArea {
         iconOn: "solar:inbox-bold",
       },
       // Shopee and TikTok Shop forbid unsolicited messages to buyers, so
-      // marketplace channels get the inbox only.
-      ...(isMarketplaceChannel(channel)
+      // marketplace channels get the inbox only. TikTok has its comments.
+      ...(isMarketplaceChannel(channel) || channel === "tiktok"
         ? []
         : [
             {
@@ -71,7 +75,7 @@ function channelArea(channel: TChannel): TNavArea {
               iconOn: "solar:users-group-rounded-bold",
             },
           ]),
-      ...(channel === "instagram"
+      ...(channel === "instagram" || channel === "tiktok"
         ? [
             {
               title: "Comments",
@@ -150,6 +154,20 @@ export const WORKSPACE_AREAS: TNavArea[] = [
         url: "/contacts",
         icon: "solar:users-group-two-rounded-linear",
         iconOn: "solar:users-group-two-rounded-bold",
+      },
+    ],
+  },
+  {
+    id: "automations",
+    title: "Automations",
+    icon: "solar:routing-2-linear",
+    iconOn: "solar:routing-2-bold",
+    items: [
+      {
+        title: "Automations",
+        url: "/automations",
+        icon: "solar:routing-2-linear",
+        iconOn: "solar:routing-2-bold",
       },
     ],
   },
@@ -250,6 +268,12 @@ export const SETTINGS_AREA: TNavArea = {
       iconOn: "solar:users-group-rounded-bold",
     },
     {
+      title: "Stages and tags",
+      url: "/labels",
+      icon: "solar:tag-linear",
+      iconOn: "solar:tag-bold",
+    },
+    {
       title: "Appearance",
       url: "/appearance",
       icon: "solar:palette-round-linear",
@@ -303,6 +327,33 @@ export function findNav(pathname: string) {
 export const isFullBleedRoute = (pathname: string) =>
   pathname === INBOX_AREA.items[0].url ||
   CHANNELS.some((channel) => pathname === `/${channel}`);
+
+const TAB_IDS = ["contacts", "automations", "dashboard"];
+
+/** At the foot of a phone, with the menu (/menu) as the last one. */
+export const TAB_AREAS: TNavArea[] = [
+  INBOX_AREA,
+  ...WORKSPACE_AREAS.filter(({ id }) => TAB_IDS.includes(id)),
+];
+
+/** The tab a path belongs to; every channel's chats are the inbox's. */
+export const tabOf = (pathname: string) =>
+  isFullBleedRoute(pathname)
+    ? INBOX_AREA
+    : (TAB_AREAS.find(({ items }) => pathname.startsWith(items[0].url)) ??
+      null);
+
+/**
+ * Where the arrow at the top of a phone's page goes. A tab has none, a
+ * channel's page goes to that channel's chats, and the rest to the menu.
+ */
+export function phoneBack(pathname: string) {
+  if (pathname === "/menu" || tabOf(pathname)) return null;
+  const { channel, items, title } = findNav(pathname)?.area ?? SETTINGS_AREA;
+  return channel
+    ? { href: items[0].url, label: title }
+    : { href: "/menu", label: "Menu" };
+}
 
 /** Whether an area lists its pages beside the rail. An inbox puts its chats there. */
 export const hasPanel = (pathname: string) =>

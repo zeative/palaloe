@@ -1,11 +1,12 @@
 "use client";
 
+import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { FilterTabs, SearchField } from "@/components/filters";
+import { Filters, FilterTabs, SearchField } from "@/components/filters";
 import { Pager, RowMenu } from "@/components/list";
 import {
   ConnectFirst,
@@ -13,7 +14,6 @@ import {
 } from "@/components/onboarding/connect-first";
 import { Page, RefreshFailed } from "@/components/page";
 import { Time } from "@/components/time";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenuItem,
@@ -233,12 +233,7 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
 
   const actions =
     canSend === false ? null : (
-      <Button asChild size="sm">
-        <Link href={`${base}/create`}>
-          <Icon icon="solar:add-linear" aria-hidden />
-          New campaign
-        </Link>
-      </Button>
+      <AddButton href={`${base}/create`}>New campaign</AddButton>
     );
 
   if (isError && !data)
@@ -275,7 +270,6 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
           <EmptyState
             icon={<Icon icon="solar:megaphone-bold-duotone" aria-hidden />}
             title="No campaigns yet"
-            description="One message to many customers."
             action={{ label: "New campaign", href: `${base}/create` }}
           />
         )}
@@ -298,26 +292,28 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
             placeholder="Search campaigns"
             label="Search campaigns"
           />
-          <FilterTabs
-            label="Status"
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-            options={[
-              { value: "all" as const, label: "All" },
-              ...(Object.keys(CAMPAIGN_STATUS) as CampaignStatus[])
-                .map((value) => ({
-                  value,
-                  label: CAMPAIGN_STATUS[value].label,
-                  shape: CAMPAIGN_STATUS[value].shape,
-                  count: campaigns.filter((c) => c.status === value).length,
-                }))
-                // Only what there is: a tab that leads nowhere is noise.
-                .filter(({ count, value }) => count > 0 || value === status),
-            ]}
-          />
+          <Filters>
+            <FilterTabs
+              label="Status"
+              value={status}
+              onChange={(value) => {
+                setStatus(value);
+                setPage(1);
+              }}
+              options={[
+                { value: "all" as const, label: "All" },
+                ...(Object.keys(CAMPAIGN_STATUS) as CampaignStatus[])
+                  .map((value) => ({
+                    value,
+                    label: CAMPAIGN_STATUS[value].label,
+                    shape: CAMPAIGN_STATUS[value].shape,
+                    count: campaigns.filter((c) => c.status === value).length,
+                  }))
+                  // Only what there is: a tab that leads nowhere is noise.
+                  .filter(({ count, value }) => count > 0 || value === status),
+              ]}
+            />
+          </Filters>
         </>
       }
     >

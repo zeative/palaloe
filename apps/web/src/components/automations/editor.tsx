@@ -1,0 +1,753 @@
+"use client";
+
+import {
+  AUTOMATION_TRIGGERS,
+  COMMENT_MESSAGE_MAX,
+  COMMENT_REPLY_MAX,
+  CRM_TEXT_MAX,
+  NAME_SLOT,
+  TRIGGER_TAKES,
+  type TActionType,
+  type TAutomationAction,
+  type TAutomationCondition,
+  type TConditionField,
+  type TPost,
+} from "@palaloe/contracts";
+import { useRef, useState } from "react";
+import { Icon } from "@/components/icon";
+import { useTeam } from "@/components/inbox/handler";
+import { Pills, StagePicker, StagePills, TagPicker } from "@/components/labels";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { logoOf } from "@/constants/platforms";
+import { useAutomationActions, usePosts } from "@/services/automations";
+import { useChannels } from "@/services/channels";
+import { useStages } from "@/services/labels";
+import { cn } from "@/utils/classname";
+import {
+  ACTIONS,
+  AccountName,
+  CONDITIONS,
+  DAYS,
+  PostPicture,
+  type TDraft,
+  TRIGGERS,
+  zoneHere,
+} from "./parts";
+
+type TOf<F extends TConditionField> = Extract<
+  TAutomationCondition,
+  { field: F }
+>;
+
+/** When, if, then: three parts of one sentence, from top to bottom. */
+export function AutomationEditor({
+  id,
+  draft: initial,
+  posts: kept,
+  onClose,
+}: {
+  id?: string;
+  draft: TDraft;
+  /** The ones it names now, which may be older than the latest. */
+  posts: TPost[];
+  onClose: () => void;
+}) {
+  const [{ trigger, conditions, actions }, setDraft] = useState<TDraft>(() => ({
+    trigger: initial.trigger,
+    conditions: initial.conditions,
+    actions: initial.actions,
+  }));
+  const [seen, setSeen] = useState(kept);
+  const { save } = useAutomationActions();
+  const stages = useStages();
+  const team = useTeam();
+  const takes = TRIGGER_TAKES[trigger];
+
+  const pick = (next: TDraft["trigger"]) =>
+    setDraft((now) => ({
+      trigger: next,
+      // What does not go with it any more is left behind.
+      conditions: now.conditions.filter(({ field }) =>
+        TRIGGER_TAKES[next].conditions.includes(field),
+      ),
+      actions: now.actions.filter(({ type }) =>
+        TRIGGER_TAKES[next].actions.includes(type),
+      ),
+    }));
+  const setConditions = (next: TAutomationCondition[]) =>
+    setDraft((now) => ({ ...now, conditions: next }));
+  const setActions = (next: TAutomationAction[]) =>
+    setDraft((now) => ({ ...now, actions: next }));
+
+  const newCondition = (field: TConditionField): TAutomationCondition =>
+    field === "hours"
+      ? {
+          field,
+          is: true,
+          from: "09:00",
+          to: "17:00",
+          days: [1, 2, 3, 4, 5],
+          zone: zoneHere(),
+        }
+      : ({ field, is: true, values: [] } as TAutomationCondition);
+  const newAction = (type: TActionType): TAutomationAction =>
+    type === "message" || type === "comment"
+      ? { type, text: "" }
+      : type === "stage"
+        ? { type, stageId: stages[0]?.id ?? "" }
+        : type === "assign"
+          ? { type, userId: team[0]?.id ?? "" }
+          : type === "hand"
+            ? { type, to: "TEAM" }
+            : { type, tags: [] };
+
+  const isWhole =
+    actions.length > 0 &&
+    conditions.every((one) =>
+      one.field === "hours" ? one.days.length > 0 : one.values.length > 0,
+    ) &&
+    actions.every((one) =>
+      "text" in one
+        ? one.text.trim() !== ""
+        : "tags" in one
+          ? one.tags.length > 0
+          : true,
+    );
+  const isChanged =
+    JSON.stringify({ trigger, conditions, actions }) !==
+    JSON.stringify({
+      trigger: initial.trigger,
+      conditions: initial.conditions,
+      actions: initial.actions,
+    });
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && !save.isPending && onClose()}>
+      <SheetContent
+        tall
+        aria-describedby={undefined}
+        // A slip outside must not cost what was filled in.
+        onInteractOutside={(event) => isChanged && event.preventDefault()}
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+      >
+        <header className="flex h-12 shrink-0 items-center border-b px-5 max-md:h-14">
+          <SheetTitle className="text-sm">
+            {id ? "Automation" : "New automation"}
+          </SheetTitle>
+        </header>
+        <form
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(
+              { id, automation: { trigger, conditions, actions } },
+              { onSuccess: onClose },
+            );
+          }}
+        >
+          <div className="custom-scrollbar flex flex-1 flex-col gap-7 overflow-y-auto px-5 py-5">
+            <Part name="When">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {AUTOMATION_TRIGGERS.map((one) => (
+                  <button
+                    key={one}
+                    type="button"
+                    aria-pressed={one === trigger}
+                    onClick={() => pick(one)}
+                    className={cn(
+                      "focus-visible:ring-ring/50 flex h-10 items-center gap-2 rounded-lg border px-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                      one === trigger
+                        ? "border-foreground bg-accent font-medium"
+                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <Icon
+                      icon={TRIGGERS[one].icon}
+                      className="size-4 shrink-0"
+                      aria-hidden
+                    />
+                    <span className="truncate">{TRIGGERS[one].label}</span>
+                  </button>
+                ))}
+              </div>
+            </Part>
+
+            <Part name="If">
+              {conditions.map((one, i) => {
+                const look = CONDITIONS[one.field];
+                const change = (next: TAutomationCondition) =>
+                  setConditions(conditions.with(i, next));
+                return (
+                  <Block
+                    key={one.field}
+                    icon={look.icon}
+                    label={look.label}
+                    side={
+                      <button
+                        type="button"
+                        aria-label={`${look.label} ${one.is ? look.is : look.not}: switch`}
+                        onClick={() => change({ ...one, is: !one.is })}
+                        className={cn(
+                          "tap touch:px-2.5 touch:py-0.5 touch:text-sm hover:bg-accent focus-visible:ring-ring/50 rounded-md border px-1.5 text-xs leading-5 focus-visible:ring-2 focus-visible:outline-none",
+                          one.is ? "text-muted-foreground" : "font-medium",
+                        )}
+                      >
+                        {one.is ? look.is : look.not}
+                      </button>
+                    }
+                    onRemove={() =>
+                      setConditions(conditions.filter((_, at) => at !== i))
+                    }
+                  >
+                    {one.field === "words" ? (
+                      <Words
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                      />
+                    ) : one.field === "post" ? (
+                      <Posts
+                        value={one.values}
+                        seen={seen}
+                        onSeen={setSeen}
+                        onChange={(values) => change({ ...one, values })}
+                      />
+                    ) : one.field === "account" ? (
+                      <Accounts
+                        onlyComments={trigger === "comment"}
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                      />
+                    ) : one.field === "stage" ? (
+                      <StagePills
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                      />
+                    ) : one.field === "tag" ? (
+                      <TagPicker
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                      />
+                    ) : (
+                      <Hours value={one} onChange={change} />
+                    )}
+                  </Block>
+                );
+              })}
+              <Add
+                label="Condition"
+                looks={CONDITIONS}
+                options={takes.conditions.filter(
+                  (field) => !conditions.some((one) => one.field === field),
+                )}
+                onPick={(field) =>
+                  setConditions([...conditions, newCondition(field)])
+                }
+              />
+            </Part>
+
+            <Part name="Then">
+              {actions.map((one, i) => {
+                const look = ACTIONS[one.type];
+                const change = (next: TAutomationAction) =>
+                  setActions(actions.with(i, next));
+                return (
+                  <Block
+                    key={one.type}
+                    icon={look.icon}
+                    label={look.label}
+                    onRemove={() =>
+                      setActions(actions.filter((_, at) => at !== i))
+                    }
+                  >
+                    {one.type === "message" ? (
+                      <Message
+                        value={one.text}
+                        max={
+                          trigger === "comment"
+                            ? COMMENT_MESSAGE_MAX
+                            : CRM_TEXT_MAX
+                        }
+                        onChange={(text) => change({ ...one, text })}
+                        toCommenters={trigger === "comment"}
+                      />
+                    ) : one.type === "comment" ? (
+                      <Input
+                        aria-label={look.label}
+                        value={one.text}
+                        maxLength={COMMENT_REPLY_MAX}
+                        placeholder="Check your DMs 💌"
+                        onChange={(event) =>
+                          change({ ...one, text: event.target.value })
+                        }
+                      />
+                    ) : one.type === "stage" ? (
+                      <StagePicker
+                        boxed
+                        label={look.label}
+                        value={one.stageId || null}
+                        onChange={(stageId) => change({ ...one, stageId })}
+                      />
+                    ) : one.type === "tag" || one.type === "untag" ? (
+                      <TagPicker
+                        value={one.tags}
+                        onChange={(tags) => change({ ...one, tags })}
+                      />
+                    ) : one.type === "assign" ? (
+                      <Select
+                        value={one.userId}
+                        onValueChange={(userId) => change({ ...one, userId })}
+                      >
+                        <SelectTrigger aria-label={look.label}>
+                          <SelectValue placeholder="Pick someone" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {team.map((person) => (
+                            <SelectItem key={person.id} value={person.id}>
+                              {person.fullName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Segmented
+                        label={look.label}
+                        value={one.to}
+                        onChange={(to) => change({ ...one, to })}
+                        options={[
+                          { value: "TEAM", label: "The team" },
+                          { value: "AI", label: "The AI" },
+                        ]}
+                      />
+                    )}
+                  </Block>
+                );
+              })}
+              <Add
+                label="Action"
+                looks={ACTIONS}
+                options={takes.actions.filter(
+                  (type) => !actions.some((one) => one.type === type),
+                )}
+                onPick={(type) => setActions([...actions, newAction(type)])}
+              />
+            </Part>
+          </div>
+          <footer className="flex shrink-0 items-center gap-3 border-t px-5 py-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
+            <p
+              role="alert"
+              className="text-destructive min-w-0 flex-1 text-xs text-pretty max-md:empty:hidden"
+            >
+              {save.error?.message}
+            </p>
+            <Button
+              type="submit"
+              size="sm"
+              className="max-md:h-11"
+              isLoading={save.isPending}
+              disabled={!isWhole || (!!id && !isChanged)}
+            >
+              {id ? "Save" : "Turn on"}
+            </Button>
+          </footer>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Part({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="font-display text-[0.9375rem] font-bold">{name}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** A condition or an action, with what it needs to know. */
+function Block({
+  icon,
+  label,
+  side,
+  onRemove,
+  children,
+}: {
+  icon: string;
+  label: string;
+  side?: React.ReactNode;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border p-3">
+      <div className="touch:h-9 touch:-my-1 flex h-5 items-center gap-2 text-sm">
+        <Icon
+          icon={icon}
+          className="text-muted-foreground size-4 shrink-0"
+          aria-hidden
+        />
+        <span className="font-medium">{label}</span>
+        {side}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Remove: ${label}`}
+          onClick={onRemove}
+          className="text-subtle-foreground -mr-1 ml-auto"
+        >
+          <Icon icon="solar:close-linear" aria-hidden />
+        </Button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Add<T extends string>({
+  label,
+  looks,
+  options,
+  onPick,
+}: {
+  label: string;
+  looks: Record<T, { icon: string; label: string }>;
+  options: T[];
+  onPick: (one: T) => void;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground -ml-2 w-fit"
+        >
+          <Icon icon="solar:add-linear" aria-hidden />
+          {label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        {options.map((one) => (
+          <DropdownMenuItem key={one} onSelect={() => onPick(one)}>
+            <Icon
+              icon={looks[one].icon}
+              className="text-muted-foreground size-4"
+              aria-hidden
+            />
+            {looks[one].label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// --- What each of them needs to know -----------------------------------------------
+
+function Words({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (words: string[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const add = (typed: string) => {
+    const words = typed
+      .split(",")
+      .map((word) => word.trim().toLowerCase().slice(0, 40))
+      .filter(Boolean);
+    if (words.length > 0)
+      onChange([...new Set([...value, ...words])].slice(0, 20));
+    setText("");
+  };
+  return (
+    <div className="border-input focus-within:border-subtle-foreground focus-within:ring-ring/8 touch:min-h-11 touch:gap-1.5 flex min-h-9 flex-wrap items-center gap-1 rounded-md border px-2 py-1 transition-[border-color,box-shadow] focus-within:ring-3">
+      {value.map((word) => (
+        <span
+          key={word}
+          className="bg-muted inline-flex items-center gap-1 rounded-2xl rounded-bl-md py-0.5 pr-1 pl-2.5 text-sm"
+        >
+          {word}
+          <button
+            type="button"
+            aria-label={`Remove ${word}`}
+            onClick={() => onChange(value.filter((one) => one !== word))}
+            className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-8 grid size-4 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Icon
+              icon="solar:close-linear"
+              className="touch:size-3.5 size-2.5"
+              aria-hidden
+            />
+          </button>
+        </span>
+      ))}
+      <input
+        value={text}
+        aria-label="Words"
+        placeholder={value.length > 0 ? "" : "price, order, 🔥"}
+        onChange={(event) =>
+          event.target.value.includes(",")
+            ? add(event.target.value)
+            : setText(event.target.value)
+        }
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add(text);
+          } else if (event.key === "Backspace" && !text && value.length > 0)
+            onChange(value.slice(0, -1));
+        }}
+        onBlur={() => add(text)}
+        className="placeholder:text-subtle-foreground touch:h-9 h-6 min-w-20 flex-1 bg-transparent px-1 text-sm outline-none"
+      />
+    </div>
+  );
+}
+
+/** Where comments come from: only these can be read. */
+const useCommentAccounts = () =>
+  (useChannels().data ?? []).filter(
+    ({ type, connected, sample }) =>
+      (type === "INSTAGRAM" || type === "TIKTOK") && connected && !sample,
+  );
+
+function Accounts({
+  onlyComments,
+  value,
+  onChange,
+}: {
+  onlyComments: boolean;
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const all = (useChannels().data ?? []).filter(({ sample }) => !sample);
+  const forComments = useCommentAccounts();
+  const accounts = onlyComments ? forComments : all;
+  if (accounts.length === 0)
+    return (
+      <p className="text-muted-foreground text-sm">No account connected yet</p>
+    );
+  return (
+    <Pills
+      label="Accounts"
+      value={value}
+      onChange={onChange}
+      options={accounts.map(({ id }) => ({
+        value: id,
+        label: <AccountName id={id} />,
+      }))}
+    />
+  );
+}
+
+function Posts({
+  value,
+  seen,
+  onSeen,
+  onChange,
+}: {
+  value: TOf<"post">["values"];
+  seen: TPost[];
+  onSeen: (posts: TPost[]) => void;
+  onChange: (posts: TOf<"post">["values"]) => void;
+}) {
+  const accounts = useCommentAccounts();
+  const [at, setAt] = useState(value[0]?.channelId ?? accounts[0]?.id);
+  const channelId = at ?? accounts[0]?.id;
+  const { data = [], isLoading, error } = usePosts(channelId);
+  const isPicked = (post: TPost) =>
+    value.some(
+      ({ id, channelId: of }) => id === post.id && of === post.channelId,
+    );
+  // One that was picked before may not be among the latest any more.
+  const older = seen.filter(
+    (post) =>
+      post.channelId === channelId &&
+      isPicked(post) &&
+      !data.some(({ id }) => id === post.id),
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {accounts.length > 1 ? (
+        <Segmented
+          label="Account"
+          value={channelId ?? ""}
+          onChange={setAt}
+          options={accounts.map((account) => ({
+            value: account.id,
+            label: account.name,
+            icon: logoOf(account),
+          }))}
+        />
+      ) : null}
+      <div className="custom-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+        {[...older, ...data].map((post) => (
+          <button
+            key={post.id}
+            type="button"
+            aria-pressed={isPicked(post)}
+            aria-label={post.caption || "Post"}
+            onClick={() => {
+              onSeen([...seen.filter(({ id }) => id !== post.id), post]);
+              onChange(
+                isPicked(post)
+                  ? value.filter(({ id }) => id !== post.id)
+                  : [...value, { channelId: post.channelId, id: post.id }],
+              );
+            }}
+            className={cn(
+              "focus-visible:ring-ring/50 relative shrink-0 rounded-lg focus-visible:ring-2 focus-visible:outline-none",
+              isPicked(post) && "ring-foreground ring-2 ring-offset-1",
+            )}
+          >
+            <PostPicture post={post} className="touch:size-20 size-16" />
+            {isPicked(post) ? (
+              <Icon
+                icon="solar:check-circle-bold"
+                className="bg-background absolute top-1 right-1 size-4 rounded-full"
+                aria-hidden
+              />
+            ) : null}
+          </button>
+        ))}
+        {isLoading
+          ? [0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="size-16 shrink-0 rounded-lg" />
+            ))
+          : null}
+      </div>
+      {error ? (
+        <p className="text-destructive text-xs">{error.message}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Hours({
+  value,
+  onChange,
+}: {
+  value: TOf<"hours">;
+  onChange: (hours: TOf<"hours">) => void;
+}) {
+  const time = (name: "from" | "to") => (
+    <Input
+      type="time"
+      aria-label={name === "from" ? "From" : "To"}
+      value={value[name]}
+      onChange={(event) =>
+        event.target.value && onChange({ ...value, [name]: event.target.value })
+      }
+      className="w-28 tabular-nums"
+    />
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex items-center gap-1.5">
+        {time("from")}
+        <span className="text-subtle-foreground">–</span>
+        {time("to")}
+      </div>
+      <div className="flex gap-0.5" role="group" aria-label="Days">
+        {DAYS.map(([day, name]) => {
+          const isOn = value.days.includes(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={isOn}
+              aria-label={name}
+              onClick={() =>
+                onChange({
+                  ...value,
+                  days: isOn
+                    ? value.days.filter((one) => one !== day)
+                    : [...value.days, day],
+                })
+              }
+              className={cn(
+                "focus-visible:ring-ring/50 grid size-7 place-items-center rounded-full text-xs focus-visible:ring-2 focus-visible:outline-none",
+                isOn
+                  ? "bg-foreground text-background font-medium"
+                  : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {name[0]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Message({
+  value,
+  max,
+  onChange,
+  toCommenters,
+}: {
+  value: string;
+  max: number;
+  onChange: (text: string) => void;
+  toCommenters: boolean;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const hasTiktok = useCommentAccounts().some(({ type }) => type === "TIKTOK");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Textarea
+        ref={field}
+        rows={3}
+        aria-label="Message"
+        value={value}
+        maxLength={max}
+        placeholder="Hi {name}! It's Rp 150.000 for 250 g."
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <div className="flex items-start gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            const at = field.current?.selectionStart ?? value.length;
+            onChange(value.slice(0, at) + NAME_SLOT + value.slice(at));
+            field.current?.focus();
+          }}
+        >
+          Their name
+        </Button>
+        {toCommenters && hasTiktok ? (
+          <p className="text-subtle-foreground flex-1 pt-0.5 text-xs text-pretty">
+            TikTok only delivers it to comments it finds eager to buy.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
