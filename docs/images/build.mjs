@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const {
+  SITE_URL = "https://palaloe.kejaa.id",
   WEB_URL = "http://127.0.0.1:3002",
   OWNER_EMAIL = "owner@palaloe.test",
   OWNER_PASSWORD = "palaloe-demo",
@@ -172,5 +173,25 @@ if (isWanted("phone")) {
       });
     await lay("phone", theme, [1600, 800], shots);
   }
+}
+// The landing page's own, as it is there: the same in light and dark.
+if (isWanted("enterprise")) {
+  const site = await context.newPage();
+  await site.setViewportSize({ width: 1280, height: 900 });
+  await site.goto(SITE_URL, { waitUntil: "networkidle" });
+  const section = site.locator("#enterprise");
+  await section.scrollIntoViewIfNeeded();
+  await site.waitForTimeout(1500);
+  const png = await section.screenshot({ omitBackground: true });
+  // Its corners, out of the ground behind them.
+  const { width, height } = await sharp(png).metadata();
+  const mask = Buffer.from(
+    `<svg width="${width}" height="${height}"><rect width="100%" height="100%" rx="72"/></svg>`
+  );
+  await sharp(png)
+    .composite([{ input: mask, blend: "dest-in" }])
+    .webp({ quality: 88 })
+    .toFile(path.join(import.meta.dirname, "enterprise.webp"));
+  console.log("enterprise.webp");
 }
 await browser.close();

@@ -155,6 +155,8 @@ export async function read(
       messages: [{ role: "user", content: READ, images: [picture] }],
       temperature: 0,
       maxTokens: 4000,
+      // A small model on a server of one's own takes its time over a page.
+      timeoutMs: 240_000,
     });
     const text = (content ?? "").replace(/^```\w*\n|\n```$/g, "").trim();
     return text ? ok({ text }) : fail("There is nothing to read on it", 422);

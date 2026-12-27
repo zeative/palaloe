@@ -78,6 +78,8 @@ export type TChatInput = {
   tools?: TTool[];
   temperature?: number;
   maxTokens: number;
+  /** For what may take longer than an answer in a chat. */
+  timeoutMs?: number;
   /** The answer's shape; tool calls are unaffected. */
   responseSchema?: TResponseSchema;
 };

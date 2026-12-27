@@ -234,7 +234,7 @@ export async function chat(
       const result = read(
         await request(to, "/chat/completions", {
           body: bodyFor(input, manners, maxTokens),
-          timeoutMs: CHAT_TIMEOUT_MS,
+          timeoutMs: input.timeoutMs ?? CHAT_TIMEOUT_MS,
         })
       );
       learned.set(who, manners);

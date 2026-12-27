@@ -139,7 +139,10 @@ export async function chat(
 ): Promise<TChatResult> {
   const { system, turns } = toTurns(input.messages);
   try {
-    const answer = await client(to, CHAT_TIMEOUT_MS).messages.create({
+    const answer = await client(
+      to,
+      input.timeoutMs ?? CHAT_TIMEOUT_MS
+    ).messages.create({
       model: input.model,
       max_tokens: input.maxTokens + ROOM_TO_THINK,
       ...(system ? { system } : {}),

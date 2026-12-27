@@ -1,7 +1,12 @@
 # Contributing
 
-Setting up is in the [README](README.md#work-on-it). Before a larger change,
-open an issue, so nobody builds something that cannot be merged.
+Palaloe is open to contributions: code, words, a translation, a bug you ran into,
+or a channel your shop needs. A first pull request is as welcome as a hundredth.
+
+Setting up is in the [README](README.md#work-on-it), and takes a few minutes: the sample
+shop gives you chats to work with, without an account anywhere. Before a larger change,
+[open an issue](https://github.com/zeative/palaloe/issues/new/choose), so nobody builds
+something that cannot be merged.
 
 ## Conventions
 

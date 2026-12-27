@@ -6,6 +6,7 @@ const LINKS = [
   [DOCS.hosting, "Self-hosting"],
   [DOCS.channels, "Connecting channels"],
   [DOCS.store, "Connecting your store"],
+  [DOCS.contributing, "Contributing"],
   [DOCS.security, "Security"],
   [DOCS.licence, "Licence"],
 ] as const;
@@ -13,7 +14,7 @@ const LINKS = [
 export function Footer() {
   return (
     <footer className="wrap text-on-ground pb-12">
-      <div className="border-on-ground/25 flex flex-col gap-8 border-t pt-8 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-8 pt-14 md:flex-row md:items-center md:justify-between md:pt-16">
         <Logo height={24} />
         <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[0.9375rem] font-medium">
           {LINKS.map(([href, name]) => (
