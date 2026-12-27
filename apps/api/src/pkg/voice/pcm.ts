@@ -61,6 +61,43 @@ export const bytesOf = (pcm: Int16Array) =>
 export const samplesOf = (bytes: Uint8Array) =>
   new Int16Array(bytes.slice(0, bytes.length & ~1).buffer);
 
+/** A stream of bytes as samples: a piece may end in the middle of one. */
+export async function* inSamples(
+  stream: AsyncIterable<Uint8Array>
+): AsyncGenerator<Int16Array> {
+  let half = new Uint8Array(0);
+  for await (const piece of stream) {
+    const bytes = new Uint8Array(half.length + piece.length);
+    bytes.set(half);
+    bytes.set(piece, half.length);
+    const whole = bytes.length & ~1;
+    half = bytes.slice(whole);
+    if (whole > 0) yield samplesOf(bytes.subarray(0, whole));
+  }
+}
+
+/** As a file any browser plays. */
+export function toWav(pcm: Int16Array): Uint8Array<ArrayBuffer> {
+  const file = new Uint8Array(44 + pcm.byteLength);
+  const head = new DataView(file.buffer);
+  const write = (at: number, text: string) =>
+    file.set(new TextEncoder().encode(text), at);
+  write(0, "RIFF");
+  head.setUint32(4, 36 + pcm.byteLength, true);
+  write(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, CALL_RATE, true);
+  head.setUint32(28, CALL_RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  write(36, "data");
+  head.setUint32(40, pcm.byteLength, true);
+  file.set(bytesOf(pcm), 44);
+  return file;
+}
+
 const FRAME_MS = (CALL_FRAME / CALL_RATE) * 1000;
 
 /**

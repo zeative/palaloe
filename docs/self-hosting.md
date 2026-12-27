@@ -132,6 +132,7 @@ lists them.
   to the `api` service.
 - **The knowledge base** is searched with a model of its own, whichever one answers:
   [What the AI knows](knowledge.md).
+- **On the phone** it speaks with a voice of its own: [Its voice](channels.md#its-voice).
 - **On the server instead:** `OPENAI_API_KEY` in `.env` still works.
 
 ### Its own name and colours

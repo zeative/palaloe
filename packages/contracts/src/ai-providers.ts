@@ -20,8 +20,22 @@ export const AI_PROVIDERS = [
 ] as const;
 export type TAiProvider = (typeof AI_PROVIDERS)[number];
 
+/**
+ * Who hears and speaks for the AI: on the phone, and voice messages. They write
+ * no answers; whatever answers in the chat answers through them.
+ */
+export const VOICE_PROVIDERS = [
+  "elevenlabs",
+  "cartesia",
+  "deepgram",
+  "inworld",
+] as const;
+export type TVoiceProvider = (typeof VOICE_PROVIDERS)[number];
+/** Anyone a key can be of. */
+export type TProvider = TAiProvider | TVoiceProvider;
+
 export const AI_PROVIDER_INFO: Record<
-  TAiProvider,
+  TProvider,
   {
     name: string;
     /** Where a key is made. */
@@ -55,10 +69,21 @@ export const AI_PROVIDER_INFO: Record<
   xai: { name: "Grok", keyUrl: "https://console.x.ai" },
   // Ollama, LM Studio, vLLM, a gateway: whatever speaks OpenAI's API.
   custom: { name: "Own server", keyUrl: null },
+  elevenlabs: {
+    name: "ElevenLabs",
+    keyUrl: "https://elevenlabs.io/app/developers/api-keys",
+  },
+  cartesia: { name: "Cartesia", keyUrl: "https://play.cartesia.ai/keys" },
+  deepgram: { name: "Deepgram", keyUrl: "https://console.deepgram.com" },
+  inworld: { name: "Inworld", keyUrl: "https://platform.inworld.ai" },
 };
 
 export const isAiProvider = (value: string): value is TAiProvider =>
   (AI_PROVIDERS as readonly string[]).includes(value);
+export const isVoiceProvider = (value: string): value is TVoiceProvider =>
+  (VOICE_PROVIDERS as readonly string[]).includes(value);
+export const isProvider = (value: string): value is TProvider =>
+  isAiProvider(value) || isVoiceProvider(value);
 
 /**
  * A model and who runs it, as one string: "anthropic:claude-…". The part
@@ -112,6 +137,57 @@ export const chooseEmbeddingsSchema = z.strictObject({
 });
 export type TChooseEmbeddingsRequest = z.input<typeof chooseEmbeddingsSchema>;
 
+/**
+ * Who can hold a phone call: the four above, and two whose models hear and
+ * speak by themselves.
+ */
+export const SPEAKERS = [...VOICE_PROVIDERS, "openai", "google"] as const;
+export type TSpeaker = (typeof SPEAKERS)[number];
+export const isSpeaker = (value: string): value is TSpeaker =>
+  (SPEAKERS as readonly string[]).includes(value);
+
+/** A voice and whose it is: "elevenlabs:JBFqnCBsd6RMkjVDRZzb". */
+export const voiceRef = (speaker: TSpeaker, voice: string) =>
+  `${speaker}:${voice}`;
+export function parseVoiceRef(
+  ref: string
+): { speaker: TSpeaker; voice: string } | null {
+  const at = ref.indexOf(":");
+  const speaker = ref.slice(0, at);
+  const voice = ref.slice(at + 1).trim();
+  return at > 0 && voice && isSpeaker(speaker) ? { speaker, voice } : null;
+}
+const voiceRefSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((value) => parseVoiceRef(value) !== null, {
+    message: "Choose a voice",
+  });
+
+/** The first one that can speak, in a voice of its own choice. */
+export const VOICE_AUTO = "auto";
+export const chooseVoiceSchema = z.strictObject({
+  voice: z.union([z.literal(VOICE_AUTO), voiceRefSchema]),
+});
+export type TChooseVoiceRequest = z.input<typeof chooseVoiceSchema>;
+/** Says one sentence in it, as a sound file. */
+export const tryVoiceSchema = z.strictObject({ voice: voiceRefSchema });
+export type TTryVoiceRequest = z.input<typeof tryVoiceSchema>;
+
+export type TVoiceOption = {
+  id: string;
+  name: string;
+  /** "Female, Indonesian", as far as its provider says. */
+  about: string | null;
+};
+/** The voices of one provider, or why they could not be asked for. */
+export type TVoiceList = {
+  speaker: TSpeaker;
+  voices: TVoiceOption[];
+  problem: string | null;
+};
+
 export const testAiModelSchema = z.strictObject({ model: modelRefSchema });
 export type TTestAiModelRequest = z.input<typeof testAiModelSchema>;
 export type TAiModelTest = { reply: string; ms: number };
@@ -119,8 +195,8 @@ export type TAiModelTest = { reply: string; ms: number };
 export type TAiModel = { id: string; name: string };
 
 /** A provider that is connected. The key itself never leaves the API. */
-export type TAiProviderConnection = {
-  id: TAiProvider;
+export type TAiProviderConnection<T extends TProvider = TAiProvider> = {
+  id: T;
   /** "server": the key is in the API's environment, and changes there. */
   source: "app" | "server";
   /** The key's last characters, to tell two apart. */
@@ -145,5 +221,19 @@ export type TAiProviders = {
     choice: string;
     /** "provider:model", or null while it is searched by words alone. */
     model: string | null;
+  };
+  /** What the AI sounds like, and who hears for it. */
+  voice: {
+    connections: TAiProviderConnection<TVoiceProvider>[];
+    /** VOICE_AUTO, or a voice. */
+    choice: string;
+    /** Who speaks on a call now; null while nobody can. */
+    now: {
+      speaker: TSpeaker;
+      voice: string | null;
+      name: string | null;
+    } | null;
+    /** Voice messages can be written out. */
+    canRead: boolean;
   };
 };

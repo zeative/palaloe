@@ -248,6 +248,70 @@ describe("the AI", () => {
     ]);
   });
 
+  test("it hears a voice message before it answers", async () => {
+    const calls = stubFetch(({ url }) => {
+      if (url.pathname.endsWith("/audio/transcriptions"))
+        return { text: " Kak, ongkir ke Medan berapa? " };
+      if (url.pathname.endsWith("/chat/completions"))
+        return {
+          choices: [{ message: says("Rp20.000 kak."), finish_reason: "stop" }],
+        };
+      if (url.pathname.endsWith("/embeddings"))
+        return { data: [{ index: 0, embedding: embedding("shipping") }] };
+      if (url.pathname.endsWith("/media-voice"))
+        return {
+          url: "https://lookaside.fbsbx.com/voice",
+          mime_type: "audio/ogg; codecs=opus",
+          file_size: 4,
+        };
+      if (url.host === "lookaside.fbsbx.com")
+        return new Response(new Uint8Array(4));
+      return { messages: [{ id: "wamid.out.voice" }], success: true };
+    });
+    await receiveWhatsapp({
+      from: "6281234567890",
+      message: {
+        type: "audio",
+        audio: {
+          id: "media-voice",
+          mime_type: "audio/ogg; codecs=opus",
+          voice: true,
+        },
+      },
+    });
+    const [chat] = await list();
+    const [note] = (
+      await call<TCrmConversation>("GET", crm.conversationById(chat!.id))
+    ).content.messages;
+    expect(note?.transcript).toBeNull();
+
+    // Someone reads it, and it is written out once.
+    const read = () => call<string>("POST", crm.messageTranscript(note!.id));
+    const [one, two] = await Promise.all([read(), read()]);
+    expect(one.content).toBe("Kak, ongkir ke Medan berapa?");
+    expect(two.content).toBe(one.content);
+    await prisma.crmMessage.update({
+      where: { id: note!.id },
+      data: { transcript: null },
+    });
+
+    await prisma.crmChannel.updateMany({ data: { chatbotEnabled: true } });
+    await call("PATCH", crm.conversationStatus(chat!.id), {
+      status: "AI_HANDLED",
+    });
+    await AiReply.replyNow(chat!.id);
+    expect(sentToMeta(calls)).toEqual(["Rp20.000 kak."]);
+    const asked = calls.findLast((c) =>
+      c.url.pathname.endsWith("/chat/completions")
+    )?.body as { messages: { content: string }[] };
+    expect(asked.messages.at(-1)?.content).toBe(
+      "[voice note] Kak, ongkir ke Medan berapa?"
+    );
+    expect(
+      calls.filter((c) => c.url.pathname.endsWith("/audio/transcriptions"))
+    ).toHaveLength(2);
+  });
+
   test("an empty answer hands the chat over instead of going quiet", async () => {
     const calls = outside(says(""));
     const chat = await chatWithAi("???");

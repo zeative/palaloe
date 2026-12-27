@@ -1,8 +1,8 @@
-import type { TAiModel, TAiProvider } from "@palaloe/contracts";
+import type { TAiModel, TProvider } from "@palaloe/contracts";
 
 /** How to reach a provider. Built per call; the key is never kept elsewhere. */
 export type TAiConnection = {
-  provider: TAiProvider;
+  provider: TProvider;
   baseUrl: string;
   /** Null for a server of one's own that asks for none. */
   apiKey: string | null;
@@ -12,7 +12,7 @@ export class AiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly provider: TAiProvider,
+    readonly provider: TProvider,
     readonly code?: string
   ) {
     super(message);
@@ -80,6 +80,10 @@ export type TChatInput = {
   maxTokens: number;
   /** For what may take longer than an answer in a chat. */
   timeoutMs?: number;
+  /** Hears the answer while it is being written. */
+  onText?: (piece: string) => void;
+  /** Nobody waits for it any more. */
+  signal?: AbortSignal;
   /** The answer's shape; tool calls are unaffected. */
   responseSchema?: TResponseSchema;
 };

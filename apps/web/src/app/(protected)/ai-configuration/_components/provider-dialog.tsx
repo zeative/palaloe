@@ -2,8 +2,9 @@
 
 import {
   AI_PROVIDER_INFO,
-  type TAiProvider,
   type TAiProviderConnection,
+  type TProvider,
+  isVoiceProvider,
 } from "@palaloe/contracts";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { useProviderActions } from "@/services/ai-providers";
+import { connectionOf, useProviderActions } from "@/services/ai-providers";
 import type { TApiError } from "@/utils/api";
 import { plural } from "@/utils/format";
 
@@ -32,8 +33,8 @@ export function ProviderDialog({
   onClose,
   onConnected,
 }: {
-  provider: TAiProvider;
-  connection?: TAiProviderConnection;
+  provider: TProvider;
+  connection?: TAiProviderConnection<TProvider>;
   onClose: () => void;
   /** With the model to suggest choosing next, if one is still needed. */
   onConnected: () => void;
@@ -62,7 +63,7 @@ export function ProviderDialog({
       },
       {
         onSuccess: (data) => {
-          const now = data.connections.find(({ id }) => id === provider);
+          const now = connectionOf(data, provider);
           toast.success(
             now?.models.length
               ? `${name} connected, ${plural(now.models.length, "model")}`
@@ -195,7 +196,11 @@ export function ProviderDialog({
         open={asking}
         onOpenChange={setAsking}
         title={`Disconnect ${name}?`}
-        description="Agents on its models go back to the default."
+        description={
+          isVoiceProvider(provider)
+            ? "Calls go on with another voice, if there is one."
+            : "Agents on its models go back to the default."
+        }
         confirmLabel="Disconnect"
         confirmVariant="destructive"
         isConfirming={disconnect.isPending}

@@ -1,16 +1,17 @@
 import {
   type TAiModelTest,
-  type TAiProvider,
   type TAiProviders,
   type TChooseEmbeddingsRequest,
   type TConnectAiProviderRequest,
+  type TProvider,
   apiUrl,
   parseModelRef,
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/utils/api";
 
-const KEY = ["ai-providers"] as const;
+export const AI_PROVIDERS_KEY = ["ai-providers"] as const;
+const KEY = AI_PROVIDERS_KEY;
 
 /** Who runs the AI's models here, and the models each of them offers. */
 export const useAiProviders = () =>
@@ -32,6 +33,7 @@ export function useProviderActions() {
         "ai-agent-configs",
         "ai-agent-config",
         "knowledgebase",
+        "voices",
       ])
         void client.invalidateQueries({ queryKey: [key] });
     },
@@ -40,12 +42,12 @@ export function useProviderActions() {
     mutationFn: ({
       id,
       ...data
-    }: { id: TAiProvider } & TConnectAiProviderRequest) =>
+    }: { id: TProvider } & TConnectAiProviderRequest) =>
       request<TAiProviders>("put", crm.aiProviderById(id), data),
     ...settled,
   });
   const disconnect = useMutation({
-    mutationFn: (id: TAiProvider) =>
+    mutationFn: (id: TProvider) =>
       request<TAiProviders>("delete", crm.aiProviderById(id)),
     ...settled,
   });
@@ -62,6 +64,12 @@ export function useProviderActions() {
   });
   return { connect, disconnect, chooseEmbeddings, test };
 }
+
+/** Whether a provider is connected, whatever it is for. */
+export const connectionOf = (data: TAiProviders, provider: TProvider) =>
+  [...data.connections, ...data.voice.connections].find(
+    ({ id }) => id === provider,
+  );
 
 /** A model as people call it: the provider's own name for it when known. */
 export function modelName(ref: string, providers?: TAiProviders): string {

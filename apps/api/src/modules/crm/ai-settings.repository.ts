@@ -41,6 +41,16 @@ export async function findAgent(id: string) {
   return prisma.crmAiAgent.findUnique({ where: { id } });
 }
 
+/** What the AI speaks here: the first agent's language. */
+export async function spokenLanguage(): Promise<string | null> {
+  const agent = await prisma.crmAiAgent.findFirst({
+    where: { isActive: true },
+    orderBy: { createdAt: "asc" },
+    select: { language: true },
+  });
+  return agent?.language ?? null;
+}
+
 export async function createAgent(
   data: Omit<Prisma.CrmAiAgentCreateInput, "id" | "channels">
 ) {

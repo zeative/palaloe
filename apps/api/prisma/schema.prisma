@@ -425,6 +425,9 @@ model CrmMessage {
   /// The FAQ (CrmKnowledgeDocument.id) holding the team's correction of this
   /// AI reply; no foreign key, so deleting the FAQ keeps the message.
   correctedFaqId    String?
+  /// What is said in a voice message, once someone wanted to read it. "" when
+  /// nothing is.
+  transcript        String?
   createdAt         DateTime           @default(now())
 
   conversation CrmConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -655,6 +658,10 @@ model CrmAiConfig {
   /// What the knowledge base is searched with: "provider:model", "auto" or
   /// "words" (contracts, chooseEmbeddingsSchema).
   embeddingModel     String   @default("auto")
+  /// What the AI sounds like on the phone: "speaker:voice" or "auto"
+  /// (contracts, chooseVoiceSchema), and what its provider calls it.
+  voice              String   @default("auto")
+  voiceName          String?
   defaultTemperature Float    @default(0.4)
   defaultMaxTokens   Int      @default(600)
   ragEnabled         Boolean  @default(true)
@@ -671,7 +678,7 @@ model CrmAiConfig {
 
 /// A provider of AI models the owner connected with a key of their own.
 model CrmAiProvider {
-  /// One of AI_PROVIDERS in the contracts.
+  /// One of AI_PROVIDERS or VOICE_PROVIDERS in the contracts.
   id           String   @id
   /// The key, encrypted ($pkg/secrets); null for a server that asks for none.
   encryptedKey String?

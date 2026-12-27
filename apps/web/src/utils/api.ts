@@ -38,12 +38,11 @@ class ApiFailure extends Error implements TApiError {
   }
 }
 
-/** One request to this app's own server. Throws an ApiFailure. */
-export async function call<T>(
+async function ask(
   method: TMethod,
   path: string,
   data?: unknown,
-): Promise<T> {
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -58,8 +57,8 @@ export async function call<T>(
   } catch {
     throw new ApiFailure("Can't reach the server. Check your connection.");
   }
-  const body = (await response.json().catch(() => null)) as T;
-  if (response.ok) return body;
+  if (response.ok) return response;
+  const body = (await response.json().catch(() => null)) as unknown;
   const { errors = [], message } = (body ?? {}) as Partial<TResponse<unknown>>;
   throw new ApiFailure(
     errors[0]?.message ?? message ?? "Something went wrong",
@@ -68,15 +67,30 @@ export async function call<T>(
   );
 }
 
-/** A request to the API; a session that is over leads to the sign-in page. */
-async function send<T>(method: TMethod, url: string, data?: unknown) {
+/** One request to this app's own server. Throws an ApiFailure. */
+export async function call<T>(
+  method: TMethod,
+  path: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await ask(method, path, data);
+  return (await response.json().catch(() => null)) as T;
+}
+
+/** A session that is over leads to the sign-in page. */
+async function signedIn<T>(run: Promise<T>): Promise<T> {
   try {
-    return { data: await call<T>(method, `${PROXY_PREFIX}${url}`, data) };
+    return await run;
   } catch (error) {
     if (getError(error).status === 401) goToLogin();
     throw error;
   }
 }
+
+/** A request to the API. */
+const send = async <T>(method: TMethod, url: string, data?: unknown) => ({
+  data: await signedIn(call<T>(method, `${PROXY_PREFIX}${url}`, data)),
+});
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each caller says what it gets
 type TAny = any;
@@ -103,6 +117,20 @@ export async function request<T>(
   try {
     const response = await send<TResponse<T>>(method, url, data);
     return response.data.content as T;
+  } catch (error) {
+    throw getError(error);
+  }
+}
+
+/** The same, where what comes back is a file. */
+export async function requestFile(
+  method: TMethod,
+  url: string,
+  data?: unknown,
+): Promise<Blob> {
+  try {
+    const path = `${PROXY_PREFIX}${url}`;
+    return await (await signedIn(ask(method, path, data))).blob();
   } catch (error) {
     throw getError(error);
   }

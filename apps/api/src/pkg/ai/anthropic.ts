@@ -139,10 +139,8 @@ export async function chat(
 ): Promise<TChatResult> {
   const { system, turns } = toTurns(input.messages);
   try {
-    const answer = await client(
-      to,
-      input.timeoutMs ?? CHAT_TIMEOUT_MS
-    ).messages.create({
+    const { messages: api } = client(to, input.timeoutMs ?? CHAT_TIMEOUT_MS);
+    const request: Anthropic.MessageCreateParamsNonStreaming = {
       model: input.model,
       max_tokens: input.maxTokens + ROOM_TO_THINK,
       ...(system ? { system } : {}),
@@ -166,7 +164,11 @@ export async function chat(
             },
           }
         : {}),
-    });
+    };
+    const { onText, signal } = input;
+    const answer = onText
+      ? await api.stream(request, { signal }).on("text", onText).finalMessage()
+      : await api.create(request, { signal });
     if (answer.stop_reason === "refusal") {
       throw new AiError("It declined to answer this", 422, PROVIDER, "refusal");
     }

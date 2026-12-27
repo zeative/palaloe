@@ -1,393 +1,287 @@
-import { CALL_RATE, type TCallLine } from "@palaloe/contracts";
+import type {
+  TProvider,
+  TSpeaker,
+  TVoiceOption,
+  TVoiceProvider,
+} from "@palaloe/contracts";
 import {
   AiError,
   asString,
   isObject,
   type TAiConnection,
-  type TTool,
+  type TJson,
 } from "$pkg/ai";
-import { log } from "$pkg/logger";
-import { bytesOf, resampler, samplesOf } from "./pcm";
+import { inSamples } from "./pcm";
+import { type TBrain, talk } from "./pipeline";
+import { converse, GEMINI, voicesOf } from "./realtime";
+import { cartesia } from "./services/cartesia";
+import { deepgram } from "./services/deepgram";
+import { elevenlabs } from "./services/elevenlabs";
+import { formOf, listIn, writeOut } from "./services/http";
+import { inworld } from "./services/inworld";
+import type {
+  TBrief,
+  THandlers,
+  TListed,
+  TRecording,
+  TService,
+  TVoice,
+} from "./types";
 
 /**
- * Someone from the AI on the phone: a model that hears and speaks, over the
- * socket OpenAI and Gemini each have for it. What it hears and says is handed
- * back as text too, for the chat.
+ * The AI's voice and ears. On the phone it is either a model that hears and
+ * speaks by itself (OpenAI, Gemini), or the one that writes in the chat with a
+ * voice from someone who makes them. And voice messages, written out.
  */
 
-/** Best first: whose models can hold a conversation. */
-export const VOICES = ["openai", "google"] as const;
-export type TVoiceProvider = (typeof VOICES)[number];
+export type { TBrain } from "./pipeline";
+export { HANG_UP, type TVoice } from "./types";
 
-export type TVoice = {
-  /** One frame of the call. */
-  hear: (frame: Int16Array) => void;
-  close: () => void;
+const SERVICES: Record<TVoiceProvider, TService> = {
+  elevenlabs,
+  cartesia,
+  deepgram,
+  inworld,
 };
 
-type TBrief = {
-  instructions: string;
-  /** What to open with; the customer picked up, or was picked up. */
-  opening: string;
-  tools: TTool[];
+export type TSpeakerConnection = TAiConnection & { provider: TSpeaker };
+export type TSpeaking = {
+  to: TSpeakerConnection;
+  /** Null for whichever is theirs first. */
+  voice: string | null;
+  /** What answers; the ones that hear and speak by themselves need none. */
+  brain: TBrain | null;
 };
 
-type THandlers = {
-  /** Sound to play, faster than it is spoken, at the rate of a call. */
-  speak: (pcm: Int16Array) => void;
-  /** They spoke over it: what is still waiting to be played is not said. */
-  interrupted: () => void;
-  said: (line: TCallLine) => void;
-  /** A tool's answer, as JSON. */
-  run: (name: string, args: string) => Promise<string>;
-  /** It is gone: nobody is talking to them any more. */
-  lost: (reason: string) => void;
-};
+const serviceOf = (provider: TProvider): TService | undefined =>
+  SERVICES[provider as TVoiceProvider];
+/** Has a voice, and leaves the thinking to another. */
+export const needsBrain = (provider: TProvider) =>
+  serviceOf(provider) !== undefined;
 
-const OUT_RATE = 24_000;
-const OPEN_MS = 10_000;
-const MODEL_MS = 60 * 60_000;
+// --- Voices ---------------------------------------------------------------
 
-const models = new Map<string, { at: number; model: string }>();
+const LIST_MS = 10 * 60_000;
+const lists = new Map<string, { at: number; voices: TListed[] }>();
 
-/**
- * The newest of its models that can do it. Asked from the provider, so no name
- * in here grows old; the last resort is what was new in December 2026.
- */
-async function modelOf(to: TAiConnection): Promise<string> {
-  const key = `${to.provider} ${to.apiKey?.slice(-6)}`;
-  const known = models.get(key);
-  if (known && Date.now() - known.at < MODEL_MS) return known.model;
-  const isOpenAi = to.provider === "openai";
-  let model = isOpenAi ? "gpt-realtime-2.1" : "gemini-live-1";
-  try {
-    const response = await fetch(
-      isOpenAi
-        ? `${to.baseUrl}/models`
-        : `${GEMINI}/v1beta/models?pageSize=1000`,
-      {
-        headers: headersOf(to),
-        signal: AbortSignal.timeout(OPEN_MS),
-      }
-    );
-    const json = (await response.json()) as Record<string, unknown>;
-    const names = [json.data, json.models]
-      .flatMap((list) => (Array.isArray(list) ? list.filter(isObject) : []))
-      .filter(
-        (one) =>
-          isOpenAi ||
-          (Array.isArray(one.supportedGenerationMethods) &&
-            one.supportedGenerationMethods.includes("bidiGenerateContent"))
-      )
-      .flatMap((one) => asString(one.id) ?? asString(one.name) ?? [])
-      .map((name) => name.replace(/^models\//, ""));
-    const fits = isOpenAi
-      ? /^gpt-realtime(-\d+(\.\d+)?)?$/
-      : /^gemini-live-\d+(\.\d+)?$/;
-    const version = (name: string) =>
-      Number(/(\d+(\.\d+)?)$/.exec(name)?.[1]) || 0;
-    const [best] = names
-      .filter((name) => fits.test(name))
-      .toSorted((a, b) => version(b) - version(a));
-    if (best) model = best;
-  } catch {
-    // The one we know may well do.
+const speaks = ({ language }: TListed, wanted: string) =>
+  language?.toLowerCase().split(/[-_]/)[0] === wanted;
+
+/** Its own voices, those that grew up with `language` first. */
+async function listed(
+  to: TSpeakerConnection,
+  language: string
+): Promise<TListed[]> {
+  if (to.provider === "openai" || to.provider === "google") {
+    return voicesOf(to.provider);
   }
-  models.set(key, { at: Date.now(), model });
-  return model;
+  const key = `${to.baseUrl} ${to.provider} ${to.apiKey?.slice(-8)} ${language}`;
+  const known = lists.get(key);
+  if (known && Date.now() - known.at < LIST_MS) return known.voices;
+  const all = (await serviceOf(to.provider)?.voices(to, language)) ?? [];
+  const rank = (one: TListed) =>
+    (speaks(one, language) ? 0 : 2) + (one.traits.includes("Yours") ? 0 : 1);
+  const voices = all.toSorted((a, b) => rank(a) - rank(b));
+  lists.set(key, { at: Date.now(), voices });
+  return voices;
 }
 
-const GEMINI = "https://generativelanguage.googleapis.com";
-const headersOf = (to: TAiConnection): Record<string, string> =>
-  to.provider === "openai"
-    ? { Authorization: `Bearer ${to.apiKey}` }
-    : { "x-goog-api-key": to.apiKey ?? "" };
+const languages = new Intl.DisplayNames(["en"], { type: "language" });
+function languageName(code: string | null): string[] {
+  try {
+    return code ? [languages.of(code) ?? code] : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function voices(
+  to: TSpeakerConnection,
+  language: string
+): Promise<TVoiceOption[]> {
+  return (await listed(to, language)).map(
+    ({ id, name, traits, language: native }) => ({
+      id,
+      name,
+      about: [...traits, ...languageName(native)].join(", ") || null,
+    })
+  );
+}
+
+/** Whether a key is one of theirs. */
+export async function check(to: TAiConnection): Promise<void> {
+  await serviceOf(to.provider)?.voices(to, "en");
+}
+
+async function voiceOf(
+  to: TSpeakerConnection,
+  voice: string | null,
+  language: string
+): Promise<string> {
+  const id = voice ?? (await listed(to, language))[0]?.id;
+  if (!id) throw new AiError("It has no voice yet", 422, to.provider);
+  return id;
+}
+
+// --- On the phone ---------------------------------------------------------
 
 export async function open(
-  to: TAiConnection,
+  { to, voice, brain }: TSpeaking,
   brief: TBrief,
   on: THandlers
 ): Promise<TVoice> {
-  const model = await modelOf(to);
-  return to.provider === "openai"
-    ? openAi(to, model, brief, on)
-    : gemini(to, model, brief, on);
+  const service = serviceOf(to.provider);
+  if (!service) return converse(to, voice, brief, on);
+  if (!brain)
+    throw new AiError("There is no model to answer", 422, to.provider);
+  const id = await voiceOf(to, voice, brief.language);
+  return talk(to, service, id, brain, brief, on);
 }
 
-const base64 = (pcm: Int16Array) =>
-  Buffer.from(bytesOf(pcm)).toString("base64");
-const fromBase64 = (text: string) => samplesOf(Buffer.from(text, "base64"));
+const SAY_MS = 25_000;
 
-type TEvent = Record<string, unknown>;
-
-/** A socket that speaks JSON, open once `isReady` has seen what it waits for. */
-function connect(
-  to: TAiConnection,
-  url: string,
-  {
-    greet,
-    isReady,
-    handle,
-    lost,
-  }: {
-    greet: (send: (event: TEvent) => void) => void;
-    isReady: (event: TEvent) => boolean;
-    handle: (event: TEvent, send: (event: TEvent) => void) => void;
-    lost: (reason: string) => void;
-  }
-): Promise<{ send: (event: TEvent) => void; close: () => void }> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url, {
-      headers: headersOf(to),
-    } as unknown as string[]);
-    let isOpen = false;
-    let isDone = false;
-    const send = (event: TEvent) => {
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify(event));
-      }
-    };
-    const close = () => {
-      isDone = true;
-      clearTimeout(late);
-      socket.close(1000);
-    };
-    const fail = (reason: string) => {
-      if (isDone) return;
-      close();
-      if (isOpen) lost(reason);
-      else reject(new AiError(reason, 502, to.provider));
-    };
-    const late = setTimeout(() => fail("It did not answer in time"), OPEN_MS);
-    socket.onopen = () => greet(send);
-    socket.onerror = () => fail("It could not be reached");
-    socket.onclose = ({ code, reason }) =>
-      fail(reason || `It hung up (${code})`);
-    // Read at once and in order: sound that overtakes itself is noise.
-    socket.binaryType = "arraybuffer";
-    socket.onmessage = ({ data }) => {
-      const text =
-        typeof data === "string" ? data : new TextDecoder().decode(data);
-      let event: unknown;
-      try {
-        event = JSON.parse(text);
-      } catch {
-        return;
-      }
-      if (!isObject(event) || isDone) return;
-      if (!isOpen && isObject(event.error)) {
-        return fail(asString(event.error.message) ?? "It refused");
-      }
-      if (!isOpen && isReady(event)) {
-        isOpen = true;
+/** One sentence in this voice. */
+export async function say(
+  to: TSpeakerConnection,
+  voice: string,
+  { text, language }: { text: string; language: string }
+): Promise<Int16Array> {
+  const pieces: Int16Array[] = [];
+  const service = serviceOf(to.provider);
+  if (service) {
+    const signal = AbortSignal.timeout(SAY_MS);
+    const line = { voice, text, language, before: "" };
+    for await (const pcm of inSamples(service.say(to, line, signal))) {
+      pieces.push(pcm);
+    }
+  } else {
+    let close: () => void = () => undefined;
+    await new Promise<void>((resolve, reject) => {
+      const late = setTimeout(
+        () => reject(new AiError("It said nothing", 504, to.provider)),
+        SAY_MS
+      );
+      const done = (error?: Error) => {
         clearTimeout(late);
-        resolve({ send, close });
-      }
-      handle(event, send);
-    };
-  });
-}
-
-/** https://developers.openai.com/api/docs/guides/realtime-conversations */
-async function openAi(
-  to: TAiConnection,
-  model: string,
-  { instructions, opening, tools }: TBrief,
-  on: THandlers
-): Promise<TVoice> {
-  const up = resampler(CALL_RATE, OUT_RATE);
-  const down = resampler(OUT_RATE, CALL_RATE);
-  const url = `${to.baseUrl.replace(/^http/, "ws")}/realtime?model=${encodeURIComponent(model)}`;
-  const format = { type: "audio/pcm", rate: OUT_RATE };
-  const session = (more: TEvent) => ({
-    type: "session.update",
-    session: { type: "realtime", ...more },
-  });
-  const { send, close } = await connect(to, url, {
-    lost: on.lost,
-    greet: (say) =>
-      say(
-        session({
-          instructions,
-          output_modalities: ["audio"],
-          audio: {
-            input: {
-              format,
-              turn_detection: {
-                type: "semantic_vad",
-                interrupt_response: true,
-                create_response: true,
-              },
-            },
-            output: { format, voice: "marin" },
-          },
-          tools: tools.map(({ function: tool }) => ({
-            type: "function",
-            ...tool,
-          })),
-          tool_choice: "auto",
-        })
-      ),
-    isReady: (event) => event.type === "session.updated",
-    handle(event, say) {
-      switch (event.type) {
-        case "response.output_audio.delta":
-          on.speak(down(fromBase64(asString(event.delta) ?? "")));
-          break;
-        case "input_audio_buffer.speech_started":
-          on.interrupted();
-          break;
-        case "response.output_audio_transcript.done":
-          on.said({ who: "us", text: asString(event.transcript) ?? "" });
-          break;
-        case "conversation.item.input_audio_transcription.completed":
-          on.said({ who: "customer", text: asString(event.transcript) ?? "" });
-          break;
-        case "error":
-          log.warn("The AI on the phone complained", {
-            reason: isObject(event.error) ? event.error.code : null,
-          });
-          break;
-        case "response.done": {
-          const response = isObject(event.response) ? event.response : {};
-          const output = Array.isArray(response.output) ? response.output : [];
-          const calls = output.filter(
-            (item) => isObject(item) && item.type === "function_call"
-          ) as TEvent[];
-          if (calls.length === 0) break;
-          void Promise.all(
-            calls.map(async (call) =>
-              say({
-                type: "conversation.item.create",
-                item: {
-                  type: "function_call_output",
-                  call_id: call.call_id,
-                  output: await on.run(
-                    asString(call.name) ?? "",
-                    asString(call.arguments) ?? "{}"
-                  ),
-                },
-              })
-            )
-          ).then(() => say({ type: "response.create" }));
+        if (error) reject(error);
+        else resolve();
+      };
+      converse(
+        to,
+        voice,
+        {
+          instructions:
+            "You read out loud what you are given, and nothing else.",
+          opening: `Say exactly this: "${text}"`,
+          language,
+          tools: [],
+        },
+        {
+          speak: (pcm) => pieces.push(pcm),
+          interrupted: () => 0,
+          said: () => done(),
+          run: async () => "{}",
+          lost: (reason) => done(new AiError(reason, 502, to.provider)),
         }
-      }
-    },
-  });
-  // On its own: a key without this model still gets to talk.
-  send(
-    session({
-      audio: { input: { transcription: { model: "gpt-transcribe" } } },
-    })
+      ).then((opened) => {
+        close = opened.close;
+      }, done);
+    }).finally(() => close());
+  }
+  const all = new Int16Array(
+    pieces.reduce((sum, { length }) => sum + length, 0)
   );
-  send({ type: "response.create", response: { instructions: opening } });
-  return {
-    hear: (frame) =>
-      send({ type: "input_audio_buffer.append", audio: base64(up(frame)) }),
-    close,
-  };
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.length;
+  }
+  if (all.length === 0) {
+    throw new AiError("It said nothing", 502, to.provider);
+  }
+  return all;
 }
 
-/** https://aistudio.google.com/docs/live-api/get-started-websocket */
-async function gemini(
+// --- Voice messages -------------------------------------------------------
+
+const asForm =
+  (model: string) =>
+  (to: TAiConnection, recording: TRecording): Promise<string> =>
+    writeOut(
+      to,
+      "/audio/transcriptions",
+      {
+        headers: { Authorization: `Bearer ${to.apiKey}` },
+        body: formOf(recording, { model }),
+      },
+      (json) => json.text
+    );
+
+const byGemini = (
   to: TAiConnection,
-  model: string,
-  { instructions, opening, tools }: TBrief,
-  on: THandlers
-): Promise<TVoice> {
-  const down = resampler(OUT_RATE, CALL_RATE);
-  const url = `${GEMINI.replace(/^http/, "ws")}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`;
-  // Words come in pieces; a line is what one of them said in one go.
-  const line = { customer: "", us: "" };
-  const finish = (who: TCallLine["who"]) => {
-    const text = line[who].trim();
-    line[who] = "";
-    if (text) on.said({ who, text });
-  };
-  const { send, close } = await connect(to, url, {
-    lost: on.lost,
-    greet: (say) =>
-      say({
-        setup: {
-          model: `models/${model}`,
-          generationConfig: { responseModalities: ["AUDIO"] },
-          systemInstruction: { parts: [{ text: instructions }] },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          ...(tools.length > 0
-            ? {
-                tools: [
-                  {
-                    functionDeclarations: tools.map(
-                      ({ function: tool }) => tool
-                    ),
-                  },
-                ],
-              }
-            : {}),
-        },
+  { bytes, mimeType }: TRecording
+): Promise<string> =>
+  writeOut(
+    { ...to, baseUrl: GEMINI },
+    "/v1beta/models/gemini-flash-latest:generateContent",
+    {
+      headers: {
+        "x-goog-api-key": to.apiKey ?? "",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: mimeType.split(";")[0],
+                  data: Buffer.from(bytes).toString("base64"),
+                },
+              },
+              {
+                text: "Write down word for word what is said, in the language it is said in. Nothing else: no remarks and no quotes. When nothing is said, answer with an empty text.",
+              },
+            ],
+          },
+        ],
       }),
-    isReady: (event) => "setupComplete" in event,
-    handle(event, say) {
-      const content = isObject(event.serverContent) ? event.serverContent : {};
-      const turn = isObject(content.modelTurn) ? content.modelTurn : {};
-      for (const part of Array.isArray(turn.parts) ? turn.parts : []) {
-        const sound = isObject(part) ? part.inlineData : null;
-        const data = isObject(sound) ? asString(sound.data) : undefined;
-        if (data) on.speak(down(fromBase64(data)));
-      }
-      const words = (value: unknown) =>
-        isObject(value) ? (asString(value.text) ?? "") : "";
-      const heard = words(content.inputTranscription);
-      const spoken = words(content.outputTranscription);
-      if (heard) {
-        finish("us");
-        line.customer += heard;
-      }
-      if (spoken) {
-        finish("customer");
-        line.us += spoken;
-      }
-      if (content.interrupted === true) on.interrupted();
-      if (content.turnComplete === true) {
-        finish("customer");
-        finish("us");
-      }
-      if (isObject(event.toolCall)) {
-        const calls = (
-          Array.isArray(event.toolCall.functionCalls)
-            ? event.toolCall.functionCalls
-            : []
-        ).filter(isObject);
-        void Promise.all(
-          calls.map(async ({ id, name, args }) => ({
-            id,
-            name,
-            response: {
-              result: await on.run(
-                asString(name) ?? "",
-                JSON.stringify(args ?? {})
-              ),
-            },
-          }))
-        ).then((functionResponses) =>
-          say({ toolResponse: { functionResponses } })
-        );
-      }
     },
-  });
-  send({ realtimeInput: { text: opening } });
-  return {
-    hear: (frame) =>
-      send({
-        realtimeInput: {
-          audio: { data: base64(frame), mimeType: "audio/pcm;rate=16000" },
-        },
-      }),
-    close() {
-      finish("customer");
-      finish("us");
-      close();
-    },
-  };
+    (json: TJson) => {
+      const [first] = listIn(json.candidates);
+      const content = isObject(first?.content) ? first.content : {};
+      return listIn(content.parts)
+        .filter((part) => part.thought !== true)
+        .map((part) => asString(part.text) ?? "")
+        .join("");
+    }
+  );
+
+/** Best first: who can write out a recording without being told its language. */
+const WRITERS: [
+  TProvider,
+  (to: TAiConnection, recording: TRecording) => Promise<string>,
+][] = [
+  ...(["elevenlabs", "deepgram", "inworld"] as const).flatMap((provider) => {
+    const { write } = SERVICES[provider];
+    return write ? [[provider, write] as [TProvider, typeof write]] : [];
+  }),
+  ["openai", asForm("gpt-transcribe")],
+  ["groq", asForm("whisper-large-v3-turbo")],
+  ["mistral", asForm("voxtral-mini-latest")],
+  ["google", byGemini],
+];
+
+export const WRITING: readonly TProvider[] = WRITERS.map(
+  ([provider]) => provider
+);
+
+/** What is said in a recording; "" when nothing is. */
+export async function write(
+  to: TAiConnection,
+  recording: TRecording
+): Promise<string> {
+  const [, how] = WRITERS.find(([provider]) => provider === to.provider) ?? [];
+  if (!how) throw new AiError("It cannot hear", 422, to.provider);
+  return how(to, recording);
 }

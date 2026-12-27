@@ -109,6 +109,8 @@ export const apiPaths = {
     /** The place a Google Maps link is of. */
     places: "/places",
     messageMedia: "/messages/:id/media",
+    /** What is said in a voice message. */
+    messageTranscript: "/messages/:id/transcript",
     /** What happens by itself. */
     automations: "/automations",
     automationById: "/automations/:id",
@@ -180,6 +182,10 @@ export const apiPaths = {
     aiProviders: "/ai/providers",
     aiProviderTest: "/ai/providers/test",
     aiEmbeddings: "/ai/providers/embeddings",
+    /** The voices to choose from, choosing one, and hearing it. */
+    aiVoices: "/ai/providers/voices",
+    aiVoice: "/ai/providers/voice",
+    aiVoiceTry: "/ai/providers/voice/try",
     aiProviderById: "/ai/providers/:id",
     knowledge: "/ai/knowledgebase",
     knowledgeReindexAll: "/ai/knowledgebase/reindex-all",
@@ -297,6 +303,8 @@ export const apiUrl = {
     messageReactions: (conversationId: string, messageId: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${conversationId}/messages/${messageId}/reactions`,
     messageMedia: (id: string) => `${apiPaths.crm.base}/messages/${id}/media`,
+    messageTranscript: (id: string) =>
+      `${apiPaths.crm.base}/messages/${id}/transcript`,
     automations: join(apiPaths.crm.base, apiPaths.crm.automations),
     automationById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.automations}/${id}`,
@@ -381,6 +389,9 @@ export const apiUrl = {
     aiProviders: join(apiPaths.crm.base, apiPaths.crm.aiProviders),
     aiProviderTest: join(apiPaths.crm.base, apiPaths.crm.aiProviderTest),
     aiEmbeddings: join(apiPaths.crm.base, apiPaths.crm.aiEmbeddings),
+    aiVoices: join(apiPaths.crm.base, apiPaths.crm.aiVoices),
+    aiVoice: join(apiPaths.crm.base, apiPaths.crm.aiVoice),
+    aiVoiceTry: join(apiPaths.crm.base, apiPaths.crm.aiVoiceTry),
     aiProviderById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.aiProviders}/${id}`,
     knowledge: join(apiPaths.crm.base, apiPaths.crm.knowledge),

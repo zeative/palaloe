@@ -49,6 +49,7 @@ function message(
     deliveryError: null,
     aiSources,
     correctedFaqId: null,
+    transcript: null,
     createdAt: new Date(at).toISOString(),
   };
 }

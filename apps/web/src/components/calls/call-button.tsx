@@ -94,7 +94,7 @@ export function CallButton({
                     href="/ai-configuration"
                     className="text-muted-foreground text-xs"
                   >
-                    It needs OpenAI or Gemini to speak
+                    It needs a voice first
                   </Link>
                 </DropdownMenuItem>
               )}

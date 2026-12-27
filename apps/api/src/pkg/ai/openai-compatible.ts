@@ -1,4 +1,4 @@
-import type { TAiModel, TAiProvider } from "@palaloe/contracts";
+import type { TAiModel, TProvider } from "@palaloe/contracts";
 import {
   AiError,
   asString,
@@ -24,11 +24,14 @@ import {
 
 const EMBED_TIMEOUT_MS = 30_000;
 
-async function request(
+type TInit = { body?: TJson; timeoutMs: number; signal?: AbortSignal };
+
+async function ask(
   to: TAiConnection,
   path: string,
-  init: { body?: TJson; timeoutMs: number }
-): Promise<TJson> {
+  init: TInit
+): Promise<Response> {
+  const late = AbortSignal.timeout(init.timeoutMs);
   const res = await fetch(`${to.baseUrl.replace(/\/+$/, "")}${path}`, {
     method: init.body ? "POST" : "GET",
     headers: {
@@ -40,12 +43,21 @@ async function request(
         : {}),
     },
     body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(init.timeoutMs),
+    signal: init.signal ? AbortSignal.any([init.signal, late]) : late,
     // A key goes to the address it was given for and nowhere else.
     redirect: "error",
   });
+  if (res.ok) return res;
+  throw refusal(to.provider, res.status, await res.json().catch(() => null));
+}
+
+async function request(
+  to: TAiConnection,
+  path: string,
+  init: TInit
+): Promise<TJson> {
+  const res = await ask(to, path, init);
   const json: unknown = await res.json().catch(() => null);
-  if (!res.ok) throw refusal(to.provider, res.status, json);
   if (!isObject(json)) {
     throw new AiError("It did not answer with JSON", 502, to.provider);
   }
@@ -53,7 +65,7 @@ async function request(
 }
 
 /** `{error:{message}}` mostly; Grok sends a string, Mistral a `detail`. */
-function refusal(provider: TAiProvider, status: number, json: unknown) {
+function refusal(provider: TProvider, status: number, json: unknown) {
   const body = isObject(json)
     ? json
     : Array.isArray(json) && isObject(json[0])
@@ -83,7 +95,7 @@ type TManners = {
   temperature: boolean;
 };
 
-const start = (provider: TAiProvider): TManners => ({
+const start = (provider: TProvider): TManners => ({
   tokens: ["openai", "groq", "xai"].includes(provider)
     ? "max_completion_tokens"
     : "max_tokens",
@@ -221,6 +233,96 @@ function read(json: TJson): TChatResult {
   };
 }
 
+/**
+ * An answer that comes in pieces, put together as if it came whole. A server
+ * that sends it whole after all is fine too.
+ */
+async function overheard(
+  res: Response,
+  onText: (piece: string) => void
+): Promise<TJson> {
+  if (!res.headers.get("content-type")?.includes("event-stream")) {
+    const json: unknown = await res.json().catch(() => null);
+    return isObject(json) ? json : {};
+  }
+  let content = "";
+  let finish: unknown = null;
+  let usage: unknown;
+  // What a model thinks comes under names of its own, and goes back with it.
+  const more: TJson = {};
+  const calls: TJson[] = [];
+  const take = (json: unknown) => {
+    if (!isObject(json)) return;
+    if (isObject(json.usage)) usage = json.usage;
+    const choice = Array.isArray(json.choices) ? json.choices[0] : null;
+    if (!isObject(choice)) return;
+    if (choice.finish_reason) finish = choice.finish_reason;
+    const delta = isObject(choice.delta) ? choice.delta : {};
+    const { content: text, tool_calls: parts, role: _role, ...others } = delta;
+    if (typeof text === "string" && text) {
+      content += text;
+      onText(text);
+    }
+    for (const [name, value] of Object.entries(others)) {
+      const known = more[name];
+      if (typeof value === "string" && typeof known === "string") {
+        more[name] = known + value;
+      } else if (Array.isArray(value) && Array.isArray(known)) {
+        more[name] = [...known, ...value];
+      } else if (value !== null && value !== undefined) more[name] = value;
+    }
+    for (const part of Array.isArray(parts) ? parts : []) {
+      if (!isObject(part)) continue;
+      const at = Number(part.index ?? calls.length) || 0;
+      const fn = isObject(part.function) ? part.function : {};
+      const known = calls[at];
+      if (!known) {
+        calls[at] = {
+          ...part,
+          type: "function",
+          function: { ...fn, arguments: asString(fn.arguments) ?? "" },
+        };
+        continue;
+      }
+      const own = known.function as TJson;
+      own.arguments = `${own.arguments}${asString(fn.arguments) ?? ""}`;
+      own.name ??= fn.name;
+      known.id ??= part.id;
+    }
+  };
+  const decoder = new TextDecoder();
+  let kept = "";
+  const read = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    try {
+      take(JSON.parse(line.slice(5)));
+    } catch {
+      // "[DONE]"
+    }
+  };
+  for await (const piece of res.body as unknown as AsyncIterable<Uint8Array>) {
+    const lines = (kept + decoder.decode(piece, { stream: true })).split("\n");
+    kept = lines.pop() ?? "";
+    lines.forEach(read);
+  }
+  read(kept);
+  const made = calls.filter(Boolean).map(({ index: _index, ...call }) => call);
+  return {
+    choices: [
+      {
+        finish_reason: finish,
+        message: {
+          role: "assistant",
+          content: content || null,
+          ...more,
+          ...(made.length > 0 ? { tool_calls: made } : {}),
+        },
+      },
+    ],
+    usage,
+  };
+}
+
 export async function chat(
   to: TAiConnection,
   input: TChatInput
@@ -231,11 +333,19 @@ export async function chat(
   let gaveRoom = false;
   for (let left = MAX_TRIES; ; left--) {
     try {
+      const { onText, signal, timeoutMs = CHAT_TIMEOUT_MS } = input;
+      const body = bodyFor(input, manners, maxTokens);
+      const init = { body, timeoutMs, signal };
       const result = read(
-        await request(to, "/chat/completions", {
-          body: bodyFor(input, manners, maxTokens),
-          timeoutMs: input.timeoutMs ?? CHAT_TIMEOUT_MS,
-        })
+        onText
+          ? await overheard(
+              await ask(to, "/chat/completions", {
+                ...init,
+                body: { ...body, stream: true },
+              }),
+              onText
+            )
+          : await request(to, "/chat/completions", init)
       );
       learned.set(who, manners);
       // A model that thinks can spend the whole limit before its first word.

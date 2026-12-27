@@ -8,6 +8,7 @@ import {
   type TCrmKnowledgeRead,
   type TCrmOverview,
   type TPage,
+  type TVoiceList,
 } from "@palaloe/contracts";
 import * as Providers from "$modules/crm/ai-providers.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
@@ -144,6 +145,111 @@ describe("connecting an AI provider in the app", () => {
     expect((await owner("DELETE", crm.aiProviderById("openai"))).status).toBe(
       409
     );
+  });
+});
+
+describe("a voice for the phone", () => {
+  const voices = () =>
+    stubFetch(({ url }) => {
+      if (url.pathname.startsWith("/v1/text-to-speech/"))
+        return new Response(new Uint8Array(3200));
+      if (url.pathname !== "/v2/voices") throw new Error(url.href);
+      return {
+        voices: [
+          { voice_id: "v-en", name: "Rachel", labels: { language: "en" } },
+          { voice_id: "v-id", name: "Putri", labels: { language: "id" } },
+        ],
+        has_more: false,
+      };
+    });
+  const connect = () =>
+    owner<TAiProviders>("PUT", crm.aiProviderById("elevenlabs"), {
+      key: "sk_voice_secret_9876",
+    });
+
+  test("speaks once it is connected, and is no model to answer with", async () => {
+    // What speaks and thinks by itself does it until then.
+    const before = await owner<TAiProviders>("GET", crm.aiProviders);
+    expect(before.content.voice).toMatchObject({
+      connections: [],
+      choice: "auto",
+      now: { speaker: "openai", voice: null },
+      canRead: true,
+    });
+    const calls = voices();
+    const { status, body, content } = await connect();
+    expect(status).toBe(200);
+    expect(JSON.stringify(body)).not.toContain("sk_voice");
+    expect(calls[0]?.headers.get("xi-api-key")).toBe("sk_voice_secret_9876");
+    expect(content.connections.map(({ id }) => id)).toEqual(["openai"]);
+    expect(content.voice).toMatchObject({
+      connections: [{ id: "elevenlabs", keyHint: "9876", problem: null }],
+      now: { speaker: "elevenlabs", voice: null },
+    });
+    // The chat's own model does the thinking.
+    const speaking = await Providers.speaking();
+    expect(speaking?.brain?.to.provider).toBe("openai");
+  });
+
+  test("one is chosen after hearing it, by the owner", async () => {
+    voices();
+    await connect();
+    await owner("POST", crm.aiAgents, {
+      name: "Toko",
+      systemPrompt: "Ramah",
+      language: "id",
+    });
+    const { content } = await owner<TVoiceList[]>("GET", crm.aiVoices);
+    expect(content[0]).toEqual({
+      speaker: "elevenlabs",
+      voices: [
+        { id: "v-id", name: "Putri", about: "Indonesian" },
+        { id: "v-en", name: "Rachel", about: "English" },
+      ],
+      problem: null,
+    });
+    expect(content[1]?.speaker).toBe("openai");
+    expect(content[1]?.voices[0]?.name).toBe("Marin");
+
+    const voice = "elevenlabs:v-id";
+    const file = await app.request(crm.aiVoiceTry, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${(await signIn("maya@shop.test")).token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ voice }),
+    });
+    expect(file.headers.get("content-type")).toBe("audio/wav");
+    expect((await file.arrayBuffer()).byteLength).toBe(3244);
+
+    for (const [method, path] of [
+      ["PUT", crm.aiVoice],
+      ["POST", crm.aiVoiceTry],
+    ] as const) {
+      expect((await admin(method, path, { voice })).status).toBe(403);
+    }
+    expect((await owner("PUT", crm.aiVoice, { voice: "x:y" })).status).toBe(
+      400
+    );
+    expect(
+      (await owner("PUT", crm.aiVoice, { voice: "elevenlabs:gone" })).status
+    ).toBe(422);
+    const chosen = await owner<TAiProviders>("PUT", crm.aiVoice, { voice });
+    expect(chosen.content.voice).toMatchObject({
+      choice: voice,
+      now: { speaker: "elevenlabs", voice: "v-id", name: "Putri" },
+    });
+
+    // Without it, whoever is left speaks.
+    const gone = await owner<TAiProviders>(
+      "DELETE",
+      crm.aiProviderById("elevenlabs")
+    );
+    expect(gone.content.voice).toMatchObject({
+      choice: "auto",
+      now: { speaker: "openai", voice: null, name: null },
+    });
   });
 });
 
