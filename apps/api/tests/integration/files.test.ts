@@ -8,7 +8,10 @@ import {
   type TScan,
 } from "@palaloe/contracts";
 import * as Connections from "$modules/connections/service";
+import * as Detectors from "$modules/crm/detectors.service";
 import { prisma } from "$pkg/prisma";
+import { RULES } from "$pkg/scan";
+import { zip } from "../made-files";
 import { stubFetch, type TCall } from "../stub-fetch";
 import {
   addPerson,
@@ -25,6 +28,7 @@ let call: Awaited<ReturnType<typeof signIn>>["call"];
 let token: string;
 
 beforeEach(async () => {
+  Detectors.forget();
   await addPerson("OWNER", "budi@shop.test");
   ({ call, token } = await signIn("budi@shop.test"));
 });
@@ -76,7 +80,10 @@ describe("a file a customer sent", () => {
     const calls = holding(PROGRAM);
     await send("Undangan Pernikahan.pdf");
     const { id } = await received();
-    expect(await look(id)).toEqual({ verdict: "dangerous", reason: "posing" });
+    expect(await look(id)).toMatchObject({
+      verdict: "dangerous",
+      reason: "posing",
+    });
     expect((await received()).scan?.verdict).toBe("dangerous");
 
     const answer = await open(id);
@@ -93,7 +100,7 @@ describe("a file a customer sent", () => {
     const answer = await open(id);
     expect(answer.status).toBe(200);
     expect(await answer.text()).toBe(PDF);
-    expect((await received()).scan).toEqual({ verdict: "clean" });
+    expect((await received()).scan).toMatchObject({ verdict: "clean" });
   });
 
   test("is looked at before it opens, if it came before there was a look", async () => {
@@ -125,7 +132,10 @@ describe("a file a customer sent", () => {
     holding(PDF.padEnd(100_000), 90 * 1024 * 1024);
     await send("Katalog.pdf");
     const { id } = await received();
-    expect(await look(id)).toEqual({ verdict: "suspect", reason: "large" });
+    expect(await look(id)).toMatchObject({
+      verdict: "suspect",
+      reason: "large",
+    });
     // Whoever says so still gets it.
     expect((await open(id)).status).toBe(200);
   });
@@ -141,11 +151,75 @@ describe("a file a customer sent", () => {
     await call("PUT", crm.checks, { files: false });
     expect((await received()).scan).toBeNull();
     expect((await open(id)).status).toBe(200);
-    expect(await look(id)).toEqual({ verdict: "clean" });
+    expect(await look(id)).toMatchObject({ verdict: "clean" });
     expect((await received()).scan).toBeNull();
 
     await call("PUT", crm.checks, { files: true });
     expect((await open(id)).status).toBe(403);
+  });
+
+  test("is looked at again once the scanner knows more", async () => {
+    holding(PROGRAM);
+    await send("Resi.pdf");
+    const { id } = await received();
+    await look(id);
+    // As it was let through by the version before.
+    await prisma.crmMessage.update({
+      where: { id },
+      data: { scan: { verdict: "clean" } },
+    });
+    expect((await open(id)).status).toBe(403);
+    expect((await received()).scan).toMatchObject({ rules: RULES });
+  });
+
+  test("with a password beside it, says so", async () => {
+    const locked = zip([{ name: "Tagihan.pdf", isLocked: true }]);
+    holding(new Uint8Array(locked));
+    await receiveWhatsapp({
+      from: "6281234567890",
+      message: { type: "text", text: { body: "Tagihan ya kak, pw: 1234" } },
+    });
+    await send("Tagihan.zip");
+    const { id } = await received();
+    expect(await look(id)).toMatchObject({ verdict: "suspect", reason: "key" });
+  });
+
+  test("one that others know is blocked, and only its fingerprint left", async () => {
+    let isKnown = false;
+    const calls = stubFetch(({ url }) => {
+      if (url.host === "hashlookup.circl.lu") {
+        return url.pathname.includes("275a021b") || isKnown
+          ? { KnownMalicious: "Win.Test", "hashlookup:trust": 100 }
+          : Response.json({ message: "Non existing SHA-256" }, { status: 404 });
+      }
+      if (url.host === "lookaside.fbsbx.com") return new Response(PDF);
+      return { url: "https://lookaside.fbsbx.com/file" };
+    });
+    const turned = await call("PUT", crm.detectorById("circl"), { isOn: true });
+    expect(turned.status).toBe(200);
+    await send("Katalog.pdf");
+    // Nobody there has seen it: that says nothing, and it is not marked.
+    const first = await received();
+    expect(await look(first.id)).toEqual({ verdict: "clean", rules: RULES });
+    isKnown = true;
+    await prisma.crmMessage.update({
+      where: { id: first.id },
+      data: { scan: { verdict: "clean" } },
+    });
+    expect(await look(first.id)).toEqual({
+      verdict: "dangerous",
+      reason: "known",
+      by: "circl",
+      rules: RULES,
+    });
+    expect((await open(first.id)).status).toBe(403);
+    const asked = calls.filter(({ url }) => url.host === "hashlookup.circl.lu");
+    expect(asked.at(-1)?.url.pathname).toMatch(
+      /^\/lookup\/sha256\/[\da-f]{64}$/
+    );
+    expect(asked.every(({ method, body }) => method === "GET" && !body)).toBe(
+      true
+    );
   });
 
   test("only who may change the app turns the check off", async () => {
@@ -212,7 +286,10 @@ describe("a file a customer sent", () => {
     });
     const { id, mediaUrl } = await received();
     expect(mediaUrl).toBe(crm.messageMedia(id));
-    expect(await look(id)).toEqual({ verdict: "dangerous", reason: "program" });
+    expect(await look(id)).toMatchObject({
+      verdict: "dangerous",
+      reason: "program",
+    });
     expect((await open(id)).status).toBe(403);
   });
 });

@@ -5,6 +5,7 @@ import {
   type TDetectorState,
   type TLinksFound,
 } from "@palaloe/contracts";
+import * as Detectors from "$modules/crm/detectors.service";
 import { stubFetch } from "../stub-fetch";
 import { addPerson, type as, signIn, useDatabase } from "./harness";
 
@@ -14,6 +15,7 @@ let owner: ReturnType<typeof as>;
 const { crm } = apiUrl;
 
 beforeEach(async () => {
+  Detectors.forget();
   await addPerson("OWNER", "maya@shop.test");
   owner = (await signIn("maya@shop.test")).call;
 });

@@ -134,6 +134,8 @@ export const envSchema = z
     META_APP_ID: optional,
     /** The program behind numbers linked by QR code ($pkg/whatsapp-web). */
     WHATSAPP_WEB_ENGINE: optional,
+    /** Where ClamAV listens, once the owner turns it on ($pkg/known). */
+    CLAMAV_HOST: optional.pipe(z.string().default("clamav:3310")),
     /** The Instagram professional account ID (`entry.id` in its webhooks). */
     INSTAGRAM_ACCOUNT_ID: optional,
     /** An Instagram User access token with instagram_business_manage_messages. */

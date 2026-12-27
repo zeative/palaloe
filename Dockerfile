@@ -65,6 +65,8 @@ RUN cd apps/api \
   && bunx --bun prisma generate \
   && bun build src/index.ts --target=bun --minify-whitespace --minify-syntax \
     --external '@evan/opus/*' --outfile=/out/index.js \
+  && bun build src/pkg/scan/child.ts --target=bun --minify-whitespace \
+    --minify-syntax --outfile=/out/scan.js \
   && mkdir -p /out/node_modules/@evan/opus \
   && cp -RL node_modules/@evan/opus/wasm node_modules/@evan/opus/package.json node_modules/@evan/opus/LICENSE /out/node_modules/@evan/opus/ \
   && cp -r prisma/migrations /out/ && mkdir -p /out/prisma && mv /out/migrations /out/prisma/ \

@@ -118,14 +118,24 @@ Who wrote, who answered, and who is still waiting.
 A tab bar, sheets that pull down, a swipe to answer. In the browser, with nothing to
 install.
 
+### Not everyone who writes is a customer
+
+- **Files are looked at first.** The "wedding invitation.apk", the program in a zip in a zip,
+  the invoice that starts something: blocked before anyone on your team can open them.
+- **Scam links are marked,** by the address itself: `sh0pee.com`, `tokopedia-gift.com`, a
+  download that is an app. Forged emails too, and the AI leaves those to a person.
+- **It happens on your server.** Nothing is sent anywhere to be checked, unless you ask
+  Cloudflare, Google Web Risk, VirusTotal and others as well.
+- **Passkeys, two-step sign-in, roles,** and a list of who did what. Keys are encrypted.
+
+What it looks for, and what it misses: [Files and links](docs/files.md). It is all in the
+open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contracts/src/links.ts).
+
 **And also**
 
 - **Calls** on WhatsApp, in the browser. The AI can take them, in a voice from ElevenLabs,
   Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
 - **Voice messages** you can read, and the AI can answer.
-- **Files looked at first.** The "wedding invitation.apk" and the program in a zip that
-  customers forward [never reach your team](docs/files.md).
-- **Scam links marked** before anyone on your team presses one, and forged emails too.
 - **Campaigns and templates** for WhatsApp and Instagram.
 - **What WhatsApp itself can do:** groups, voice messages, polls, places, contacts,
   reactions, editing and taking back.
@@ -135,7 +145,6 @@ install.
   server of your own.
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
-- **Passkeys, two-step sign-in** and a list of who did what.
 - **Roles** for the team: seven to begin with, and your own, down to each part of the app.
 - **Your brand:** name, logo, colours, light and dark.
 

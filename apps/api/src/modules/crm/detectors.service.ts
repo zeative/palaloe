@@ -1,6 +1,7 @@
 import {
   DETECTOR_INFO,
   DETECTORS,
+  FILE_DETECTORS,
   isDetector,
   isShortLink,
   isTheirOwn,
@@ -11,10 +12,12 @@ import {
   type TDetectorState,
   type TLinkFound,
   type TLinksFound,
+  type TScan,
   unwrapped,
 } from "@palaloe/contracts";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
+import { askAbout, checkSource, type TFileSource } from "$pkg/known";
 import { ask, follow, SourceError, trySource } from "$pkg/links";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -47,6 +50,14 @@ async function known(): Promise<Map<TDetector, TKnown>> {
   }
   cache = { at: Date.now(), known: all };
   return all;
+}
+
+/** What was read and what was said, as after a start. */
+export function forget() {
+  cache = null;
+  found.clear();
+  problems.clear();
+  resting.clear();
 }
 
 /** Why one could not be asked the last time, and until when it is left alone. */
@@ -86,7 +97,8 @@ export async function change(
       );
     }
     try {
-      if (id !== "short") await trySource(id, own ?? "");
+      if (isOfFiles(id)) await checkSource(id, own ?? "");
+      else if (id !== "short") await trySource(id, own ?? "");
     } catch (error) {
       const reason = error instanceof Error ? error.message : "It failed";
       return fail(`${name}: ${reason}`, 422);
@@ -106,6 +118,61 @@ export async function change(
     await Activity.note(isOn ? "detector_on" : "detector_off", { about: name });
   }
   return list();
+}
+
+const isOfFiles = (id: TDetector): id is TFileSource =>
+  (FILE_DETECTORS as readonly TDetector[]).includes(id);
+
+/** On, and not left alone for a while. */
+function isAsked(all: Map<TDetector, TKnown>, id: TDetector): boolean {
+  return !!all.get(id)?.isOn && (resting.get(id) ?? 0) < Date.now();
+}
+
+/** Null when it could not say; then it is left alone for a while. */
+async function asking<T>(id: TDetector, run: () => Promise<T>) {
+  try {
+    const answer = await run();
+    problems.delete(id);
+    return { answer };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "It failed";
+    problems.set(id, reason);
+    resting.set(
+      id,
+      Date.now() + (error instanceof SourceError ? error.waitMs : 60_000)
+    );
+    log.warn("A detector could not be asked", { detector: id, reason });
+    return null;
+  }
+}
+
+/**
+ * What others know of a file, the worst of it. Null when none of them knows it, or
+ * none is asked: nobody takes back what we found ourselves.
+ */
+export async function lookAtFile(bytes: Uint8Array): Promise<TScan | null> {
+  const all = await known();
+  const answers = await Promise.all(
+    FILE_DETECTORS.map(async (id): Promise<TScan | null> => {
+      if (!isAsked(all, id)) return null;
+      const said = await asking(id, () =>
+        askAbout(id, bytes, all.get(id)?.key ?? "")
+      );
+      if (!said?.answer) return null;
+      const { verdict, name } = said.answer;
+      return {
+        verdict,
+        reason: "known",
+        by: id,
+        ...(name ? { detail: name } : {}),
+      };
+    })
+  );
+  return (
+    answers.find((one) => one?.verdict === "dangerous") ??
+    answers.find((one) => one !== null) ??
+    null
+  );
 }
 
 export const asksAboutLinks = async () => {
@@ -156,37 +223,22 @@ async function askAll(link: string, onPart: () => void): Promise<TLinkFound> {
   }
   const all = await known();
   const isOn = (id: TDetector) => {
-    if (!all.get(id)?.isOn) return false;
-    if ((resting.get(id) ?? 0) < Date.now()) return true;
-    onPart();
+    if (isAsked(all, id)) return true;
+    if (all.get(id)?.isOn) onPart();
     return false;
   };
-
-  /** Null when it could not say. */
-  async function asking<T>(id: TDetector, run: () => Promise<T>) {
-    try {
-      const answer = await run();
-      problems.delete(id);
-      return { answer };
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "It failed";
-      onPart();
-      problems.set(id, reason);
-      resting.set(
-        id,
-        Date.now() + (error instanceof SourceError ? error.waitMs : 60_000)
-      );
-      log.warn("A link could not be asked about", { detector: id, reason });
-      return null;
-    }
-  }
+  const tried = async <T>(id: TDetector, run: () => Promise<T>) => {
+    const said = await asking(id, run);
+    if (!said) onPart();
+    return said;
+  };
 
   let target = unwrapped(link);
   let seen = own;
   let goesTo: string | undefined;
   if (isShortLink(target) && isOn("short")) {
     const short = target;
-    const led = await asking("short", () => follow(short));
+    const led = await tried("short", () => follow(short));
     if (led && led.answer !== target) {
       target = led.answer;
       seen = lookAtLink(target);
@@ -206,7 +258,7 @@ async function askAll(link: string, onPart: () => void): Promise<TLinkFound> {
     LINK_DETECTORS.map(async (id) => {
       if (id === "short" || !isOn(id)) return null;
       const key = all.get(id)?.key ?? "";
-      const said = await asking(id, () => ask(id, to.href, key));
+      const said = await tried(id, () => ask(id, to.href, key));
       return said?.answer ? { id, reason: said.answer } : null;
     })
   );

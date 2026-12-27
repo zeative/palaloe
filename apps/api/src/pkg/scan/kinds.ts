@@ -6,7 +6,9 @@ export type TKind =
   | "disk"
   | "zip"
   | "archive"
+  | "tar"
   | "office"
+  | "note"
   | "rtf"
   | "pdf"
   | "image"
@@ -29,6 +31,8 @@ const MACHO = new Set([
   0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe,
 ]);
 const ISO_MARKS = [0x8001, 0x8801, 0x9001];
+/** ISO 9660, and UDF, which is a disk just as well. */
+const DISK_MARKS = ["CD001", "BEA01"];
 
 const STARTS: [string, TKind][] = [
   ["MZ", "program"],
@@ -36,6 +40,9 @@ const STARTS: [string, TKind][] = [
   ["dex\n", "program"],
   ["!<arch>\ndebian", "program"],
   ["\xed\xab\xee\xdb", "program"],
+  ["xar!", "program"],
+  // A help file of Windows runs what is written in it.
+  ["ITSF", "program"],
   ["MSCF", "archive"],
   ["L\x00\x00\x00\x01\x14\x02\x00", "shortcut"],
   ["conectix", "disk"],
@@ -47,8 +54,15 @@ const STARTS: [string, TKind][] = [
   ["\x1f\x8b", "archive"],
   ["BZh", "archive"],
   ["\xfd7zXZ\x00", "archive"],
+  ["\x28\xb5\x2f\xfd", "archive"],
+  ["\x04\x22\x4d\x18", "archive"],
+  ["\x1f\x9d", "archive"],
+  ["\x60\xea", "archive"],
+  ["MSWIM\x00\x00\x00", "archive"],
+  ["\xe4\x52\x5c\x7b\x8c\xd8\xa7\x4d", "note"],
   ["\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "office"],
-  ["{\\rtf", "rtf"],
+  // Word asks for no more than this.
+  ["{\\rt", "rtf"],
   ["\xff\xd8\xff", "image"],
   ["\x89PNG\r\n\x1a\n", "image"],
   ["GIF8", "image"],
@@ -68,9 +82,12 @@ export function kindOf(bytes: Uint8Array): TKind {
     return head.slice(8, 12) === "WEBP" ? "image" : "media";
   }
   if (head.slice(4, 8) === "ftyp") return "media";
+  if (head.slice(7, 14) === "**ACE**") return "archive";
+  if (/^-l[hz][\ds]-$/.test(head.slice(2, 7))) return "archive";
+  if (head.slice(257, 262) === "ustar") return "tar";
   // Readers allow for something before it, and so do those who hide one.
   if (head.includes("%PDF-")) return "pdf";
-  if (ISO_MARKS.some((at) => latin(bytes, at, at + 5) === "CD001")) {
+  if (ISO_MARKS.some((at) => DISK_MARKS.includes(latin(bytes, at, at + 5)))) {
     return "disk";
   }
   // A fixed disk says what it is at its end.
@@ -82,10 +99,17 @@ export function kindOf(bytes: Uint8Array): TKind {
 
 /** Run by whoever opens them, on a computer or a phone. */
 const PROGRAMS = new Set(
-  "exe scr com pif bat cmd vbs vbe js jse ws wsf wsh hta lnk msi msp msix appx appinstaller dll cpl sys drv ps1 psm1 jar jnlp apk xapk apks apkm aab dmg pkg app deb rpm run sh command scpt chm reg inf url library-ms search-ms searchconnector-ms settingcontent-ms xll wll gadget".split(
+  "exe scr com pif bat cmd vbs vbe js jse ws wsf wsh hta lnk msi msp msix appx appinstaller dll cpl sys drv ps1 psm1 jar jnlp apk xapk apks apkm aab dmg pkg app deb rpm run sh command scpt chm reg inf url library-ms search-ms searchconnector-ms settingcontent-ms xll wll gadget scf msc msu mst application appref-ms appcontent-ms diagcab diagcfg diagpkg appxbundle msixbundle hlp ocx sct wsc shb shs vb ps1xml psc1 psc2 pyw pyz pyzw a3x au3 ahk xbap website theme themepack desktop inetloc fileloc terminal workflow mobileconfig ipa hap ade adp mde rdp".split(
     " "
   )
 );
+/** Few people send one, and some of those mean well. */
+const UNUSUAL = new Set(
+  "py rb pl iqy oqy dqy rqy slk mdb accdb accde one onepkg onetoc2 xsl xslt svgz webloc mht mhtml xsn".split(
+    " "
+  )
+);
+export const isUnusual = (name: string) => UNUSUAL.has(endingOf(name));
 const DISKS = new Set(["iso", "img", "vhd", "vhdx", "udf", "vmdk"]);
 /** What someone expects behind these, when they look like a document. */
 const EXPECTED: Record<string, TKind[]> = {
@@ -116,12 +140,21 @@ const MACROS = new Set(
 /** Turns the letters around: "gpj.exe" is read as "exe.jpg". */
 const TURNS = /[\u202A-\u202E\u2066-\u2069]/;
 
-const baseOf = (name: string) =>
-  (name.split(/[\\/]/).at(-1) ?? "").replace(/[.\s]+$/, "");
+/** Nobody types more, and a pattern over more than that takes its time. */
+const LONGEST_NAME = 4_096;
+
+function baseOf(name: string): string {
+  const base = name.slice(-LONGEST_NAME).split(/[\\/]/).at(-1) ?? "";
+  // By hand: as a pattern this takes the square of a long run of spaces.
+  let end = base.length;
+  while (end > 0 && /[.\s]/.test(base[end - 1] as string)) end--;
+  return base.slice(0, end);
+}
+
 export function endingOf(name: string): string {
   const base = baseOf(name);
   const at = base.lastIndexOf(".");
-  return at > 0 ? base.slice(at + 1).toLowerCase() : "";
+  return at >= 0 ? base.slice(at + 1).toLowerCase() : "";
 }
 
 /** What a name gives away by itself. */

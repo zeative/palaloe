@@ -129,8 +129,24 @@ services:
       - backups:/backups
     restart: unless-stopped
 
+  # A list of known malware beside Palaloe's own detector. It takes a gigabyte of
+  # memory at rest and two while it updates, so it only runs when .env says
+  # COMPOSE_PROFILES=antivirus (both: updates,antivirus). Then turn it on under
+  # Settings, Security. It has no port outside of here.
+  clamav:
+    profiles: [antivirus]
+    image: clamav/clamav-debian:stable
+    logging: *logs
+    mem_limit: 2560m
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - signatures:/var/lib/clamav
+    restart: unless-stopped
+
 volumes:
   certificates:
+  # What ClamAV knows, a third of a gigabyte that would be fetched again.
+  signatures:
   files:
   db:
   # Copies of the database, one before each update. The last five.

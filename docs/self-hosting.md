@@ -277,7 +277,7 @@ you really work.
   api.github.com every few hours, for the number of stars in the corner; and the
   changelog on GitHub twice a day, unless "Look for them" is off under Settings,
   Updates. Nothing about your install is sent along. Whoever you turn on under Settings,
-  Security is asked about customers' links: [Files and links](files.md#others-who-can-be-asked).
+  Security is asked about customers' links and files: [Files and links](files.md).
 
 ### New versions
 
