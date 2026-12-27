@@ -10,6 +10,13 @@ import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { Badge } from "@/components/ui/badge";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Sidebar, useSidebar } from "@/components/ui/sidebar";
 import {
   Tooltip,
@@ -97,7 +104,7 @@ function RailLink({
   ]
     .filter(Boolean)
     .join(" · ");
-  return (
+  const link = (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
@@ -144,6 +151,61 @@ function RailLink({
         {note}
       </TooltipContent>
     </Tooltip>
+  );
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <span className="contents">{link}</span>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="max-h-(--radix-context-menu-content-available-height) w-52 overflow-y-auto">
+        <AreaPages area={area} first={href} accountId={accountId} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** Right-click an icon on the rail: straight to one of its pages. */
+function AreaPages({
+  area,
+  first,
+  accountId,
+}: {
+  area: TNavArea;
+  /** Where the icon itself leads. */
+  first: string;
+  accountId?: string;
+}) {
+  const may = useMay();
+  const pages = area.channel ? [...area.items, ACCOUNTS_ITEM] : area.items;
+  return (
+    <>
+      <ContextMenuItem asChild>
+        <a href={first} target="_blank" rel="noreferrer">
+          <Icon icon="solar:arrow-right-up-linear" aria-hidden />
+          Open in a new tab
+        </a>
+      </ContextMenuItem>
+      {pages.length > 1 ? <ContextMenuSeparator /> : null}
+      {pages.length > 1
+        ? pages
+            .filter((item) => isOpen(item, may))
+            .map((item) => (
+              <ContextMenuItem key={item.url} asChild>
+                <Link
+                  prefetch={false}
+                  href={
+                    accountId && item === area.items[0]
+                      ? `${item.url}?account=${accountId}`
+                      : item.url
+                  }
+                >
+                  <Icon icon={item.icon} aria-hidden />
+                  {item.title}
+                </Link>
+              </ContextMenuItem>
+            ))
+        : null}
+    </>
   );
 }
 

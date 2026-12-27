@@ -54,7 +54,8 @@ export function ConversationRow({
   agentName = () => "You",
   active,
   onOpen,
-}: {
+  ...props
+}: Omit<React.ComponentProps<"button">, "onClick" | "className"> & {
   chat: TChat;
   /** In the inbox of every channel, each row says which one it is from. */
   showChannel: boolean;
@@ -80,13 +81,14 @@ export function ConversationRow({
   return (
     <button
       type="button"
+      {...props}
       onClick={onOpen}
       aria-current={active ? "true" : undefined}
       className={cn(
         "focus-visible:ring-sidebar-ring/50 active:bg-sidebar-accent grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
         active
           ? "bg-background shadow-lift dark:bg-sidebar-accent"
-          : "hover:bg-sidebar-accent/60",
+          : "data-[state=open]:bg-sidebar-accent/60 hover:bg-sidebar-accent/60",
       )}
     >
       <ChatAvatar

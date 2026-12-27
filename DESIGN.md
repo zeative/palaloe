@@ -259,7 +259,9 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
   | Contacts, recipients | rows: there are hundreds, and people compare them |
 
   A thing is opened by any part of it; what else can be done shows in its corner
-  under the mouse (`RowMenu`). What is switched off is paler, never hidden.
+  under the mouse (`RowMenu`), and the same menu opens under a right click anywhere on
+  it (`group/row`). A chat in the list has one too (`ChatMenu`), held on a phone, and an
+  icon on the rail lists its pages. Nothing is only in a right click. What is switched off is paler, never hidden.
 - **A page about one thing** is a page to read and write on, not a form in a
   drawer: its name large, its text without a box until you are in it, and the
   facts about it in an aside without a line between. New ones are made on the

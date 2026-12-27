@@ -50,7 +50,7 @@ export function AccountRow({
   const owner = shop?.owner;
   const isActive = account.marketplace?.status === "ACTIVE";
   return (
-    <li className="flex items-center gap-4 py-4">
+    <li className="group/row flex items-center gap-4 py-4">
       <span className="border-input/70 grid size-13 shrink-0 place-items-center rounded-2xl border">
         <Icon
           icon={logoOf(account)}
