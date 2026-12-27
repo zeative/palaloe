@@ -7,6 +7,7 @@ const PLACES = [
   ["#channels", "Channels"],
   ["#ai", "AI"],
   ["#automations", "Automations"],
+  ["#security", "Security"],
   ["#inside", "Inside"],
   ["#host", "Self-hosting"],
 ] as const;

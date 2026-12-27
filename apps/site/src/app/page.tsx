@@ -7,6 +7,7 @@ import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { Hero } from "@/components/hero";
 import { Host } from "@/components/host";
+import { Safe } from "@/components/safe";
 import { Screens } from "@/components/screens";
 import { Yours } from "@/components/yours";
 
@@ -28,6 +29,7 @@ export default function Page() {
           <Ai />
           <Call />
           <Automations />
+          <Safe />
           <Screens />
         </div>
         <Yours />

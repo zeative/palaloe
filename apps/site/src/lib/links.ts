@@ -7,6 +7,12 @@ export const DOCS = {
   licence: file("LICENSE"),
   security: file("SECURITY.md"),
   contributing: file("CONTRIBUTING.md"),
+  files: file("docs/files.md"),
+};
+/** What checks what customers send, for whoever wants to read it. */
+export const CODE = {
+  scanner: `${REPOSITORY}/tree/main/apps/api/src/pkg/scan`,
+  links: file("packages/contracts/src/links.ts"),
 };
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
