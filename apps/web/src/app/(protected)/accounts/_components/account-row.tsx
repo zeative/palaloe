@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META, logoOf } from "@/constants/platforms";
+import { cn } from "@/utils/classname";
 import {
   handleOf,
   isMarketplaceAccount,
@@ -26,6 +27,15 @@ type ShopActions = {
   onSync: () => void;
   syncing: boolean;
 };
+
+/**
+ * What a row of this page is laid out by, accounts and services alike: what it is,
+ * how it is doing, and what can be done, each on a line of its own down the page.
+ */
+export const ROW =
+  "grid grid-cols-[3.25rem_minmax(0,1fr)_1rem_5.25rem] items-center gap-x-3.5 border-b py-3.5 last:border-b-0 sm:grid-cols-[3.25rem_minmax(0,1fr)_8rem_5.5rem] sm:gap-x-4";
+export const ROW_NAME =
+  "font-display truncate text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]";
 
 /** One account: which it is, and whether messages get through. */
 export function AccountRow({
@@ -49,8 +59,13 @@ export function AccountRow({
   const platform = PLATFORM_META[account.type];
   const owner = shop?.owner;
   const isActive = account.marketplace?.status === "ACTIVE";
+  const handle = handleOf(account);
+  // One that was never given a name: its number, and the logo says the rest.
+  const isNamed = !handle || !account.name.includes(handle);
+  const name = isNamed ? account.name : handle;
+  const about = [isNamed && handle, note].filter(Boolean);
   return (
-    <li className="group/row flex items-center gap-4 py-4">
+    <li className={cn("group/row", ROW)}>
       <span className="border-input/70 grid size-13 shrink-0 place-items-center rounded-2xl border">
         <Icon
           icon={logoOf(account)}
@@ -58,31 +73,27 @@ export function AccountRow({
           aria-label={platform.label}
         />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-col">
         <div className="flex min-w-0 items-center gap-2">
+          <h2 className={ROW_NAME}>{name}</h2>
           <AccountTagEditor accountId={account.id} />
-          <h2 className="font-display truncate text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]">
-            {account.name}
-          </h2>
         </div>
         <p className="text-muted-foreground truncate text-sm tabular-nums">
-          {[platform.label, handleOf(account), note]
-            .filter((part) => part && part !== account.name)
-            .join(" · ")}
+          {about.length > 0 ? about.join(" · ") : platform.label}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col items-end" title={health.detail}>
+      <div className="flex flex-col" title={health.detail}>
         <Status shape={health.shape} tone={health.tone}>
           <span className="max-sm:sr-only">{health.label}</span>
         </Status>
         {health.rank === 3 && last ? (
-          <span className="text-subtle-foreground text-xs max-sm:hidden">
+          <span className="text-subtle-foreground pl-5.5 text-xs max-sm:hidden">
             <Time value={last} />
           </span>
         ) : null}
       </div>
       {shop ? (
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex items-center justify-end gap-1">
           {owner && health.rank < 3 ? (
             <Button variant="outline" size="xs" onClick={owner.onReconnect}>
               Reconnect
@@ -139,7 +150,7 @@ export function AccountRow({
           ) : null}
         </div>
       ) : (
-        <Button variant="outline" size="xs" onClick={onKeys}>
+        <Button variant="outline" size="xs" className="w-full" onClick={onKeys}>
           {health.rank === 3 ? "Manage" : account.connected ? "Fix" : "Connect"}
         </Button>
       )}

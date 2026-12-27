@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CONNECTION_GUIDE, EXTRA_CONNECTIONS } from "@/constants/connections";
 import { connectionOf, useConnections } from "@/services/connections";
 import { useOnboarding } from "@/services/onboarding";
+import { ROW, ROW_NAME } from "./account-row";
 
 /** What the rest of the app can use: the shop itself, files, email. */
 export function Extras() {
@@ -24,7 +25,7 @@ export function Extras() {
           const on = onboarding.features[id];
           const { name, problem } = connectionOf(connections, id) ?? {};
           return (
-            <li key={id} className="flex items-center gap-4 py-4">
+            <li key={id} className={ROW}>
               <span
                 className={
                   on
@@ -34,10 +35,8 @@ export function Extras() {
               >
                 <Icon icon={logo} className="size-6" aria-hidden />
               </span>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <h3 className="font-display truncate text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]">
-                  {label}
-                </h3>
+              <div className="flex min-w-0 flex-col">
+                <h3 className={ROW_NAME}>{label}</h3>
                 <p className="text-muted-foreground truncate text-sm">
                   {(on && name) || gives}
                 </p>
@@ -50,8 +49,15 @@ export function Extras() {
                 <Status shape="done">
                   <span className="max-sm:sr-only">Connected</span>
                 </Status>
-              ) : null}
-              <Button variant="outline" size="xs" onClick={() => setUp(id)}>
+              ) : (
+                <span />
+              )}
+              <Button
+                variant="outline"
+                size="xs"
+                className="w-full"
+                onClick={() => setUp(id)}
+              >
                 {on || problem ? "Manage" : "Connect"}
               </Button>
             </li>
