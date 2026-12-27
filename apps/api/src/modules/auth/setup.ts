@@ -9,22 +9,27 @@ import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import * as Team from "$modules/team/service";
 import { webAddress } from "$pkg/address";
+import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { isPasswordResetConfigured } from "$pkg/mailer";
 import { prisma } from "$pkg/prisma";
 
 /**
  * The first owner, made in the browser. A new install has nobody to sign in
- * as, so this route is public, and it asks for a code only someone who can
- * read the server's log has. The code lives in this process: a restart makes
- * a new one, and it is worthless once there is an owner.
+ * as, so this route is public, and it asks for a code only whoever runs the
+ * server has: SETUP_CODE of its environment, or without that one made here and
+ * written to the log, new with every restart. Neither is worth anything once
+ * there is an owner.
  */
 
 /** No l, o, 0 or 1: people do read it off a screen. 32 letters, 5 bits each. */
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 const CODE_LENGTH = 16;
 
+/** The code that counts, from the moment somebody is invited. */
 let code: string | null = null;
+/** An owner is being made right now, so nobody else makes a second one. */
+let busy = false;
 
 export function newCode(): string {
   const letters = Array.from(
@@ -44,19 +49,20 @@ export const sameCode = (a: string, b: string) =>
 
 const hasNobody = async () => (await prisma.user.count()) === 0;
 
-/** Writes the code to the log, once, as a link that can be opened. */
+/**
+ * Says in the log, once, where to begin. The code made here goes along, after
+ * the #, so no proxy or access log on the way gets to see it. SETUP_CODE does
+ * not: whoever set it has it.
+ */
 function announce() {
   if (code) return;
-  code = newCode();
-  let how = `Open http://<this server>/setup#code=${code}`;
+  code = env.SETUP_CODE ?? newCode();
   const web = webAddress();
-  if (web) {
-    const link = new URL("/setup", web);
-    // After the #, so no proxy or access log on the way gets to see it.
-    link.hash = `code=${code}`;
-    how = `Open ${link.href}`;
-  }
-  log.warn(`Nobody has an account yet. ${how} to create the owner's.`);
+  const page = web ? new URL("/setup", web).href : "http://<this server>/setup";
+  const how = env.SETUP_CODE
+    ? `${page} and enter SETUP_CODE`
+    : `${page}#code=${code}`;
+  log.warn(`Nobody has an account yet. Open ${how} to create the owner's.`);
 }
 
 /** At start: invites whoever reads the log, when there is nobody yet. */
@@ -71,6 +77,7 @@ export async function status(): Promise<Result<TAuthStatus>> {
     (await prisma.passkey.findFirst({ select: { id: true } })) !== null;
   return ok({
     needsOwner,
+    codeInEnvironment: needsOwner && Boolean(env.SETUP_CODE),
     passwordReset: isPasswordResetConfigured(),
     passkeys,
   });
@@ -83,20 +90,21 @@ export async function createOwner({
   if (!(await hasNobody())) {
     return fail("This install already has an owner. Sign in instead.", 409);
   }
-  const current = code;
-  if (!current || !sameCode(given, current)) {
-    const message = "That is not the code in the API's log";
+  if (!code || !sameCode(given, code)) {
+    const message = "That is not the setup code";
     return fail(message, 422, [{ field: "code", message }]);
   }
-  // Spent before anything is awaited: two people at once make one owner.
-  code = null;
+  if (busy) return fail("Somebody is creating it right now.", 409);
+  busy = true;
   try {
+    // Asked again: the one before may have just been done.
+    if (!(await hasNobody())) {
+      return fail("This install already has an owner. Sign in instead.", 409);
+    }
     const added = await Team.create({ ...person, role: OWNER });
     if (added.ok) log.info("Created the first owner in the browser");
-    else code = current;
     return added;
-  } catch (error) {
-    code = current;
-    throw error;
+  } finally {
+    busy = false;
   }
 }

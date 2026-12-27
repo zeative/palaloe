@@ -44,6 +44,8 @@ export type TSignInRequest = z.input<typeof signInSchema>;
 export type TAuthStatus = {
   /** Nobody has an account yet: the first visitor makes the owner's. */
   needsOwner: boolean;
+  /** The code that page asks for is SETUP_CODE, rather than one in the log. */
+  codeInEnvironment: boolean;
   /** Whether "Forgot your password?" can send an email. */
   passwordReset: boolean;
   /** Someone here signs in with a passkey, so the page offers it. */
@@ -52,8 +54,8 @@ export type TAuthStatus = {
 
 export const createOwnerSchema = z.strictObject({
   /**
-   * From the API's log. It proves the person can see the server, so a stranger
-   * who finds a new install first cannot take it.
+   * SETUP_CODE, or the one in the API's log. It proves the person runs the
+   * server, so a stranger who finds a new install first cannot take it.
    */
   code: z.string().trim().min(1, "Enter the setup code").max(100),
   fullName,

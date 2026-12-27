@@ -60,6 +60,17 @@ export const envSchema = z
       z.string().min(8, "at least 8 characters").optional()
     ),
 
+    /**
+     * What the first page asks for, so nobody who finds a new install before
+     * its owner does can take it. Unset, one is made and written to the log.
+     */
+    SETUP_CODE: optional.refine(
+      // What sameCode compares: "--------" would let in everybody.
+      (code) =>
+        code === undefined || code.replace(/[^a-z0-9]/gi, "").length >= 8,
+      "at least 8 letters or digits"
+    ),
+
     // Password reset emails, over SMTP. Off until MAIL_HOST is set.
     MAIL_HOST: optional,
     MAIL_PORT: port(587),

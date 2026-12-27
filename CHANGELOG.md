@@ -2,6 +2,16 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.5.1 - 2026-12-28
+
+### Better
+
+- **A setup code of your own.** Put `SETUP_CODE` among the environment variables, and that is
+  what the first page asks for, instead of a code you have to find in the log. The Dokploy
+  template comes with one, and no longer with an account for an address that is not yours.
+- **Connections line up.** What each one is, how it is doing and what can be done have a
+  column now, on a phone too, and a number without a name is not said twice.
+
 ## 0.5.0 - 2026-12-28
 
 ### New

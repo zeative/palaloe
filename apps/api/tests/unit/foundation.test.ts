@@ -73,6 +73,14 @@ describe("the environment", () => {
       "OWNER_PASSWORD",
     ]);
   });
+
+  test("a setup code is long enough by what it is compared with", () => {
+    expect(problems({ SETUP_CODE: "" })).toEqual([]);
+    expect(problems({ SETUP_CODE: "warung-2026" })).toEqual([]);
+    expect(problems({ SETUP_CODE: "warung" })).toEqual(["SETUP_CODE"]);
+    // Dashes and signs do not count, so this would let in anybody.
+    expect(problems({ SETUP_CODE: "------------" })).toEqual(["SETUP_CODE"]);
+  });
 });
 
 describe("requests", () => {

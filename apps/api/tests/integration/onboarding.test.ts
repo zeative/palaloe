@@ -11,6 +11,7 @@ import {
 } from "@palaloe/contracts";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import { isSample } from "$modules/crm/sample-id";
+import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import { stubFetch } from "../stub-fetch";
@@ -94,8 +95,35 @@ describe("the first owner", () => {
         as()("POST", setup, { ...maya, email, code: code() })
       )
     );
-    expect(both.map(({ status }) => status).sort()).toEqual([201, 422]);
+    expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
     expect(await prisma.user.count()).toBe(1);
+  });
+
+  test("SETUP_CODE is the code when it is set, and stays out of the log", async () => {
+    // A copy of its own: the code is settled the first time somebody asks.
+    const copy = "../../src/modules/auth/setup?with-a-code";
+    const Setup: typeof import("$modules/auth/setup") = await import(copy);
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    env.SETUP_CODE = "Warung-Maya-2026";
+    try {
+      expect(await Setup.status()).toMatchObject({
+        data: { needsOwner: true, codeInEnvironment: true },
+      });
+      const said = String(warn.mock.calls[0]?.[0]);
+      expect(said).toContain("https://inbox.test/setup and enter SETUP_CODE");
+      expect(said.toLowerCase()).not.toContain("warung");
+
+      const wrong = await Setup.createOwner({ ...maya, code: "warung-2026" });
+      expect(wrong).toMatchObject({ ok: false, status: 422 });
+      const made = await Setup.createOwner({ ...maya, code: "warungmaya2026" });
+      expect(made.ok).toBe(true);
+      expect(await Setup.status()).toMatchObject({
+        data: { needsOwner: false, codeInEnvironment: false },
+      });
+    } finally {
+      delete env.SETUP_CODE;
+      warn.mockRestore();
+    }
   });
 });
 

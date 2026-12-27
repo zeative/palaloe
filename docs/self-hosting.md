@@ -43,7 +43,7 @@ Every release is on GitHub's registry, for amd64 and arm64, and anyone may pull 
 | `ghcr.io/zeative/palaloe-updater` | The button under Settings, Updates |
 
 The same are on Docker Hub, as `docker.io/zeative/palaloe-…`.
-`0.5.0` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
+`0.5.1` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
 registry, such as a mirror of your own.
 
 Ports 80 and 443 have to be free and open. The certificate renews itself, and a domain
@@ -54,15 +54,16 @@ behind Cloudflare works with its proxy on or off.
 A panel has ports 80 and 443 itself, and gives apps their domains.
 
 On Dokploy, [`deploy/dokploy`](../deploy/dokploy) is a template: a compose file made of the
-images, and the passwords it makes up. The first account's are among its environment
-variables; change them once you are in.
+images, and the passwords it makes up. Open your domain once it runs: the setup code it
+asks for is `SETUP_CODE`, among the environment variables.
 
 Anywhere else:
 
 1. Make a compose app from the repository, with `compose.yaml` as its file.
-2. Among its environment variables, set `POSTGRES_PASSWORD`: letters and digits only.
+2. Among its environment variables, set `POSTGRES_PASSWORD`, letters and digits only, and
+   `SETUP_CODE`, a code you make up of 8 letters or digits, or more.
 3. Give the service `proxy` your domain, with port `80` and HTTPS on.
-4. Deploy, and open the link from the log of `api` at your domain.
+4. Deploy, open your domain, and create your account with that code.
 
 That is all of it. `proxy` leads to the web app and to the API, so nothing else needs a
 domain or a port.
@@ -106,12 +107,14 @@ The API applies its database migrations when it starts, each one whole or not at
 ### The first account
 
 A new install has nobody to sign in as, so its first page creates the owner. It
-asks for a setup code, which only the API's log has: whoever finds your address
-before you do cannot take the install. The link in the log fills the code in. A
-restart makes a new code, and none works once there is an owner.
+asks for a setup code, so whoever finds your address before you do cannot take the
+install. That is `SETUP_CODE` in `.env`, or among a panel's environment variables.
 
-With `LOG_LEVEL=error` or `silent` the log does not show it. To skip the page,
-for an install set up by a script, put `OWNER_EMAIL` and `OWNER_PASSWORD` in
+Without one, a code is made up and written to the API's log, in a link that fills it in;
+the installer shows you that link. A restart makes a new one, and with `LOG_LEVEL=error`
+or `silent` the log does not show it. No code works once there is an owner.
+
+To skip the page, for an install set up by a script, put `OWNER_EMAIL` and `OWNER_PASSWORD` in
 `.env`: they create the owner once, while the database has nobody in it.
 
 Add the rest of the team under Settings, Team, each with a [role](#roles). Get started, in the side bar, has

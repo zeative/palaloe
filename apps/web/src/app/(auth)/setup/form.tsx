@@ -30,7 +30,18 @@ const codeInLink = () =>
   new URLSearchParams(window.location.hash.slice(1)).get("code") ?? "";
 const noop = () => () => {};
 
-export function SetupForm() {
+const Mono = ({ children }: { children: string }) => (
+  <code className="bg-muted rounded px-1 py-0.5 font-mono whitespace-nowrap">
+    {children}
+  </code>
+);
+
+export function SetupForm({
+  codeInEnvironment,
+}: {
+  /** SETUP_CODE is set, so that is the one it asks for. */
+  codeInEnvironment: boolean;
+}) {
   const linkedCode = useSyncExternalStore(noop, codeInLink, () => "");
   const form = useForm<TCreateOwnerRequest>({
     resolver: zodResolver(createOwnerSchema),
@@ -53,8 +64,9 @@ export function SetupForm() {
       if (error.errors.some(({ field }) => field === "code")) {
         setLinkFailed(true);
         setError("code", {
-          message:
-            "Not the one. A restart makes a new one: see the end of the log.",
+          message: codeInEnvironment
+            ? "Not the one. Copy it from there again."
+            : "Not the one. A restart makes a new one: see the end of the log.",
         });
       }
     },
@@ -143,17 +155,24 @@ export function SetupForm() {
                   <Input
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="xxxx-xxxx-xxxx-xxxx"
+                    placeholder={
+                      codeInEnvironment ? undefined : "xxxx-xxxx-xxxx-xxxx"
+                    }
                     className="font-mono"
                     disabled={busy}
                     {...field}
                   />
                 </FormControl>
                 <FormDescription>
-                  It&apos;s in the log:{" "}
-                  <code className="bg-muted rounded px-1 py-0.5 font-mono whitespace-nowrap">
-                    docker compose logs api
-                  </code>
+                  {codeInEnvironment ? (
+                    <>
+                      <Mono>SETUP_CODE</Mono> in your environment variables
+                    </>
+                  ) : (
+                    <>
+                      It&apos;s in the log: <Mono>docker compose logs api</Mono>
+                    </>
+                  )}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
