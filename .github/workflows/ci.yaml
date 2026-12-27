@@ -68,7 +68,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck --severity=warning install.sh apps/updater/updater.sh
+      # SC3040: pipefail is in POSIX since 2024, and the shell of the image has it.
+      - run: shellcheck --severity=warning --exclude=SC3040 install.sh apps/updater/updater.sh
 
   images:
     runs-on: ubuntu-latest
