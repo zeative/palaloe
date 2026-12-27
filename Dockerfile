@@ -4,6 +4,7 @@
 #   docker build --target api -t palaloe-api .
 #   docker build --target web -t palaloe-web .
 #   docker build --target proxy -t palaloe-proxy .
+#   docker build --target updater -t palaloe-updater .
 # Nothing about a deployment is built in: everything is read when it starts.
 
 FROM oven/bun:1.5.0-slim AS base
@@ -57,7 +58,7 @@ COPY --from=engine /out /
 # Everything it needs in one file, so nothing of node_modules comes along.
 FROM manifests AS api-build
 RUN bun install --frozen-lockfile --filter @palaloe/api
-COPY tsconfig.base.json ./
+COPY tsconfig.base.json CHANGELOG.md ./
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
 RUN cd apps/api \
@@ -118,3 +119,8 @@ CMD ["node", "--max-old-space-size=160", "--max-semi-space-size=4", "apps/web/se
 # gone, or moved, by the next deploy.
 FROM caddy:2-alpine AS proxy
 COPY Caddyfile /etc/caddy/Caddyfile
+
+# ---- Updater -----------------------------------------------------------------
+FROM docker:29-cli AS updater
+COPY apps/updater/updater.sh /updater.sh
+CMD ["/updater.sh"]

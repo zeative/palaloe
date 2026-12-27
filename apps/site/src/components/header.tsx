@@ -1,4 +1,4 @@
-import { REPOSITORY } from "@/lib/links";
+import { REPOSITORY, asset } from "@/lib/links";
 import { Logo } from "./brand";
 import { Icon } from "./icon";
 import { ThemeToggle } from "./theme";
@@ -17,15 +17,15 @@ const ROUND =
 export function Header() {
   return (
     <header className="wrap text-on-ground flex h-20 items-center gap-6">
-      <a href="#top" aria-label="Palaloe" className="mr-auto rounded-sm">
+      <a href={asset("/")} aria-label="Palaloe" className="mr-auto rounded-sm">
         <Logo height={27} label="" />
       </a>
-      <nav aria-label="On this page" className="hidden lg:block">
+      <nav aria-label="Palaloe" className="hidden lg:block">
         <ul className="flex gap-7 text-[0.9375rem] font-medium">
           {PLACES.map(([href, label]) => (
             <li key={href}>
               <a
-                href={href}
+                href={asset(`/${href}`)}
                 className="rounded-sm decoration-2 underline-offset-[0.4rem] hover:underline"
               >
                 {label}

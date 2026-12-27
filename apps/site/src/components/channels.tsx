@@ -1,4 +1,5 @@
 import { DOCS } from "@/lib/links";
+import { Coming } from "./coming";
 import { Icon } from "./icon";
 import { LOGO, type TChannel } from "./person";
 
@@ -178,6 +179,7 @@ export function Channels() {
           </li>
         </ul>
       </div>
+      <Coming />
     </section>
   );
 }

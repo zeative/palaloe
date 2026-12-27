@@ -8,6 +8,7 @@ import { AppMark } from "@/components/app-mark";
 import { shortCount } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
+import { Badge } from "@/components/ui/badge";
 import { Sidebar, useSidebar } from "@/components/ui/sidebar";
 import {
   Tooltip,
@@ -22,6 +23,7 @@ import {
   useGuide,
   useOnboarding,
 } from "@/services/onboarding";
+import { useUpdates } from "@/services/updates";
 import { useChannel } from "@/stores/channel";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
@@ -33,6 +35,7 @@ import {
   SETTINGS_AREA,
   WORKSPACE_AREAS,
   findNav,
+  groupsOf,
   type TNavArea,
 } from "../_constants/nav";
 import { AccountMenu } from "./account-menu";
@@ -106,7 +109,7 @@ function RailLink({
       </TooltipTrigger>
       <TooltipContent side="right">
         {area.title}
-        {waitingText(waiting)}
+        {area.id === SETTINGS_AREA.id ? null : waitingText(waiting)}
         {note}
       </TooltipContent>
     </Tooltip>
@@ -121,6 +124,7 @@ export function AppSidebar() {
   const setChannel = useChannel((s) => s.setChannel);
   const waitingIn = useWaiting();
   const current = findNav(pathname);
+  const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const guideHidden = useGuide((s) => s.hidden);
   const done = onboarding ? stepsDone(onboarding) : GUIDE_STEPS.length;
@@ -236,6 +240,9 @@ export function AppSidebar() {
           </NotificationSettings>
           <RailLink
             area={SETTINGS_AREA}
+            // Something is out: which version is on its page.
+            waiting={updates?.isNew ? { unread: 1, escalated: 0 } : NOTHING}
+            note={updates?.isNew ? ` · ${updates.latest} is out` : ""}
             active={
               current?.area.id === SETTINGS_AREA.id || (onGuide && !showGuide)
             }
@@ -267,35 +274,51 @@ export function AppSidebar() {
             {panel.id === "ai" ? (
               <AiTree />
             ) : (
-              <ul className="flex flex-col gap-px">
-                {panel.items
+              groupsOf(
+                panel.items
                   // Campaigns and templates list what is on them, below.
                   .filter(({ title }) => !IN_GROUPS.has(title))
-                  .concat(panel.channel ? ACCOUNTS_ITEM : [])
-                  .map((item) => {
-                    const active = item.url === current?.item.url;
-                    return (
-                      <PanelLink
-                        key={item.url}
-                        href={item.url}
-                        active={active}
-                        label={item.title}
-                        glyph={
-                          <Icon
-                            icon={active ? item.iconOn : item.icon}
-                            className="size-[1.125rem]"
-                            aria-hidden
-                          />
-                        }
-                        note={
-                          panel.channel && item.title === "Inbox" ? (
-                            <WaitingCount waiting={waitingIn(panel)} />
-                          ) : null
-                        }
-                      />
-                    );
-                  })}
-              </ul>
+                  .concat(panel.channel ? ACCOUNTS_ITEM : []),
+              ).map(({ name: group, items }) => (
+                <section
+                  key={group ?? ""}
+                  aria-label={group}
+                  className="not-first:mt-5"
+                >
+                  {group ? (
+                    <h2 className="text-subtle-foreground flex h-7 items-center px-2 text-xs font-medium">
+                      {group}
+                    </h2>
+                  ) : null}
+                  <ul className="flex flex-col gap-px">
+                    {items.map((item) => {
+                      const active = item.url === current?.item.url;
+                      return (
+                        <PanelLink
+                          key={item.url}
+                          href={item.url}
+                          active={active}
+                          label={item.title}
+                          glyph={
+                            <Icon
+                              icon={active ? item.iconOn : item.icon}
+                              className="size-[1.125rem]"
+                              aria-hidden
+                            />
+                          }
+                          note={
+                            panel.channel && item.title === "Inbox" ? (
+                              <WaitingCount waiting={waitingIn(panel)} />
+                            ) : item.url === "/updates" && updates?.isNew ? (
+                              <Badge variant="brand">{updates.latest}</Badge>
+                            ) : null
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))
             )}
             {panel.channel === "whatsapp" || panel.channel === "instagram" ? (
               <SendTree channel={panel.channel} />

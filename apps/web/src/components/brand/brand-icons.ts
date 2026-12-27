@@ -51,5 +51,18 @@ addIcon("brand:tiktok-shop", {
   body: `<path fill="var(--channel-tiktok)" d="M4.2 7h15.6l1 12.7A2.15 2.15 0 0 1 18.65 22H5.35a2.15 2.15 0 0 1-2.15-2.3z"/><path fill="none" stroke="var(--channel-tiktok)" stroke-width="1.7" stroke-linecap="round" d="M8.3 9V6.1a3.7 3.7 0 0 1 7.4 0V9"/><g transform="translate(6.85 8.7) scale(.0405)">${TIKTOK_NOTE}</g>`,
 });
 
+// Channels to come, in one colour like the others of their row. Simple Icons has
+// neither of these two.
+addIcon("brand:tokopedia", {
+  width: 24,
+  height: 24,
+  body: `<path fill="currentColor" fill-rule="evenodd" d="M8 7V6a4 4 0 0 1 8 0v1h3.2A1.8 1.8 0 0 1 21 8.8V18a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8.8A1.8 1.8 0 0 1 4.8 7zm1.7 0h4.6V6a2.3 2.3 0 0 0-4.6 0zM8.4 10.2a3.6 3.6 0 1 0 2.5 6.2L12 18l1.1-1.6a3.6 3.6 0 1 0 0-5.2a3 3 0 0 0-2.2 0a3.6 3.6 0 0 0-2.5-1m0 1.6a2 2 0 1 1 0 4a2 2 0 0 1 0-4m7.2 0a2 2 0 1 1 0 4a2 2 0 0 1 0-4"/><circle cx="8.9" cy="13.4" r="1" fill="currentColor"/><circle cx="15.1" cy="13.4" r="1" fill="currentColor"/>`,
+});
+addIcon("brand:lazada", {
+  width: 24,
+  height: 24,
+  body: `<path fill="currentColor" fill-rule="evenodd" d="M11.2 6.7L7.1 4.3a1.6 1.6 0 0 0-1.6 0L2.8 5.9A1.6 1.6 0 0 0 2 7.3v7.3c0 .6.3 1.1.8 1.4l8.4 4.9c.5.3 1.1.3 1.6 0l8.4-4.9c.5-.3.8-.8.8-1.4V7.3c0-.6-.3-1.1-.8-1.4l-2.7-1.6a1.6 1.6 0 0 0-1.6 0l-4.1 2.4c-.5.3-1.1.3-1.6 0m-6.9.9l6.8 4v6.9l-7.2-4.2V8zm15.4 0l.4.4v6.3l-7.2 4.2v-6.9z"/>`,
+});
+
 export const SHOPEE_LOGO = "brand:shopee";
 export const TIKTOK_SHOP_LOGO = "brand:tiktok-shop";

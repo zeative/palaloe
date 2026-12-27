@@ -1,11 +1,12 @@
 {
   "name": "@palaloe/contracts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./changelog": "./src/changelog.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

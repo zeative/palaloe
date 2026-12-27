@@ -13,6 +13,7 @@ import {
   ConnectionSheet,
   type TOpenConnection,
 } from "@/components/connections/connection-sheet";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import { Spinner } from "@/components/ui/spinner";
 import {
   CHANNEL_PLATFORM,
   CHANNEL_SERVICE,
+  COMING_CHANNELS,
   PLATFORM_META,
   isMarketplacePlatform,
 } from "@/constants/platforms";
@@ -95,7 +97,7 @@ export function AddChannel() {
           <DialogHeader className="pb-0">
             <DialogTitle>Add a channel</DialogTitle>
           </DialogHeader>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="custom-scrollbar -mx-1 grid max-h-[70dvh] grid-cols-2 gap-2 overflow-y-auto p-1">
             {CHANNELS.map((channel) => {
               const platform = CHANNEL_PLATFORM[channel];
               const { label, logo } = PLATFORM_META[platform];
@@ -133,6 +135,33 @@ export function AddChannel() {
                 </li>
               );
             })}
+            {COMING_CHANNELS.map(({ name, logo, colour }) => (
+              <li
+                key={name}
+                className="bg-muted/70 text-subtle-foreground flex h-14 items-center gap-3 rounded-xl px-3.5 text-sm font-medium"
+              >
+                <Icon
+                  icon={logo}
+                  // Quiet: the ones that work are what someone came for.
+                  className="size-6 shrink-0 opacity-55 grayscale-60"
+                  style={{ color: colour }}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{name}</span>
+                  {/* Beside the name there is no room for it on a phone. */}
+                  <span className="text-subtle-foreground text-2xs block font-normal md:hidden">
+                    Soon
+                  </span>
+                </span>
+                <Badge
+                  variant="outline"
+                  className="text-subtle-foreground max-md:hidden"
+                >
+                  Soon
+                </Badge>
+              </li>
+            ))}
           </ul>
         </DialogContent>
       </Dialog>

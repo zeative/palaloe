@@ -11,6 +11,8 @@ export type TNavItem = {
   icon: string;
   /** The same one filled, for where you are. */
   iconOn: string;
+  /** What it is listed under, in an area with many pages. */
+  group?: string;
 };
 
 /** One icon on the rail. An area with several pages also gets the panel beside it. */
@@ -249,58 +251,87 @@ export const GUIDE_AREA: TNavArea = {
   ],
 };
 
+const inGroup = (group: string, ...items: TNavItem[]) =>
+  items.map((item) => ({ ...item, group }));
+
 export const SETTINGS_AREA: TNavArea = {
   id: "settings",
   title: "Settings",
   icon: "solar:settings-linear",
   iconOn: "solar:settings-bold",
   items: [
-    {
-      title: "Connections",
-      url: "/accounts",
-      icon: "solar:plug-circle-linear",
-      iconOn: "solar:plug-circle-bold",
-    },
-    {
+    ...inGroup(
+      "Shop",
+      {
+        title: "Connections",
+        url: "/accounts",
+        icon: "solar:plug-circle-linear",
+        iconOn: "solar:plug-circle-bold",
+      },
+      {
+        title: "Stages and tags",
+        url: "/labels",
+        icon: "solar:tag-linear",
+        iconOn: "solar:tag-bold",
+      },
+      // Always here, for whoever hid it from the rail.
+      ...GUIDE_AREA.items,
+    ),
+    ...inGroup("People", {
       title: "Team",
       url: "/team",
       icon: "solar:users-group-rounded-linear",
       iconOn: "solar:users-group-rounded-bold",
-    },
-    {
-      title: "Stages and tags",
-      url: "/labels",
-      icon: "solar:tag-linear",
-      iconOn: "solar:tag-bold",
-    },
-    {
-      title: "Appearance",
-      url: "/appearance",
-      icon: "solar:palette-round-linear",
-      iconOn: "solar:palette-round-bold",
-    },
-    {
-      title: "Domain",
-      url: "/domain",
-      icon: "solar:global-linear",
-      iconOn: "solar:global-bold",
-    },
-    {
-      title: "Profile",
-      url: "/profile",
-      icon: "solar:user-circle-linear",
-      iconOn: "solar:user-circle-bold",
-    },
-    {
-      title: "Password",
-      url: "/change-password",
-      icon: "solar:key-minimalistic-linear",
-      iconOn: "solar:key-minimalistic-bold",
-    },
-    // Always here, for whoever hid it from the rail.
-    ...GUIDE_AREA.items,
+    }),
+    ...inGroup(
+      "App",
+      {
+        title: "Appearance",
+        url: "/appearance",
+        icon: "solar:palette-round-linear",
+        iconOn: "solar:palette-round-bold",
+      },
+      {
+        title: "Domain",
+        url: "/domain",
+        icon: "solar:global-linear",
+        iconOn: "solar:global-bold",
+      },
+      {
+        title: "Updates",
+        url: "/updates",
+        icon: "solar:refresh-circle-linear",
+        iconOn: "solar:refresh-circle-bold",
+      },
+    ),
+    ...inGroup(
+      "You",
+      {
+        title: "Profile",
+        url: "/profile",
+        icon: "solar:user-circle-linear",
+        iconOn: "solar:user-circle-bold",
+      },
+      {
+        title: "Password",
+        url: "/change-password",
+        icon: "solar:key-minimalistic-linear",
+        iconOn: "solar:key-minimalistic-bold",
+      },
+    ),
   ],
 };
+
+/** The pages of an area under the names of their groups, in their order. */
+export function groupsOf(items: TNavItem[]) {
+  const groups: { name?: string; items: TNavItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && last.name === item.group) last.items.push(item);
+    else groups.push({ name: item.group, items: [item] });
+  }
+  return groups;
+}
 
 /** The area and page a path belongs to. The longest matching URL wins. */
 export function findNav(pathname: string) {

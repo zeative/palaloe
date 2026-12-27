@@ -174,24 +174,31 @@ if (isWanted("phone")) {
     await lay("phone", theme, [1600, 800], shots);
   }
 }
-// The landing page's own, as it is there: the same in light and dark.
-if (isWanted("enterprise")) {
+// The landing page's own, as they are there: the same in light and dark.
+const SECTIONS = {
+  enterprise: "#enterprise",
+  coming: "[aria-labelledby=coming-title]",
+};
+for (const [name, selector] of Object.entries(SECTIONS).filter(([n]) => isWanted(n))) {
   const site = await context.newPage();
   await site.setViewportSize({ width: 1280, height: 900 });
   await site.goto(SITE_URL, { waitUntil: "networkidle" });
-  const section = site.locator("#enterprise");
+  const section = site.locator(selector);
   await section.scrollIntoViewIfNeeded();
+  const box = await section.boundingBox();
+  // Where its light falls.
+  await site.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.7);
   await site.waitForTimeout(1500);
-  const png = await section.screenshot({ omitBackground: true });
+  const png = await section.screenshot();
   // Its corners, out of the ground behind them.
   const { width, height } = await sharp(png).metadata();
   const mask = Buffer.from(
-    `<svg width="${width}" height="${height}"><rect width="100%" height="100%" rx="72"/></svg>`
+    `<svg width="${width}" height="${height}"><rect width="100%" height="100%" rx="${name === "enterprise" ? 72 : 56}"/></svg>`
   );
   await sharp(png)
     .composite([{ input: mask, blend: "dest-in" }])
     .webp({ quality: 88 })
-    .toFile(path.join(import.meta.dirname, "enterprise.webp"));
-  console.log("enterprise.webp");
+    .toFile(path.join(import.meta.dirname, `${name}.webp`));
+  console.log(`${name}.webp`);
 }
 await browser.close();

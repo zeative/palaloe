@@ -13,6 +13,7 @@ import {
   SETTINGS_AREA,
   type TNavItem,
   WORKSPACE_AREAS,
+  groupsOf,
 } from "@/app/(protected)/_constants/nav";
 import { Icon } from "@/components/icon";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
@@ -20,12 +21,14 @@ import { NotificationSettings } from "@/components/notifications/notification-se
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Page } from "@/components/page";
 import { type TThemePreference, useTheme } from "@/components/theme";
+import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
 import { REPOSITORY } from "@/constants/brand";
 import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { useAddedChannels } from "@/services/channels";
 import { signOut } from "@/services/account";
 import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
+import { useUpdates } from "@/services/updates";
 import { useAuth } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
@@ -45,6 +48,7 @@ const PROFILE = "/profile";
 export function Menu() {
   const { user } = useAuth();
   const { preference, setTheme } = useTheme();
+  const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const [leaving, setLeaving] = useState(false);
   const isSetUp = onboarding
@@ -85,28 +89,42 @@ export function Menu() {
         ))}
       </Group>
 
-      <Group name="Settings">
-        {settings.map((item) => (
-          <Row key={item.url} item={item} />
-        ))}
-        <li>
-          <NotificationSettings>
-            <button type="button" className={ROW}>
-              <Label icon="solar:bell-linear">Notifications</Label>
-              <Chevron />
-            </button>
-          </NotificationSettings>
-        </li>
-        <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
-          <Label icon="solar:moon-stars-linear">Theme</Label>
-          <Segmented
-            label="Theme"
-            options={THEMES}
-            value={preference}
-            onChange={setTheme}
-          />
-        </li>
-      </Group>
+      {groupsOf(settings).map(({ name, items }) => (
+        <Group key={name} name={name}>
+          {items.map((item) => (
+            <Row
+              key={item.url}
+              item={item}
+              note={
+                item.url === "/updates" && updates?.isNew
+                  ? updates.latest
+                  : null
+              }
+            />
+          ))}
+          {name === "You" ? (
+            <>
+              <li>
+                <NotificationSettings>
+                  <button type="button" className={ROW}>
+                    <Label icon="solar:bell-linear">Notifications</Label>
+                    <Chevron />
+                  </button>
+                </NotificationSettings>
+              </li>
+              <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
+                <Label icon="solar:moon-stars-linear">Theme</Label>
+                <Segmented
+                  label="Theme"
+                  options={THEMES}
+                  value={preference}
+                  onChange={setTheme}
+                />
+              </li>
+            </>
+          ) : null}
+        </Group>
+      ))}
 
       <Group>
         <li>
@@ -177,10 +195,11 @@ function Group({
   );
 }
 
-const Row = ({ item }: { item: TNavItem }) => (
+const Row = ({ item, note }: { item: TNavItem; note?: string | null }) => (
   <li>
     <Link href={item.url} prefetch={false} className={ROW}>
       <Label icon={item.icon}>{item.title}</Label>
+      {note ? <Badge variant="brand">{note}</Badge> : null}
       <Chevron />
     </Link>
   </li>

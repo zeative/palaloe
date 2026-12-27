@@ -1,8 +1,9 @@
-import { DOCS, REPOSITORY } from "@/lib/links";
+import { DOCS, REPOSITORY, asset } from "@/lib/links";
 import { Logo } from "./brand";
 
 const LINKS = [
   [REPOSITORY, "GitHub"],
+  [asset("/changelog"), "Changelog"],
   [DOCS.hosting, "Self-hosting"],
   [DOCS.channels, "Connecting channels"],
   [DOCS.store, "Connecting your store"],

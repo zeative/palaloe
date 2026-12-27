@@ -23,6 +23,7 @@ services:
   # The web app and the API behind one address (Caddyfile).
   proxy:
     <<: *locked
+    image: ${PALALOE_IMAGES:-ghcr.io/zeative}/palaloe-proxy:${PALALOE_VERSION:-latest}
     build:
       context: .
       target: proxy
@@ -59,6 +60,7 @@ services:
     <<: *locked
     # Six times what it takes at rest, so one busy moment is not the server's.
     mem_limit: 768m
+    image: ${PALALOE_IMAGES:-ghcr.io/zeative}/palaloe-api:${PALALOE_VERSION:-latest}
     build:
       context: .
       target: api
@@ -85,6 +87,7 @@ services:
   web:
     <<: *locked
     mem_limit: 512m
+    image: ${PALALOE_IMAGES:-ghcr.io/zeative}/palaloe-web:${PALALOE_VERSION:-latest}
     build:
       context: .
       target: web
@@ -103,7 +106,32 @@ services:
       api:
         condition: service_healthy
 
+  # Puts new versions in place when the owner asks for them, under Settings,
+  # Updates. It has to talk to Docker, and whoever can do that can do anything on
+  # the server: so it only runs when .env says COMPOSE_PROFILES=updates. It answers
+  # to nobody but the API.
+  updater:
+    profiles: [updates]
+    image: ${PALALOE_IMAGES:-ghcr.io/zeative}/palaloe-updater:${PALALOE_VERSION:-latest}
+    build:
+      context: .
+      target: updater
+    logging: *logs
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PALALOE_IMAGES: ${PALALOE_IMAGES:-ghcr.io/zeative}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # This folder, to start the others the way it says here.
+      - .:/palaloe:ro
+      - backups:/backups
+    restart: unless-stopped
+
 volumes:
   certificates:
   files:
   db:
+  # Copies of the database, one before each update. The last five.
+  backups:
