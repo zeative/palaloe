@@ -46,6 +46,31 @@ jobs:
         working-directory: apps/api
       - run: bun run build
 
+  # Says so when a package has a known hole. It does not hold up a merge: a hole found
+  # today is no fault of what is being merged.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun audit --audit-level=high
+
+  # What someone pipes into their shell.
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # SC3040: pipefail is in POSIX since 2024, and the shell of the image has it.
+      - run: shellcheck --severity=warning --exclude=SC3040 install.sh apps/updater/updater.sh
+
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 20

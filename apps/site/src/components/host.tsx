@@ -4,11 +4,10 @@ import { Copy } from "./copy";
 import { Icon } from "./icon";
 
 const COMMANDS: { run: string; note?: string }[] = [
-  { run: `git clone ${REPOSITORY}` },
-  { run: "cd palaloe" },
-  { run: "cp .env.example .env", note: "fill in a database password" },
-  { run: "docker compose up -d --build" },
-  { run: "docker compose logs api", note: "has the link to your account" },
+  {
+    run: "curl -fsSL https://palaloe.kejaa.id/install.sh | sh",
+    note: "ends with the link to your account",
+  },
 ];
 
 const FACTS = [

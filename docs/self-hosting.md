@@ -7,12 +7,43 @@ them there too. The first build takes a while, most of it for the WhatsApp engin
 
 ## On a server of its own
 
-1. `cp .env.example .env`, and fill in `POSTGRES_PASSWORD`.
-2. `docker compose up -d --build`
-3. `docker compose logs api` has a link with a code: open it with your server's
-   number in it, `http://203.0.113.7/setup#code=…`, and create your account.
-4. Settings, Domain: type the name you want, such as `inbox.example.com`. The page
+1. `curl -fsSL https://palaloe.kejaa.id/install.sh | sh`
+2. Open the link it ends with, and create your account.
+3. Settings, Domain: type the name you want, such as `inbox.example.com`. The page
    shows the one DNS record to add, watches for it, and gets the certificate.
+
+The [script](../install.sh) makes the folder `palaloe` with `compose.yaml` and a `.env` full
+of new passwords, downloads the images of the newest release, and starts them. It says at
+its top what can be changed: the folder, the version, the ports. Run once more in the same
+place, it copies the database and brings the newest version. It also starts the
+[updater](#new-versions), whose container may talk to Docker; `PALALOE_UPDATER=no` leaves
+that out.
+
+### By hand
+
+```sh
+git clone https://github.com/zeative/palaloe.git && cd palaloe
+cp .env.example .env            # fill in POSTGRES_PASSWORD
+docker compose up -d            # with --build, from the source instead of the images
+docker compose logs api         # has the link to create your account
+```
+
+The link has a code in it: open it with your server's number,
+`http://203.0.113.7/setup#code=…`.
+
+### The images
+
+Every release is on GitHub's registry, for amd64 and arm64, and anyone may pull it:
+
+| | |
+|---|---|
+| `ghcr.io/zeative/palaloe-api` | The API |
+| `ghcr.io/zeative/palaloe-web` | The web app |
+| `ghcr.io/zeative/palaloe-proxy` | Caddy with our settings: the one way in |
+| `ghcr.io/zeative/palaloe-updater` | The button under Settings, Updates |
+
+`0.4.0` stays what it is; `latest` is the newest. `PALALOE_IMAGES` in `.env` names another
+registry, such as a mirror of your own.
 
 Ports 80 and 443 have to be free and open. The certificate renews itself, and a domain
 behind Cloudflare works with its proxy on or off.
@@ -20,6 +51,12 @@ behind Cloudflare works with its proxy on or off.
 ## On Dokploy, Coolify or another panel
 
 A panel has ports 80 and 443 itself, and gives apps their domains.
+
+On Dokploy, [`deploy/dokploy`](../deploy/dokploy) is a template: a compose file made of the
+images, and the passwords it makes up. The first account's are among its environment
+variables; change them once you are in.
+
+Anywhere else:
 
 1. Make a compose app from the repository, with `compose.yaml` as its file.
 2. Among its environment variables, set `POSTGRES_PASSWORD`: letters and digits only.
