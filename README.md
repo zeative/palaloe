@@ -17,7 +17,7 @@ with an AI you can check and automations that are yours.
 [![Self-hosted](https://img.shields.io/badge/self--hosted-docker%20compose-f5be2e?labelColor=1a1a18)](docs/self-hosting.md)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-f5be2e?labelColor=1a1a18)](CONTRIBUTING.md)
 
-[Quick start](#quick-start) · [Features](#features) · [Channels](#channels) · [Self-hosting](docs/self-hosting.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://palaloe.kejaa.id) · [Quick start](#quick-start) · [Features](#features) · [Channels](#channels) · [Self-hosting](docs/self-hosting.md) · [Contributing](#contributing)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-dark.webp">
@@ -65,8 +65,8 @@ On a server with a domain, or on Dokploy or Coolify: [Self-hosting](docs/self-ho
 
 ### An AI you can check
 
-Answers from your FAQs, documents and store, with its source under each one. It drafts for
-you, answers by itself, or picks up the phone.
+Answers from your FAQs, [documents, photos and price lists](docs/knowledge.md) and store, with
+its source under each one. It drafts for you, answers by itself, or picks up the phone.
 
 </td>
 <td width="50%" valign="top">
@@ -128,7 +128,7 @@ install.
   reactions, editing and taking back.
 - **Your store's orders** beside the chat and in the AI's answers, through
   [two small endpoints](docs/store-connection.md).
-- **Any model:** OpenAI, Claude, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Grok, or a
+- **Any model:** OpenAI, Claude, Gemini, OpenRouter, Qwen, DeepSeek, Mistral, Groq, Grok, or a
   server of your own.
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
@@ -149,7 +149,18 @@ install.
 How to connect each of them, and what each platform allows:
 [Connecting channels](docs/channels.md).
 
-## Work on it
+## Contributing
+
+**Palaloe is open to contributions.** Code, a translation, better words, a channel your shop
+needs, or a bug you ran into: a first pull request is as welcome as a hundredth.
+
+1. Look through the [issues](https://github.com/zeative/palaloe/issues), or
+   [open one](https://github.com/zeative/palaloe/issues/new/choose) with your idea.
+2. Set it up as below. The sample shop gives you chats to work with, without an account
+   anywhere.
+3. Read [CONTRIBUTING.md](CONTRIBUTING.md), which is short, and send a pull request.
+
+### Work on it
 
 Needs [Bun](https://bun.sh) 1.5, [Node](https://nodejs.org) 22 or newer (Next.js
 does not build on Bun) and a Postgres.
@@ -182,9 +193,7 @@ link to create the first account.
 | `apps/site` | the landing page, as static files |
 | `packages/contracts` | every route, request and response the apps share |
 
-Bugs and ideas go in [issues](https://github.com/zeative/palaloe/issues). Before a pull
-request, read [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and
-[DESIGN.md](DESIGN.md) for the design system, live at `/design-system`. Found a hole? See
+Screens follow [DESIGN.md](DESIGN.md), live at `/design-system`. Found a hole? See
 [SECURITY.md](SECURITY.md).
 
 ## What it does not do yet
@@ -192,6 +201,12 @@ request, read [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and
 - **One business per install**, with as many numbers and accounts as it has.
 - **Shopee replies.** Buyer chats arrive, and are answered in Seller Centre.
 - **More than one API process.** The live inbox keeps its connections in memory.
+
+## Palaloe Enterprise
+
+<a href="https://palaloe.kejaa.id/#enterprise">
+  <img src="docs/images/enterprise.webp" alt="Palaloe Enterprise. For shops the size of a city. Coming soon." width="100%">
+</a>
 
 ## License
 
@@ -216,3 +231,5 @@ their owners. The programs that come along in the API's image are in
 [THIRD-PARTY.md](THIRD-PARTY.md).
 
 </details>
+
+<div align="center"><sub>Made in Indonesia 🇮🇩</sub></div>

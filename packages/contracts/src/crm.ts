@@ -946,6 +946,36 @@ export type TCrmCreateKnowledgeRequest = z.input<
   typeof crmCreateKnowledgeSchema
 >;
 
+/** What the AI would be given for this question, to see that it is found. */
+export const crmSearchKnowledgeSchema = z.strictObject({
+  question: z.string().trim().min(1).max(CRM_AI_LIMITS.knowledgeQuestion),
+});
+export type TCrmSearchKnowledgeRequest = z.input<
+  typeof crmSearchKnowledgeSchema
+>;
+export type TCrmKnowledgeFound = {
+  passages: {
+    documentId: string;
+    type: TCrmKnowledgeType;
+    title: string;
+    content: string;
+    /** How sure it is, 0 to 1. */
+    score: number;
+    /** Sure enough for the AI to be given it. */
+    isUsed: boolean;
+  }[];
+};
+
+/** A photo or a scanned page, for the model to write out. */
+export const crmReadKnowledgeSchema = z.strictObject({
+  picture: z
+    .string()
+    .max(900_000)
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
+});
+export type TCrmReadKnowledgeRequest = z.input<typeof crmReadKnowledgeSchema>;
+export type TCrmKnowledgeRead = { text: string };
+
 export const crmUpdateKnowledgeSchema = z
   .strictObject({
     title: knowledgeTitle,

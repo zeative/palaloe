@@ -4,8 +4,8 @@
  *
  * A passage scores the share of the question it covers, 0 to 1, where a rare
  * word counts for more than a common one. Words need not be equal: shops write
- * "pengiriman" and customers "kirim", so a word that contains the other, or
- * shares most of its letter triples, counts in part.
+ * "pengiriman" and customers "kirim", so a word with the same stem, that
+ * contains the other, or shares most of its letter triples, counts in part.
  */
 
 const COMMON = new Set(
@@ -17,6 +17,23 @@ const COMMON = new Set(
   ).split(" ")
 );
 
+/** What Indonesian puts around a word, written neatly or as it is said. */
+const ENDINGS = /(nya|kan|lah|kah|an|in|ku|mu|i)$/;
+const BEGINNINGS =
+  /^(meng|meny|mem|men|me|peng|peny|pem|pen|per|pe|ber|ter|di|ke|se|ng|ny)/;
+
+/** "dibatalin" and "membatalkan" are both "batal", near enough. */
+function stemOf(word: string): string {
+  // A code or a size means what it says.
+  if (/\d/.test(word)) return word;
+  let stem = word;
+  for (const part of [ENDINGS, BEGINNINGS]) {
+    const without: string = stem.replace(part, "");
+    if (without.length >= 4) stem = without;
+  }
+  return stem;
+}
+
 export function wordsOf(text: string): string[] {
   return (
     text
@@ -27,7 +44,7 @@ export function wordsOf(text: string): string[] {
   ).filter((word) => word.length > 1 && !COMMON.has(word));
 }
 
-function triples(word: string): Set<string> {
+function triplesOf(word: string): Set<string> {
   const padded = ` ${word} `;
   const out = new Set<string>();
   for (let i = 0; i + 3 <= padded.length; i++) out.add(padded.slice(i, i + 3));
@@ -37,35 +54,70 @@ function triples(word: string): Set<string> {
 /** How much two different words look like the same one, 0 to 1. */
 export function likeness(a: string, b: string): number {
   if (a === b) return 1;
+  if (stemOf(a) === stemOf(b)) return 0.9;
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   if (short.length < 4) return 0;
   // "kirim" in "pengiriman" loses its k: the word without its first letter.
   if (long.includes(short)) return 0.8;
   if (short.length > 4 && long.includes(short.slice(1))) return 0.7;
-  const [one, two] = [triples(a), triples(b)];
+  const [one, two] = [triplesOf(a), triplesOf(b)];
   let shared = 0;
   for (const triple of one) if (two.has(triple)) shared++;
   const dice = (2 * shared) / (one.size + two.size);
   return dice >= 0.6 ? dice * 0.8 : 0;
 }
 
+/** Turned inside out, so a question only looks at what could match it. */
 export type TWordIndex<T> = {
-  entries: { item: T; words: Set<string> }[];
-  /** In how many passages each word is. */
-  spread: Map<string, number>;
+  items: T[];
+  /** Which passages each word is in, by their place in `items`. */
+  where: Map<string, number[]>;
+  /** The words that have this stem, or these three letters in a row. */
+  byStem: Map<string, string[]>;
+  byTriple: Map<string, string[]>;
+};
+
+const add = <V>(map: Map<string, V[]>, key: string, value: V) => {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
 };
 
 export function buildWordIndex<T>(
   items: T[],
   textOf: (item: T) => string
 ): TWordIndex<T> {
-  const spread = new Map<string, number>();
-  const entries = items.map((item) => {
-    const words = new Set(wordsOf(textOf(item)));
-    for (const word of words) spread.set(word, (spread.get(word) ?? 0) + 1);
-    return { item, words };
-  });
-  return { entries, spread };
+  const where = new Map<string, number[]>();
+  for (const [i, item] of items.entries()) {
+    for (const word of new Set(wordsOf(textOf(item)))) add(where, word, i);
+  }
+  const byStem = new Map<string, string[]>();
+  const byTriple = new Map<string, string[]>();
+  for (const word of where.keys()) {
+    add(byStem, stemOf(word), word);
+    for (const triple of triplesOf(word)) add(byTriple, triple, word);
+  }
+  return { items, where, byStem, byTriple };
+}
+
+/** The known words that look like this one, and how much. */
+function wordsLike<T>(index: TWordIndex<T>, word: string) {
+  // Whatever is alike shares a stem or a good part of the letters.
+  const shared = new Map<string, number>();
+  const triples = triplesOf(word);
+  for (const triple of triples) {
+    for (const known of index.byTriple.get(triple) ?? [])
+      shared.set(known, (shared.get(known) ?? 0) + 1);
+  }
+  for (const known of index.byStem.get(stemOf(word)) ?? [])
+    shared.set(known, triples.size);
+  const like = new Map<string, number>();
+  for (const [known, count] of shared) {
+    if (count < 2 && known !== word) continue;
+    const score = likeness(word, known);
+    if (score > 0) like.set(known, score);
+  }
+  return like;
 }
 
 export function searchWords<T>(
@@ -75,33 +127,28 @@ export function searchWords<T>(
 ): { item: T; score: number }[] {
   const asked = [...new Set(wordsOf(query))].slice(0, 40);
   if (asked.length === 0) return [];
-  const total = index.entries.length;
-  // Each word of the question, the known words like it, and what it weighs.
-  const terms = asked.map((word) => {
-    const like = new Map<string, number>();
+  const covered = new Float64Array(index.items.length);
+  let whole = 0;
+  for (const word of asked) {
+    const like = wordsLike(index, word);
     let found = 0;
-    for (const [known, count] of index.spread) {
-      const score = likeness(word, known);
-      if (score === 0) continue;
-      like.set(known, score);
-      found = Math.max(found, count);
+    const best = new Map<number, number>();
+    for (const [known, score] of like) {
+      const places = index.where.get(known) ?? [];
+      found = Math.max(found, places.length);
+      for (const at of places)
+        if (score > (best.get(at) ?? 0)) best.set(at, score);
     }
-    return { like, weight: Math.log(1 + total / (1 + found)) + 0.1 };
-  });
-  const whole = terms.reduce((sum, term) => sum + term.weight, 0);
-  return index.entries
-    .map(({ item, words }) => {
-      let covered = 0;
-      for (const { like, weight } of terms) {
-        let best = 0;
-        for (const [known, score] of like) {
-          if (score > best && words.has(known)) best = score;
-        }
-        covered += best * weight;
-      }
-      return { item, score: covered / whole };
+    const weight = Math.log(1 + index.items.length / (1 + found)) + 0.1;
+    whole += weight;
+    for (const [at, score] of best)
+      covered[at] = (covered[at] ?? 0) + score * weight;
+  }
+  return index.items
+    .flatMap((item, at) => {
+      const score = (covered[at] ?? 0) / whole;
+      return score > 0 ? [{ item, score }] : [];
     })
-    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, topK);
 }

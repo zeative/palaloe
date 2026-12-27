@@ -2,6 +2,7 @@ import { Ai } from "@/components/ai";
 import { Automations } from "@/components/automations";
 import { Call } from "@/components/call";
 import { Channels } from "@/components/channels";
+import { Enterprise } from "@/components/enterprise";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { Hero } from "@/components/hero";
@@ -31,6 +32,7 @@ export default function Page() {
         </div>
         <Yours />
         <Host />
+        <Enterprise />
       </main>
       <Footer />
     </div>

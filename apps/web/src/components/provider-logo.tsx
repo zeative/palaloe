@@ -8,6 +8,7 @@ const LOGO: Record<TAiProvider, string> = {
   anthropic: "simple-icons:claude",
   google: "simple-icons:googlegemini",
   openrouter: "simple-icons:openrouter",
+  qwen: "simple-icons:qwen",
   deepseek: "simple-icons:deepseek",
   mistral: "simple-icons:mistralai",
   groq: "bxl:groq-ai",

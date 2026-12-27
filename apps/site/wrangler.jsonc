@@ -1,0 +1,9 @@
+// Where palaloe.kejaa.id is: plain files on Cloudflare, nothing that runs.
+//   SITE_URL=https://palaloe.kejaa.id bun run build && bunx wrangler deploy
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "palaloe-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "out", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "palaloe.kejaa.id", "custom_domain": true }]
+}

@@ -17,14 +17,15 @@ import {
 } from "$modules/crm/ai-prompt";
 import { customerTools, mergeToolConfigs } from "$modules/crm/ai-tools";
 import { knowledgeListQuerySchema } from "$modules/crm/crm.validation";
+import { chunkText, documentChunks } from "$modules/crm/knowledge.chunks";
+import { contentHash } from "$modules/crm/knowledge.indexer";
 import {
-  chunkText,
-  contentHash,
-  documentChunks,
+  aboveFloor,
   normalize,
-  rank,
+  passagesOf,
+  searchPassages,
   similarity,
-} from "$modules/crm/knowledge.indexer";
+} from "$modules/crm/knowledge.search";
 
 /** The CRM's AI without a provider, Meta or a database. */
 
@@ -114,6 +115,43 @@ describe("knowledge chunking", () => {
     expect(doc[0]?.startsWith("# Kebijakan retur")).toBe(true);
   });
 
+  const chunksOf = (content: string) =>
+    documentChunks({
+      type: "DOCUMENT",
+      title: "Guide",
+      question: null,
+      content,
+    });
+
+  test("a passage says which headings it is under, and stays within them", () => {
+    const chunks = chunksOf(
+      `## Shirts\n\n${paragraph(1, 700)}\n\n### Linen\n\n${paragraph(2, 700)}\n\n## Bags\n\n${paragraph(3, 700)}`
+    );
+    expect(chunks.map((chunk) => chunk.split("\n")[0])).toEqual([
+      "# Guide > Shirts",
+      "# Guide > Shirts > Linen",
+      "# Guide > Bags",
+    ]);
+    expect(chunks[2]).not.toContain("P2");
+  });
+
+  test("short sections go together, each under its own name", () => {
+    expect(chunksOf("## Open\n\n9 to 6\n\n## Closed\n\nSunday")).toEqual([
+      "# Guide\n## Open\n9 to 6\n\n## Closed\nSunday",
+    ]);
+  });
+
+  test("a long table keeps its column names on every part", () => {
+    const rows = Array.from({ length: 80 }, (_, i) => `| KL-${i} | ${i}000 |`);
+    const chunks = chunksOf(
+      ["| Code | Price |", "| --- | --- |", ...rows].join("\n")
+    );
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) expect(chunk).toContain("| Code | Price |");
+    for (const row of rows)
+      expect(chunks.filter((chunk) => chunk.includes(row))).toHaveLength(1);
+  });
+
   test("the hash changes with the content and the model, not otherwise", () => {
     const doc = {
       type: "FAQ" as const,
@@ -137,21 +175,61 @@ describe("vector search", () => {
     expect(similarity(a, normalize([1, 2, 3]))).toBe(0);
   });
 
-  test("ranks the closest chunks first", () => {
-    const entry = (chunkId: string, vector: number[]) => ({
-      chunkId,
-      documentId: chunkId,
-      type: "FAQ" as const,
-      title: chunkId,
-      content: chunkId,
-      vector: normalize(vector),
-    });
-    const ranked = rank(
-      [entry("far", [0, 1]), entry("near", [1, 0.1]), entry("mid", [1, 1])],
+  const entry = (
+    chunkId: string,
+    content: string,
+    vector: number[] | null
+  ) => ({
+    chunkId,
+    documentId: chunkId,
+    type: "FAQ" as const,
+    title: chunkId,
+    content,
+    vector: vector && normalize(vector),
+  });
+  const idsOf = (list: { chunkId: string }[]) =>
+    list.map(({ chunkId }) => chunkId);
+
+  test("the closest come first", () => {
+    const found = searchPassages(
+      passagesOf([
+        entry("far", "aaa", [0, 1]),
+        entry("near", "bbb", [1, 0.1]),
+        entry("mid", "ccc", [1, 1]),
+      ]),
+      "zzz",
       normalize([1, 0]),
-      2
+      { floor: 0 }
     );
-    expect(ranked.map((r) => r.chunkId)).toEqual(["near", "mid"]);
+    expect(idsOf(found)).toEqual(["near", "mid"]);
+  });
+
+  test("among passages that mean the same, the one with the code comes first", () => {
+    const all = passagesOf([
+      entry("shirt", "Shirts in linen", [1, 0.3]),
+      entry("trousers", "Trousers in linen", [1, 0.35]),
+      entry("list", "KL-02 costs 249.000", [1, 0.4]),
+    ]);
+    const found = searchPassages(all, "KL-02", normalize([1, 0]), { floor: 0 });
+    expect(found[0]?.chunkId).toBe("list");
+  });
+
+  test("one that waits to be embedded is still found by its words", () => {
+    const all = passagesOf([
+      entry("new", "Bordir nama 35.000", null),
+      entry("old", "Ongkos kirim", [0, 1]),
+    ]);
+    const [first] = searchPassages(all, "bordir nama", normalize([1, 0]), {
+      floor: 0,
+    });
+    expect(first?.chunkId).toBe("new");
+  });
+
+  test("a score is counted from where the model starts", () => {
+    expect(aboveFloor(0.7, 0.7)).toBe(0);
+    expect(aboveFloor(0.4, 0.7)).toBe(0);
+    expect(aboveFloor(0.85, 0.7)).toBeCloseTo(0.5, 5);
+    expect(aboveFloor(1, 0.7)).toBe(1);
   });
 });
 

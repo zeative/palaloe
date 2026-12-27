@@ -1,0 +1,72 @@
+# What the AI knows
+
+The AI answers from documents and FAQs, under **AI** in the app. Each answer in the inbox
+says which of them it was based on.
+
+## Files it reads
+
+Drop one on a new document, look it over, and save.
+
+| File | Becomes |
+|---|---|
+| PDF | headings, paragraphs and tables, without the page numbers |
+| Word, Excel, CSV | the same, tables as tables |
+| Text, Markdown, JSON | itself |
+| A photo, a scanned PDF | what is written on it, by the model that answers your customers |
+
+All of it happens in your browser. Only a photo or a page without words goes to your AI
+provider, which needs a model that can see.
+
+## Searching it
+
+A question finds what it means and the words in it: "kekecilan" finds the FAQ about
+exchanging sizes, and "KL-02" finds KL-02.
+
+Meaning needs an **embedding model**. It is chosen under **Provider and model**, **Knowledge
+search**, apart from the model that answers: chats can run on Qwen or Claude and the search
+on another.
+
+- **Automatic** takes the first that is connected of OpenAI, Gemini, Mistral, Qwen,
+  OpenRouter, and your own server.
+- **By words** uses none. It works without any provider, and finds less.
+- **One of your choice.** Everything is read again after a change; until that is done, the
+  old way still finds it.
+
+**Try a question** shows what the AI would be given, and how sure the search is of it.
+
+## On your own server
+
+Any server with OpenAI's API works, such as [Ollama](https://ollama.com):
+
+```sh
+ollama pull bge-m3
+```
+
+Then connect **Own server** with its address, such as `http://ollama:11434/v1`. With
+nothing else connected that is all: the search uses it, and no document leaves your server.
+
+How often four open models find the right entry, for 70 questions as Indonesian customers
+type them, over a made-up shop with 108 entries:
+
+| Model | Size | First | In the first 3 |
+|---|---|---|---|
+| `bge-m3` | 1.2 GB | 90% | 96% |
+| `embeddinggemma` | 620 MB | 89% | 96% |
+| `qwen3-embedding:0.6b` | 640 MB | 71% | 83% |
+| By words, without a model | | 53% | 70% |
+
+It is a small test, meant to compare. Run it on another model with:
+
+```sh
+EMBED_URL=http://127.0.0.1:11434/v1 bun apps/api/evals/search.ts bge-m3
+```
+
+## Why there is no vector database
+
+A shop's knowledge is a few thousand passages at most. They are kept in Postgres and
+searched in memory, in under 25 ms for 5,000 of them.
+
+Larger systems such as [RAG-Anything](https://github.com/HKUDS/RAG-Anything) build a graph of
+everything in the documents. That takes a Python service with gigabytes of models beside
+Palaloe, and many questions to a paid model for each document. What they are good at here is
+reading any kind of file, and Palaloe does that part itself.

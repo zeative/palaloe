@@ -167,9 +167,12 @@ export const apiPaths = {
     /** Whose models the AI runs on, each with a key of the owner's. */
     aiProviders: "/ai/providers",
     aiProviderTest: "/ai/providers/test",
+    aiEmbeddings: "/ai/providers/embeddings",
     aiProviderById: "/ai/providers/:id",
     knowledge: "/ai/knowledgebase",
     knowledgeReindexAll: "/ai/knowledgebase/reindex-all",
+    knowledgeSearch: "/ai/knowledgebase/search",
+    knowledgeRead: "/ai/knowledgebase/read",
     knowledgeById: "/ai/knowledgebase/:id",
     knowledgeReindex: "/ai/knowledgebase/:id/reindex",
     /**
@@ -359,6 +362,7 @@ export const apiUrl = {
     aiConfigTools: join(apiPaths.crm.base, apiPaths.crm.aiConfigTools),
     aiProviders: join(apiPaths.crm.base, apiPaths.crm.aiProviders),
     aiProviderTest: join(apiPaths.crm.base, apiPaths.crm.aiProviderTest),
+    aiEmbeddings: join(apiPaths.crm.base, apiPaths.crm.aiEmbeddings),
     aiProviderById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.aiProviders}/${id}`,
     knowledge: join(apiPaths.crm.base, apiPaths.crm.knowledge),
@@ -366,6 +370,8 @@ export const apiUrl = {
       apiPaths.crm.base,
       apiPaths.crm.knowledgeReindexAll
     ),
+    knowledgeSearch: join(apiPaths.crm.base, apiPaths.crm.knowledgeSearch),
+    knowledgeRead: join(apiPaths.crm.base, apiPaths.crm.knowledgeRead),
     knowledgeById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.knowledge}/${id}`,
     knowledgeReindex: (id: string) =>

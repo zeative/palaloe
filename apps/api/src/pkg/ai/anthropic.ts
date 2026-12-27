@@ -8,6 +8,7 @@ import {
   type TChatInput,
   type TChatMessage,
   type TChatResult,
+  type TModels,
 } from "./types";
 
 /**
@@ -56,6 +57,19 @@ function parseArguments(text: string): Record<string, unknown> {
   }
 }
 
+/** "data:image/jpeg;base64,…" as Claude takes it. */
+function toPicture(url: string): Anthropic.ImageBlockParam {
+  const [head = "", data = ""] = url.split(",", 2);
+  return {
+    type: "image",
+    source: {
+      type: "base64",
+      media_type: head.slice(5).split(";")[0] as "image/jpeg",
+      data,
+    },
+  };
+}
+
 /** Our turns as Claude's: tool results of one round go in one user turn. */
 export function toTurns(messages: TChatMessage[]): {
   system: string;
@@ -78,7 +92,16 @@ export function toTurns(messages: TChatMessage[]): {
       }
     } else if (message.role !== "assistant") {
       if (message.role === "system") system.push(message.content);
-      else turns.push({ role: "user", content: message.content });
+      else
+        turns.push({
+          role: "user",
+          content: message.images?.length
+            ? [
+                ...message.images.map(toPicture),
+                { type: "text" as const, text: message.content },
+              ]
+            : message.content,
+        });
     } else if (Array.isArray(message.raw)) {
       turns.push({
         role: "assistant",
@@ -116,7 +139,10 @@ export async function chat(
 ): Promise<TChatResult> {
   const { system, turns } = toTurns(input.messages);
   try {
-    const answer = await client(to, CHAT_TIMEOUT_MS).messages.create({
+    const answer = await client(
+      to,
+      input.timeoutMs ?? CHAT_TIMEOUT_MS
+    ).messages.create({
       model: input.model,
       max_tokens: input.maxTokens + ROOM_TO_THINK,
       ...(system ? { system } : {}),
@@ -175,7 +201,7 @@ export async function chat(
   }
 }
 
-export async function listModels(to: TAiConnection): Promise<TAiModel[]> {
+export async function listModels(to: TAiConnection): Promise<TModels> {
   try {
     const models: TAiModel[] = [];
     for await (const model of client(to, LIST_TIMEOUT_MS).models.list({
@@ -184,7 +210,7 @@ export async function listModels(to: TAiConnection): Promise<TAiModel[]> {
       models.push({ id: model.id, name: model.display_name || model.id });
       if (models.length >= MAX_MODELS) break;
     }
-    return models;
+    return { models, embeddings: [] };
   } catch (error) {
     throw wrap(error);
   }

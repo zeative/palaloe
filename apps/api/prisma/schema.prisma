@@ -652,11 +652,15 @@ model CrmAiConfig {
   id                 String   @id
   /// "provider:model" (contracts, modelRef); "" until someone chooses one.
   defaultModel       String   @default("")
+  /// What the knowledge base is searched with: "provider:model", "auto" or
+  /// "words" (contracts, chooseEmbeddingsSchema).
+  embeddingModel     String   @default("auto")
   defaultTemperature Float    @default(0.4)
   defaultMaxTokens   Int      @default(600)
   ragEnabled         Boolean  @default(true)
   ragTopK            Int      @default(5)
-  ragMinScore        Float    @default(0.3)
+  /// Counted from where the embedding model's own scores start (aboveFloor).
+  ragMinScore        Float    @default(0.2)
   maxHistoryMessages Int      @default(12)
   autoTitleEnabled   Boolean  @default(false)
   /// [{ name, enabled, accessLevel }] over the tools in ai-tools.ts.
@@ -677,6 +681,8 @@ model CrmAiProvider {
   baseUrl      String?
   /// [{ id, name }]: what the key could use when it was last checked.
   models       Json     @default("[]")
+  /// The same, of those that embed.
+  embeddings   Json     @default("[]")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

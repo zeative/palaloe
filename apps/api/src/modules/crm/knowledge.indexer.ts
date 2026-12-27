@@ -2,185 +2,56 @@ import { createHash } from "node:crypto";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
 import * as Providers from "./ai-providers.service";
+import {
+  CHUNKS_VERSION,
+  documentChunks,
+  type TDocumentText,
+} from "./knowledge.chunks";
 import * as KnowledgeRepository from "./knowledge.repository";
+import {
+  normalize,
+  passagesOf,
+  searchPassages,
+  type TPassages,
+} from "./knowledge.search";
 import { isSample } from "./sample-id";
-import { buildWordIndex, searchWords, type TWordIndex } from "./word-search";
 
 /**
- * The knowledge base's vectors, without a vector database.
+ * The knowledge base, read and searched without a vector database.
  *
- * A document is split into chunks of a few paragraphs, each embedded by a
- * connected AI provider and stored as a `Float[]` beside it. With no provider
- * that embeds, the chunks are stored without and searched by their words. Search keeps every chunk of the
- * active, indexed documents in memory (a shop's knowledge base is a few
- * thousand chunks at most: a few MB) and scores them by cosine similarity.
- * The index is rebuilt after any change, and at most every INDEX_TTL_MS so a
- * second API instance catches up too.
+ * A document is cut into passages (`knowledge.chunks`), each embedded by the
+ * chosen model and stored as a `Float[]` beside it. With nothing that embeds,
+ * they are stored without. Search (`knowledge.search`) keeps every passage of
+ * the active documents in memory and finds them by meaning and by words. The
+ * index is rebuilt after any change, and at most every INDEX_TTL_MS so a second
+ * API instance catches up too.
  *
  * Indexing runs here, in the API process, one document at a time: a save
  * queues the document, and a tick picks up anything left PENDING (after a
  * restart, or an edit made on another instance).
  */
 
-const CHUNK_CHARS = 1200;
-const OVERLAP_CHARS = 200;
 const TICK_MS = 60_000;
 const TICK_BATCH = 20;
 const INDEX_TTL_MS = 10 * 60_000;
 const ERROR_CHARS = 500;
 /** What `embeddingModel` says on chunks that are searched by their words. */
 const BY_WORDS = "words";
-/** Part of the hash since the first version; changing it embeds all again. */
-const HASH_DIMENSIONS = 512;
 
-// --- Chunking -------------------------------------------------------------
-
-type TDocumentText = {
-  type: "DOCUMENT" | "FAQ";
-  title: string;
-  question: string | null;
-  content: string;
-};
-
-/** Splits a piece longer than `max` at sentence ends, then at spaces. */
-function splitLong(text: string, max: number): string[] {
-  if (text.length <= max) return [text];
-  const sentences = text.split(/(?<=[.!?…])\s+/);
-  const pieces: string[] = [];
-  for (const sentence of sentences) {
-    if (sentence.length <= max) {
-      pieces.push(sentence);
-      continue;
-    }
-    let rest = sentence;
-    while (rest.length > max) {
-      const cut = rest.lastIndexOf(" ", max);
-      const at = cut > max / 2 ? cut : max;
-      pieces.push(rest.slice(0, at).trim());
-      rest = rest.slice(at).trim();
-    }
-    if (rest) pieces.push(rest);
-  }
-  return pieces;
-}
-
-/**
- * Splits text into chunks of at most `max` characters along paragraphs and
- * sentences. Each chunk after the first repeats the end of the one before
- * (up to `overlap` characters), so a fact cut in two is still found whole.
- */
-export function chunkText(
-  text: string,
-  max = CHUNK_CHARS,
-  overlap = OVERLAP_CHARS
-): string[] {
-  const normalized = text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  if (!normalized) return [];
-  const pieces = normalized
-    .split(/\n\s*\n/)
-    .flatMap((paragraph) => splitLong(paragraph.trim(), max))
-    .filter(Boolean);
-
-  const chunks: string[] = [];
-  let current: string[] = [];
-  let length = 0;
-  // How many pieces at the head of `current` repeat the previous chunk.
-  let carried = 0;
-  const lengthOf = (list: string[]) =>
-    list.reduce((sum, piece, i) => sum + piece.length + (i > 0 ? 2 : 0), 0);
-  const flush = () => {
-    if (current.length > carried) chunks.push(current.join("\n\n"));
-    const tail: string[] = [];
-    for (let i = current.length - 1; i > 0; i--) {
-      const next = [current[i] as string, ...tail];
-      if (lengthOf(next) > overlap) break;
-      tail.unshift(current[i] as string);
-    }
-    current = tail;
-    carried = tail.length;
-    length = lengthOf(tail);
-  };
-  for (const piece of pieces) {
-    if (current.length > 0 && length + 2 + piece.length > max) {
-      if (current.length > carried) flush();
-      else {
-        // The overlap alone leaves no room: start this chunk clean.
-        current = [];
-        carried = 0;
-        length = 0;
-      }
-    }
-    current.push(piece);
-    length = lengthOf(current);
-  }
-  if (current.length > carried) chunks.push(current.join("\n\n"));
-  return chunks;
-}
-
-/**
- * What is embedded and later quoted to the model: every chunk carries its
- * title (or an FAQ's question), so a chunk read alone still says what it is
- * about.
- */
-export function documentChunks(doc: TDocumentText): string[] {
-  const heading =
-    doc.type === "FAQ"
-      ? `Q: ${doc.question ?? doc.title}\nA:`
-      : `# ${doc.title}\n`;
-  return chunkText(doc.content).map((chunk) => `${heading} ${chunk}`.trim());
-}
+/** How a passage was made and embedded: another key, another reading. */
+export const readingKey = (embedder: Ai.TEmbedder | null) =>
+  `${embedder ? Ai.embedderKey(embedder) : BY_WORDS}@${CHUNKS_VERSION}`;
 
 /** Identifies what was embedded: same hash, same vectors. */
-export function contentHash(doc: TDocumentText, model: string): string {
+export function contentHash(doc: TDocumentText, reading: string): string {
   return createHash("sha256")
     .update(
-      JSON.stringify([
-        model,
-        HASH_DIMENSIONS,
-        doc.type,
-        doc.title,
-        doc.question,
-        doc.content,
-      ])
+      JSON.stringify([reading, doc.type, doc.title, doc.question, doc.content])
     )
     .digest("hex");
 }
 
-// --- Vectors --------------------------------------------------------------
-
-/** The vector scaled to length 1, so a dot product is its cosine. */
-export function normalize(vector: ArrayLike<number>): Float32Array {
-  let sum = 0;
-  for (let i = 0; i < vector.length; i++) {
-    const value = vector[i] as number;
-    sum += value * value;
-  }
-  const norm = Math.sqrt(sum) || 1;
-  const out = new Float32Array(vector.length);
-  for (let i = 0; i < vector.length; i++) out[i] = (vector[i] as number) / norm;
-  return out;
-}
-
-/** Dot product of two normalized vectors; 0 when their sizes differ. */
-export function similarity(a: Float32Array, b: Float32Array): number {
-  if (a.length !== b.length) return 0;
-  let dot = 0;
-  for (let i = 0; i < a.length; i++) dot += (a[i] as number) * (b[i] as number);
-  return dot;
-}
-
-type TIndexEntry = {
-  chunkId: string;
-  documentId: string;
-  type: "DOCUMENT" | "FAQ";
-  title: string;
-  content: string;
-  vector: Float32Array;
-};
+// --- Searching --------------------------------------------------------------
 
 export type TKnowledgeHit = {
   documentId: string;
@@ -190,13 +61,7 @@ export type TKnowledgeHit = {
   score: number;
 };
 
-type TIndex = {
-  /** What the vectors were made with; BY_WORDS has none. */
-  model: string;
-  entries: TIndexEntry[];
-  words: TWordIndex<TIndexEntry> | null;
-  loadedAt: number;
-};
+type TIndex = { reading: string; passages: TPassages; loadedAt: number };
 
 let index: TIndex | null = null;
 let loading: Promise<TIndex> | null = null;
@@ -208,33 +73,31 @@ export function invalidateIndex() {
   index = null;
 }
 
-async function loadIndex(model: string): Promise<TIndex> {
-  if (index?.model === model && Date.now() - index.loadedAt < INDEX_TTL_MS)
+async function loadIndex(reading: string): Promise<TIndex> {
+  if (index?.reading === reading && Date.now() - index.loadedAt < INDEX_TTL_MS)
     return index;
   if (loading) {
     const other = await loading;
-    if (other.model === model) return other;
+    if (other.reading === reading) return other;
   }
   const started = generation;
   loading = (async () => {
-    const rows = await KnowledgeRepository.searchableChunks(model);
-    const entries = rows
-      .filter((row) => model === BY_WORDS || row.embedding.length > 0)
-      .map((row) => ({
-        chunkId: row.id,
-        documentId: row.documentId,
-        type: row.document.type,
-        title: row.document.question ?? row.document.title,
-        content: row.content,
-        vector: normalize(row.embedding),
-      }));
+    const rows = await KnowledgeRepository.searchableChunks();
     const loaded: TIndex = {
-      model,
-      entries,
-      words:
-        model === BY_WORDS
-          ? buildWordIndex(entries, (entry) => entry.content)
-          : null,
+      reading,
+      passages: passagesOf(
+        rows.map((row) => ({
+          chunkId: row.id,
+          documentId: row.documentId,
+          type: row.document.type,
+          title: row.document.question ?? row.document.title,
+          content: row.content,
+          vector:
+            row.embeddingModel === reading && row.embedding.length > 0
+              ? normalize(row.embedding)
+              : null,
+        }))
+      ),
       loadedAt: Date.now(),
     };
     // A change made while loading leaves the result unsaved, not stale.
@@ -246,19 +109,24 @@ async function loadIndex(model: string): Promise<TIndex> {
   return loading;
 }
 
-/** Scores every chunk against a query vector; best first. */
-export function rank(
-  entries: TIndexEntry[],
-  query: Float32Array,
-  topK: number
-): (TIndexEntry & { score: number })[] {
-  const scored = entries.map((entry) => ({
-    ...entry,
-    score: similarity(entry.vector, query),
-  }));
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, topK);
+/** The question as numbers; null leaves it to the words, today at least. */
+async function toVector(embedder: Ai.TEmbedder | null, question: string) {
+  if (!embedder) return null;
+  try {
+    const [vector, floor] = await Promise.all([
+      Ai.embedQuestion(embedder, question),
+      Ai.embeddingFloor(embedder),
+    ]);
+    return { vector: normalize(vector), floor };
+  } catch (error) {
+    log.warn("The knowledge base was searched by words alone", {
+      reason: Ai.describeError(error),
+    });
+    return null;
+  }
 }
+
+const rounded = (score: number) => Math.round(score * 1000) / 1000;
 
 /**
  * The knowledge-base passages closest to `query`. `topScore` is the best
@@ -273,36 +141,33 @@ export async function search(
     withSample: boolean;
   }
 ): Promise<{ hits: TKnowledgeHit[]; topScore: number | null }> {
-  if (!query.trim()) return { hits: [], topScore: null };
+  const question = query.trim().slice(0, 4000);
+  if (!question) return { hits: [], topScore: null };
   const embedder = await Providers.embedder();
-  const loaded = await loadIndex(
-    embedder ? Ai.embedderKey(embedder) : BY_WORDS
-  );
-  const isOpen = (entry: TIndexEntry) =>
-    options.withSample || !isSample(entry.documentId);
-  let ranked: (TIndexEntry & { score: number })[] = [];
-  if (loaded.words) {
-    ranked = searchWords(loaded.words, query.slice(0, 4000), Infinity)
-      .filter(({ item }) => isOpen(item))
-      .slice(0, options.topK)
-      .map(({ item, score }) => ({ ...item, score }));
-  } else if (embedder) {
-    const entries = loaded.entries.filter(isOpen);
-    if (entries.length === 0) return { hits: [], topScore: null };
-    const [vector] = await Ai.embed(embedder, [query.slice(0, 4000)]);
-    ranked = rank(entries, normalize(vector ?? []), options.topK);
-  }
+  const { passages } = await loadIndex(readingKey(embedder));
+  const isOpen = ({ documentId }: { documentId: string }) =>
+    options.withSample || !isSample(documentId);
+  if (!passages.entries.some(isOpen)) return { hits: [], topScore: null };
+  const asked = await toVector(embedder, question);
+  const ranked = searchPassages(passages, question, asked?.vector ?? null, {
+    floor: asked?.floor ?? 0,
+    isOpen,
+  });
   return {
     hits: ranked
-      .filter((entry) => entry.score >= options.minScore)
+      .filter(({ score }) => score >= options.minScore)
+      .slice(0, options.topK)
       .map(({ documentId, type, title, content, score }) => ({
         documentId,
         type,
         title,
         content,
-        score: Math.round(score * 1000) / 1000,
+        score: rounded(score),
       })),
-    topScore: ranked[0] ? Math.round(ranked[0].score * 1000) / 1000 : null,
+    topScore:
+      ranked.length > 0
+        ? rounded(Math.max(...ranked.map(({ score }) => score)))
+        : null,
   };
 }
 
@@ -318,8 +183,8 @@ export async function indexDocument(id: string): Promise<void> {
       return;
     }
     const embedder = await Providers.embedder();
-    const model = embedder ? Ai.embedderKey(embedder) : BY_WORDS;
-    const hash = contentHash(doc, model);
+    const reading = readingKey(embedder);
+    const hash = contentHash(doc, reading);
     if (doc.indexedHash === hash && doc.chunkCount > 0) {
       // The edit changed nothing that is embedded.
       await KnowledgeRepository.setStatus(id, "INDEXED");
@@ -336,7 +201,7 @@ export async function indexDocument(id: string): Promise<void> {
         content,
         embedding: vectors[i] ?? [],
       })),
-      embeddingModel: model,
+      embeddingModel: reading,
       indexedHash: hash,
     });
   } catch (error) {
@@ -407,6 +272,11 @@ export function scheduleKnowledgeIndexer() {
   });
   void (async () => {
     await KnowledgeRepository.retryFailed().catch(() => undefined);
+    await Providers.refreshModels().catch(() => undefined);
+    // Read by an older version, or with a model that has changed since.
+    await Providers.embedder()
+      .then((one) => KnowledgeRepository.requeueStale(readingKey(one)))
+      .catch(() => undefined);
     await tick();
   })();
   timer = setInterval(() => void tick(), TICK_MS);

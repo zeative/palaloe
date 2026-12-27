@@ -1,9 +1,14 @@
 import type {
   crmCreateKnowledgeSchema,
   crmUpdateKnowledgeSchema,
+  TCrmKnowledgeFound,
+  TCrmKnowledgeRead,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Ai from "$pkg/ai";
+import * as Providers from "./ai-providers.service";
+import * as AiSettingsRepository from "./ai-settings.repository";
 import type { TKnowledgeListQuery } from "./crm.validation";
 import * as KnowledgeIndexer from "./knowledge.indexer";
 import * as KnowledgeRepository from "./knowledge.repository";
@@ -110,4 +115,61 @@ export async function reindexAll(): Promise<Result<unknown>> {
         ? "No active entries to index"
         : `Re-indexing ${queued} ${queued === 1 ? "entry" : "entries"} in the background`,
   });
+}
+
+/** What the AI would be given for a question, and what comes close. */
+export async function find(
+  question: string
+): Promise<Result<TCrmKnowledgeFound>> {
+  const { ragTopK, ragMinScore } = await AiSettingsRepository.getConfig();
+  const { hits } = await KnowledgeIndexer.search(question, {
+    topK: ragTopK,
+    // Under this there is nothing to it at all.
+    minScore: 0.05,
+    withSample: true,
+  });
+  return ok({
+    passages: hits.map((hit) => ({
+      ...hit,
+      isUsed: hit.score >= ragMinScore,
+    })),
+  });
+}
+
+const READ = `Write out what is on this picture, for the knowledge base a shop answers its customers from.
+- Every word, number and price exactly as it is there, in its own language.
+- Titles as Markdown headings (##), tables as Markdown tables, lists as lists.
+- What is only drawn and matters to a customer (a colour, a size, how something is worn) in one short sentence.
+- Nothing that is not on the picture, and no words of your own around it.
+If there is nothing to read or tell, answer with nothing.`;
+
+/** A photo of a price list, a scanned page: its words, by the AI's own model. */
+export async function read(
+  picture: string
+): Promise<Result<TCrmKnowledgeRead>> {
+  const model = await Providers.resolve(null);
+  if (!model) return fail(Providers.NOT_READY, 422);
+  try {
+    const { content } = await Ai.chat(model.to, {
+      model: model.model,
+      messages: [{ role: "user", content: READ, images: [picture] }],
+      temperature: 0,
+      maxTokens: 4000,
+      // A small model on a server of one's own takes its time over a page.
+      timeoutMs: 240_000,
+    });
+    const text = (content ?? "").replace(/^```\w*\n|\n```$/g, "").trim();
+    return text ? ok({ text }) : fail("There is nothing to read on it", 422);
+  } catch (error) {
+    const isBlind =
+      error instanceof Ai.AiError &&
+      [400, 404, 415, 422].includes(error.status) &&
+      /image|vision|modalit|multimodal|content type/i.test(error.message);
+    return fail(
+      isBlind
+        ? "This model cannot look at pictures: choose another one in AI settings"
+        : Ai.describeError(error),
+      422
+    );
+  }
 }

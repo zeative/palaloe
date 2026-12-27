@@ -2,6 +2,7 @@
 
 import {
   AI_PROVIDER_INFO,
+  type TAiProvider,
   type TAiProviderConnection,
   modelRef,
   parseModelRef,
@@ -17,13 +18,26 @@ import {
 import { modelName, useAiProviders } from "@/services/ai-providers";
 import { cn } from "@/utils/classname";
 
+/** The providers that have models to search with. */
+const CAN_EMBED: readonly TAiProvider[] = [
+  "openai",
+  "google",
+  "mistral",
+  "qwen",
+  "openrouter",
+  "custom",
+];
+
 /** Rows drawn at once; the search finds the others. */
 const MOST = 60;
 
 type TOption = { ref: string; id: string; name: string };
 
-function optionsOf(connection: TAiProviderConnection): TOption[] {
-  return connection.models.map(({ id, name }) => ({
+/** What a list is of: models that answer, or that search. */
+type TOf = "models" | "embeddings";
+
+function optionsOf(connection: TAiProviderConnection, of: TOf): TOption[] {
+  return connection[of].map(({ id, name }) => ({
     ref: modelRef(connection.id, id),
     id,
     name,
@@ -37,7 +51,9 @@ function optionsOf(connection: TAiProviderConnection): TOption[] {
 export function ModelPicker({
   value,
   onChange,
+  of = "models",
   emptyLabel,
+  others = [],
   trigger,
   className,
   id,
@@ -47,6 +63,9 @@ export function ModelPicker({
   onChange: (value: string | null) => void;
   /** Offers "no model of its own", and says what that means. */
   emptyLabel?: string;
+  of?: TOf;
+  /** Choices that are no model. */
+  others?: readonly { value: string; label: string }[];
   /** Instead of the field, where the model is named beside it. */
   trigger?: React.ReactElement;
   className?: string;
@@ -59,10 +78,13 @@ export function ModelPicker({
   const query = search.trim().toLowerCase();
 
   const groups = useMemo(() => {
-    const connections = data?.connections ?? [];
+    const connections = (data?.connections ?? []).filter(
+      // Of those that answer, a server without a list still takes a name.
+      (one) => of === "models" || CAN_EMBED.includes(one.id),
+    );
     const each = Math.floor(MOST / Math.max(1, connections.length));
     return connections.map((connection) => {
-      const all = optionsOf(connection).filter(
+      const all = optionsOf(connection, of).filter(
         ({ id, name }) =>
           !query ||
           id.toLowerCase().includes(query) ||
@@ -71,7 +93,7 @@ export function ModelPicker({
       const shown = all.slice(0, each);
       return { connection, shown, hidden: all.length - shown.length };
     });
-  }, [data, query]);
+  }, [data, query, of]);
   const found = groups.some(({ shown }) => shown.length > 0);
 
   const pick = (next: string | null) => {
@@ -81,7 +103,7 @@ export function ModelPicker({
   };
 
   const row =
-    "hover:bg-accent focus-visible:bg-accent flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:outline-none";
+    "hover:bg-accent focus-visible:bg-accent touch:h-11 flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:outline-none";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -124,7 +146,6 @@ export function ModelPicker({
             aria-hidden
           />
           <input
-            autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
@@ -145,9 +166,22 @@ export function ModelPicker({
               {value === null ? <Tick /> : null}
             </button>
           ) : null}
+          {query
+            ? null
+            : others.map((one) => (
+                <button
+                  key={one.value}
+                  type="button"
+                  className={row}
+                  onClick={() => pick(one.value)}
+                >
+                  <span className="flex-1">{one.label}</span>
+                  {value === one.value ? <Tick /> : null}
+                </button>
+              ))}
           {groups.map(({ connection, shown, hidden }) => (
             <div key={connection.id}>
-              {shown.length > 0 || (query && connection.models.length === 0) ? (
+              {shown.length > 0 || (query && connection[of].length === 0) ? (
                 <p className="text-subtle-foreground flex items-center gap-1.5 px-2 pt-2.5 pb-1 text-xs">
                   <ProviderLogo provider={connection.id} className="size-3.5" />
                   {AI_PROVIDER_INFO[connection.id].name}
@@ -173,7 +207,7 @@ export function ModelPicker({
               {/* Not on its list, or it has none: the name as typed. */}
               {query &&
               !shown.some(({ id: model }) => model === search.trim()) &&
-              (connection.models.length === 0 || !found) ? (
+              (connection[of].length === 0 || !found) ? (
                 <button
                   type="button"
                   className={row}
@@ -181,7 +215,7 @@ export function ModelPicker({
                 >
                   <span className="min-w-0 flex-1 truncate">
                     Use “{search.trim()}”
-                    {connection.models.length === 0
+                    {connection[of].length === 0
                       ? null
                       : ` on ${AI_PROVIDER_INFO[connection.id].name}`}
                   </span>
@@ -189,9 +223,11 @@ export function ModelPicker({
               ) : null}
             </div>
           ))}
-          {data && data.connections.length === 0 ? (
+          {data && groups.length === 0 ? (
             <p className="text-muted-foreground px-2 py-6 text-center text-sm">
-              No provider connected yet
+              {of === "models"
+                ? "No provider connected yet"
+                : "None of your providers has one"}
             </p>
           ) : null}
         </div>

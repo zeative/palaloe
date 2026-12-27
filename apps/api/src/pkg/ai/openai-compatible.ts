@@ -10,6 +10,7 @@ import {
   type TChatMessage,
   type TChatResult,
   type TJson,
+  type TModels,
   type TToolCall,
 } from "./types";
 
@@ -136,6 +137,16 @@ function toWire(messages: TChatMessage[], ask: string | null): unknown[] {
     if (i === 0 && ask && message.role === "system") {
       return { ...message, content: `${message.content}\n\n${ask}` };
     }
+    if (message.role === "user" && message.images) {
+      const { images, content, role } = message;
+      return {
+        role,
+        content: [
+          { type: "text", text: content },
+          ...images.map((url) => ({ type: "image_url", image_url: { url } })),
+        ],
+      };
+    }
     return message;
   });
 }
@@ -223,7 +234,7 @@ export async function chat(
       const result = read(
         await request(to, "/chat/completions", {
           body: bodyFor(input, manners, maxTokens),
-          timeoutMs: CHAT_TIMEOUT_MS,
+          timeoutMs: input.timeoutMs ?? CHAT_TIMEOUT_MS,
         })
       );
       learned.set(who, manners);
@@ -287,24 +298,50 @@ export async function embed(
 const NOT_CHAT =
   /embed|whisper|tts|dall-e|image|imagen|veo|sora|audio|realtime|transcri|moderat|guard|rerank|ocr|speech|voice|lyria|video|computer-use|davinci|babbage|similarity|-instruct-0914|:batch$|:tee$/i;
 
+/** Models that turn text into numbers, by what they are called. */
+const EMBEDS =
+  /embed|(^|[/_-])(bge|e5|gte|uae|m3e)[-_]|minilm|mpnet|(^|\/)voyage-/i;
+
+function named(item: TJson): TAiModel & { created: number } {
+  const id = asString(item.id)?.replace(/^models\//, "") ?? "";
+  const name = asString(item.name) ?? asString(item.display_name) ?? id;
+  return { id, name, created: Number(item.created) || 0 };
+}
+const newestFirst = (list: (TAiModel & { created: number })[]) =>
+  list
+    .filter(({ id }) => id)
+    .sort((a, b) => b.created - a.created || a.id.localeCompare(b.id))
+    .map(({ id, name }): TAiModel => ({ id, name }));
+
+const listAt = async (to: TAiConnection, path: string) => {
+  const { data } = await request(to, path, { timeoutMs: LIST_TIMEOUT_MS });
+  return Array.isArray(data) ? data.filter(isObject) : [];
+};
+
 /** The models this key can use; throws when the key is refused. */
-export async function listModels(to: TAiConnection): Promise<TAiModel[]> {
+export async function listModels(to: TAiConnection): Promise<TModels> {
   // OpenRouter shows its models to anyone, so the key is asked about first.
   if (to.provider === "openrouter") {
     await request(to, "/key", { timeoutMs: LIST_TIMEOUT_MS });
   }
-  const json = await request(to, "/models", { timeoutMs: LIST_TIMEOUT_MS });
-  const data = Array.isArray(json.data) ? json.data.filter(isObject) : [];
-  return data
-    .flatMap((item) => {
-      const id = asString(item.id)?.replace(/^models\//, "");
-      if (!id || NOT_CHAT.test(id)) return [];
-      const made = isObject(item.architecture) ? item.architecture : null;
-      const writes = made?.output_modalities;
-      if (Array.isArray(writes) && !writes.includes("text")) return [];
-      const name = asString(item.name) ?? asString(item.display_name) ?? id;
-      return [{ id, name, created: Number(item.created) || 0 }];
-    })
-    .sort((a, b) => b.created - a.created || a.id.localeCompare(b.id))
-    .map(({ id, name }) => ({ id, name }));
+  const all = await listAt(to, "/models");
+  // It also keeps the ones that embed on a list of their own.
+  const embedders =
+    to.provider === "openrouter"
+      ? await listAt(to, "/embeddings/models").catch(() => [])
+      : all.filter(({ id }) => EMBEDS.test(asString(id) ?? ""));
+  return {
+    models: newestFirst(
+      all
+        .filter((item) => {
+          const id = asString(item.id) ?? "";
+          if (NOT_CHAT.test(id) || EMBEDS.test(id)) return false;
+          const made = isObject(item.architecture) ? item.architecture : null;
+          const writes = made?.output_modalities;
+          return !Array.isArray(writes) || writes.includes("text");
+        })
+        .map(named)
+    ),
+    embeddings: newestFirst(embedders.map(named)),
+  };
 }

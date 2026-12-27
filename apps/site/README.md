@@ -8,6 +8,13 @@ bun run --cwd apps/site dev      # http://localhost:3012
 bun run --cwd apps/site build    # writes apps/site/out
 ```
 
+It is at [palaloe.kejaa.id](https://palaloe.kejaa.id), on Cloudflare (`wrangler.jsonc`):
+
+```sh
+SITE_URL=https://palaloe.kejaa.id bun run --cwd apps/site build
+cd apps/site && bunx wrangler deploy
+```
+
 Two variables, read when it is built:
 
 | Variable | Is |

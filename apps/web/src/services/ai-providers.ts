@@ -2,6 +2,7 @@ import {
   type TAiModelTest,
   type TAiProvider,
   type TAiProviders,
+  type TChooseEmbeddingsRequest,
   type TConnectAiProviderRequest,
   apiUrl,
   parseModelRef,
@@ -48,11 +49,18 @@ export function useProviderActions() {
       request<TAiProviders>("delete", crm.aiProviderById(id)),
     ...settled,
   });
+  const chooseEmbeddings = useMutation({
+    mutationFn: (model: string) =>
+      request<TAiProviders>("put", crm.aiEmbeddings, {
+        model,
+      } satisfies TChooseEmbeddingsRequest),
+    ...settled,
+  });
   const test = useMutation({
     mutationFn: (model: string) =>
       request<TAiModelTest>("post", crm.aiProviderTest, { model }),
   });
-  return { connect, disconnect, test };
+  return { connect, disconnect, chooseEmbeddings, test };
 }
 
 /** A model as people call it: the provider's own name for it when known. */
@@ -63,7 +71,8 @@ export function modelName(ref: string, providers?: TAiProviders): string {
     ({ id }) => id === parsed.provider,
   );
   return (
-    connection?.models.find(({ id }) => id === parsed.model)?.name ??
-    parsed.model
+    [...(connection?.models ?? []), ...(connection?.embeddings ?? [])].find(
+      ({ id }) => id === parsed.model,
+    )?.name ?? parsed.model
   );
 }

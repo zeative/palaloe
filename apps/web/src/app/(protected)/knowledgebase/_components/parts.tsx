@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icon";
+import { TryKnowledge } from "@/components/try-knowledge";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAiOff } from "@/components/onboarding/ai-off-notice";
@@ -190,13 +191,23 @@ export function EntryMenu({
 
 /** "Read all again", in the page's own menu: rarely needed, so not a button. */
 export function PageMenu({ actions }: { actions: KnowledgeActions }) {
-  if (useAiOff()) return null;
+  const [trying, setTrying] = useState(false);
+  const aiOff = useAiOff();
   return (
-    <RowMenu label="More actions">
-      <DropdownMenuItem onSelect={actions.askReindexAll}>
-        <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
-        Read all again
-      </DropdownMenuItem>
-    </RowMenu>
+    <>
+      <RowMenu label="More actions">
+        <DropdownMenuItem onSelect={() => setTrying(true)}>
+          <Icon icon="solar:magnifier-linear" className="size-4" aria-hidden />
+          Try a question
+        </DropdownMenuItem>
+        {aiOff ? null : (
+          <DropdownMenuItem onSelect={actions.askReindexAll}>
+            <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
+            Read all again
+          </DropdownMenuItem>
+        )}
+      </RowMenu>
+      {trying ? <TryKnowledge onClose={() => setTrying(false)} /> : null}
+    </>
   );
 }

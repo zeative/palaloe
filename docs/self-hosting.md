@@ -119,7 +119,7 @@ the API at start with the name of what is missing (`docker compose logs api`).
 ### The AI
 
 Runs on a provider of your choice, with your own key. The owner pastes it in the
-app, under AI, "Provider and model": OpenAI, Claude, Gemini, OpenRouter,
+app, under AI, "Provider and model": OpenAI, Claude, Gemini, OpenRouter, Qwen,
 DeepSeek, Mistral, Groq, Grok, or a server of your own that speaks OpenAI's API,
 such as Ollama. Several can be connected at once, and each agent can use a model
 of its own. The models offered are the ones your key can use, as the provider
@@ -130,8 +130,8 @@ lists them.
   Ollama on the same machine that is `http://host.docker.internal:11434/v1`, not
   `localhost`; on Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]`
   to the `api` service.
-- **The knowledge base** is searched by meaning when OpenAI, Gemini or Mistral is
-  connected, whichever model answers, and by its words when none of them is.
+- **The knowledge base** is searched with a model of its own, whichever one answers:
+  [What the AI knows](knowledge.md).
 - **On the server instead:** `OPENAI_API_KEY` in `.env` still works.
 
 ### Its own name and colours

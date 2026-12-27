@@ -8,6 +8,7 @@ const PROVIDERS = [
   ["simple-icons:claude", "Claude"],
   ["simple-icons:googlegemini", "Gemini"],
   ["simple-icons:openrouter", "OpenRouter"],
+  ["simple-icons:qwen", "Qwen"],
   ["simple-icons:deepseek", "DeepSeek"],
   ["simple-icons:mistralai", "Mistral"],
   ["bxl:groq-ai", "Groq"],

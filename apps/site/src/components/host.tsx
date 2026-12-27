@@ -14,7 +14,7 @@ const COMMANDS: { run: string; note?: string }[] = [
 const FACTS = [
   ["Light", "About 200 MB of memory for all of it, at rest."],
   ["Yours", "Chats and contacts stay on your server."],
-  ["Open", "AGPL-3.0. Read it, change it, share it."],
+  ["Open", "AGPL-3.0. Read it, change it, and send us what you made."],
 ] as const;
 
 export function Host() {
@@ -64,6 +64,9 @@ export function Host() {
         </ButtonLink>
         <ButtonLink look="outline" href={DOCS.hosting}>
           Read the guide
+        </ButtonLink>
+        <ButtonLink look="outline" href={DOCS.contributing}>
+          Contribute
         </ButtonLink>
       </div>
     </section>

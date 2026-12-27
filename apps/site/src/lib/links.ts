@@ -6,6 +6,7 @@ export const DOCS = {
   store: file("docs/store-connection.md"),
   licence: file("LICENSE"),
   security: file("SECURITY.md"),
+  contributing: file("CONTRIBUTING.md"),
 };
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
