@@ -8,6 +8,7 @@ import {
   type TCrmContact,
   type TCrmConversation,
   type TCrmImportResult,
+  type TCrmOverview,
   type TDeal,
   type TDealBoard,
   type TDealPage,
@@ -382,6 +383,40 @@ describe("deals", () => {
     expect((await call("GET", crm.dealBoard)).status).toBe(403);
     expect((await call("GET", crm.dealById(deal.id))).status).toBe(403);
     expect((await call("GET", crm.tasks)).status).toBe(403);
+  });
+
+  test("are on the dashboard of whoever may see them", async () => {
+    const seen = async (call = owner) =>
+      (await call<TCrmOverview>("GET", `${crm.analyticsOverview}?range=7`))
+        .content.deals;
+    expect(await seen()).toBeNull();
+    await addDeal({ amount: 300 });
+    const won = await addDeal({ amount: 200 });
+    await owner("PUT", crm.dealById(won.id), { status: "won" });
+    expect(await seen()).toMatchObject({
+      won: { count: 1, amount: 200 },
+      wonBefore: 0,
+      lost: 0,
+      stages: [
+        { id: "first", count: 1, amount: 300 },
+        { id: "offer", count: 0, amount: 0 },
+      ],
+    });
+
+    // Nor is what one is called for someone who only has tasks.
+    await addTask({ title: "Call", dealId: won.id });
+    await prisma.teamRole.create({
+      data: {
+        id: "front",
+        name: "Front",
+        access: { dashboard: "view", tasks: "view" },
+      },
+    });
+    await addPerson("front", "ani@shop.test");
+    const { call } = await signIn("ani@shop.test");
+    expect(await seen(call)).toBeNull();
+    const tasks = await call<TTask[]>("GET", crm.tasks);
+    expect(tasks.content[0]).toMatchObject({ title: "Call", deal: null });
   });
 
   test("are in the currency the shop picks", async () => {

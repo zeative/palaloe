@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { TField } from "@palaloe/contracts";
 import { readContacts } from "@/utils/read-contacts";
 
 const people = (text: string) =>
@@ -18,6 +19,23 @@ describe("contacts from a file", () => {
     expect(rows[1]?.instagram).toBe("hana.putri");
     expect(rows[2]?.email).toBe("x@y.test");
     expect(unreachable).toBe(1);
+  });
+
+  test("its company, and the shop's own fields by their names", () => {
+    const field = (id: string, name: string): TField => ({
+      id,
+      name,
+      subject: "contact",
+      kind: "text",
+      options: [],
+    });
+    const { rows } = readContacts(
+      "Name,WhatsApp,Company,Added,Ukuran Baju,Kota\nSari,0812 3456 7890,Hotel Senja,2026-12-27,M,\n",
+      [field("size", "Ukuran baju"), field("city", "Kota"), field("x", "Name")],
+    );
+    expect(rows[0]?.company).toBe("Hotel Senja");
+    // Empty is not there, and a name of ours is never theirs.
+    expect(rows[0]?.fields).toEqual({ size: "M" });
   });
 
   test("Google Contacts, with names in two columns", () => {

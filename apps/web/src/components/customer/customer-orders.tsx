@@ -5,18 +5,12 @@ import type { TCrmCustomerLink, TCrmCustomerOrder } from "@palaloe/contracts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getContactCustomer } from "@/services/customer";
+import { money } from "@/utils/format";
 
 const MATCHED_BY: Record<TCrmCustomerLink["matchedBy"][number], string> = {
   phone: "phone number",
   email: "email",
 };
-
-export const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
 
 /** The year only when it is another one: the panel is narrow. */
 function dayOf(iso: string) {

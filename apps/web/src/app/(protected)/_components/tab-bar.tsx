@@ -7,11 +7,11 @@ import { useUpdates } from "@/services/updates";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import {
-  INBOX_AREA,
   TAB_AREAS,
   isFullBleedRoute,
   openAreas,
   tabOf,
+  type TNavArea,
 } from "../_constants/nav";
 import { WaitingCount, useWaiting } from "./waiting";
 
@@ -64,9 +64,9 @@ export function TabBar() {
                 className="size-6"
                 aria-hidden
               />
-              {tab.id === INBOX_AREA.id ? (
+              {tab.id !== MENU.id ? (
                 <WaitingCount
-                  waiting={waitingIn(INBOX_AREA)}
+                  waiting={waitingIn(tab as TNavArea)}
                   className="ring-background absolute -top-1 -right-2 ring-2"
                 />
               ) : tab.id === MENU.id && updates?.isNew ? (

@@ -211,6 +211,8 @@ function SliderRow({
 const TOOL_NAME: Record<string, string> = {
   search_products: "Find products and prices",
   check_order: "Look up the customer's orders",
+  save_deal: "Write down a deal",
+  remind_team: "Remind the team",
   escalate_to_human: "Hand over to a person",
 };
 

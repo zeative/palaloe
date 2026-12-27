@@ -8,6 +8,7 @@ import { z } from "zod";
 import { modelRefSchema } from "./ai-providers";
 import { CALL_MODES, type TCallMode } from "./calls";
 import type { TCompanyRef } from "./companies";
+import type { TDealStage, TDealSum } from "./deals";
 import { FIELD_TEXT_MAX, fieldValuesSchema, type TFieldValues } from "./fields";
 import { nativeSchema, type TShownNative } from "./native";
 import { normalizeWhatsappNumber } from "./phone";
@@ -810,6 +811,16 @@ export type TCrmOverview = {
     reason: string | null;
     at: string | null;
   }[];
+  /** Null for whoever may not see deals, and before there was one. */
+  deals: {
+    currency: string;
+    won: TDealSum;
+    /** Won in as long a time right before it. */
+    wonBefore: number;
+    lost: number;
+    /** What is open now, stage by stage. */
+    stages: (TDealStage & TDealSum)[];
+  } | null;
   /** Whether anyone has ever written, in this range or before it. */
   hasChats: boolean;
 };

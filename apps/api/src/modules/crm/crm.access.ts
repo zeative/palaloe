@@ -122,8 +122,8 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   tags: anyoneSees("labels"),
   tagByName: of("labels"),
 
-  uploads: of("inbox", "campaigns", "automations"),
-  file: anyoneSees("inbox", "campaigns", "automations"),
+  uploads: of("inbox", "campaigns", "automations", "contacts", "deals"),
+  file: anyoneSees("inbox", "campaigns", "automations", "contacts", "deals"),
   snippets: { see: ["snippets", "inbox"], change: ["snippets"] },
   snippetById: { see: ["snippets", "inbox"], change: ["snippets"] },
 

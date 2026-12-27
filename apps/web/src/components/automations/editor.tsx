@@ -6,6 +6,7 @@ import {
   COMMENT_REPLY_MAX,
   CRM_TEXT_MAX,
   NAME_SLOT,
+  TASK_TITLE_MAX,
   TRIGGER_TAKES,
   type TActionType,
   type TAutomationAction,
@@ -39,6 +40,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { logoOf } from "@/constants/platforms";
 import { useAutomationActions, usePosts } from "@/services/automations";
 import { isOffered, useChannels } from "@/services/channels";
+import { useDealStages } from "@/services/deals";
 import { useStages } from "@/services/labels";
 import { cn } from "@/utils/classname";
 import {
@@ -46,9 +48,11 @@ import {
   AccountName,
   CONDITIONS,
   DAYS,
+  DealStageBadge,
   PostPicture,
   type TDraft,
   TRIGGERS,
+  inDays,
   zoneHere,
 } from "./parts";
 
@@ -78,6 +82,7 @@ export function AutomationEditor({
   const [seen, setSeen] = useState(kept);
   const { save } = useAutomationActions();
   const stages = useStages();
+  const dealStages = useDealStages();
   const team = useTeam();
   const takes = TRIGGER_TAKES[trigger];
 
@@ -113,11 +118,15 @@ export function AutomationEditor({
       ? { type, text: "" }
       : type === "stage"
         ? { type, stageId: stages[0]?.id ?? "" }
-        : type === "assign"
-          ? { type, userId: team[0]?.id ?? "" }
-          : type === "hand"
-            ? { type, to: "TEAM" }
-            : { type, tags: [] };
+        : type === "deal"
+          ? { type, stageId: dealStages[0]?.id ?? "" }
+          : type === "task"
+            ? { type, title: "", days: 1, userId: null }
+            : type === "assign"
+              ? { type, userId: team[0]?.id ?? "" }
+              : type === "hand"
+                ? { type, to: "TEAM" }
+                : { type, tags: [] };
 
   const isWhole =
     actions.length > 0 &&
@@ -127,9 +136,11 @@ export function AutomationEditor({
     actions.every((one) =>
       "text" in one
         ? one.text.trim() !== ""
-        : "tags" in one
-          ? one.tags.length > 0
-          : true,
+        : "title" in one
+          ? one.title.trim() !== ""
+          : "tags" in one
+            ? one.tags.length > 0
+            : true,
     );
   const isChanged =
     JSON.stringify({ trigger, conditions, actions }) !==
@@ -246,6 +257,16 @@ export function AutomationEditor({
                         value={one.values}
                         onChange={(values) => change({ ...one, values })}
                       />
+                    ) : one.field === "deal-stage" ? (
+                      <Pills
+                        label="Deal stages"
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                        options={dealStages.map(({ id }) => ({
+                          value: id,
+                          label: <DealStageBadge id={id} />,
+                        }))}
+                      />
                     ) : (
                       <Hours value={one} onChange={change} />
                     )}
@@ -327,6 +348,24 @@ export function AutomationEditor({
                           ))}
                         </SelectContent>
                       </Select>
+                    ) : one.type === "deal" ? (
+                      <Select
+                        value={one.stageId}
+                        onValueChange={(stageId) => change({ ...one, stageId })}
+                      >
+                        <SelectTrigger aria-label="Deal stage">
+                          <SelectValue placeholder="Pick a stage" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {dealStages.map(({ id }) => (
+                            <SelectItem key={id} value={id}>
+                              <DealStageBadge id={id} />
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : one.type === "task" ? (
+                      <Task value={one} onChange={change} />
                     ) : (
                       <Segmented
                         label={look.label}
@@ -752,6 +791,67 @@ function Message({
             TikTok only delivers it to comments it finds eager to buy.
           </p>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+const DUE_IN = [0, 1, 2, 3, 7, 14, 30];
+/** Not a person: whoever has the deal or the chat by then. */
+const WHOEVER = "whoever";
+
+function Task({
+  value,
+  onChange,
+}: {
+  value: Extract<TAutomationAction, { type: "task" }>;
+  onChange: (task: Extract<TAutomationAction, { type: "task" }>) => void;
+}) {
+  const team = useTeam();
+  const days = [...new Set([...DUE_IN, value.days])].sort((a, b) => a - b);
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        aria-label="What to do"
+        value={value.title}
+        maxLength={TASK_TITLE_MAX}
+        placeholder="Call {name} back"
+        onChange={(event) => onChange({ ...value, title: event.target.value })}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <Select
+          value={String(value.days)}
+          onValueChange={(next) => onChange({ ...value, days: Number(next) })}
+        >
+          <SelectTrigger aria-label="Due">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {days.map((count) => (
+              <SelectItem key={count} value={String(count)}>
+                {inDays(count).replace(/^./, (first) => first.toUpperCase())}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={value.userId ?? WHOEVER}
+          onValueChange={(next) =>
+            onChange({ ...value, userId: next === WHOEVER ? null : next })
+          }
+        >
+          <SelectTrigger aria-label="Whose it is">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={WHOEVER}>Whoever has them</SelectItem>
+            {team.map(({ id, fullName }) => (
+              <SelectItem key={id} value={id}>
+                {fullName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );

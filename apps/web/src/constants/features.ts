@@ -8,7 +8,9 @@ export const FEATURE_META: Record<TFeature, { label: string; icon: string }> = {
     label: "Contacts",
     icon: "solar:users-group-two-rounded-linear",
   },
-  labels: { label: "Stages and tags", icon: "solar:tag-linear" },
+  deals: { label: "Deals", icon: "solar:hand-money-linear" },
+  tasks: { label: "Tasks", icon: "solar:check-circle-linear" },
+  labels: { label: "Stages, tags and fields", icon: "solar:tag-linear" },
   snippets: { label: "Snippets", icon: "solar:bolt-linear" },
   campaigns: {
     label: "Campaigns and templates",
@@ -32,7 +34,15 @@ export const FEATURE_META: Record<TFeature, { label: string; icon: string }> = {
 export const FEATURE_GROUPS: { name: string; features: TFeature[] }[] = [
   {
     name: "Customers",
-    features: ["inbox", "calls", "contacts", "labels", "snippets"],
+    features: [
+      "inbox",
+      "calls",
+      "contacts",
+      "deals",
+      "tasks",
+      "labels",
+      "snippets",
+    ],
   },
   { name: "Reach", features: ["campaigns", "automations", "dashboard"] },
   { name: "AI", features: ["ai", "knowledge"] },

@@ -173,11 +173,9 @@ function Items({ chat }: { chat: TChat }) {
       ) : null}
       {canSort ? (
         <ContextMenuItem asChild>
-          <Link
-            href={`/contacts?search=${encodeURIComponent(contact.name)}&edit=${contact.id}`}
-          >
-            <Mark icon="solar:user-pen-linear" />
-            Edit contact
+          <Link href={`/contacts/${contact.id}`}>
+            <Mark icon="solar:user-rounded-linear" />
+            Open contact
           </Link>
         </ContextMenuItem>
       ) : null}

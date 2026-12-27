@@ -18,6 +18,8 @@ export type NotificationPrefs = {
   /** The AI hands a chat over. */
   handovers: TTold;
   messages: TTold & { of: TWhose };
+  /** One of yours is due. */
+  tasks: TTold;
   /** Yours going out: only ever a sound. */
   own: { sound: boolean };
   /** 0 to 1. */
@@ -33,6 +35,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   calls: BOTH,
   handovers: BOTH,
   messages: { ...BOTH, of: "open" },
+  tasks: BOTH,
   own: { sound: true },
   volume: 0.8,
 };
@@ -50,6 +53,7 @@ export function fromBefore(raw: string): NotificationPrefs {
     calls: { banner: true, sound: sounds },
     handovers: told(chats !== "off"),
     messages: { ...told(chats === "all"), of: "all" },
+    tasks: { banner: true, sound: sounds },
     own: { sound: sounds },
   };
 }
@@ -65,6 +69,7 @@ function complete(stored: Partial<NotificationPrefs>): NotificationPrefs {
       ...messages,
       of: WHOSE.includes(messages.of) ? messages.of : "open",
     },
+    tasks: { ...DEFAULT_PREFS.tasks, ...stored.tasks },
     own: { ...DEFAULT_PREFS.own, ...stored.own },
     volume: Math.min(1, Math.max(0, Number(volume) || 0)),
   };
@@ -129,9 +134,10 @@ export const isSilent = ({
   calls,
   handovers,
   messages,
+  tasks,
   volume,
 }: NotificationPrefs) =>
-  [calls, handovers, messages].every(
+  [calls, handovers, messages, tasks].every(
     ({ banner, sound }) => !banner && (!sound || volume === 0),
   );
 

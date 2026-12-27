@@ -24,6 +24,7 @@ import {
 import { type Context, Hono } from "hono";
 import { callerOf } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
+import { ok } from "$lib/result";
 import * as Companies from "./companies.service";
 import * as ContactFill from "./contact-fill.service";
 import { companyListQuerySchema } from "./crm.validation";
@@ -159,11 +160,14 @@ router.put(paths.dealSettings, withBody(dealSettingsSchema), async (c) =>
 
 // --- Tasks ----------------------------------------------------------------------------
 
+/** What a deal is called is for who may see deals. */
 router.get(
   paths.tasks,
-  withQuery(taskQuerySchema, async (c, query) =>
-    send(c, await Tasks.list(query))
-  )
+  withQuery(taskQuerySchema, async (c, query) => {
+    const tasks = await Tasks.list(query);
+    if (!tasks.ok || seesOf(c).deals) return send(c, tasks);
+    return send(c, ok(tasks.data.map((task) => ({ ...task, deal: null }))));
+  })
 );
 router.post(paths.tasks, withBody(addTaskSchema), async (c) =>
   send(c, await Tasks.add(bodyOf(c, addTaskSchema)), "Saved", 201)

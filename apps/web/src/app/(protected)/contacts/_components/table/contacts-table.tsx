@@ -60,7 +60,7 @@ export function ContactsTable({
   loading,
   busy,
   highlightId,
-  onEdit,
+  onOpen,
   onDelete,
   onChat,
   onStage,
@@ -70,7 +70,7 @@ export function ContactsTable({
   loading: boolean;
   busy: boolean;
   highlightId?: string | null;
-  onEdit: (contact: ContactRow) => void;
+  onOpen: (contact: ContactRow) => void;
   onDelete: (contact: ContactRow) => void;
   /** Goes to their chat. */
   onChat: (contact: ContactRow) => void;
@@ -111,8 +111,8 @@ export function ContactsTable({
             return (
               <OpenRow
                 key={contact.id}
-                label={`Edit ${name}`}
-                onOpen={() => onEdit(contact)}
+                label={`Open ${name}`}
+                onOpen={() => onOpen(contact)}
                 className={cn(
                   highlightId === contact.id && "bg-accent duration-700",
                 )}
@@ -133,9 +133,9 @@ export function ContactsTable({
                         <Handle contact={contact} />
                       </span>
                     </span>
-                    {contact.email ? (
+                    {(contact.company?.name ?? contact.email) ? (
                       <span className="text-subtle-foreground truncate text-xs max-xl:hidden">
-                        {contact.email}
+                        {contact.company?.name ?? contact.email}
                       </span>
                     ) : null}
                   </span>
@@ -195,13 +195,13 @@ export function ContactsTable({
                         />
                         Message
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onEdit(contact)}>
+                      <DropdownMenuItem onSelect={() => onOpen(contact)}>
                         <Icon
-                          icon="solar:pen-linear"
+                          icon="solar:user-rounded-linear"
                           className="size-4"
                           aria-hidden
                         />
-                        Edit
+                        Open
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem

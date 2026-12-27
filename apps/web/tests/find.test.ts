@@ -25,6 +25,11 @@ test.each([
   ["undang", "/team"],
   ["virus", "/security"],
   ["templates", "/whatsapp/templates"],
+  ["pipeline", "/deals"],
+  ["pengingat", "/tasks"],
+  ["perusahaan", "/companies"],
+  ["mata uang", "/deal-stages#currency"],
+  ["custom field", "/fields"],
 ])("%s leads to %s", (query, url) => expect(first(query)).toBe(url));
 
 test("nothing a role does not open", () => {

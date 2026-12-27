@@ -79,3 +79,40 @@ export function formatAgo(iso: string | null | undefined, now = Date.now()) {
   if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / 1440)}d ago`;
   return formatDate(iso);
 }
+
+/** "Rp 4,500,000", "$12.50": cents only where there are any. */
+export const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+  }).format(amount);
+
+/** What goes before an amount: "Rp", "$". */
+export const symbolOf = (currency: string) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+  })
+    .formatToParts(0)
+    .find(({ type }) => type === "currency")?.value ?? currency;
+
+/** Which day, over what happened on it: "Today", "Yesterday", "Thu 24 December". */
+export function formatDayName(iso: string) {
+  const date = parse(iso);
+  if (!date) return "";
+  const key = (day: Date) => day.toLocaleDateString("en-CA", ZONE);
+  const now = Date.now();
+  if (key(date) === key(new Date(now))) return "Today";
+  if (key(date) === key(new Date(now - 24 * 60 * 60_000))) return "Yesterday";
+  return date.toLocaleDateString("en-GB", {
+    ...ZONE,
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    ...(yearOf(date) === yearOf(new Date()) ? {} : { year: "numeric" }),
+  });
+}

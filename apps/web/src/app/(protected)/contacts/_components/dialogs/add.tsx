@@ -15,7 +15,6 @@ import {
 import { useCreateContact } from "../../_api";
 import {
   CATEGORY,
-  CATEGORY_UNCHANGED,
   ContactForm,
   cleanUsername,
   contactSchema,
@@ -60,10 +59,7 @@ export default function DialogAdd({
     try {
       const res = await create.mutateAsync({
         name: value.name,
-        category:
-          value.category === CATEGORY_UNCHANGED
-            ? "WHATSAPP"
-            : CATEGORY[value.category],
+        category: CATEGORY[value.category],
         ...(value.category === "WhatsApp"
           ? { noWhatsapp: value.noWhatsapp?.trim() }
           : {}),

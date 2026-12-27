@@ -23,6 +23,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useChannels } from "@/services/channels";
+import { useFields } from "@/services/fields";
 import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
@@ -30,6 +31,8 @@ import { nf, plural } from "@/utils/format";
 import { type TImportRow, readContacts } from "@/utils/read-contacts";
 
 const MAX_BYTES = 10 * 1024 * 1024;
+/** Letters in one request: the API takes a megabyte. */
+const MAX_REQUEST = 700_000;
 const PREVIEW = 4;
 
 const EMPTY: TCrmImportResult = { added: 0, updated: 0, kept: 0, invalid: 0 };
@@ -41,15 +44,20 @@ async function importRows(
   onProgress: (done: number) => void,
 ) {
   const total = { ...EMPTY };
-  for (let i = 0; i < rows.length; i += CRM_IMPORT_ROWS) {
+  for (let i = 0; i < rows.length;) {
+    let next = rows.slice(i, i + CRM_IMPORT_ROWS);
+    // Rows with a lot in them go in smaller parts.
+    while (next.length > 1 && JSON.stringify(next).length > MAX_REQUEST)
+      next = next.slice(0, Math.ceil(next.length / 2));
     const part = await request<TCrmImportResult>(
       "post",
       apiUrl.crm.contactsImport,
-      { rows: rows.slice(i, i + CRM_IMPORT_ROWS), known },
+      { rows: next, known },
     );
     for (const key of Object.keys(total) as (keyof TCrmImportResult)[])
       total[key] += part[key];
-    onProgress(Math.min(rows.length, i + CRM_IMPORT_ROWS));
+    i += next.length;
+    onProgress(i);
   }
   return total;
 }
@@ -180,6 +188,7 @@ function PickFile({
 }: {
   onRead: (file: ReturnType<typeof readContacts>) => void;
 }) {
+  const fields = useFields("contact");
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState(false);
@@ -193,7 +202,7 @@ function PickFile({
     if (file.size > MAX_BYTES) return setError("That file is over 10 MB.");
     setReading(true);
     try {
-      const read = readContacts(await file.text());
+      const read = readContacts(await file.text(), fields);
       if (read.rows.length > 0) return onRead(read);
       setError("No numbers found. It needs a column with a name like “Phone”.");
     } catch {

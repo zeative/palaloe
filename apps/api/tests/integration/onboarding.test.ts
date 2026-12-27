@@ -194,6 +194,7 @@ describe("getting started", () => {
     });
     expect((await call("POST", onboarding.sample)).status).toBe(201);
     expect(await chats()).toHaveLength(6);
+    expect(await prisma.crmDeal.count()).toBe(4);
     expect(await how()).toMatchObject({
       // Made-up customers, answers and channels finish no step.
       steps: { message: false, ai: false },
@@ -205,6 +206,16 @@ describe("getting started", () => {
     expect((await call("DELETE", onboarding.sample)).status).toBe(200);
     expect(await chats()).toHaveLength(0);
     expect((await how()).sample).toEqual({ loaded: false, available: true });
+    // Nor what the shop knew of them beside their chats.
+    expect(
+      await Promise.all([
+        prisma.crmDeal.count(),
+        prisma.crmTask.count(),
+        prisma.crmNote.count(),
+        prisma.crmEvent.count(),
+        prisma.crmCompany.count(),
+      ])
+    ).toEqual([0, 0, 0, 0, 0]);
     expect(
       await Promise.all([
         prisma.crmContact.count(),

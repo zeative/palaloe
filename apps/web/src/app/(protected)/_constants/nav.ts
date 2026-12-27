@@ -27,6 +27,8 @@ export type TNavArea = {
   icon: string;
   iconOn: string;
   channel?: TChannel;
+  /** Its pages are a press apart on the page itself, so there is no panel. */
+  isOnePage?: boolean;
   items: TNavItem[];
 };
 
@@ -154,6 +156,7 @@ export const WORKSPACE_AREAS: TNavArea[] = [
     title: "Contacts",
     icon: "solar:users-group-two-rounded-linear",
     iconOn: "solar:users-group-two-rounded-bold",
+    isOnePage: true,
     items: [
       {
         title: "Contacts",
@@ -161,6 +164,43 @@ export const WORKSPACE_AREAS: TNavArea[] = [
         feature: "contacts",
         icon: "solar:users-group-two-rounded-linear",
         iconOn: "solar:users-group-two-rounded-bold",
+      },
+      {
+        title: "Companies",
+        url: "/companies",
+        feature: "contacts",
+        icon: "solar:buildings-2-linear",
+        iconOn: "solar:buildings-2-bold",
+      },
+    ],
+  },
+  {
+    id: "deals",
+    title: "Deals",
+    icon: "solar:hand-money-linear",
+    iconOn: "solar:hand-money-bold",
+    items: [
+      {
+        title: "Deals",
+        url: "/deals",
+        feature: "deals",
+        icon: "solar:hand-money-linear",
+        iconOn: "solar:hand-money-bold",
+      },
+    ],
+  },
+  {
+    id: "tasks",
+    title: "Tasks",
+    icon: "solar:check-circle-linear",
+    iconOn: "solar:check-circle-bold",
+    items: [
+      {
+        title: "Tasks",
+        url: "/tasks",
+        feature: "tasks",
+        icon: "solar:check-circle-linear",
+        iconOn: "solar:check-circle-bold",
       },
     ],
   },
@@ -304,6 +344,20 @@ export const SETTINGS_AREA: TNavArea = {
         icon: "solar:tag-linear",
         iconOn: "solar:tag-bold",
       },
+      {
+        title: "Deal stages",
+        url: "/deal-stages",
+        feature: "labels",
+        icon: "solar:hand-money-linear",
+        iconOn: "solar:hand-money-bold",
+      },
+      {
+        title: "Fields",
+        url: "/fields",
+        feature: "labels",
+        icon: "solar:clipboard-text-linear",
+        iconOn: "solar:clipboard-text-bold",
+      },
       // Always here, for whoever hid it from the rail.
       ...GUIDE_AREA.items,
     ),
@@ -444,7 +498,7 @@ export const isFullBleedRoute = (pathname: string) =>
   pathname === INBOX_AREA.items[0].url ||
   CHANNELS.some((channel) => pathname === `/${channel}`);
 
-const TAB_IDS = ["contacts", "automations", "dashboard"];
+const TAB_IDS = ["contacts", "deals", "tasks"];
 
 /** At the foot of a phone, with the menu (/menu) as the last one. */
 export const TAB_AREAS: TNavArea[] = [
@@ -456,8 +510,11 @@ export const TAB_AREAS: TNavArea[] = [
 export const tabOf = (pathname: string) =>
   isFullBleedRoute(pathname)
     ? INBOX_AREA
-    : (TAB_AREAS.find(({ items }) => pathname.startsWith(items[0].url)) ??
-      null);
+    : (TAB_AREAS.find(({ items }) =>
+        items.some(
+          ({ url }) => pathname === url || pathname.startsWith(`${url}/`),
+        ),
+      ) ?? null);
 
 /**
  * Where the arrow at the top of a phone's page goes. A tab has none, a
@@ -472,6 +529,12 @@ export function phoneBack(pathname: string) {
 }
 
 /** Whether an area lists its pages beside the rail. An inbox puts its chats there. */
-export const hasPanel = (pathname: string) =>
-  (findNav(pathname)?.area.items.length ?? 0) > 1 &&
-  !isFullBleedRoute(pathname);
+export function hasPanel(pathname: string) {
+  const area = findNav(pathname)?.area;
+  return (
+    !!area &&
+    !area.isOnePage &&
+    area.items.length > 1 &&
+    !isFullBleedRoute(pathname)
+  );
+}

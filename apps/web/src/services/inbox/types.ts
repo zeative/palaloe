@@ -1,5 +1,6 @@
 import type {
   TCall,
+  TTask,
   TCrmContact,
   TCrmConversation,
   TCrmMessage,
@@ -56,7 +57,17 @@ export type TLiveEvents = {
   contact_updated: {
     contactId: string;
     changes: Partial<
-      Pick<TCrmContact, "name" | "avatarUrl" | "stageId" | "tags">
+      Pick<
+        TCrmContact,
+        | "name"
+        | "avatarUrl"
+        | "stageId"
+        | "tags"
+        | "email"
+        | "company"
+        | "ownerId"
+        | "fields"
+      >
     >;
   };
   author_picture: { authorId: string; url: string | null };
@@ -64,6 +75,19 @@ export type TLiveEvents = {
   call_changed: { call: TCall };
   conversation_read: { conversationId: string };
 };
+
+/** What is of no one platform: `crm:<event>`. */
+export type TRecordEvent =
+  | {
+      platform: "CRM";
+      kind: "records_changed";
+      data: {
+        contactId: string | null;
+        companyId: string | null;
+        dealId: string | null;
+      };
+    }
+  | { platform: "CRM"; kind: "task_due"; data: { task: TTask } };
 
 export type TLiveEvent = {
   [E in keyof TLiveEvents]: {

@@ -9,7 +9,10 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { alertAbout } from "@/components/notifications/message-notifications";
+import {
+  alertAbout,
+  remindOf,
+} from "@/components/notifications/message-notifications";
 import { playSound, prepareSounds } from "@/components/notifications/audio";
 import type { TPlatform } from "@/constants/platforms";
 import {
@@ -30,7 +33,8 @@ import {
   patchMessage,
   refreshLists,
 } from "./cache";
-import type { TChat, TLiveEvent } from "./types";
+import { recordKeys, refresh } from "@/services/records";
+import type { TChat, TLiveEvent, TRecordEvent } from "./types";
 
 /** Chats the AI is writing in right now. */
 const useTyping = create<{ chats: Record<string, boolean> }>()(() => ({
@@ -115,6 +119,9 @@ function apply(client: QueryClient, event: TLiveEvent) {
     case "contact_updated":
       patchContact(client, event.data.contactId, event.data.changes);
       void client.invalidateQueries({ queryKey: ["contacts"] });
+      void client.invalidateQueries({
+        queryKey: recordKeys.timeline("contact", event.data.contactId),
+      });
       break;
     case "author_picture":
       patchAuthor(client, event.data.authorId, event.data.url);
@@ -136,22 +143,33 @@ function apply(client: QueryClient, event: TLiveEvent) {
   }
 }
 
-function parse(raw: string): TLiveEvent | null {
+function applyRecord(client: QueryClient, event: TRecordEvent) {
+  if (event.kind === "records_changed") refresh(client, event.data);
+  else {
+    void client.invalidateQueries({ queryKey: recordKeys.tasks });
+    remindOf(event.data.task);
+  }
+}
+
+function parse(raw: string): TLiveEvent | TRecordEvent | null {
   const { event, data } = JSON.parse(raw) as { event: string; data: unknown };
   const [platform, kind] = event.split(":");
   // "connected" and "pong" keep the socket alive and say nothing.
   if (!kind) return null;
   return {
-    platform: platform.toUpperCase() as TPlatform,
+    platform: platform.toUpperCase() as TPlatform | "CRM",
     kind,
     data,
-  } as TLiveEvent;
+  } as TLiveEvent | TRecordEvent;
 }
 
 const PING_EVERY_MS = 25_000;
 
 /** One socket for the whole app, reopened with a new ticket whenever it drops. */
-function openLive(onEvent: (event: TLiveEvent) => void, onReopen: () => void) {
+function openLive(
+  onEvent: (event: TLiveEvent | TRecordEvent) => void,
+  onReopen: () => void,
+) {
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let ping: ReturnType<typeof setInterval> | null = null;
@@ -231,10 +249,14 @@ export function useLiveInbox() {
       mayListen
         ? openLive(
             (event) => {
+              if (event.platform === "CRM") return applyRecord(client, event);
               apply(client, event);
               alertAbout(event, user.id);
             },
-            () => void client.invalidateQueries({ queryKey: inboxKeys.all }),
+            () => {
+              void client.invalidateQueries({ queryKey: inboxKeys.all });
+              refresh(client, {});
+            },
           )
         : undefined,
     [client, mayListen, user.id],

@@ -19,20 +19,13 @@ import { Input } from "@/components/ui/input";
 import { DialogCancel, DialogFooter } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 
-/**
- * Sentinel for a stored category the form cannot represent (e.g. `WEB`). It means
- * "leave the stored category alone": the submit omits `category` and both handles,
- * so such a contact is never silently rewritten to WhatsApp.
- */
-export const CATEGORY_UNCHANGED = "__unchanged__";
-
 const PHONE_CHARS = /^\+?[\d\s-]+$/;
 const IG_USERNAME = /^@?[A-Za-z0-9._]{1,30}$/;
 
 export const contactSchema = z
   .object({
     name: z.string().trim().min(1, "Enter the contact's name"),
-    category: z.enum(["WhatsApp", "Instagram", "Email", CATEGORY_UNCHANGED]),
+    category: z.enum(["WhatsApp", "Instagram", "Email"]),
     noWhatsapp: z.string().optional(),
     instagramUsername: z.string().optional(),
     email: z.union([
@@ -119,8 +112,7 @@ export const serverMessage = (err: unknown, fallback: string) => {
 };
 
 /**
- * Fields shared by the add and edit dialogs.
- * `lockedCategory` pins the channel (channel-scoped pages).
+ * Who someone new is. `lockedCategory` pins the channel (channel-scoped pages).
  */
 export function ContactForm({
   form,
@@ -137,7 +129,7 @@ export function ContactForm({
   pending: boolean;
   error: string | null;
   onCancel: () => void;
-  lockedCategory?: Exclude<FormCategory, typeof CATEGORY_UNCHANGED>;
+  lockedCategory?: FormCategory;
 }) {
   const category = form.watch("category");
 
@@ -158,8 +150,7 @@ export function ContactForm({
               </FormItem>
             )}
           />
-          {lockedCategory ||
-          form.getValues("category") === CATEGORY_UNCHANGED ? null : (
+          {lockedCategory ? null : (
             <FormField
               control={form.control}
               name="category"

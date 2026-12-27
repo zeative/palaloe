@@ -5,6 +5,7 @@ import {
   type dealBoardQuerySchema,
   type dealQuerySchema,
   type TContactRef,
+  type TCrmOverview,
   type TDeal,
   type TDealBoard,
   type TDealPage,
@@ -184,6 +185,36 @@ const read = (id: string) =>
 export async function getById(id: string): Promise<Result<TDeal>> {
   const row = await prisma.crmDeal.findUnique({ where: { id }, include });
   return row ? ok(view(row)) : NOT_FOUND();
+}
+
+/** What the dashboard says of them; null before there was one. */
+export async function totals(
+  before: Date,
+  since: Date
+): Promise<TCrmOverview["deals"]> {
+  const [first, currency, stages, won, wonBefore, lost] = await Promise.all([
+    prisma.crmDeal.findFirst({ select: { id: true } }),
+    Stages.currency(),
+    Stages.all(),
+    sumOf({ status: "won", closedAt: { gte: since } }),
+    sumOf({ status: "won", closedAt: { gte: before, lt: since } }),
+    prisma.crmDeal.count({
+      where: { status: "lost", closedAt: { gte: since } },
+    }),
+  ]);
+  if (!first) return null;
+  return {
+    currency,
+    won,
+    wonBefore: wonBefore.amount,
+    lost,
+    stages: await Promise.all(
+      stages.map(async (stage) => ({
+        ...stage,
+        ...(await sumOf({ status: "open", stageId: stage.id })),
+      }))
+    ),
+  };
 }
 
 /** What is not over yet, of one contact; the newest. */
