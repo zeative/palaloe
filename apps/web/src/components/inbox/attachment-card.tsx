@@ -1,6 +1,11 @@
 "use client";
 
-import { SCAN_REASONS, type TScan, apiUrl } from "@palaloe/contracts";
+import {
+  DETECTOR_INFO,
+  SCAN_REASONS,
+  type TScan,
+  apiUrl,
+} from "@palaloe/contracts";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Icon } from "@/components/icon";
@@ -111,7 +116,12 @@ export function AttachmentCard({
   return <div className={className}>{body}</div>;
 }
 
-const whyOf = ({ reason }: TScan) => (reason ? SCAN_REASONS[reason] : "");
+const whyOf = ({ reason, by }: TScan) =>
+  !reason
+    ? ""
+    : by
+      ? `${SCAN_REASONS[reason]}, says ${DETECTOR_INFO[by].name}`
+      : SCAN_REASONS[reason];
 
 /** What was found, under the mouse; on a phone, at a tap. */
 function WhatItIs({ scan }: { scan: TScan }) {

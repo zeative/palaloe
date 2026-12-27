@@ -149,8 +149,13 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       "malware virus scam phishing link file safe keamanan penipuan aman bahaya",
     parts: [
       [
+        "files",
+        "Malware detection",
+        "antivirus clamav circl virustotal hash scanner malware file berkas dokumen",
+      ],
+      [
         "links",
-        "Who checks links",
+        "Scam links",
         "google web risk safe browsing cloudflare phishtank phishdestroy blocklist short bit.ly detector tautan",
       ],
     ],

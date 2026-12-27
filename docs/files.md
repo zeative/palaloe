@@ -10,27 +10,63 @@ open it.
 | | What it is | In the chat |
 | --- | --- | --- |
 | Nothing found | a document, a picture, a zip of those | opens as ever |
-| Odd | macros, a password, an archive it cannot look into (RAR, 7z), a PDF that runs something, more than 48 MB | asks before it opens |
-| Dangerous | a program, an app or a disk image, under its own name or another, also inside a zip or a document | marked as malware and blocked, for everyone |
+| Odd | macros, a password, a script in a PDF, a page that asks for a password, a scam link in a document, a RAR or 7z, more than 48 MB | asks before it opens, and says why |
+| Dangerous | a program, an app or a disk image, under its own name or another, also inside an archive, a document, a mail or a note | marked as malware and blocked, for everyone |
 
 A photo, a video or a voice message is only shown, never run, so it is not held up. One
 that comes with a name of its own, as in an email, is looked at too.
 
-A file from before you had this is looked at when someone opens it. One that cannot be
-fetched to be looked at does not open.
+A file from before you had this, or from before the scanner learned something new, is looked
+at when someone opens it. One that cannot be fetched to be looked at does not open.
 
 It is on from the start. Turn it off under Settings, Security: files then open without a
 look, and marks that were given are gone.
 
+## How it looks
+
+By how things are wrapped, which is how they get here:
+
+- **Names:** `Invoice.pdf.exe`, letters that turn the name around, a hundred endings that
+  start something when they are pressed.
+- **First bytes,** whatever the name says.
+- **Archives,** three deep: zip, RAR, tar and gz by the names in them, a zip and a gz also by
+  what is in them. Two zips glued together, a list that says something else than the files, a
+  path that leads out of the folder.
+- **Documents:** macros, old and new, fields and links that start a program, templates and
+  pictures fetched from elsewhere, the formulas that are attacked, programs packed in Word,
+  OneNote and mail.
+- **PDFs,** the packed parts too: what they would do when they open, and what they carry.
+- **Pages:** a form that asks for a password, one that sends you on, a program put together
+  out of letters.
+- **Links in all of these,** by the same rules as [links in a chat](#links).
+
+It runs in a process of its own, with the file and nothing else: no key and no database. One
+that is made to keep it busy is ended after twelve seconds, and is odd.
+
+## Others who have a list
+
+Palaloe knows tricks and no names. Settings, Security has three who know
+names, each off until you turn it on. What they find is added; what Palaloe found stays.
+
+| | What it is told | |
+| --- | --- | --- |
+| **ClamAV** | nothing: it runs on your server | 3.6 million known ones. It takes a gigabyte of memory, two while it updates: put `COMPOSE_PROFILES=antivirus` in `.env`, start again, and give it ten minutes |
+| **CIRCL** | a fingerprint (SHA-256) | the public list of Luxembourg's response team, for free |
+| **VirusTotal** | a fingerprint | what seventy scanners said of it. Its free key is not for a business |
+
+A fingerprint says nothing of what is in a file: they can only look up whether they have seen
+that very one. Most of what is sent to shops is made fresh, so the first look is the one that
+counts.
+
 ## What it does not do
 
 - It marks every program, also one that somebody sent in good faith.
-- It is no antivirus with a list of known viruses. It reads names, first bytes, what an
-  archive lists and what a document would do by itself. A clever file in a format that
-  looks fine passes, so keep the antivirus on your computers.
-- It does not look at what your own team sends. Links are [another matter](#links).
-- Nothing is sent anywhere to be checked. Files stay on your server, in memory, for as long
-  as it takes to read them.
+- A clever file in a format that looks fine passes, so keep the antivirus on your computers.
+  Not being marked is not the same as being safe, and nothing here says so.
+- It does not read QR codes, and does not look into a 7z.
+- It does not look at what your own team sends.
+- Without one of the three above nothing is sent anywhere to be checked. Files stay on your
+  server, in memory, for as long as it takes to read them.
 
 A blocked file is not deleted. It is where it was, on the phone, in the mailbox or with
 WhatsApp, for whoever knows what it is and needs it.
@@ -61,7 +97,7 @@ way out, with its real address beside it.
 
 ### Others who can be asked
 
-Settings, Security, "Who checks links". They know sites, where Palaloe knows tricks, and each
+They are under Settings, Security. They know sites, where Palaloe knows tricks, and each
 of them is off until you turn it on, because each is told something:
 
 | | What it is told | |

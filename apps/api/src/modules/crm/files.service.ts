@@ -9,7 +9,8 @@ import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
-import { scan, scanBeginning } from "$pkg/scan";
+import { RULES } from "$pkg/scan";
+import { scanApart } from "$pkg/scan/apart";
 import * as ConversationRepository from "./conversation.repository";
 import * as Conversations from "./conversation.service";
 import * as Detectors from "./detectors.service";
@@ -134,7 +135,9 @@ async function find(messageId: string): Promise<Result<TScan>> {
     return fail("This message has no file", 404);
   }
   if (!(await isOn())) return ok(FINE);
-  if (message.scan) return ok(message.scan as TScan);
+  // One from before the scanner knew more is looked at again.
+  const before = message.scan as TScan | null;
+  if (before?.rules === RULES) return ok(before);
   const name = message.mediaFilename ?? "";
   await room();
   let found: TScan;
@@ -143,16 +146,58 @@ async function find(messageId: string): Promise<Result<TScan>> {
     if (!file.ok) return file;
     const { body, size, mimeType } = file.data;
     const { bytes, isAll } = await read(body, size);
-    found = isAll
-      ? scan(bytes, { name, mimeType })
-      : scanBeginning(bytes, name);
+    found = await scanApart(bytes, { name, mimeType, isAll });
+    // Whoever has a list may know it, and never says that it is safe.
+    if (isAll && found.verdict !== "dangerous") {
+      const known = await Detectors.lookAtFile(bytes);
+      if (known && (known.verdict === "dangerous" || !found.reason)) {
+        found = known;
+      }
+    }
   } finally {
     free();
   }
   // Turned off while it was read.
   if (!(await isOn())) return ok(FINE);
+  if (found.reason === "locked" && (await hasKeyBeside(message))) {
+    found = { ...found, reason: "key" };
+  }
+  found = { ...found, rules: RULES };
   await keep(message, found);
   return ok(found);
+}
+
+const BESIDE_MS = 10 * 60_000;
+const KEY =
+  /\b(password|passwd|pass|pwd|pw|kata sandi|sandi|kunci|pin)\b[^\p{L}\p{N}]{0,5}\S/iu;
+/**
+ * The password in the message next to it: then it is locked for nobody but whoever
+ * would look into it on the way.
+ */
+async function hasKeyBeside({
+  conversationId,
+  createdAt,
+  content,
+}: {
+  conversationId: string;
+  createdAt: Date;
+  content: string;
+}): Promise<boolean> {
+  const near = await prisma.crmMessage.findMany({
+    where: {
+      conversationId,
+      sender: "USER",
+      createdAt: {
+        gte: new Date(createdAt.getTime() - BESIDE_MS),
+        lte: new Date(createdAt.getTime() + BESIDE_MS),
+      },
+    },
+    select: { content: true },
+    take: 20,
+  });
+  return [content, ...near.map((one) => one.content)].some((text) =>
+    KEY.test(text)
+  );
 }
 
 async function keep(

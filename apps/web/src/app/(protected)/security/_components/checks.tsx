@@ -23,33 +23,58 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useChangeDetector, useDetectors } from "@/services/detectors";
+import { useChangeChecks, useChecks } from "@/services/scans";
+import { REPOSITORY } from "@/constants/brand";
 import { useCanEdit } from "@/stores/auth";
+import { cn } from "@/utils/classname";
 
-/** Ours first and always; the others by name, with what each is told. */
-export function AlsoAsks({
+/**
+ * Who looks at files, or at links. Ours is first, and the switch of all of it: the
+ * others add to what it finds, and each says what it gets to see.
+ */
+export function Checks({
+  what,
+  label,
+  code,
   detectors,
-  isOff,
 }: {
+  what: "files" | "links";
+  label: string;
+  /** Where ours is written down, for whoever wants to know what it does. */
+  code: string;
   detectors: readonly TDetector[];
-  /** Nothing is looked at at all. */
-  isOff: boolean;
 }) {
+  const canEdit = useCanEdit();
+  const { data: checks } = useChecks();
+  const change = useChangeChecks();
   const { data } = useDetectors();
   const [keyFor, setKeyFor] = useState<TDetector | null>(null);
+  const isOn = change.isPending
+    ? !!change.variables[what]
+    : (checks?.[what] ?? true);
   return (
     <>
-      <ul className={isOff ? "opacity-50" : undefined}>
+      <ul>
         <li className={ROW}>
-          <span className="min-w-0 flex-1">Palaloe</span>
+          <span className="min-w-0 flex-1">
+            <Name about={`${REPOSITORY}/${code}`} title="Read how it works">
+              Palaloe
+            </Name>
+          </span>
           <Badge variant="secondary">Nothing leaves</Badge>
-          <Switch checked={!isOff} disabled aria-label="Palaloe" />
+          <Switch
+            aria-label={label}
+            checked={isOn}
+            disabled={!canEdit || !checks || change.isPending}
+            onCheckedChange={(next) => change.mutate({ [what]: next })}
+          />
         </li>
         {detectors.map((id) => (
           <Detector
             key={id}
             id={id}
             state={data?.find((one) => one.id === id)}
-            isOff={isOff}
+            isOff={!isOn}
             onKey={() => setKeyFor(id)}
           />
         ))}
@@ -63,6 +88,35 @@ export function AlsoAsks({
         />
       ) : null}
     </>
+  );
+}
+
+/** Who it is, and where they say what they do. */
+function Name({
+  about,
+  title,
+  children,
+}: {
+  about?: string;
+  title?: string;
+  children: string;
+}) {
+  if (!about) return <span>{children}</span>;
+  return (
+    <a
+      href={about}
+      target="_blank"
+      rel="noreferrer"
+      title={title ?? `About ${children}`}
+      className="group/about focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-1.5 rounded focus-visible:ring-2 focus-visible:outline-none"
+    >
+      <span className="truncate">{children}</span>
+      <Icon
+        icon="solar:arrow-right-up-linear"
+        className="text-subtle-foreground group-hover/about:text-foreground size-3 shrink-0 transition-colors"
+        aria-label="opens in a new tab"
+      />
+    </a>
   );
 }
 
@@ -86,26 +140,9 @@ function Detector({
   const { name, told, about, keyUrl } = DETECTOR_INFO[id];
   const isOn = change.isPending ? change.variables.isOn : !!state?.isOn;
   return (
-    <li className={ROW}>
+    <li className={cn(ROW, isOff && "opacity-50")}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {about ? (
-          <a
-            href={about}
-            target="_blank"
-            rel="noreferrer"
-            title={`About ${name}`}
-            className="group/about focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-1.5 rounded focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <span className="truncate">{name}</span>
-            <Icon
-              icon="solar:arrow-right-up-linear"
-              className="text-subtle-foreground group-hover/about:text-foreground size-3 shrink-0 transition-colors"
-              aria-label="opens in a new tab"
-            />
-          </a>
-        ) : (
-          <span>{name}</span>
-        )}
+        <Name about={about}>{name}</Name>
         {state?.problem ? (
           <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <StatusGlyph shape="failed" className="size-3.5" />

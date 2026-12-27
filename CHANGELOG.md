@@ -19,6 +19,12 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Scam link warnings.** A customer's link that pretends to be a bank or a marketplace,
   downloads an app or hides where it goes is marked, and asks before it opens. In an email
   as it was laid out, such a link does not open at all. Settings, Security turns it off.
+- **A deeper look into files.** Inside RAR, tar and gz, inside documents in a zip, into the
+  packed parts of a PDF, OneNote and mail; pages that ask for a password, scam links in a
+  document, and archives that show one thing to you and another to your computer. Files that
+  came before are looked at again when someone opens them.
+- **Known malware, from those who list it.** ClamAV on your own server, or CIRCL and
+  VirusTotal by a file's fingerprint. Off until you turn them on under Settings, Security.
 - **Others can check links too.** Cloudflare, PhishDestroy, PhishTank and Google Web Risk
   know harmful sites, and short links can be followed to where they lead. All of it is off
   until you turn it on under Settings, Security, which says what each of them gets to see.
@@ -48,6 +54,10 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 
 ### Fixed
 
+- **Security: a small file could stop the app for many seconds.** Anyone who could write to
+  you could send one. Files are now looked at in a process of their own, with a time limit.
+  Please update from 0.3.0 and 0.4.0.
+- A PDF named after a shop, "Penawaran toko.com", was taken for a program.
 - On a call the AI heard Indonesian as another language, and greeted in English. It goes by
   where the number is from now.
 - Deepgram did not hear Indonesian at all.

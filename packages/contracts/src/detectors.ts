@@ -12,7 +12,9 @@ export const LINK_DETECTORS = [
   "phishtank",
   "webrisk",
 ] as const;
-export const DETECTORS = [...LINK_DETECTORS] as const;
+/** They have a list of known malware. */
+export const FILE_DETECTORS = ["clamav", "circl", "virustotal"] as const;
+export const DETECTORS = [...LINK_DETECTORS, ...FILE_DETECTORS] as const;
 export type TDetector = (typeof DETECTORS)[number];
 export const isDetector = (value: string): value is TDetector =>
   (DETECTORS as readonly string[]).includes(value);
@@ -51,6 +53,22 @@ export const DETECTOR_INFO: Record<
     about: "https://cloud.google.com/web-risk/docs/overview",
     keyUrl:
       "https://console.cloud.google.com/apis/library/webrisk.googleapis.com",
+  },
+  clamav: {
+    name: "ClamAV",
+    told: "Stays here",
+    about: "https://www.clamav.net",
+  },
+  circl: {
+    name: "CIRCL",
+    told: "Sees a fingerprint",
+    about: "https://www.circl.lu/services/hashlookup/",
+  },
+  virustotal: {
+    name: "VirusTotal",
+    told: "Sees a fingerprint",
+    about: "https://www.virustotal.com",
+    keyUrl: "https://www.virustotal.com/gui/my-apikey",
   },
 };
 

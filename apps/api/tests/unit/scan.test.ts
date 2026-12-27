@@ -1,68 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { deflateRawSync } from "node:zlib";
 import type { TScanReason } from "@palaloe/contracts";
 import { scan, scanBeginning } from "$pkg/scan";
+import { scanApart } from "$pkg/scan/apart";
+import {
+  EXE,
+  gz,
+  JPG,
+  latin,
+  note,
+  OLE,
+  office,
+  oldRar,
+  PDF,
+  packaged,
+  packedPdf,
+  rar,
+  rels,
+  tar,
+  wide,
+  zip,
+} from "../made-files";
 
-/** Made up here, all of them: nothing in this file does any harm. */
-
-type TPacked = {
-  name: string;
-  data?: Uint8Array | string;
-  isLocked?: boolean;
-  isDeflated?: boolean;
-  /** What it says it unpacks to. */
-  size?: number;
-};
-function zip(files: TPacked[], before = Buffer.alloc(0)): Buffer {
-  const parts: Buffer[] = [];
-  const list: Buffer[] = [];
-  let at = 0;
-  for (const { name, data = "x", isLocked, isDeflated, size } of files) {
-    const raw = Buffer.from(data as string);
-    const body = isDeflated ? deflateRawSync(raw) : raw;
-    const title = Buffer.from(name);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(title.length, 26);
-    const listed = Buffer.alloc(46);
-    listed.writeUInt32LE(0x02014b50, 0);
-    listed.writeUInt16LE((isLocked ? 1 : 0) | 0x800, 8);
-    listed.writeUInt16LE(isDeflated ? 8 : 0, 10);
-    listed.writeUInt32LE(body.length, 20);
-    listed.writeUInt32LE(size ?? raw.length, 24);
-    listed.writeUInt16LE(title.length, 28);
-    listed.writeUInt32LE(at, 42);
-    parts.push(local, title, body);
-    list.push(listed, title);
-    at += 30 + title.length + body.length;
-  }
-  const directory = Buffer.concat(list);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(directory.length, 12);
-  end.writeUInt32LE(at, 16);
-  return Buffer.concat([before, ...parts, directory, end]);
-}
-
-const latin = (text: string, size = 0) =>
-  Buffer.concat([Buffer.from(text, "latin1"), Buffer.alloc(size)]);
-const EXE = latin("MZ\x90\x00", 200);
-const PDF = latin("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n");
-const JPG = latin("\xff\xd8\xff\xe0", 200);
-const OLE = latin("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 200);
 const VHD = Buffer.alloc(4096);
 VHD.write("conectix", VHD.length - 512, "latin1");
 const ISO = Buffer.alloc(0x9000);
 ISO.write("CD001", 0x8001, "latin1");
-const office = (...more: TPacked[]) =>
-  zip([
-    { name: "[Content_Types].xml", data: "<Types/>", isDeflated: true },
-    { name: "word/document.xml", data: "<w:p>Halo</w:p>", isDeflated: true },
-    { name: "word/media/image1.png", data: latin("\x89PNG\r\n\x1a\n", 50) },
-    ...more,
-  ]);
 const APK = zip([
   { name: "AndroidManifest.xml", data: "\x03\x00\x08\x00" },
   { name: "classes.dex", data: "dex\n035" },
@@ -112,7 +74,7 @@ describe("what is never handed out", () => {
       zip([
         { name: "b.zip", data: zip([{ name: "c.scr" }]), isDeflated: true },
       ]),
-      "inside b.zip",
+      "inside c.scr",
     ],
     // Locked, and its name is still there to read.
     [
@@ -155,8 +117,6 @@ describe("what is never handed out", () => {
 });
 
 describe("what asks first", () => {
-  const rels = (type: string, mode = "External") =>
-    `<Relationships><Relationship Id="1" Type="http://x/${type}" Target="http://evil.test/t.dotm" TargetMode="${mode}"/></Relationships>`;
   test.each<[string, Buffer, TScanReason | string]>([
     [
       "statement.zip",
@@ -186,7 +146,7 @@ describe("what asks first", () => {
       "CV.docx",
       office({
         name: "word/_rels/settings.xml.rels",
-        data: rels("attachedTemplate"),
+        data: rels("attachedTemplate", "http://evil.test/t.dotm"),
         isDeflated: true,
       }),
       "remote",
@@ -267,6 +227,456 @@ describe("what is nothing to worry about", () => {
 test("of one too large to hold, the beginning still tells", () => {
   expect(scanBeginning(EXE, "film.mkv").verdict).toBe("dangerous");
   expect(scanBeginning(PDF, "katalog.pdf")).toEqual({
+    verdict: "suspect",
+    reason: "large",
+  });
+});
+
+/** The names of what is in it, however it is wrapped. */
+describe("where it is hidden", () => {
+  const OLD_MACROS = Buffer.concat([OLE, wide("_VBA_PROJECT")]);
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ name: `${i}.txt` }));
+  test.each<[string, string, Buffer, string]>([
+    [
+      "macros in a zip",
+      "tagihan.zip",
+      zip([{ name: "tagihan.xls", data: OLD_MACROS }]),
+      "suspect macros tagihan.xls",
+    ],
+    [
+      "a PDF that starts something, in a zip",
+      "po.zip",
+      zip([{ name: "po.pdf", data: "%PDF-1.7 << /S /Launch /F (cmd) >>" }]),
+      "suspect action po.pdf",
+    ],
+    [
+      "a page with a script, in a zip",
+      "inv.zip",
+      zip([{ name: "inv.html", data: "<script>location='//x'</script>" }]),
+      "suspect script inv.html",
+    ],
+    [
+      "a zip that says it is a document",
+      "foto.zip",
+      zip([
+        { name: "[Content_Types].xml" },
+        { name: "b.zip", data: zip([{ name: "c.exe", data: EXE }]) },
+      ]),
+      "dangerous inside c.exe",
+    ],
+    [
+      "two zips, one behind the other",
+      "dok.zip",
+      Buffer.concat([
+        zip([{ name: "tagihan.exe", data: EXE }]),
+        zip([{ name: "baca.txt" }]),
+      ]),
+      "dangerous inside tagihan.exe",
+    ],
+    [
+      "a zip that counts one and holds two",
+      "dok.zip",
+      zip([{ name: "baca.txt" }, { name: "x.exe" }], undefined, 1),
+      "dangerous inside x.exe",
+    ],
+    [
+      "another name in the list than on the file",
+      "dok.zip",
+      zip([{ name: "baca.txt", localName: "baca.exe" }]),
+      "suspect two",
+    ],
+    [
+      "more files than are looked at",
+      "dok.zip",
+      zip(many(500)),
+      "suspect closed",
+    ],
+    [
+      "a path out of the folder",
+      "dok.zip",
+      zip([{ name: "../../AppData/x.txt" }]),
+      "dangerous climbs x.txt",
+    ],
+    [
+      "a RAR",
+      "PO.rar",
+      rar("PO_2026.exe", EXE),
+      "dangerous inside PO_2026.exe",
+    ],
+    ["an old RAR", "PO.rar", oldRar("PO.scr", EXE), "dangerous inside PO.scr"],
+    [
+      "a RAR that writes somewhere else",
+      "CV.rar",
+      rar("CV.pdf", PDF, ":..\\..\\Startup\\x.lnk"),
+      "dangerous climbs",
+    ],
+    ["a tar", "dok.tar", tar(["dok.exe", EXE]), "dangerous inside dok.exe"],
+    [
+      "a tar.gz",
+      "dok.tar.gz",
+      gz(tar(["foto/dok.exe", EXE])),
+      "dangerous inside dok.exe",
+    ],
+    ["a gz", "dok.pdf.gz", gz(EXE), "dangerous inside dok.pdf"],
+    [
+      "a kind of archive nobody uses",
+      "a.ace",
+      latin("\0\0\0\0\0\0\0**ACE**", 100),
+      "suspect closed",
+    ],
+    ["OneNote", "Tagihan.one", note(EXE), "dangerous inside"],
+    [
+      "a script in OneNote",
+      "Tagihan.one",
+      note(latin("<html><script language=vbscript>")),
+      "dangerous inside",
+    ],
+    [
+      "JavaScript spelled another way",
+      "a.pdf",
+      latin("%PDF-1.7 /OpenAction << /S /J#61vaScript /J#53 (app.x) >>"),
+      "suspect action",
+    ],
+    [
+      "JavaScript in a packed part of a PDF",
+      "a.pdf",
+      packedPdf("<< /OpenAction << /S /JavaScript /JS (app.alert) >> >>"),
+      "suspect action",
+    ],
+    [
+      "a program in a packed part of a PDF",
+      "a.pdf",
+      packedPdf("<< /UF (Tagihan.exe) >>", "<< /Type /EmbeddedFile >>"),
+      "dangerous inside Tagihan.exe",
+    ],
+    [
+      "its name in digits",
+      "a.pdf",
+      latin(
+        `%PDF-1.7 /EmbeddedFile /UF <${Buffer.from("Tagihan.exe").toString("hex")}>`
+      ),
+      "dangerous inside Tagihan.exe",
+    ],
+    [
+      "a PDF that opens an address",
+      "a.pdf",
+      latin("%PDF-1.7 /OpenAction << /S /URI /URI (https://x.test) >>"),
+      "suspect action",
+    ],
+    [
+      "a PDF with nothing but a trap",
+      "Tagihan.pdf",
+      latin("%PDF-1.7 << /S /URI /URI (https://bca-tarif.com/konfirmasi) >>"),
+      "suspect link bca-tarif.com",
+    ],
+    [
+      "a form that asks for a password",
+      "login.html",
+      latin("<form action='https://x.test'><input type=password></form>"),
+      "suspect asks",
+    ],
+    [
+      "a page that sends you on",
+      "dok.html",
+      latin("<meta http-equiv='refresh' content='0;url=https://x.test'>"),
+      "suspect sends",
+    ],
+    [
+      "a page in letters of two bytes",
+      "dok.html",
+      Buffer.concat([
+        Buffer.from([0xff, 0xfe]),
+        wide("<script>location='//x'</script>"),
+      ]),
+      "suspect script",
+    ],
+    [
+      "a zip put together out of letters",
+      "dok.html",
+      latin(
+        `<script>var b=atob('UEsDBBQAAAAIA${"A".repeat(400)}');new Blob([b])</script>`
+      ),
+      "dangerous inside",
+    ],
+    [
+      "a page called XML",
+      "dok.xml",
+      latin(
+        "<html xmlns='http://www.w3.org/1999/xhtml'><script>x()</script></html>"
+      ),
+      "suspect script",
+    ],
+    [
+      "a script in digits, in a drawing",
+      "dok.svg",
+      latin("<svg><a href='java&#115;cript:x()'>Buka</a></svg>"),
+      "suspect script",
+    ],
+    [
+      "a field of Word in pieces",
+      "a.docx",
+      zip([
+        { name: "[Content_Types].xml" },
+        {
+          name: "word/document.xml",
+          data: "<w:instrText>DDE</w:instrText><w:instrText>AUTO cmd.exe</w:instrText>",
+          isDeflated: true,
+        },
+      ]),
+      "suspect action",
+    ],
+    [
+      "a link of Excel to a program",
+      "a.xlsx",
+      office({
+        name: "xl/externalLinks/externalLink1.xml",
+        data: '<ddeLink ddeService="cmd"/>',
+      }),
+      "suspect action",
+    ],
+    [
+      "macros from before there were macros",
+      "a.xls",
+      Buffer.concat([
+        OLE,
+        Buffer.from("85000e00000000000001060041424344", "hex"),
+      ]),
+      "suspect macros",
+    ],
+    [
+      "a program in a document",
+      "a.docx",
+      office({
+        name: "word/embeddings/oleObject1.bin",
+        data: packaged("Tagihan.exe"),
+        isDeflated: true,
+      }),
+      "dangerous inside Tagihan.exe",
+    ],
+    [
+      "a picture from a server of Windows",
+      "a.docx",
+      office({
+        name: "word/_rels/document.xml.rels",
+        data: rels("image", "file://\\\\1.2.3.4\\s\\a.png"),
+      }),
+      "suspect remote",
+    ],
+    [
+      "the formulas that are attacked",
+      "a.rtf",
+      latin(
+        "{\\rtf1{\\object\\objemb\\objupdate{\\*\\objdata 01050000020000000b0000004571756174696f6e2e3300}}}"
+      ),
+      "dangerous exploit",
+    ],
+    [
+      "a template from elsewhere",
+      "a.rtf",
+      latin("{\\rtf1{\\*\\template http://x.test/t.dotm}}"),
+      "suspect remote",
+    ],
+    [
+      "macros of LibreOffice",
+      "a.odt",
+      zip([
+        {
+          name: "mimetype",
+          data: "application/vnd.oasis.opendocument.text",
+        },
+        { name: "Basic/Standard/Module1.xml", data: "<script:module/>" },
+      ]),
+      "suspect macros",
+    ],
+    [
+      "a program on a mail",
+      "pesan.eml",
+      latin('Subject: x\r\nContent-Type: a/b; name="Tagihan.exe"\r\n\r\nTVqQ'),
+      "dangerous inside Tagihan.exe",
+    ],
+    [
+      "a program on a mail of Outlook",
+      "pesan.msg",
+      Buffer.concat([OLE, wide("sari@shop.com\0Tagihan.exe\0")]),
+      "dangerous inside Tagihan.exe",
+    ],
+    [
+      "a command in a sheet",
+      "a.csv",
+      latin("nama,harga\n=cmd|'/c calc'!A0,1\n"),
+      "suspect action",
+    ],
+    [
+      "an app of Windows",
+      "a.zip",
+      zip([{ name: "AppxManifest.xml", data: "<Package/>" }]),
+      "dangerous posing",
+    ],
+    ["a help file", "a.doc", latin("ITSF\x03", 100), "dangerous posing"],
+  ])("%s", (_what, name, file, found) => {
+    expect(verdict(file, name)).toBe(found);
+  });
+
+  test.each(
+    "scf msc msu diagcab website theme pyw pyz ahk mobileconfig ipa desktop rdp hta".split(
+      " "
+    )
+  )("a .%s is a program", (ending) => {
+    expect(verdict(latin("x"), `Tagihan.${ending}`)).toBe("dangerous program");
+  });
+  test.each("py iqy slk mdb webloc mht".split(" "))(
+    "a .%s is odd",
+    (ending) => {
+      expect(verdict(latin("x"), `Tagihan.${ending}`)).toBe("suspect unusual");
+    }
+  );
+});
+
+describe("what looks like one of those and is none", () => {
+  test.each<[string, string, Buffer]>([
+    [
+      "a chart of Excel in Word",
+      "a.docx",
+      office({
+        name: "word/embeddings/Microsoft_Excel_Sheet1.xlsx",
+        data: zip([
+          { name: "[Content_Types].xml" },
+          { name: "xl/workbook.xml" },
+        ]),
+      }),
+    ],
+    [
+      "a PDF put into Word",
+      "a.docx",
+      office({
+        name: "word/embeddings/oleObject1.bin",
+        data: packaged("Brosur.pdf"),
+        isDeflated: true,
+      }),
+    ],
+    [
+      "a table of contents",
+      "a.docx",
+      zip([
+        { name: "[Content_Types].xml" },
+        {
+          name: "word/document.xml",
+          data: "<w:instrText> TOC </w:instrText><w:t>Alamat DDE</w:t>",
+        },
+      ]),
+    ],
+    [
+      "a sheet that is a page",
+      "rekap.xls",
+      latin("<html><table><tr><td>1</td></tr></table></html>"),
+    ],
+    [
+      "a PDF with a link of the shop",
+      "a.pdf",
+      latin(
+        "%PDF-1.7 << /S /URI /URI (https://www.tokopedia.com/kopi) >> /OpenAction [3 0 R /Fit]"
+      ),
+    ],
+    ["a packed PDF", "a.pdf", packedPdf("<< /Type /Catalog /Pages 2 0 R >>")],
+    [
+      "a form that adds up",
+      "a.pdf",
+      latin(
+        '%PDF-1.7 /AA << /K << /S /JavaScript /JS (AFNumber_Format\\(2, 0, 0, 0, "", true\\);) >> >>'
+      ),
+    ],
+    ["photos in a tar.gz", "foto.tar.gz", gz(tar(["1.jpg", JPG]))],
+    [
+      "an invoice for the tax office",
+      "fk.xml",
+      latin(
+        "<?xml version='1.0'?><TaxInvoiceBulk><TIN>0</TIN></TaxInvoiceBulk>"
+      ),
+    ],
+    [
+      "sums and phone numbers",
+      "a.csv",
+      latin("a,-5\nb,=SUM(A1:A2)\n+62812,x\n"),
+    ],
+    [
+      "a drawing",
+      "d.svg",
+      latin(
+        "<svg xmlns='http://www.w3.org/2000/svg'><foreignObject><div>Teks</div></foreignObject></svg>"
+      ),
+    ],
+    [
+      "a mail with a PDF",
+      "p.eml",
+      latin(
+        'Subject: x\r\nContent-Type: a/b; filename="Tagihan.pdf"\r\n\r\nJV'
+      ),
+    ],
+    // Named after the shop it is for.
+    ["a name that ends in .com", "Penawaran toko.com", PDF],
+  ])("%s", (_what, name, file) => {
+    expect(verdict(file, name)).toBe("clean");
+  });
+
+  test("photos in a RAR are only out of sight", () => {
+    expect(verdict(rar("foto/1.jpg", JPG), "foto.rar")).toBe("suspect closed");
+  });
+});
+
+/** Files that are made to keep a scanner busy. */
+describe("none of them takes long", () => {
+  const spaces = zip(
+    Array.from({ length: 5 }, (_, i) => ({
+      name: `${" ".repeat(65_000)}x${i}`,
+    }))
+  );
+  const mb = (text: string, count = 8) =>
+    text.repeat(Math.ceil((count * 1024 * 1024) / text.length));
+  test.each<[string, string, Buffer]>([
+    [
+      "names of nothing but spaces",
+      "foto.zip",
+      zip([{ name: "b.zip", data: spaces, isDeflated: true }]),
+    ],
+    [
+      "strings that never end",
+      "a.pdf",
+      latin(`%PDF-1.7 /EmbeddedFile ${mb("/UF (")}`),
+    ],
+    ["scripts that never end", "a.pdf", latin(`%PDF-1.7 /AA ${mb("/JS (AF")}`)],
+    ["parts that are none", "a.pdf", latin(`%PDF-1.7 ${mb("/ObjStm ")}`)],
+    ["tags that never end", "a.html", latin(mb("<input "))],
+    ["digits that never end", "a.html", latin(mb("&#1"))],
+    ["links that never end", "a.html", latin(mb("href='https:"))],
+    [
+      "groups that never end",
+      "a.rtf",
+      latin(`{\\rtf1${mb("{\\*\\template ")}`),
+    ],
+    ["fields that never end", "a.rtf", latin(`{\\rtf1${mb("\\fldinst{")}`)],
+    ["cells that never end", "a.csv", latin(mb("=cmd "))],
+    ["names that never end", "a.eml", latin(mb("name="))],
+    ["dots and letters", "a.msg", Buffer.concat([OLE, wide(mb(".a", 4))])],
+    [
+      "sheets that are none",
+      "a.xls",
+      Buffer.concat([OLE, Buffer.alloc(8 << 20, "85001000", "hex")]),
+    ],
+  ])("%s", (_what, name, file) => {
+    const started = performance.now();
+    verdict(file, name);
+    expect(performance.now() - started).toBeLessThan(2_500);
+  });
+});
+
+test("in a process of its own it says the same", async () => {
+  const about = { name: "Undangan.pdf", mimeType: null, isAll: true };
+  expect(await scanApart(APK, about)).toEqual({
+    verdict: "dangerous",
+    reason: "posing",
+  });
+  expect(await scanApart(PDF, { ...about, isAll: false })).toEqual({
     verdict: "suspect",
     reason: "large",
   });
