@@ -33,6 +33,10 @@
     "whatsapp:build": "docker build --target engine-only --output apps/api/.engine .",
     "test:integration": "bun run --cwd apps/api test:integration"
   },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.25.0"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"
   }

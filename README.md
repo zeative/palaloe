@@ -39,19 +39,18 @@ with an AI you can check and automations that are yours.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/).
+On a computer or server with [Docker](https://docs.docker.com/get-docker/):
 
 ```sh
-git clone https://github.com/zeative/palaloe.git && cd palaloe
-cp .env.example .env            # fill in POSTGRES_PASSWORD
-docker compose up -d --build
-docker compose logs api         # has the link to create your account
+curl -fsSL https://palaloe.kejaa.id/install.sh | sh
 ```
 
-Open that link, and Palaloe walks you through the rest. To look around first, open the
+It downloads the images, makes up the passwords, and prints the link to create your account
+([what it does](install.sh)). Open that link, and Palaloe walks you through the rest. To look around first, open the
 sample shop from there: six made-up chats you can answer, with nothing sent to anyone.
 
-On a server with a domain, or on Dokploy or Coolify: [Self-hosting](docs/self-hosting.md).
+By hand, on a server with a domain, or on Dokploy or Coolify:
+[Self-hosting](docs/self-hosting.md).
 
 ## Features
 

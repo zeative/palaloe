@@ -1,7 +1,8 @@
 # A tag such as v0.2.0 becomes images on ghcr.io, for amd64 and arm64, and a release
 # with its part of CHANGELOG.md. The updater (apps/updater) fetches those images.
 #
-#   1. Write the version in CHANGELOG.md, and set it in every package.json.
+#   1. Write the version in CHANGELOG.md, and set it in every package.json and in
+#      deploy/dokploy.
 #   2. Merge, then: git tag v0.2.0 && git push origin v0.2.0
 name: Release
 
@@ -25,11 +26,13 @@ jobs:
         with:
           persist-credentials: false
       - id: version
-        name: The tag, package.json and the changelog agree
+        name: The tag, package.json, the changelog and the template agree
         run: |
           version="${GITHUB_REF_NAME#v}"
           test "$(jq -r .version package.json)" = "$version"
           test "$(grep -m1 -oP '^## \K\d+\.\d+\.\d+' CHANGELOG.md)" = "$version"
+          test "$(jq -r .version deploy/dokploy/meta.json)" = "$version"
+          test "$(grep -c "palaloe-[a-z]*:$version$" deploy/dokploy/docker-compose.yml)" = 3
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   images:
@@ -83,6 +86,19 @@ jobs:
               image="$IMAGES/palaloe-$part"
               docker buildx imagetools create -t "$image:$tag" "$image:$VERSION-amd64" "$image:$VERSION-arm64"
             done
+          done
+      # Once DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are among the repository's secrets.
+      - name: The same images on Docker Hub
+        env:
+          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$HUB_TOKEN" ]; then echo "No account for it"; exit 0; fi
+          echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
+          for part in api web proxy updater; do
+            docker buildx imagetools create "$IMAGES/palaloe-$part:$VERSION" \
+              -t "docker.io/$HUB_USER/palaloe-$part:$VERSION" \
+              -t "docker.io/$HUB_USER/palaloe-$part:latest"
           done
       - name: The release, with its part of the changelog
         env:

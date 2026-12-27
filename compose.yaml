@@ -2,9 +2,9 @@
 #
 # On Dokploy, Coolify and the like, deploy this file and give "proxy" a domain
 # there. On a server of its own .env.example adds compose.server.yaml, which opens
-# ports 80 and 443:
+# ports 80 and 443 (install.sh does all of it):
 #   cp .env.example .env     and fill in POSTGRES_PASSWORD
-#   docker compose up -d --build
+#   docker compose up -d     with --build, from the source instead of the images
 #   docker compose logs api  for the link to create the owner's account
 name: palaloe
 
