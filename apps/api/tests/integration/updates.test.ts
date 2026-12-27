@@ -109,6 +109,22 @@ describe("a new version", () => {
     await owner("PUT", updates.root, { isAutomatic: true });
     await Updates.tick();
     expect(await work()).toMatchObject({ version: "99.1.0", state: "asked" });
+
+    // Its images were not there: perhaps the next night.
+    const report = (state: string) =>
+      updater("POST", updates.updater, { state, problem: "Not there" });
+    await report("missing");
+    expect(await work()).toMatchObject({ state: "failed" });
+    await Updates.tick();
+    expect(await work()).toMatchObject({ state: "asked" });
+    // It did not start: it is left alone, and the one after it is not.
+    await report("failed");
+    await Updates.tick();
+    expect(await work()).toMatchObject({ version: "99.1.0", state: "failed" });
+    changelog("99.2.0");
+    await owner("POST", updates.check);
+    await Updates.tick();
+    expect(await work()).toMatchObject({ version: "99.2.0", state: "asked" });
   });
 
   test("is the owner's business, and the updater has a token", async () => {

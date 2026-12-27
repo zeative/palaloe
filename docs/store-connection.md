@@ -75,8 +75,8 @@ international digits.
   `{ "matchedBy": [], "customer": null, "orderCount": 0, "orders": [] }`.
 - `orders`: newest first, at most 50.
 - `status` and `details` are shown and told to the customer as you write them.
-- `matchedBy` says what you found them by. The inbox shows it, because anyone
-  can type any number at checkout.
+- `matchedBy` says what you found them by. The inbox shows it when `customer.name` is
+  not the contact's, because anyone can type any number at checkout.
 
 **Orders go to whoever writes from the number.** The AI only looks orders up on
 WhatsApp, by the number WhatsApp itself reports, and never by an order number

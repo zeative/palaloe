@@ -22,7 +22,7 @@ const BY_HAND =
 /** The version that runs, the one that is out, and what each of them brought. */
 export function UpdatesView() {
   const isOwner = useAuth().user.role === "OWNER";
-  const { data, isError, refetch } = useUpdates();
+  const { data, isError, refetch } = useUpdates({ everyMs: 10_000 });
   const { check, install, change } = useUpdateActions();
 
   // The page that is open belongs to the old version.

@@ -15,15 +15,18 @@ const HOUR_MS = 60 * 60_000;
 const isBusy = (data: TUpdates | undefined) =>
   data?.work?.state === "asked" || data?.work?.state === "running";
 
-/** Which version this is, and what is out. The owner's to know. */
-export function useUpdates() {
+/**
+ * Which version this is, and what is out. The owner's to know. Their page looks
+ * more often: the updater may have started since.
+ */
+export function useUpdates({ everyMs = HOUR_MS }: { everyMs?: number } = {}) {
   const { user } = useAuth();
   return useQuery({
     queryKey: KEY,
     queryFn: () => request<TUpdates>("get", updates.root),
     enabled: user.role === "OWNER",
     staleTime: HOUR_MS,
-    refetchInterval: ({ state }) => (isBusy(state.data) ? 4_000 : HOUR_MS),
+    refetchInterval: ({ state }) => (isBusy(state.data) ? 4_000 : everyMs),
   });
 }
 

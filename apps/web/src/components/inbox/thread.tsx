@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { StagePicker, TagPicker } from "@/components/labels";
 import {
   CustomerOrders,
+  money,
   useContactCustomer,
 } from "@/components/customer/customer-orders";
 import { Button } from "@/components/ui/button";
@@ -138,23 +139,50 @@ export function HandoffEvent({ reason }: { reason: string | null }) {
 
 function DetailsSection({
   title,
+  count,
   action,
   children,
 }: {
   title: string;
+  count?: number;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2.5 border-t px-4 py-3.5">
-      <div className="flex h-5 items-center justify-between">
-        <h3 className="text-muted-foreground text-xs font-medium">{title}</h3>
+    <section className="flex flex-col gap-3 border-t px-4 pt-4 pb-5">
+      <div className="flex h-5 items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">
+          {title}
+          {count ? (
+            <span className="text-subtle-foreground ml-1.5 font-normal tabular-nums">
+              {count}
+            </span>
+          ) : null}
+        </h3>
         {action}
       </div>
       {children}
     </section>
   );
 }
+
+/** A label, and beside it something to press: every one starts at the same line. */
+const Fact = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => (
+  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start text-sm">
+    <dt className="text-muted-foreground touch:h-10 flex h-7 items-center">
+      {label}
+    </dt>
+    <dd className="touch:min-h-10 -mr-2 flex min-h-7 min-w-0 items-center">
+      {children}
+    </dd>
+  </div>
+);
 
 const NOBODY = "nobody";
 
@@ -399,8 +427,7 @@ export function Thread({
           </p>
           {chat.escalatedAt ? (
             <p className="text-subtle-foreground text-xs">
-              {formatDay(chat.escalatedAt)}, {formatTime(chat.escalatedAt)}, in
-              the AI&apos;s words
+              {formatDay(chat.escalatedAt)}, {formatTime(chat.escalatedAt)}
             </p>
           ) : null}
         </DetailsSection>
@@ -419,9 +446,8 @@ export function Thread({
           )
         }
       >
-        <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-y-2.5 text-sm">
-          <dt className="text-muted-foreground">Assigned to</dt>
-          <dd>
+        <dl className="flex flex-col gap-1">
+          <Fact label="Assigned to">
             <Select
               value={chat.assignedTo ?? NOBODY}
               onValueChange={(value) =>
@@ -431,7 +457,10 @@ export function Thread({
                 })
               }
             >
-              <SelectTrigger className="h-7 px-2" aria-label="Assigned to">
+              <SelectTrigger
+                className="hover:bg-accent data-[state=open]:bg-accent touch:h-10 h-7 w-auto max-w-full border-0 bg-transparent px-2 shadow-none"
+                aria-label="Assigned to"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -445,32 +474,42 @@ export function Thread({
                 ))}
               </SelectContent>
             </Select>
-          </dd>
+          </Fact>
           {isGroup ? null : (
             <>
-              <dt className="text-muted-foreground">Stage</dt>
-              <dd>
+              <Fact label="Stage">
                 <StagePicker
                   label="Stage"
                   value={contact?.stageId ?? null}
                   onChange={(stageId) => sortBy({ stageId })}
                 />
-              </dd>
-              <dt className="text-muted-foreground self-start">Tags</dt>
-              <dd className="px-2">
+              </Fact>
+              <Fact label="Tags">
                 <TagPicker
                   value={contact?.tags ?? []}
                   onChange={(tags) => sortBy({ tags })}
+                  className="px-2"
                 />
-              </dd>
+              </Fact>
             </>
           )}
         </dl>
       </DetailsSection>
 
       {contact && !isGroup && customer?.connected !== false ? (
-        <DetailsSection title="Orders">
-          <CustomerOrders contactId={contact.id} />
+        <DetailsSection
+          title="Orders"
+          count={customer?.orderCount}
+          action={
+            customer?.paidTotal ? (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {money(customer.paidTotal.amount, customer.paidTotal.currency)}{" "}
+                paid
+              </span>
+            ) : null
+          }
+        >
+          <CustomerOrders contactId={contact.id} name={customerName} />
         </DetailsSection>
       ) : null}
     </>

@@ -167,7 +167,8 @@ you really work.
 
 ## Looking after it
 
-- **Update:** `git pull && docker compose up -d --build`. Back up first.
+- **Update:** Settings, Updates says when there is a new version and what is in it: see
+  [New versions](#new-versions).
 - **Back up:** `docker compose exec db pg_dump -U palaloe palaloe | gzip > palaloe.sql.gz`.
   Attachments are in the volume `files`:
   `docker compose cp api:/data ./files`. Keep `.env` as well: the keys pasted in the app are encrypted with its
@@ -181,7 +182,33 @@ you really work.
   memory, so a second one would only see half of them.
 - **Limits.** `compose.yaml` caps the memory of each part and the size of the logs, and
   takes away every right the containers do not need.
-- **What it asks from outside:** the services and the AI provider you connect,
-  and api.github.com every few hours, for the number of stars in the corner.
-  Nothing about your install is sent along; without internet the number is left
-  out.
+- **What it asks from outside:** the services and the AI provider you connect;
+  api.github.com every few hours, for the number of stars in the corner; and the
+  changelog on GitHub twice a day, unless "Look for them" is off under Settings,
+  Updates. Nothing about your install is sent along.
+
+### New versions
+
+By hand it is `git pull && docker compose up -d --build`, after a back-up.
+
+With one line in `.env` it is a button in the app, and if you like it happens by
+itself at three in the morning:
+
+```sh
+COMPOSE_PROFILES=updates
+```
+
+`docker compose up -d` then starts a fifth container, the updater. Asked for a new
+version, it downloads the finished images, copies the database, and starts them. When
+they do not come up healthy it puts the version from before back, and the page says so.
+
+- **It may talk to Docker,** which is as good as being root on the server. That is why
+  it is off until you turn it on. It has no port and listens to nobody: it asks the API
+  whether there is something to do, with a token made from the database password.
+- **The copies** are in the volume `backups`, the last five. To go back to one, stop
+  `api`, then
+  `docker compose exec updater sh -c 'gzip -dc /backups/<file>' | docker compose exec -T db psql -U palaloe palaloe`
+  into an empty database.
+- **`compose.yaml` itself** is not touched. When a version needs a change in it, the
+  changelog says so, and `git pull` brings it.
+- **On a panel** such as Dokploy or Coolify, update there: it owns the containers.

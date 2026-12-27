@@ -51,6 +51,7 @@ export type TChangeUpdatesRequest = z.input<typeof changeUpdatesSchema>;
 export type TUpdateOrder = { version: string | null };
 /** And what it says back. */
 export const updateReportSchema = z.strictObject({
-  state: z.enum(["running", "failed"]),
+  /** Missing: it is announced, and its images are not there (yet). */
+  state: z.enum(["running", "failed", "missing"]),
   problem: z.string().max(300).optional(),
 });

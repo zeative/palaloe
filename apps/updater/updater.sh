@@ -3,8 +3,8 @@
 #
 # It runs beside the others (compose.yaml, profile "updates") and is the only one
 # that may talk to Docker. Every 15 seconds it asks the API whether there is
-# something to do. When there is: a copy of the database, the new images, and the
-# old ones back if the new do not start.
+# something to do. When there is: the new images, a copy of the database, and the old
+# ones back if the new do not start.
 set -u
 API=http://palaloe-api:8000/updates/updater
 IMAGES=${PALALOE_IMAGES:-ghcr.io/zeative}
@@ -19,7 +19,7 @@ report() { # state [problem]
     --post-data "{\"state\":\"$1\"${2:+,\"problem\":\"$2\"}}" "$API" 2>/dev/null
 }
 
-give_up() { log "$1"; report failed "$1"; }
+give_up() { log "$1"; report "${2:-failed}" "$1"; }
 
 backup() { # version
   mkdir -p /backups
@@ -43,10 +43,10 @@ start() { # version
 update() { # version
   log "Updating to $1"
   report running
-  backup "$1" || { give_up "The database could not be copied first"; return; }
   # shellcheck disable=SC2086
   PALALOE_VERSION=$1 docker compose pull -q $PARTS </dev/null ||
-    { give_up "Version $1 could not be downloaded"; return; }
+    { give_up "Version $1 could not be downloaded" missing; return; }
+  backup "$1" || { give_up "The database could not be copied first"; return; }
 
   for part in $PARTS; do
     now=$(docker compose ps -q "$part" </dev/null)

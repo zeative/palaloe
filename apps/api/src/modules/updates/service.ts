@@ -63,7 +63,8 @@ function workOf(row: {
   if (!row.wanted || !row.state) return null;
   return {
     version: row.wanted,
-    state: row.state as TUpdateWork["state"],
+    state:
+      row.state === "missing" ? "failed" : (row.state as TUpdateWork["state"]),
     problem: row.problem,
   };
 }
@@ -125,6 +126,7 @@ export async function change(
 
 /** Asks the updater for the newest version. */
 export async function install(): Promise<Result<TUpdates>> {
+  if (!outside) await look();
   const version = latest();
   if (!version || !isNewer(version, VERSION)) {
     return fail("This is the newest version", 409);
@@ -172,7 +174,7 @@ export async function report({
     where: { id: ID, wanted: { not: null } },
     data: { state, problem },
   });
-  if (state === "failed") log.warn("An update did not come off", { problem });
+  if (state !== "running") log.warn("An update did not come off", { problem });
   return ok(null);
 }
 
@@ -195,6 +197,21 @@ async function settle() {
   }
 }
 
+/**
+ * One that did not start is not tried again by itself, only the one after it. One
+ * whose images were not there may have them tomorrow.
+ */
+function isFree({
+  wanted,
+  state,
+}: {
+  wanted: string | null;
+  state: string | null;
+}) {
+  if (!wanted || state === "missing") return true;
+  return state === "failed" && isNewer(latest() ?? wanted, wanted);
+}
+
 const hourIn = (zone: string) =>
   Number(
     new Intl.DateTimeFormat("en-GB", {
@@ -210,7 +227,7 @@ export async function tick() {
     const row = await settings();
     if (row.isWatched && Date.now() - (outside?.at ?? 0) > LOOK_MS)
       await look();
-    if (row.isAutomatic && !row.wanted && hourIn(row.zone) === NIGHT_HOUR) {
+    if (row.isAutomatic && isFree(row) && hourIn(row.zone) === NIGHT_HOUR) {
       await install();
     }
   } catch (error) {
