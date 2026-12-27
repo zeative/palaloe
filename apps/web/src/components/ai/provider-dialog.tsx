@@ -22,12 +22,33 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { connectionOf, useProviderActions } from "@/services/ai-providers";
+import {
+  connectionOf,
+  useAiProviders,
+  useProviderActions,
+} from "@/services/ai-providers";
 import type { TApiError } from "@/utils/api";
 import { plural } from "@/utils/format";
 
+/** The dialog of one provider at a time, and what opens it. */
+export function useProviderDialog() {
+  const { data } = useAiProviders();
+  const [open, setOpen] = useState<TProvider | null>(null);
+  const close = () => setOpen(null);
+  const dialog = open ? (
+    <ProviderDialog
+      key={open}
+      provider={open}
+      connection={data ? connectionOf(data, open) : undefined}
+      onClose={close}
+      onConnected={close}
+    />
+  ) : null;
+  return [dialog, setOpen] as const;
+}
+
 /** Connects one provider: paste a key, and it is checked before it is kept. */
-export function ProviderDialog({
+function ProviderDialog({
   provider,
   connection,
   onClose,

@@ -9,11 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useChannelEntries } from "@/app/(protected)/_components/channel-entries";
-import {
-  ACCOUNTS_ITEM,
-  CHANNEL_AREAS,
-  isOpen,
-} from "@/app/(protected)/_constants/nav";
+import { CHANNEL_AREAS, isOpen } from "@/app/(protected)/_constants/nav";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
@@ -376,7 +372,7 @@ function EmptyQueue({
       }
       action={
         aiIsOff && !searching
-          ? { label: "Choose channels", href: "/ai-configuration" }
+          ? { label: "Choose channels", href: "/ai-chats" }
           : undefined
       }
       className="px-6 py-10"
@@ -477,9 +473,7 @@ function ChannelPages({ platform }: { platform: TPlatform }) {
   const { channel, label } = PLATFORM_META[platform];
   const area = CHANNEL_AREAS.find((one) => one.channel === channel);
   const may = useMay();
-  const pages = [...(area?.items.slice(1) ?? []), ACCOUNTS_ITEM].filter(
-    (item) => isOpen(item, may),
-  );
+  const pages = area?.items.slice(1).filter((item) => isOpen(item, may)) ?? [];
   if (pages.length === 0) return null;
   return (
     <nav

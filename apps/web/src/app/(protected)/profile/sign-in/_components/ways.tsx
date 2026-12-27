@@ -49,7 +49,7 @@ export function SignInWays() {
         />
       ) : (
         <>
-          <Section title="Password">
+          <Section id="password" title="Password">
             <Button asChild variant="outline" size="sm" className="w-fit">
               <Link href="/profile/sign-in/password">Change password</Link>
             </Button>
@@ -137,7 +137,7 @@ function Passkeys({ passkeys }: { passkeys: TPasskey[] }) {
   const remove = useWaysChange((id: string) => removePasskey(id));
 
   return (
-    <Section title="Passkeys" bodyClassName="gap-4">
+    <Section id="passkeys" title="Passkeys" bodyClassName="gap-4">
       {passkeys.length > 0 ? (
         <ul>
           {passkeys.map((passkey) => {
@@ -228,7 +228,7 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
     onError: saidWhy,
   });
   return (
-    <Section title="Two-step">
+    <Section id="two-step" title="Two-step">
       <SettingRow label="Code from an app">
         <Switch
           checked={isOn}
@@ -280,7 +280,7 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
 function Devices({ devices }: { devices: TSignedInDevice[] }) {
   const out = useWaysChange((id: string | undefined) => signOutDevice(id));
   return (
-    <Section title="Signed in on" bodyClassName="gap-4">
+    <Section id="devices" title="Signed in on" bodyClassName="gap-4">
       <ul>
         {devices.map(({ id, device, isPhone, address, seenAt, isThis }) => (
           <Item

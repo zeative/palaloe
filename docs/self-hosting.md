@@ -183,7 +183,7 @@ works without a restart:
 | To have | In the app |
 |---|---|
 | WhatsApp, Instagram, Shopee, TikTok Shop | "Add a channel": see [Connecting channels](channels.md) |
-| AI answers, drafts, knowledge base | AI, "Provider and model": see [The AI](#the-ai) |
+| AI answers, drafts, knowledge base | AI, "Models": see [The AI](#the-ai) |
 | Another address | Settings, Domain: see [The address](#the-address) |
 | Attachments in a bucket instead of on the server | Settings, Connections, "Photos and files": see [Attachments](#attachments) |
 | Products and orders | Settings, Connections, "Your store": see [Connecting your store](store-connection.md) |
@@ -208,7 +208,7 @@ the API at start with the name of what is missing (`docker compose logs api`).
 ### The AI
 
 Runs on a provider of your choice, with your own key. The owner pastes it in the
-app, under AI, "Provider and model": OpenAI, Claude, Gemini, OpenRouter, Qwen,
+app, under AI, "Models": OpenAI, Claude, Gemini, OpenRouter, Qwen,
 DeepSeek, Mistral, Groq, Grok, or a server of your own that speaks OpenAI's API,
 such as Ollama. Several can be connected at once, and each agent can use a model
 of its own. The models offered are the ones your key can use, as the provider

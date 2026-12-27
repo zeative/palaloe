@@ -275,10 +275,10 @@ export function AppearanceView() {
     <Page narrow>
       <form onSubmit={save} className="flex flex-1 flex-col pb-16">
         <fieldset disabled={readOnly || saving} className="contents">
-          <Section title="Logo">
+          <Section id="logo" title="Logo">
             <Logo look={shown} onChange={(logo) => change({ logo })} />
           </Section>
-          <Section title="Name" bodyClassName="max-w-xs">
+          <Section id="name" title="Name" bodyClassName="max-w-xs">
             <Input
               value={draft.name ?? ""}
               maxLength={40}
@@ -287,13 +287,13 @@ export function AppearanceView() {
               aria-label="Name"
             />
           </Section>
-          <Section title="Accent">
+          <Section id="accent" title="Accent">
             <Accent
               value={draft.accent}
               onChange={(accent) => change({ accent })}
             />
           </Section>
-          <Section title="Mood">
+          <Section id="mood" title="Mood">
             <div
               role="radiogroup"
               aria-label="Mood"
@@ -343,7 +343,7 @@ export function AppearanceView() {
               })}
             </div>
           </Section>
-          <Section title="Corners">
+          <Section id="corners" title="Corners">
             <Segmented
               label="Corners"
               value={draft.corners}
@@ -354,7 +354,7 @@ export function AppearanceView() {
               }))}
             />
           </Section>
-          <Section title="Starts in">
+          <Section id="starts-in" title="Starts in">
             <Segmented
               label="Theme for whoever has not chosen"
               value={draft.theme}

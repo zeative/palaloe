@@ -92,7 +92,7 @@ export function LabelsView() {
         <Skeleton className="mt-6 h-64 w-full rounded-2xl" />
       ) : (
         <>
-          <Section title="Stages">
+          <Section id="stages" title="Stages">
             <ul ref={list} className="flex flex-col">
               {stages.map(({ id, name, colour, contacts }, i) => (
                 <li key={id}>
@@ -134,7 +134,7 @@ export function LabelsView() {
               }
             />
           </Section>
-          <Section title="Tags">
+          <Section id="tags" title="Tags">
             <ul className="flex flex-col">
               {tags.map(({ name, colour, contacts }) => (
                 <li key={name}>

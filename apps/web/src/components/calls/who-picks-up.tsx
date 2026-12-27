@@ -9,7 +9,7 @@ import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/ui/segmented";
 import { useSetTakes } from "@/services/channels";
 
-const MODES: { value: TCallMode; label: string }[] = [
+export const PICKS_UP: { value: TCallMode; label: string }[] = [
   { value: "OFF", label: "Nobody" },
   { value: "TEAM", label: "Your team" },
   { value: "AI", label: "The AI" },
@@ -34,7 +34,7 @@ export function WhoPicksUp({ channel }: { channel: TCrmChannel }) {
           label="Calls are picked up by"
           value={mode}
           onChange={(calls) => set.mutate({ id: channel.id, calls })}
-          options={MODES}
+          options={PICKS_UP}
         />
       </div>
       <p className="text-muted-foreground text-xs text-pretty">

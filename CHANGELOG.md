@@ -22,7 +22,7 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Forged senders.** An email the mailbox could not confirm says so, and the AI leaves it to
   a person.
 - **A limit on what the AI answers:** 50 replies to one customer and 1,000 to everyone in 24
-  hours, then a person takes over. Under AI, Provider and model, "At most, a day"; empty is
+  hours, then a person takes over. Under AI, Chats, "At most, a day"; empty is
   no limit.
 
 ### Better
@@ -30,7 +30,12 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **The AI is much quicker on the phone.** It no longer thinks before its first word, begins
   to answer when they seem done, says the first half of a sentence while it writes the
   second, and knows a small shop's documents and FAQs by heart instead of looking them up.
-- **Everything about calls can be chosen,** under AI, Provider and model, "On calls": the
+- **Find a setting.** Ctrl or ⌘ and K, or the magnifier: type what you would call it, in
+  English or Indonesian, and it leads to the very part of the page.
+- **"Provider and model" is three pages,** each by the name you would look for: Models with
+  the keys, Calls with the voice, and Chats with where the AI answers, how much and from what.
+- Accounts are under Settings, Connections, and no longer among the pages of each channel.
+- **Everything about calls can be chosen,** under AI, Calls: the
   model that answers, who hears and who speaks and with which of their models, the language,
   how long it waits, the speed and the tone, and its first words. "Time an answer" measures
   the wait.

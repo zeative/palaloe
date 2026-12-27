@@ -1,30 +1,20 @@
 "use client";
 
 import {
-  AI_PROVIDER_INFO,
   CALL_LANGUAGE_AUTO,
   CALL_LANGUAGES,
-  CALL_SPEED,
   HEARS_EARLY,
-  PLAIN_TONE,
   SPEAKER_CAN,
-  type TAiProviders,
   type TCallPause,
   type TCallSettings,
   type TCallThinking,
-  type TCallTone,
-  type TChangeCallSettingsRequest,
-  type TSpeaker,
-  type TVoiceModel,
   earRef,
   parseEarRef,
 } from "@palaloe/contracts";
 import { useId, useState } from "react";
 import { ModelPicker } from "@/components/model-picker";
 import { Section } from "@/components/page";
-import { ProviderLogo } from "@/components/provider-logo";
 import { StatusGlyph } from "@/components/status";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -33,14 +23,13 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { useChangeCalls, useTimeCall, useVoiceModels } from "@/services/voices";
+import { type useTimeCall, useVoiceModels } from "@/services/voices";
 import { useCanEdit } from "@/stores/auth";
+import { FIELD, GroupName, ModelItem, Row, type TCallsPart } from "./rows";
 
 const AUTO = "auto";
 
@@ -54,12 +43,6 @@ const PAUSES: { value: TCallPause; label: string }[] = [
   { value: "normal", label: "Normal" },
   { value: "long", label: "Long" },
 ];
-const TONE: Record<keyof TCallTone, string> = {
-  stability: "Stability",
-  similarity: "Similarity",
-  style: "Style",
-};
-
 const names = new Intl.DisplayNames(["en"], { type: "language" });
 const LANGUAGES = CALL_LANGUAGES.map((code) => ({
   code,
@@ -68,26 +51,19 @@ const LANGUAGES = CALL_LANGUAGES.map((code) => ({
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
-/** Everything about how the AI is on the phone, and how long it lets them wait. */
-export function OnCalls({
+type TTrial = ReturnType<typeof useTimeCall>;
+
+/** How it listens and answers, and how long it lets them wait. */
+export function Conversation({
   data,
   speaker,
-}: {
-  data: TAiProviders;
-  speaker: TSpeaker;
-}) {
+  onChange: change,
+  trial,
+}: TCallsPart & { trial: TTrial }) {
   const canEdit = useCanEdit();
   const { calls } = data.voice;
-  const save = useChangeCalls();
-  const trial = useTimeCall();
   const models = useVoiceModels();
   const can = SPEAKER_CAN[speaker];
-  const change = (next: TChangeCallSettingsRequest) => {
-    trial.reset();
-    save.mutate(next);
-  };
-
-  const speech = models.data?.speech.find((one) => one.speaker === speaker);
   const ear = calls.ear ? parseEarRef(calls.ear) : null;
   // Whoever was chosen may be gone: then whoever speaks hears.
   const hears = data.voice.connections.some(({ id }) => id === ear?.provider)
@@ -96,8 +72,8 @@ export function OnCalls({
 
   return (
     <Section
-      title="On calls"
-      className="border-t"
+      id="conversation"
+      title="Conversation"
       action={
         canEdit ? (
           <Button
@@ -182,37 +158,6 @@ export function OnCalls({
             </Row>
           </>
         )}
-        {can.isModel ? null : (
-          <Row label="Speaks with">
-            <Select
-              value={calls.speech[speaker] ?? AUTO}
-              disabled={!canEdit}
-              onValueChange={(next) => {
-                const { [speaker]: _old, ...others } = calls.speech;
-                change({
-                  speech:
-                    next === AUTO ? others : { ...others, [speaker]: next },
-                });
-              }}
-            >
-              <SelectTrigger className={FIELD} aria-label="Speaks with">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={AUTO}>Automatic</SelectItem>
-                <SelectGroup>
-                  <GroupName provider={speaker} />
-                  {withChosen(speech?.models, calls.speech[speaker]).map(
-                    (one) => (
-                      <ModelItem key={one.id} value={one.id} model={one} />
-                    ),
-                  )}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Row>
-        )}
-
         <Row label="Waits when they pause">
           <Segmented
             label="Waits when they pause"
@@ -243,86 +188,10 @@ export function OnCalls({
             />
           </Row>
         ) : null}
-
-        {can.speed ? (
-          <SliderRow
-            key={`speed ${calls.speed}`}
-            label="Speed"
-            {...CALL_SPEED}
-            value={calls.speed}
-            show={(value) => `${value.toFixed(2)}×`}
-            disabled={!canEdit}
-            onSave={(speed) => change({ speed })}
-          />
-        ) : null}
-        {can.tone.map((part) => (
-          <SliderRow
-            key={`${part} ${calls.tone?.[part]}`}
-            label={TONE[part]}
-            min={0}
-            max={1}
-            value={(calls.tone ?? PLAIN_TONE)[part]}
-            show={(value) => `${Math.round(value * 100)}%`}
-            disabled={!canEdit}
-            onSave={(value) =>
-              change({ tone: { ...(calls.tone ?? PLAIN_TONE), [part]: value } })
-            }
-          />
-        ))}
       </fieldset>
     </Section>
   );
 }
-
-/** One width for all that open, so they stand under each other. */
-const FIELD = "h-8 w-56 max-w-full";
-
-function Row({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b py-2 last:border-b-0 last:pb-0">
-      <label htmlFor={htmlFor} className="text-sm">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-const GroupName = ({ provider }: { provider: TSpeaker }) => (
-  <SelectLabel className="text-subtle-foreground flex items-center gap-1.5 text-xs font-normal">
-    <ProviderLogo provider={provider} className="size-3.5" />
-    {AI_PROVIDER_INFO[provider].name}
-  </SelectLabel>
-);
-
-const ModelItem = ({
-  value,
-  model: { name, isQuick },
-}: {
-  value: string;
-  model: TVoiceModel;
-}) => (
-  <SelectItem value={value}>
-    <span className="flex items-center gap-2">
-      <span className="truncate">{name}</span>
-      {isQuick ? <Badge variant="secondary">Fast</Badge> : null}
-    </span>
-  </SelectItem>
-);
-
-/** One that is not on the list, or the list is not here yet, still has a name. */
-const withChosen = (models: TVoiceModel[] = [], chosen?: string) =>
-  chosen && !models.some(({ id }) => id === chosen)
-    ? [...models, { id: chosen, name: chosen }]
-    : models;
 
 function FirstWords({
   value,
@@ -350,48 +219,8 @@ function FirstWords({
   );
 }
 
-function SliderRow({
-  label,
-  min,
-  max,
-  value,
-  show,
-  disabled,
-  onSave,
-}: {
-  label: string;
-  min: number;
-  max: number;
-  value: number;
-  show: (value: number) => string;
-  disabled: boolean;
-  onSave: (value: number) => void;
-}) {
-  const [now, setNow] = useState(value);
-  return (
-    <Row label={label}>
-      <span className="flex items-center gap-3">
-        <Slider
-          className="w-40"
-          aria-label={label}
-          min={min}
-          max={max}
-          step={0.05}
-          disabled={disabled}
-          value={[now]}
-          onValueChange={([next = now]) => setNow(next)}
-          onValueCommit={([next = now]) => onSave(Number(next.toFixed(2)))}
-        />
-        <output className="text-muted-foreground w-13 text-right text-sm tabular-nums">
-          {show(now)}
-        </output>
-      </span>
-    </Row>
-  );
-}
-
 /** What came of asking it something: the wait, and what of it took how long. */
-function Trial({ trial }: { trial: ReturnType<typeof useTimeCall> }) {
+function Trial({ trial }: { trial: TTrial }) {
   const { data, error, isPending } = trial;
   if (!data && !error && !isPending) return null;
   const parts = data?.ms.parts;

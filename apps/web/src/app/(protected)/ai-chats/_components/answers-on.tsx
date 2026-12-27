@@ -282,7 +282,7 @@ function ChannelRow({
   );
 }
 
-export function ChannelSettings() {
+export function AnswersOn() {
   const { data, isLoading, isError, isFetching, refetch } =
     useGetChannels(CHANNEL_PARAMS);
   const { data: agentsData, isLoading: agentsLoading } = useGetAiAgentConfigs({
@@ -302,7 +302,7 @@ export function ChannelSettings() {
 
   return (
     <>
-      <Section title="Answers on" className="border-b!">
+      <Section id="answers-on" title="Answers on" className="border-b!">
         {isError && !data ? (
           <Button
             variant="outline"

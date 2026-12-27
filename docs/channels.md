@@ -111,7 +111,7 @@ Calls are billed by the minute, and cost a good deal more than a chat.
 
 ### Its voice
 
-AI, "Provider and model", Voice has the voices of everyone you connected. Listen to one
+AI, "Calls", Voice has the voices of everyone you connected. Listen to one
 before you choose it.
 
 | | Hears and speaks | Thinks |
@@ -124,7 +124,7 @@ language sounds best in it; the list has those on top.
 
 ### How long they wait
 
-Right under the voices is "On calls". **Time an answer** asks your AI something out loud, as a
+Under the voice is "Conversation". **Time an answer** asks your AI something out loud, as a
 customer would, and says how long it took to hear, to think and to speak. Change one thing and
 press it again:
 

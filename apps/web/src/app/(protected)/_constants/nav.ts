@@ -128,15 +128,6 @@ function channelArea(channel: TChannel): TNavArea {
   };
 }
 
-/** Where a channel's accounts are, from any of its pages. Its place is under Settings. */
-export const ACCOUNTS_ITEM: TNavItem = {
-  title: "Accounts",
-  url: "/accounts",
-  feature: "connections",
-  icon: "solar:plug-circle-linear",
-  iconOn: "solar:plug-circle-bold",
-};
-
 export const INBOX_AREA: TNavArea = {
   id: "inbox",
   title: "Inbox",
@@ -217,13 +208,6 @@ export const WORKSPACE_AREAS: TNavArea[] = [
         iconOn: "solar:bot-bold",
       },
       {
-        title: "Provider and model",
-        url: "/ai-configuration",
-        feature: "ai",
-        icon: "solar:cpu-bolt-linear",
-        iconOn: "solar:cpu-bolt-bold",
-      },
-      {
         title: "Documents",
         url: "/knowledgebase/documents",
         feature: "knowledge",
@@ -236,6 +220,27 @@ export const WORKSPACE_AREAS: TNavArea[] = [
         feature: "knowledge",
         icon: "solar:question-circle-linear",
         iconOn: "solar:question-circle-bold",
+      },
+      {
+        title: "Chats",
+        url: "/ai-chats",
+        feature: "ai",
+        icon: "solar:chat-round-line-linear",
+        iconOn: "solar:chat-round-line-bold",
+      },
+      {
+        title: "Calls",
+        url: "/ai-calls",
+        feature: "ai",
+        icon: "solar:phone-linear",
+        iconOn: "solar:phone-bold",
+      },
+      {
+        title: "Models",
+        url: "/ai-models",
+        feature: "ai",
+        icon: "solar:cpu-bolt-linear",
+        iconOn: "solar:cpu-bolt-bold",
       },
     ],
   },
@@ -384,8 +389,10 @@ export const SETTINGS_AREA: TNavArea = {
 /** What a role allows, as useMay has it. */
 type TMay = (feature: TFeature, level?: TLevel) => boolean;
 
-export const isOpen = ({ feature, level }: TNavItem, may: TMay) =>
-  !feature || may(feature, level);
+export const isOpen = (
+  { feature, level }: Pick<TNavItem, "feature" | "level">,
+  may: TMay,
+) => !feature || may(feature, level);
 
 /** An area with the pages a role opens; null when that is none of them. */
 export function openArea(area: TNavArea, may: TMay): TNavArea | null {

@@ -16,6 +16,7 @@ import {
 import { Icon } from "@/components/icon";
 import { StatusGlyph } from "@/components/status";
 import { statusOf, type Template } from "@/components/templates/shared";
+import { WORKSPACE_AREAS } from "@/app/(protected)/_constants/nav";
 import { AI_PROVIDER_INFO, parseModelRef } from "@palaloe/contracts";
 import { useAiProviders } from "@/services/ai-providers";
 import { useGetBroadcasts } from "@/services/campaigns";
@@ -85,6 +86,25 @@ export function PanelLink({
   );
 }
 
+/** Pages that belong together, under what they are about. */
+export const Segment = ({
+  name,
+  children,
+}: {
+  /** Left out where one is enough. */
+  name?: string;
+  children: React.ReactNode;
+}) => (
+  <section aria-label={name} className="not-first:mt-5">
+    {name ? (
+      <h2 className="text-subtle-foreground flex h-7 items-center px-2 text-xs font-medium">
+        {name}
+      </h2>
+    ) : null}
+    {children}
+  </section>
+);
+
 /** A page as a row like any other, with what is on it listed under it. */
 function Group({
   title,
@@ -146,6 +166,12 @@ const glyph = (icon: string) => (
   <Icon icon={icon} className="size-[1.125rem]" aria-hidden />
 );
 
+/** The pages of the AI with nothing listed under them. */
+const SETTINGS =
+  WORKSPACE_AREAS.find(({ id }) => id === "ai")?.items.filter(({ url }) =>
+    ["/ai-chats", "/ai-calls", "/ai-models"].includes(url),
+  ) ?? [];
+
 export function AiTree() {
   const pathname = usePathname();
   const may = useMay();
@@ -186,7 +212,7 @@ export function AiTree() {
         </Group>
       ) : null}
       {may("knowledge") ? (
-        <>
+        <Segment name="Knowledge">
           <Group
             title="Documents"
             href="/knowledgebase/documents"
@@ -247,28 +273,34 @@ export function AiTree() {
               />
             ))}
           </Group>
-        </>
+        </Segment>
       ) : null}
       {may("ai") ? (
-        <ul className="mt-px flex flex-col">
-          <PanelLink
-            href="/ai-configuration"
-            active={pathname === "/ai-configuration"}
-            glyph={glyph("solar:cpu-bolt-linear")}
-            label="Provider and model"
-            note={
-              providers && !providers.ready ? (
-                <span className="bg-brand block size-2 rounded-full" />
-              ) : runsOn ? (
-                runsOn.provider === "custom" ? (
-                  "Own"
-                ) : (
-                  AI_PROVIDER_INFO[runsOn.provider].name
-                )
-              ) : null
-            }
-          />
-        </ul>
+        <Segment name="Settings">
+          <ul className="flex flex-col gap-px">
+            {SETTINGS.map(({ url, title, icon, iconOn }) => (
+              <PanelLink
+                key={url}
+                href={url}
+                active={pathname === url}
+                glyph={glyph(pathname === url ? iconOn : icon)}
+                label={title}
+                note={
+                  url !== "/ai-models" ? null : providers &&
+                    !providers.ready ? (
+                    <span className="bg-brand block size-2 rounded-full" />
+                  ) : runsOn ? (
+                    runsOn.provider === "custom" ? (
+                      "Own"
+                    ) : (
+                      AI_PROVIDER_INFO[runsOn.provider].name
+                    )
+                  ) : null
+                }
+              />
+            ))}
+          </ul>
+        </Segment>
       ) : null}
     </>
   );

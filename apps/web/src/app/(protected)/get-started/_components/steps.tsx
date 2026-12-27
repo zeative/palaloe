@@ -177,7 +177,7 @@ export function AiStep({ data }: { data: TOnboarding }) {
           title="A provider and a model"
           action={
             <Button asChild variant="outline" size="xs">
-              <Link href="/ai-configuration">{key ? "Change" : "Connect"}</Link>
+              <Link href="/ai-models">{key ? "Change" : "Connect"}</Link>
             </Button>
           }
         />
@@ -198,7 +198,7 @@ export function AiStep({ data }: { data: TOnboarding }) {
           action={
             data.steps.channel ? (
               <Button asChild variant="outline" size="xs">
-                <Link href="/ai-configuration">Choose</Link>
+                <Link href="/ai-chats">Choose</Link>
               </Button>
             ) : null
           }

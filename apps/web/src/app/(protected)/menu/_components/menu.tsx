@@ -19,6 +19,7 @@ import {
   openArea,
 } from "@/app/(protected)/_constants/nav";
 import { AccountTag } from "@/components/account-tag";
+import { useFind } from "@/components/find";
 import { Icon } from "@/components/icon";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { useAddChannel } from "@/components/onboarding/add-channel";
@@ -52,6 +53,7 @@ export function Menu() {
   const { user } = useAuth();
   const may = useMay();
   const { preference, setTheme } = useTheme();
+  const setFinding = useFind((s) => s.setOpen);
   const { data: updates } = useUpdates();
   const { data: onboarding } = useOnboarding();
   const [leaving, setLeaving] = useState(false);
@@ -89,6 +91,19 @@ export function Menu() {
         </span>
         <Chevron />
       </Link>
+
+      <button
+        type="button"
+        onClick={() => setFinding(true)}
+        className="bg-card shadow-panel text-muted-foreground flex h-12 items-center gap-3 rounded-2xl px-4 text-left text-[0.9375rem] active:opacity-60"
+      >
+        <Icon
+          icon="solar:magnifier-linear"
+          className="size-5 shrink-0"
+          aria-hidden
+        />
+        Find a setting
+      </button>
 
       <Channels />
 
