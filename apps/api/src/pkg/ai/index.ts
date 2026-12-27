@@ -1,4 +1,8 @@
-import { AI_PROVIDER_INFO, type TAiProvider } from "@palaloe/contracts";
+import {
+  AI_PROVIDER_INFO,
+  type TAiProvider,
+  type TProvider,
+} from "@palaloe/contracts";
 import * as Claude from "./anthropic";
 import { floorOf, shorten, wordingOf } from "./embedders";
 import * as Compatible from "./openai-compatible";
@@ -19,7 +23,7 @@ import {
 export { bestOf } from "./embedders";
 export * from "./types";
 
-export const BASE_URLS: Record<Exclude<TAiProvider, "custom">, string> = {
+export const BASE_URLS: Record<Exclude<TProvider, "custom">, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com",
   google: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -30,6 +34,10 @@ export const BASE_URLS: Record<Exclude<TAiProvider, "custom">, string> = {
   mistral: "https://api.mistral.ai/v1",
   groq: "https://api.groq.com/openai/v1",
   xai: "https://api.x.ai/v1",
+  elevenlabs: "https://api.elevenlabs.io",
+  cartesia: "https://api.cartesia.ai",
+  deepgram: "https://api.deepgram.com",
+  inworld: "https://api.inworld.ai",
 };
 
 const engine = (to: TAiConnection) =>
@@ -52,7 +60,7 @@ export const listModels = (to: TAiConnection): Promise<TModels> =>
  */
 const EMBEDDERS: Partial<
   Record<
-    TAiProvider,
+    TProvider,
     { model?: string; batch: number; ask?: (model: string) => number | null }
   >
 > = {

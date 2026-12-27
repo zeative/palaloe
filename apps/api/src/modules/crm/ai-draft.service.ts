@@ -14,6 +14,8 @@ import * as KnowledgeRepository from "./knowledge.repository";
 import * as KnowledgeService from "./knowledge.service";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
+import { textOf } from "./text-of";
+import * as VoiceNotes from "./voice-notes.service";
 
 /** Where the team and the AI work together: drafts, and corrections. */
 
@@ -43,10 +45,13 @@ export async function draft(
     conversationId,
     settings.historySize + QUESTION_MESSAGES
   );
+  await VoiceNotes.hear(history);
   const question = history
     .filter((message) => message.sender === "USER" && !message.isDeleted)
     .slice(-QUESTION_MESSAGES)
-    .map((message) => message.content.trim())
+    .map((message) =>
+      (message.mediaType ? textOf(message) : message.content).trim()
+    )
     .filter(Boolean)
     .join("\n");
   if (!question && !typed) {

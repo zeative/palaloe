@@ -1,9 +1,9 @@
-import type { TAiProvider } from "@palaloe/contracts";
+import type { TProvider } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { cn } from "@/utils/classname";
 
 /** In ink, all of them: a row of brands in their own colours is a circus. */
-const LOGO: Record<TAiProvider, string> = {
+const LOGO: Record<TProvider, string> = {
   openai: "simple-icons:openai",
   anthropic: "simple-icons:claude",
   google: "simple-icons:googlegemini",
@@ -14,19 +14,27 @@ const LOGO: Record<TAiProvider, string> = {
   groq: "bxl:groq-ai",
   xai: "bxl:grok",
   custom: "solar:server-minimalistic-linear",
+  elevenlabs: "simple-icons:elevenlabs",
+  cartesia: "logos:cartesia-icon",
+  deepgram: "simple-icons:deepgram",
+  inworld: "solar:soundwave-linear",
 };
 
 export function ProviderLogo({
   provider,
   className,
 }: {
-  provider: TAiProvider;
+  provider: TProvider;
   className?: string;
 }) {
   return (
     <Icon
       icon={LOGO[provider]}
-      className={cn("size-5 shrink-0", className)}
+      className={cn(
+        "size-5 shrink-0",
+        LOGO[provider].startsWith("logos:") && "*:fill-current",
+        className,
+      )}
       aria-hidden
     />
   );

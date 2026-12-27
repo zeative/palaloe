@@ -343,7 +343,7 @@ const ON_THE_PHONE: TTool[] = [
   {
     type: "function",
     function: {
-      name: "hang_up",
+      name: Voice.HANG_UP,
       description: "Ends the call. Only after you both said goodbye.",
       parameters: { type: "object", properties: {} },
     },
@@ -369,13 +369,13 @@ async function brief(one: TLive): Promise<void> {
     await end(one, "answered");
   };
   try {
-    const [conversation, to] = await Promise.all([
-      ConversationRepository.findForSending(call.conversationId),
-      Providers.voice(),
-    ]);
+    const conversation = await ConversationRepository.findForSending(
+      call.conversationId
+    );
     if (!conversation) return;
-    if (!to) return giveUp(Providers.NO_VOICE);
     const settings = await settingsFor(conversation);
+    const speaker = await Providers.speaking(settings.model);
+    if (!speaker) return giveUp(Providers.NO_VOICE);
     const messages = await ConversationRepository.recentMessages(
       conversation.id,
       HISTORY
@@ -398,7 +398,7 @@ async function brief(one: TLive): Promise<void> {
       used: new Set(),
     };
     const voice = await Voice.open(
-      to,
+      speaker,
       {
         instructions: buildCallPrompt({
           persona: settings.persona,
@@ -412,6 +412,7 @@ async function brief(one: TLive): Promise<void> {
           call.direction === "in"
             ? "The call has just been picked up. Greet the caller and ask how you can help."
             : "They have just picked up. Greet them, say who you are and why you call.",
+        language: settings.persona.language,
         tools,
       },
       {
@@ -419,7 +420,10 @@ async function brief(one: TLive): Promise<void> {
           if (one.talker === talker) one.mouth.add(pcm);
         },
         interrupted: () => {
-          if (one.talker === talker) one.mouth.clear();
+          if (one.talker !== talker) return 0;
+          const { pending } = one.mouth;
+          one.mouth.clear();
+          return pending;
         },
         said: (line) => {
           if (!line.text.trim() || call.lines.length >= MAX_LINES) return;
@@ -427,7 +431,7 @@ async function brief(one: TLive): Promise<void> {
           tell(one);
         },
         run: async (name, args) => {
-          if (name === "hang_up") {
+          if (name === Voice.HANG_UP) {
             // What it is still saying is heard to the end.
             after(one, one.mouth.pending + 1_500, () => {
               if (one.talker === talker) void end(one, "answered");
@@ -646,7 +650,7 @@ async function mayCall(
   if (channel.calls === "OFF") {
     return cannot("Calls are off for this number. The owner turns them on.");
   }
-  const canAi = (await Providers.voice()) !== null;
+  const canAi = (await Providers.speaking()) !== null;
   if (isViaPhone(channel)) {
     if (!contact.noWhatsapp) return cannot("WhatsApp hides their number");
     return { canCall: true, canAi, reason: null, asks: false };
@@ -829,7 +833,7 @@ export async function canSwitch(
   mode: "OFF" | "TEAM" | "AI"
 ): Promise<string | null> {
   if (channel.type !== "WHATSAPP") return "Only WhatsApp has calls";
-  if (mode === "AI" && !(await Providers.voice())) return Providers.NO_VOICE;
+  if (mode === "AI" && !(await Providers.speaking())) return Providers.NO_VOICE;
   if (isViaPhone(channel)) {
     return mode === "OFF" || WebCalls.canCall()
       ? null

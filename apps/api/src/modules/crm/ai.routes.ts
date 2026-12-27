@@ -1,6 +1,7 @@
 import {
   apiPaths,
   chooseEmbeddingsSchema,
+  chooseVoiceSchema,
   connectAiProviderSchema,
   crmChannelAgentSchema,
   crmChannelAutomationSchema,
@@ -12,6 +13,7 @@ import {
   crmUpdateAiConfigSchema,
   crmUpdateKnowledgeSchema,
   testAiModelSchema,
+  tryVoiceSchema,
 } from "@palaloe/contracts";
 import { Hono } from "hono";
 import { callerOf, only } from "$lib/access";
@@ -119,6 +121,29 @@ router.put(
       await Providers.chooseEmbeddings(bodyOf(c, chooseEmbeddingsSchema).model),
       "Saved"
     )
+);
+router.get(paths.aiVoices, async (c) => send(c, await Providers.voices()));
+router.put(
+  paths.aiVoice,
+  only("OWNER"),
+  withBody(chooseVoiceSchema),
+  async (c) =>
+    send(
+      c,
+      await Providers.chooseVoice(bodyOf(c, chooseVoiceSchema).voice),
+      "Saved"
+    )
+);
+router.post(
+  paths.aiVoiceTry,
+  only("OWNER"),
+  withBody(tryVoiceSchema),
+  async (c) => {
+    const result = await Providers.tryVoice(bodyOf(c, tryVoiceSchema).voice);
+    return result.ok
+      ? new Response(result.data, { headers: { "Content-Type": "audio/wav" } })
+      : send(c, result);
+  }
 );
 router.put(
   paths.aiProviderById,

@@ -5,8 +5,9 @@ import {
   AI_PROVIDER_INFO,
   EMBEDDINGS_AUTO,
   EMBEDDINGS_OFF,
-  type TAiProvider,
   type TAiProviders,
+  type TProvider,
+  VOICE_PROVIDERS,
   parseModelRef,
 } from "@palaloe/contracts";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { updateAiGlobalConfig } from "@/services/ai-global-config";
 import {
+  connectionOf,
   modelName,
   useAiProviders,
   useProviderActions,
@@ -31,6 +33,7 @@ import { useAuth } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { ProviderDialog } from "./provider-dialog";
+import { SpeaksWith } from "./speaks-with";
 
 /** What the AI runs on, and whether it answers: one real question says so. */
 function RunsOn({ data }: { data: TAiProviders }) {
@@ -225,12 +228,12 @@ function ProviderTile({
   disabled,
   onOpen,
 }: {
-  provider: TAiProvider;
+  provider: TProvider;
   data: TAiProviders;
   disabled: boolean;
   onOpen: () => void;
 }) {
-  const connection = data.connections.find(({ id }) => id === provider);
+  const connection = connectionOf(data, provider);
   const { name } = AI_PROVIDER_INFO[provider];
   return (
     <li>
@@ -275,7 +278,7 @@ function ProviderTile({
 export function Providers() {
   const { user } = useAuth();
   const { data, isError, refetch } = useAiProviders();
-  const [open, setOpen] = useState<TAiProvider | null>(null);
+  const [open, setOpen] = useState<TProvider | null>(null);
   // The keys are the owner's to add and take away.
   const readOnly = user.role !== "OWNER";
   if (isError && !data)
@@ -286,6 +289,25 @@ export function Providers() {
         className="flex-none"
       />
     );
+  const tilesOf = (providers: readonly TProvider[]) => (
+    <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-3">
+      {providers.map((provider) =>
+        data ? (
+          <ProviderTile
+            key={provider}
+            provider={provider}
+            data={data}
+            disabled={readOnly}
+            onOpen={() => setOpen(provider)}
+          />
+        ) : (
+          <li key={provider}>
+            <Skeleton className="h-14 w-full rounded-xl" />
+          </li>
+        ),
+      )}
+    </ul>
+  );
   return (
     <>
       {data ? (
@@ -300,35 +322,23 @@ export function Providers() {
         </div>
       )}
       <Section title="Providers" className="border-t">
-        <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-3">
-          {data
-            ? AI_PROVIDERS.map((provider) => (
-                <ProviderTile
-                  key={provider}
-                  provider={provider}
-                  data={data}
-                  disabled={readOnly}
-                  onOpen={() => setOpen(provider)}
-                />
-              ))
-            : AI_PROVIDERS.map((provider) => (
-                <li key={provider}>
-                  <Skeleton className="h-14 w-full rounded-xl" />
-                </li>
-              ))}
-        </ul>
+        {tilesOf(AI_PROVIDERS)}
         {readOnly ? (
           <p className="text-subtle-foreground mt-3 text-xs">
             Only the owner can change these.
           </p>
         ) : null}
       </Section>
+      <Section title="Voice" className="border-t">
+        {data ? <SpeaksWith data={data} /> : null}
+        {tilesOf(VOICE_PROVIDERS)}
+      </Section>
       {data ? <SearchedWith data={data} /> : null}
       {open ? (
         <ProviderDialog
           key={open}
           provider={open}
-          connection={data?.connections.find(({ id }) => id === open)}
+          connection={data ? connectionOf(data, open) : undefined}
           onClose={() => setOpen(null)}
           onConnected={() => setOpen(null)}
         />

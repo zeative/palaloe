@@ -107,8 +107,28 @@ chat. Who picks up is set for each number, under Connections:
   your knowledge base and your store. What is said is in the chat as text, live. Anyone on
   the team can take over in the middle of it. It can place a call too: tell it what about.
 
-The AI speaks with OpenAI's or Gemini's voice models, on the key you connected. They are
-billed by the minute, and cost a good deal more than a chat.
+Calls are billed by the minute, and cost a good deal more than a chat.
+
+### Its voice
+
+AI, "Provider and model", Voice has the voices of everyone you connected. Listen to one
+before you choose it.
+
+| | Hears and speaks | Thinks |
+|---|---|---|
+| **ElevenLabs, Cartesia, Deepgram, Inworld** | they do, also in a voice you made there | the model that answers your chats, Claude for one |
+| **OpenAI, Gemini** | one model of theirs does all of it | |
+
+With "Automatic" the first of these that is connected speaks. A voice that grew up in your
+language sounds best in it; the list has those on top.
+
+### Voice messages
+
+"Show as text" under a customer's voice message writes out what they say. In a chat the AI
+answers it does so by itself, and answers what was said. ElevenLabs, Deepgram, Inworld,
+OpenAI, Groq, Mistral and Gemini can.
+
+### What carries it
 
 - **Through Meta,** WhatsApp wants a customer to agree before you call them. The phone
   button asks them, once a day at most; someone who called you has agreed for a week.

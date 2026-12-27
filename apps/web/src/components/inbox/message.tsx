@@ -32,7 +32,7 @@ import {
 } from "./message-action-menu";
 import { EmailFoot, useFolded } from "./email";
 import { NativeCard } from "./native-card";
-import { VoiceNote } from "./voice-note";
+import { VoiceMessage } from "./voice-note";
 
 /** How the channel writes bold and friends, and whether it sends templates. */
 export type TMarkup = "whatsapp" | "basic";
@@ -378,7 +378,7 @@ function Media({
     );
   }
   if (type === "audio") {
-    return <VoiceNote src={url} />;
+    return <VoiceMessage msg={msg} src={url} />;
   }
   return (
     <AttachmentCard

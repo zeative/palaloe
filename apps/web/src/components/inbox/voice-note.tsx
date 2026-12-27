@@ -2,6 +2,9 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { useAiProviders } from "@/services/ai-providers";
+import type { TChatMessage } from "@/services/inbox";
+import { useReadVoiceNote } from "@/services/voices";
 
 const SPEEDS = [1, 1.5, 2] as const;
 
@@ -9,6 +12,39 @@ const clock = (seconds: number) => {
   const whole = Math.max(0, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
+
+/** One of a customer's can be read as well, once someone wants to. */
+export function VoiceMessage({ msg, src }: { msg: TChatMessage; src: string }) {
+  const { data } = useAiProviders();
+  const read = useReadVoiceNote(msg.conversationId, msg.id);
+  const { transcript } = msg;
+  const canRead = msg.sender === "USER" && data?.voice.canRead;
+  return (
+    <div className="max-w-76">
+      <VoiceNote src={src} />
+      {transcript !== null ? (
+        <p className="mt-2 text-sm break-words whitespace-pre-wrap">
+          {transcript || (
+            <span className="text-muted-foreground">Nothing is said in it</span>
+          )}
+        </p>
+      ) : canRead ? (
+        <button
+          type="button"
+          disabled={read.isPending}
+          onClick={() => read.mutate()}
+          className="tap text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-1.5 rounded text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {read.isPending
+            ? "Listening…"
+            : read.error
+              ? `${read.error.message}. Try again`
+              : "Show as text"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * A voice message: play, how far, and how fast. It is fetched when someone

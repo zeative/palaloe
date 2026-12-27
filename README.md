@@ -121,8 +121,9 @@ install.
 
 **And also**
 
-- **Calls** on WhatsApp, in the browser. The AI can take them, and you can take over from it
-  mid-sentence.
+- **Calls** on WhatsApp, in the browser. The AI can take them, in a voice from ElevenLabs,
+  Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
+- **Voice messages** you can read, and the AI can answer.
 - **Campaigns and templates** for WhatsApp and Instagram.
 - **What WhatsApp itself can do:** groups, voice messages, polls, places, contacts,
   reactions, editing and taking back.

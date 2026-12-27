@@ -1233,6 +1233,8 @@ export type TCrmMessage = {
   aiSources: TCrmMessageSource[] | null;
   /** The FAQ holding the team's correction of this AI reply, once made. */
   correctedFaqId: string | null;
+  /** What is said in a voice message; null until someone wanted to read it. */
+  transcript: string | null;
   createdAt: string;
 };
 

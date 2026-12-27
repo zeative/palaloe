@@ -1,4 +1,4 @@
-import { EMBEDDINGS_AUTO, type TAiModel } from "@palaloe/contracts";
+import { EMBEDDINGS_AUTO, type TAiModel, VOICE_AUTO } from "@palaloe/contracts";
 import { prisma } from "$pkg/prisma";
 
 export type TProviderRow = {
@@ -55,6 +55,10 @@ export async function remove(id: string) {
     prisma.crmAiConfig.updateMany({
       where: { embeddingModel: ofIts },
       data: { embeddingModel: EMBEDDINGS_AUTO },
+    }),
+    prisma.crmAiConfig.updateMany({
+      where: { voice: ofIts },
+      data: { voice: VOICE_AUTO, voiceName: null },
     }),
   ]);
 }

@@ -201,6 +201,7 @@ export function useSendMessage(chatId: string) {
         deliveryError: null,
         aiSources: null,
         correctedFaqId: null,
+        transcript: null,
         createdAt: new Date().toISOString(),
         isOptimistic: true,
       };

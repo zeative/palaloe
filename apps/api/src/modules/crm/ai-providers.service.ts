@@ -3,21 +3,31 @@ import {
   EMBEDDINGS_AUTO,
   EMBEDDINGS_OFF,
   isAiProvider,
+  isProvider,
+  isVoiceProvider,
   modelRef,
   parseModelRef,
+  parseVoiceRef,
+  SPEAKERS,
   type TAiModel,
   type TAiModelTest,
   type TAiProvider,
   type TAiProviderConnection,
   type TAiProviders,
   type TConnectAiProviderRequest,
+  type TProvider,
+  type TVoiceList,
+  type TVoiceProvider,
+  VOICE_AUTO,
 } from "@palaloe/contracts";
 import { fail, ok, type Result } from "$lib/result";
 import * as Ai from "$pkg/ai";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
 import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
-import { VOICES } from "$pkg/voice";
+import * as Voice from "$pkg/voice";
+import { toWav } from "$pkg/voice/pcm";
+import { DEFAULT_PERSONA } from "./ai-prompt";
 import * as ProvidersRepository from "./ai-providers.repository";
 import * as AiSettingsRepository from "./ai-settings.repository";
 
@@ -28,7 +38,8 @@ import * as AiSettingsRepository from "./ai-settings.repository";
  * key pasted for OpenAI wins over it.
  *
  * Everyone else asks here: `resolve` for a model to call, `embedder` for the
- * knowledge base, `isReady` for whether the AI can answer at all.
+ * knowledge base, `speaking` for a voice on the phone, `writer` for who writes out
+ * a voice message, `isReady` for whether the AI can answer at all.
  */
 
 const CACHE_MS = 15_000;
@@ -36,7 +47,7 @@ const CACHE_MS = 15_000;
 const SERVER_DEFAULT = modelRef("openai", "gpt-4.1-mini");
 
 type TKnown = {
-  id: TAiProvider;
+  id: TProvider;
   source: "app" | "server";
   keyHint: string | null;
   baseUrl: string | null;
@@ -49,7 +60,7 @@ type TKnown = {
 
 let cache: { at: number; known: TKnown[] } | null = null;
 
-const baseUrlOf = (id: TAiProvider, own: string | null) =>
+const baseUrlOf = (id: TProvider, own: string | null) =>
   id === "custom" ? (own ?? "") : Ai.BASE_URLS[id];
 
 const modelsOf = (value: unknown): TAiModel[] =>
@@ -85,7 +96,7 @@ async function known(): Promise<TKnown[]> {
   // Another instance may have changed them: look again before long.
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.known;
   const rows = (await ProvidersRepository.list()).flatMap((row): TKnown[] => {
-    if (!isAiProvider(row.id)) return [];
+    if (!isProvider(row.id)) return [];
     let apiKey: string | null = null;
     let problem: string | null = null;
     try {
@@ -126,7 +137,7 @@ export function forget() {
   cache = null;
 }
 
-const connectionTo = async (provider: TAiProvider) =>
+const connectionTo = async (provider: TProvider) =>
   (await known()).find((one) => one.id === provider)?.to ?? null;
 
 async function defaultRef(): Promise<string> {
@@ -152,16 +163,46 @@ export async function resolve(own: string | null): Promise<TModel | null> {
   return (await usable(own)) ?? (await usable(await defaultRef()));
 }
 
-/** Who can speak on the phone; null when no such provider is connected. */
-export async function voice(): Promise<Ai.TAiConnection | null> {
-  for (const provider of VOICES) {
-    const to = await connectionTo(provider);
-    if (to) return to;
+/**
+ * Who speaks on the phone, and in which voice; null when nobody can. `own` is the
+ * model of the agent on it: a voice alone has nothing to say.
+ */
+export async function speaking(
+  own: TModel | null = null
+): Promise<Voice.TSpeaking | null> {
+  const { voice: choice } = await AiSettingsRepository.getConfig();
+  const chosen = parseVoiceRef(choice);
+  const brain = own ?? (await resolve(null));
+  for (const speaker of chosen ? [chosen.speaker, ...SPEAKERS] : SPEAKERS) {
+    const to = await connectionTo(speaker);
+    if (!to || (Voice.needsBrain(speaker) && !brain)) continue;
+    return {
+      to: { ...to, provider: speaker },
+      voice: chosen?.speaker === speaker ? chosen.voice : null,
+      brain,
+    };
   }
   return null;
 }
 export const NO_VOICE =
-  "The AI needs OpenAI or Gemini to speak: connect one in AI settings";
+  "The AI has no voice yet: connect one in AI settings, under Voice";
+
+/** Who writes out voice messages: whoever speaks when they can, or the best. */
+export async function writer(): Promise<Ai.TAiConnection | null> {
+  const all = await known();
+  const { voice: choice } = await AiSettingsRepository.getConfig();
+  const chosen = parseVoiceRef(choice)?.speaker;
+  const order = Voice.WRITING.toSorted(
+    (a, b) => Number(b === chosen) - Number(a === chosen)
+  );
+  for (const provider of order) {
+    const to = all.find(({ id }) => id === provider)?.to;
+    if (to) return to;
+  }
+  return null;
+}
+export const NO_WRITER =
+  "None of the AI providers can hear: connect a voice in AI settings";
 
 /** Whether the AI can answer right now. */
 export const isReady = async () => (await resolve(null)) !== null;
@@ -199,10 +240,18 @@ export async function embedder(): Promise<Ai.TEmbedder | null> {
 
 // --- The settings page ----------------------------------------------------
 
-const view = ({ to: _to, ...one }: TKnown): TAiProviderConnection => one;
+const isText = (one: TKnown): one is TKnown & { id: TAiProvider } =>
+  isAiProvider(one.id);
+const isVoice = (one: TKnown): one is TKnown & { id: TVoiceProvider } =>
+  isVoiceProvider(one.id);
 
 /** Where a key ends and an own server is, are for the owner to see. */
 export async function list(isOwner = true): Promise<Result<TAiProviders>> {
+  const view = <T extends TProvider>({
+    to: _to,
+    ...one
+  }: TKnown & { id: T }): TAiProviderConnection<T> =>
+    isOwner ? one : { ...one, keyHint: null, baseUrl: null };
   const [connections, defaultModel, ready, by, config] = await Promise.all([
     known(),
     defaultRef(),
@@ -210,15 +259,24 @@ export async function list(isOwner = true): Promise<Result<TAiProviders>> {
     embedder(),
     AiSettingsRepository.getConfig(),
   ]);
+  const speaker = await speaking();
   return ok({
-    connections: connections.map((one) =>
-      isOwner ? view(one) : { ...view(one), keyHint: null, baseUrl: null }
-    ),
+    connections: connections.filter(isText).map(view),
     defaultModel,
     ready,
     search: {
       choice: config.embeddingModel,
-      model: by ? modelRef(by.to.provider, by.model) : null,
+      model: by ? `${by.to.provider}:${by.model}` : null,
+    },
+    voice: {
+      connections: connections.filter(isVoice).map(view),
+      choice: config.voice,
+      now: speaker && {
+        speaker: speaker.to.provider,
+        voice: speaker.voice,
+        name: speaker.voice && config.voiceName,
+      },
+      canRead: (await writer()) !== null,
     },
   });
 }
@@ -248,7 +306,7 @@ export async function connect(
   id: string,
   data: TConnectAiProviderRequest
 ): Promise<Result<TAiProviders>> {
-  if (!isAiProvider(id)) return fail("No such provider", 404);
+  if (!isProvider(id)) return fail("No such provider", 404);
   const { name } = AI_PROVIDER_INFO[id];
   const existing = (await known()).find((one) => one.id === id);
   const isOwn = id === "custom";
@@ -286,7 +344,8 @@ export async function connect(
   };
   let has: Ai.TModels = { models: [], embeddings: [] };
   try {
-    has = await Ai.listModels(to);
+    if (isVoiceProvider(id)) await Voice.check(to);
+    else has = await Ai.listModels(to);
   } catch (error) {
     // A small server may have no list of models; their names are then typed.
     const noList =
@@ -368,6 +427,84 @@ export async function chooseEmbeddings(
   return list();
 }
 
+// --- Voices ---------------------------------------------------------------
+
+/** What it speaks when a customer calls, unless they speak another. */
+const spoken = async () =>
+  (await AiSettingsRepository.spokenLanguage()) ?? DEFAULT_PERSONA.language;
+
+/** Every voice of everyone who is connected, those of its language first. */
+export async function voices(): Promise<Result<TVoiceList[]>> {
+  const language = await spoken();
+  const lists = await Promise.all(
+    SPEAKERS.map(async (speaker): Promise<TVoiceList | null> => {
+      const to = await connectionTo(speaker);
+      if (!to) return null;
+      try {
+        const all = await Voice.voices({ ...to, provider: speaker }, language);
+        return { speaker, voices: all.slice(0, MOST_VOICES), problem: null };
+      } catch (error) {
+        return { speaker, voices: [], problem: Ai.describeError(error) };
+      }
+    })
+  );
+  return ok(lists.filter((one) => one !== null));
+}
+const MOST_VOICES = 500;
+
+export async function chooseVoice(
+  choice: string
+): Promise<Result<TAiProviders>> {
+  let voiceName: string | null = null;
+  const chosen = parseVoiceRef(choice);
+  if (chosen) {
+    const to = await connectionTo(chosen.speaker);
+    if (!to) return fail("Connect this provider first", 422);
+    try {
+      const all = await Voice.voices(
+        { ...to, provider: chosen.speaker },
+        await spoken()
+      );
+      const voice = all.find(({ id }) => id === chosen.voice);
+      if (!voice) return fail("This voice is not there any more", 422);
+      voiceName = voice.name;
+    } catch (error) {
+      return fail(Ai.describeError(error), 422);
+    }
+  }
+  await AiSettingsRepository.updateConfig({
+    voice: chosen ? choice : VOICE_AUTO,
+    voiceName,
+  });
+  return list();
+}
+
+const HELLO: Record<string, string> = {
+  id: "Halo kak, terima kasih sudah menelepon. Ada yang bisa aku bantu?",
+  en: "Hi, thanks for calling. How can I help you today?",
+};
+
+/** What someone hears when they call, as a file. */
+export async function tryVoice(
+  ref: string
+): Promise<Result<Uint8Array<ArrayBuffer>>> {
+  const chosen = parseVoiceRef(ref);
+  const to = chosen && (await connectionTo(chosen.speaker));
+  if (!to) return fail("Connect this provider first", 422);
+  const own = await spoken();
+  const language = HELLO[own] ? own : "en";
+  try {
+    const sound = await Voice.say(
+      { ...to, provider: chosen.speaker },
+      chosen.voice,
+      { text: HELLO[language] as string, language }
+    );
+    return ok(toWav(sound));
+  } catch (error) {
+    return fail(Ai.describeError(error), 422);
+  }
+}
+
 /**
  * Asks each connected provider again what its key can use. Once after a start:
  * new models come out, and what was stored before a version knew of embeddings
@@ -375,7 +512,7 @@ export async function chooseEmbeddings(
  */
 export async function refreshModels(): Promise<void> {
   for (const { id, to, source } of await known()) {
-    if (!to || source === "server") continue;
+    if (!to || source === "server" || isVoiceProvider(id)) continue;
     try {
       const { models, embeddings } = await Ai.listModels(to);
       if (models.length + embeddings.length === 0) continue;

@@ -40,6 +40,7 @@ import * as Places from "./places.service";
 import { fileKey, serveFile } from "./serve-file";
 import * as Snippets from "./snippet.service";
 import * as Uploads from "./upload.service";
+import * as VoiceNotes from "./voice-notes.service";
 
 /** Chats, the people in them, and what agents reply with. */
 
@@ -272,6 +273,11 @@ router.post(paths.messageCorrection, withBody(crmCorrectionSchema), async (c) =>
  */
 const OPENS =
   /^(image\/(jpeg|png|webp|gif)|audio\/[\w.+-]+|video\/[\w.+-]+|application\/pdf)$/;
+
+/** Writes a voice message out, or says what was written before. */
+router.post(paths.messageTranscript, async (c) =>
+  send(c, await VoiceNotes.read(idOf(c)))
+);
 
 /** Streams a received attachment; the browser loads it like any image. */
 router.get(paths.messageMedia, async (c) => {

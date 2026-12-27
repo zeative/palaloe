@@ -293,6 +293,8 @@ type THistoryMessage = {
   authorName?: string | null;
   native?: unknown;
   mediaType: string | null;
+  /** What is said in it, for a voice message that was heard. */
+  transcript?: string | null;
   isDeleted: boolean;
 };
 
@@ -309,11 +311,13 @@ export function historyMessages(messages: THistoryMessage[]): TChatMessage[] {
   const turns: TChatMessage[] = [];
   for (const message of messages) {
     if (message.isDeleted) continue;
-    const note = message.mediaType
-      ? (MEDIA_NOTE[message.mediaType] ?? `[sent ${message.mediaType}]`)
-      : message.native
-        ? `[${nativeText(message.native as TShownNative)}]`
-        : "";
+    const note = message.transcript
+      ? `[voice note] ${message.transcript}`
+      : message.mediaType
+        ? (MEDIA_NOTE[message.mediaType] ?? `[sent ${message.mediaType}]`)
+        : message.native
+          ? `[${nativeText(message.native as TShownNative)}]`
+          : "";
     const text = [note, message.content.trim()].filter(Boolean).join(" ");
     if (!text) continue;
     const by = message.authorName ? `${message.authorName}: ` : "";

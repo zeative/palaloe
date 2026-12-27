@@ -13,6 +13,8 @@ import {
 import * as Outbound from "./outbound";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
+import { textOf } from "./text-of";
+import * as VoiceNotes from "./voice-notes.service";
 
 /**
  * The AI's replies in the inbox.
@@ -162,8 +164,9 @@ export async function replyNow(conversationId: string): Promise<void> {
   }
 
   try {
+    await VoiceNotes.hear(history);
     const question = pending
-      .map((m) => m.content.trim())
+      .map((m) => (m.mediaType ? textOf(m) : m.content).trim())
       .filter(Boolean)
       .join("\n");
     const guardMode = channel.replyGuardMode;
