@@ -398,7 +398,7 @@ describe("who did what", () => {
     await from("PATCH", team.roleById("AGENT"), {
       access: { campaigns: "view" },
     });
-    await from("PUT", apiUrl.crm.malware, { isOn: false });
+    await from("PUT", apiUrl.crm.checks, { files: false });
     await from("DELETE", team.byId(added.content.id));
 
     const { content } = await call<TActivityPage>("GET", activity.root);

@@ -535,6 +535,8 @@ quote, the files it takes, when replies are closed) is data in
   "Malware". An amber shield asks before it opens, a red one stays shut, and what was found
   is behind its info mark (`attachment-card.tsx`, `SCAN_REASONS`). While all is well nobody
   is told that it was checked.
+- **A link that looks like a trap** has the same two shields and colours in the text, and
+  asks first with the reason and its real address (`chat-link.tsx`, `lookAtLink`).
 - **Actions** appear beside a message on hover; a right-click or long press opens the
   same menu. What cannot be done any more, such as editing after 15 minutes, is not
   in it.

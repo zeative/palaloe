@@ -134,6 +134,32 @@ async function stillOurs(conversationId: string, lastSeenId: string) {
   return conversation;
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Why the AI has answered enough for now; null while it has not. Every answer costs
+ * the shop, and a customer can write as often as they like.
+ */
+async function tooMany(conversationId: string): Promise<string | null> {
+  const { maxRepliesPerChat, maxRepliesPerDay } =
+    await AiSettingsRepository.getConfig();
+  const since = new Date(Date.now() - DAY_MS);
+  if (
+    maxRepliesPerChat > 0 &&
+    (await ConversationRepository.aiRepliesSince(since, conversationId)) >=
+      maxRepliesPerChat
+  ) {
+    return `The AI answered here ${maxRepliesPerChat} times in a day, which is its limit`;
+  }
+  if (
+    maxRepliesPerDay > 0 &&
+    (await ConversationRepository.aiRepliesSince(since)) >= maxRepliesPerDay
+  ) {
+    return `The AI gave ${maxRepliesPerDay} answers in a day, which is its limit`;
+  }
+  return null;
+}
+
 /** Answers the thread now, without waiting for the customer to finish. */
 export async function replyNow(conversationId: string): Promise<void> {
   const conversation =
@@ -155,6 +181,12 @@ export async function replyNow(conversationId: string): Promise<void> {
   if (pending.length === 0) return;
   const lastSeen = history.at(-1);
   if (!lastSeen) return;
+
+  const enough = await tooMany(conversationId);
+  if (enough) {
+    await escalate(conversation, enough);
+    return;
+  }
 
   Realtime.publish(platform, "ai_typing_start", { conversationId });
   if (platform === "WHATSAPP") {

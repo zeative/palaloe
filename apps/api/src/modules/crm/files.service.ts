@@ -1,6 +1,7 @@
 import {
   SCAN_REASONS,
-  type TMalwareCheck,
+  type TChangeChecks,
+  type TChecks,
   type TScan,
 } from "@palaloe/contracts";
 import { Prisma } from "$generated/prisma/client/client";
@@ -48,34 +49,43 @@ export const isCustomers = (message: TFile): boolean =>
 const ID = "own";
 const FINE: TScan = { verdict: "clean" };
 
-async function isOn(): Promise<boolean> {
+async function checks(): Promise<TChecks> {
   const row = await prisma.malwareCheck.findUnique({ where: { id: ID } });
-  return row?.isOn ?? true;
+  return { files: row?.isOn ?? true, links: row?.links ?? true };
 }
+const isOn = async () => (await checks()).files;
 
-export const settings = async (): Promise<Result<TMalwareCheck>> =>
-  ok({ isOn: await isOn() });
+/** Links are looked at where they are shown (contracts, links.ts). */
+export const settings = async (): Promise<Result<TChecks>> =>
+  ok(await checks());
 
 /**
  * Off, nothing is looked at and nothing is held back, so what was found is
  * forgotten. On again, a file from before is looked at when someone opens it.
  */
-export async function change(
-  data: TMalwareCheck
-): Promise<Result<TMalwareCheck>> {
+export async function change({
+  files,
+  links,
+}: TChangeChecks): Promise<Result<TChecks>> {
+  const data = { isOn: files, links };
   await prisma.malwareCheck.upsert({
     where: { id: ID },
     create: { id: ID, ...data },
     update: data,
   });
-  if (!data.isOn) {
+  if (files === false) {
     await prisma.crmMessage.updateMany({
       where: { scan: { not: Prisma.DbNull } },
       data: { scan: Prisma.DbNull },
     });
   }
-  await Activity.note(data.isOn ? "malware_check_on" : "malware_check_off");
-  return ok(data);
+  if (files !== undefined) {
+    await Activity.note(files ? "malware_check_on" : "malware_check_off");
+  }
+  if (links !== undefined) {
+    await Activity.note(links ? "link_check_on" : "link_check_off");
+  }
+  return ok(await checks());
 }
 
 // --- Looking ------------------------------------------------------------------------

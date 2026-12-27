@@ -3,12 +3,12 @@
 import { ErrorState } from "@/components/error-state";
 import { Page, Section, SettingRow } from "@/components/page";
 import { Switch } from "@/components/ui/switch";
-import { useChangeMalwareCheck, useMalwareCheck } from "@/services/scans";
+import { useChangeChecks, useChecks } from "@/services/scans";
 
 /** What keeps the team safe from what customers send. */
 export function SecurityView() {
-  const { data, isError, refetch } = useMalwareCheck();
-  const { mutate: change, isPending } = useChangeMalwareCheck();
+  const { data, isError, refetch } = useChecks();
+  const { mutate: change, isPending } = useChangeChecks();
   return (
     <Page narrow>
       {isError && !data ? (
@@ -17,13 +17,21 @@ export function SecurityView() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Section title="Files from customers">
+        <Section title="From customers">
           <SettingRow label="Malware detection">
             <Switch
-              checked={data?.isOn ?? true}
+              checked={data?.files ?? true}
               disabled={!data || isPending}
               aria-label="Malware detection"
-              onCheckedChange={(isOn) => change({ isOn })}
+              onCheckedChange={(files) => change({ files })}
+            />
+          </SettingRow>
+          <SettingRow label="Scam link warnings">
+            <Switch
+              checked={data?.links ?? true}
+              disabled={!data || isPending}
+              aria-label="Scam link warnings"
+              onCheckedChange={(links) => change({ links })}
             />
           </SettingRow>
         </Section>

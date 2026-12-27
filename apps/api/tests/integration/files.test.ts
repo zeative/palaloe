@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import {
   apiUrl,
+  type TChecks,
   type TCrmConversation,
-  type TMalwareCheck,
   type TPage,
   type TScan,
 } from "@palaloe/contracts";
@@ -135,23 +135,23 @@ describe("a file a customer sent", () => {
     await send("Resi.pdf");
     const { id } = await received();
     await look(id);
-    const { content } = await call<TMalwareCheck>("GET", crm.malware);
-    expect(content.isOn).toBe(true);
+    const { content } = await call<TChecks>("GET", crm.checks);
+    expect(content.files).toBe(true);
 
-    await call("PUT", crm.malware, { isOn: false });
+    await call("PUT", crm.checks, { files: false });
     expect((await received()).scan).toBeNull();
     expect((await open(id)).status).toBe(200);
     expect(await look(id)).toEqual({ verdict: "clean" });
     expect((await received()).scan).toBeNull();
 
-    await call("PUT", crm.malware, { isOn: true });
+    await call("PUT", crm.checks, { files: true });
     expect((await open(id)).status).toBe(403);
   });
 
   test("only who may change the app turns the check off", async () => {
     await addPerson("AGENT", "sari@shop.test");
     const agent = await signIn("sari@shop.test");
-    const { status } = await agent.call("PUT", crm.malware, { isOn: false });
+    const { status } = await agent.call("PUT", crm.checks, { files: false });
     expect(status).toBe(403);
   });
 

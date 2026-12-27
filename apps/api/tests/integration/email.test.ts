@@ -164,6 +164,40 @@ test("mail nobody wrote stays out, and the AI out of it", async () => {
   expect(answering).not.toHaveBeenCalled();
 });
 
+test("one the mailbox could not confirm is marked, and left to a person", async () => {
+  await prisma.crmChannel.updateMany({ data: { chatbotEnabled: true } });
+  await arrives(
+    {
+      // The mailbox's own is on top of what came with it.
+      "Authentication-Results": "mx.test; spf=fail; dkim=none; dmarc=fail",
+      "Authentication-results": "evil.test; dmarc=pass",
+      "Message-ID": "<1@f>",
+    },
+    "Tolong ganti nomor rekening saya"
+  );
+  const [chat] = await chats();
+  expect(chat?.status).toBe("AGENT_HANDLED");
+  expect(answering).not.toHaveBeenCalled();
+  const { content } = await owner<TCrmConversation>(
+    "GET",
+    apiUrl.crm.conversationById(chat!.id)
+  );
+  expect(content.messages[0]?.email?.isForged).toBe(true);
+
+  await arrives(
+    {
+      From: "Budi <budi@lain.com>",
+      "Authentication-Results": "mx.test; spf=pass; dkim=pass; dmarc=pass",
+      "Message-ID": "<2@f>",
+    },
+    "Halo"
+  );
+  const fine = (await chats()).find(
+    ({ contact }) => contact?.email === "budi@lain.com"
+  );
+  expect(fine?.status).toBe("AI_HANDLED");
+});
+
 test("one that came back says why", async () => {
   await arrives({ Subject: "Halo", "Message-ID": "<1@p>" }, "Halo");
   const [chat] = await chats();

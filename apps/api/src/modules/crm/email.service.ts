@@ -19,6 +19,7 @@ import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import {
   isAutomatic,
+  isForged,
   returned,
   textOfHtml,
   withoutHistory,
@@ -125,6 +126,8 @@ export async function receive(
   if (!customer) return;
   const nobodyWrote = !isOurs && isAutomatic(headers, customer.address);
   if (nobodyWrote && !channel.automatic) return;
+  // The AI leaves it to a person: it would answer whoever was made use of.
+  const forged = !isOurs && isForged(mail.headers);
 
   // Mailboxes count in seconds: just now must not land before our last reply.
   const isJustNow = Date.now() - receivedAt.getTime() < JUST_NOW_MS;
@@ -136,7 +139,7 @@ export async function receive(
     externalId: customer.address,
     at,
     sender: isOurs ? "AGENT" : "USER",
-    isForPeople: nobodyWrote,
+    isForPeople: nobodyWrote || forged,
   });
 
   const { html, files } = await unpack(mail);
@@ -149,6 +152,7 @@ export async function receive(
       (address) => address !== account && address !== customer.address
     ),
     hasOriginal: html !== null,
+    ...(forged ? { isForged: true } : {}),
   };
   const said = mail.text?.trim() || textOfHtml(mail.html ?? "");
   const text = withoutHistory(said).slice(0, CRM_EMAIL_TEXT_MAX);
@@ -191,7 +195,7 @@ export async function receive(
       unreadCount: isWaiting ? { increment: 1 } : 0,
     });
   }
-  if (isWaiting && !nobodyWrote) {
+  if (isWaiting && !nobodyWrote && !forged) {
     await Automations.onMessage({
       ...conversation,
       text,

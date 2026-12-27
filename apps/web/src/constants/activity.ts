@@ -71,6 +71,8 @@ const SAYS: Record<
   }),
   malware_check_on: () => ({ text: "turned on malware detection" }),
   malware_check_off: () => ({ text: "turned off malware detection" }),
+  link_check_on: () => ({ text: "turned on scam link warnings" }),
+  link_check_off: () => ({ text: "turned off scam link warnings" }),
   domain_set: ({ about }) => ({ text: `set the domain to ${about}` }),
   domain_removed: ({ about }) => ({ text: `removed the domain ${about}` }),
   update_asked: ({ note }) => ({ text: "updated Palaloe", more: note }),
@@ -85,4 +87,5 @@ export const STANDS_OUT: ReadonlySet<TActivityKind> = new Set([
   "contacts_exported",
   "two_step_off",
   "malware_check_off",
+  "link_check_off",
 ]);
