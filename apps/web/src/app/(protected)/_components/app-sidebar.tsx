@@ -72,6 +72,7 @@ function RailLink({
   title = area.title,
   phone,
   accountId,
+  isOff = false,
   active,
   waiting = NOTHING,
   note = "",
@@ -82,14 +83,20 @@ function RailLink({
   phone?: string;
   /** One of several on its channel: its tag is on the logo. */
   accountId?: string;
+  /** Nothing goes in or out of it now: paler, as its tag is. */
+  isOff?: boolean;
   active: boolean;
   waiting?: TWaiting;
   /** After the name in the tooltip. */
   note?: string;
 }) {
-  const name = accountId
-    ? [`${area.title} ${title}`, phone].filter(Boolean).join(" · ")
-    : title;
+  const name = [
+    accountId ? `${area.title} ${title}` : title,
+    phone,
+    isOff && "not connected",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -106,7 +113,7 @@ function RailLink({
         >
           <Icon
             icon={active ? area.iconOn : area.icon}
-            className="size-5"
+            className={cn("size-5", isOff && "opacity-40")}
             aria-hidden
           />
           <AccountTag

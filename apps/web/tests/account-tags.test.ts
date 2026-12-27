@@ -31,7 +31,7 @@ describe("the tags of accounts", () => {
       account("1", "Kopi Senja"),
       account("2", "Kedai Sore"),
       account("3", "Kopi Senja Bandung"),
-      account("4", "+62 812-3456-7890"),
+      account("4", "WhatsApp +62 812-3456-7890"),
     ]);
     const all = [...tags.values()];
     expect(all.map(({ text }) => text)).toEqual(["KS", "KS2", "KSB", "90"]);

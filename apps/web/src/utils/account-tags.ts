@@ -42,7 +42,7 @@ export function accountTags(accounts: TAccount[]): Map<string, TAccountTag> {
       if (siblings.length === 1 && !label && !colour) continue;
       let text = label;
       if (!text) {
-        const base = initials(name);
+        const base = initials(besideLogo(name));
         text = base;
         for (let n = 2; texts.has(text); n++) text = `${base.slice(0, 2)}${n}`;
         texts.add(text);

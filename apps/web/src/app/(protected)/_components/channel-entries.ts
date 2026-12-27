@@ -18,6 +18,8 @@ export type TChannelEntry = {
   phone?: string;
   /** Left out where the channel is one account. */
   accountId?: string;
+  /** Nothing goes in or out of it now. */
+  isOff: boolean;
   active: boolean;
 };
 
@@ -58,6 +60,7 @@ export function useChannelEntries(): TChannelEntry[] {
               area,
               href: base,
               title: area.title,
+              isOff: accounts.length === 1 && !accounts[0].canSend,
               active: isHere,
             },
           ];
@@ -65,7 +68,7 @@ export function useChannelEntries(): TChannelEntry[] {
         const open = accounts.some(({ id }) => id === wanted)
           ? wanted
           : accounts[0].id;
-        return accounts.map(({ id, name, phone }) => ({
+        return accounts.map(({ id, name, phone, canSend }) => ({
           key: id,
           area,
           href: `${base}?account=${id}`,
@@ -75,6 +78,7 @@ export function useChannelEntries(): TChannelEntry[] {
               ? formatWhatsappNumber(phone)
               : undefined,
           accountId: id,
+          isOff: !canSend,
           active: isHere && id === open,
         }));
       }),
