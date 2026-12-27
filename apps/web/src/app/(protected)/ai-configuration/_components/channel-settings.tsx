@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffered } from "@/services/channels";
 import { useState } from "react";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
@@ -40,6 +41,7 @@ type Channel = {
   agentConfigId: string | null;
   agentConfig?: { id: string; name: string } | null;
   sample: boolean;
+  canSend: boolean;
   chatbotEnabled: boolean;
   replyGuardMode: ReplyGuardMode;
 };
@@ -168,7 +170,12 @@ function ChannelRow({
           aria-label={platform.label}
         />
         <AccountTag accountId={channel.id} />
-        <span className="truncate text-sm">{channel.name}</span>
+        <span
+          title={channel.canSend ? undefined : "Not connected"}
+          className={cn("truncate text-sm", !channel.canSend && "opacity-45")}
+        >
+          {channel.name}
+        </span>
       </span>
       {aiForbidden ? (
         <span className="text-subtle-foreground text-xs">
@@ -287,10 +294,7 @@ export function ChannelSettings() {
 
   const channels = (
     (data as ChannelsResponse | undefined)?.content?.entries ?? []
-  ).filter(
-    // The sample shop's are no accounts of yours.
-    (channel) => !channel.sample,
-  );
+  ).filter((channel) => isOffered(channel, channel.chatbotEnabled));
   const agents: Agent[] = agentsData?.content?.entries ?? [];
 
   // Without a channel there is nowhere to answer, and other pages say so.

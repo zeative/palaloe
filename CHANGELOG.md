@@ -20,6 +20,10 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
   your password or passkey again, unless you gave it in the last ten minutes. A laptop left
   open no longer gives the account away.
 - When your email is changed, the old address hears of it, where email is connected.
+- Accounts that are not connected are no longer offered where one is chosen: automations,
+  campaigns, and where the AI answers. One that was chosen before is faded, to take it out.
+- The knowledge search can run on another provider than your answers, Claude for one having
+  no model for it. "Change" now names the ones to connect.
 - A phone shows a dot on Menu when a new version is out, as the side bar does.
 - Locked out of everything? One command on the server lets you back in:
   [Self-hosting](https://github.com/zeative/palaloe/blob/main/docs/self-hosting.md#locked-out).

@@ -38,7 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { logoOf } from "@/constants/platforms";
 import { useAutomationActions, usePosts } from "@/services/automations";
-import { useChannels } from "@/services/channels";
+import { isOffered, useChannels } from "@/services/channels";
 import { useStages } from "@/services/labels";
 import { cn } from "@/utils/classname";
 import {
@@ -531,8 +531,9 @@ function Words({
 /** Where comments come from: only these can be read. */
 const useCommentAccounts = () =>
   (useChannels().data ?? []).filter(
-    ({ type, connected, sample }) =>
-      (type === "INSTAGRAM" || type === "TIKTOK") && connected && !sample,
+    (account) =>
+      (account.type === "INSTAGRAM" || account.type === "TIKTOK") &&
+      isOffered(account),
   );
 
 function Accounts({
@@ -544,9 +545,13 @@ function Accounts({
   value: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const all = (useChannels().data ?? []).filter(({ sample }) => !sample);
-  const forComments = useCommentAccounts();
-  const accounts = onlyComments ? forComments : all;
+  const accounts = (useChannels().data ?? []).filter(
+    (account) =>
+      isOffered(account, value.includes(account.id)) &&
+      (!onlyComments ||
+        account.type === "INSTAGRAM" ||
+        account.type === "TIKTOK"),
+  );
   if (accounts.length === 0)
     return (
       <p className="text-muted-foreground text-sm">No account connected yet</p>

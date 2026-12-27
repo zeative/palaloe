@@ -1,5 +1,7 @@
 "use client";
 
+import { isOffered } from "@/services/channels";
+import { cn } from "@/utils/classname";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,9 +20,13 @@ import { errorMessage, type AgentChannel } from "./agent-parts";
 
 type Channel = AgentChannel & {
   sample: boolean;
+  canSend: boolean;
   chatbotEnabled: boolean;
   agentConfig?: { name: string } | null;
 };
+
+const isMine = ({ agentConfigId, chatbotEnabled }: Channel, agentId: string) =>
+  chatbotEnabled && agentConfigId === agentId;
 
 /** The channels this agent answers: turning one on gives it to this agent. */
 export function AnswersOn({ agentId }: { agentId: string }) {
@@ -32,7 +38,8 @@ export function AnswersOn({ agentId }: { agentId: string }) {
   const off = useAiOff();
   const channels = ((data?.content?.entries ?? []) as Channel[]).filter(
     // Shopee's rules forbid chatbots, and the sample shop is nobody's.
-    ({ sample, type }) => !sample && type !== "SHOPEE",
+    (channel) =>
+      channel.type !== "SHOPEE" && isOffered(channel, isMine(channel, agentId)),
   );
 
   const change = async (channel: Channel, on: boolean) => {
@@ -69,14 +76,20 @@ export function AnswersOn({ agentId }: { agentId: string }) {
       ) : (
         <ul>
           {channels.map((channel) => {
-            const mine =
-              channel.agentConfigId === agentId && channel.chatbotEnabled;
+            const mine = isMine(channel, agentId);
             const other =
               channel.chatbotEnabled && !mine
                 ? (channel.agentConfig?.name ?? "The default")
                 : null;
             return (
-              <li key={channel.id} className="flex h-11 items-center gap-2.5">
+              <li
+                key={channel.id}
+                title={channel.canSend ? undefined : "Not connected"}
+                className={cn(
+                  "flex h-11 items-center gap-2.5",
+                  !channel.canSend && "opacity-45",
+                )}
+              >
                 <Icon
                   icon={logoOf(channel)}
                   className="size-[1.125rem] shrink-0"

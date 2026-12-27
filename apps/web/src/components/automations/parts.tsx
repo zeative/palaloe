@@ -145,7 +145,13 @@ export function AccountName({ id }: { id: string }) {
   const account = useChannels().data?.find((one) => one.id === id);
   if (!account) return <span className="text-subtle-foreground">Gone</span>;
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span
+      title={account.canSend ? undefined : "Not connected"}
+      className={cn(
+        "flex min-w-0 items-center gap-1.5",
+        !account.canSend && "opacity-45",
+      )}
+    >
       <Icon icon={logoOf(account)} className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{account.name}</span>
     </span>

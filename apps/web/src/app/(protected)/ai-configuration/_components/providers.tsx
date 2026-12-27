@@ -151,7 +151,14 @@ function RunsOn({ data }: { data: TAiProviders }) {
 }
 
 /** What the knowledge base is searched with: a model of its own, or the words. */
-function SearchedWith({ data }: { data: TAiProviders }) {
+function SearchedWith({
+  data,
+  onConnect,
+}: {
+  data: TAiProviders;
+  /** Left out for whoever may not. */
+  onConnect?: (provider: TProvider) => void;
+}) {
   const canEdit = useCanEdit();
   const { chooseEmbeddings } = useProviderActions();
   const [trying, setTrying] = useState(false);
@@ -206,6 +213,7 @@ function SearchedWith({ data }: { data: TAiProviders }) {
               onChange={choose}
               emptyLabel="Automatic"
               others={[{ value: EMBEDDINGS_OFF, label: "By words" }]}
+              onConnect={onConnect}
               trigger={
                 <Button
                   variant="outline"
@@ -328,7 +336,9 @@ export function Providers() {
         {data ? <SpeaksWith data={data} /> : null}
         {tilesOf(VOICE_PROVIDERS)}
       </Section>
-      {data ? <SearchedWith data={data} /> : null}
+      {data ? (
+        <SearchedWith data={data} onConnect={readOnly ? undefined : setOpen} />
+      ) : null}
       {open ? (
         <ProviderDialog
           key={open}
