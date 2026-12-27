@@ -6,21 +6,28 @@ import {
 import type { TTool } from "$pkg/ai";
 import * as Store from "$pkg/store";
 import type { TChatPlatform } from "./ai-prompt";
+import * as Deals from "./deals.service";
+import * as Events from "./events.service";
+import * as Tasks from "./tasks.service";
 
 /**
  * What the AI may do while it answers a customer: look up products and the
- * customer's own orders in the connected store, and hand the thread to a
- * person.
+ * customer's own orders in the connected store, hand the thread to a person, and
+ * write down for the team that someone wants to buy or to be reminded.
  *
- * Every tool reads; none changes anything. Orders are only looked up by the
- * WhatsApp number of the chat, which WhatsApp vouches for, so a customer can
- * never read someone else's order by guessing its number.
+ * Nothing it does reaches past whoever it is talking to. Orders are only looked up
+ * by the WhatsApp number of the chat, which WhatsApp vouches for, so a customer can
+ * never read someone else's order by guessing its number; and a deal or a task is
+ * always their own, a few at most, marked as the AI's.
  */
 
 export type TToolContext = {
   platform: TChatPlatform;
   /** The customer's WhatsApp number, international digits, when known. */
   phone: string | null;
+  contactId: string;
+  /** Who on the team has the chat. */
+  assignedTo: string | null;
   /** Set by escalate_to_human; the reply engine acts on it. */
   escalation: { reason: string } | null;
   /** Lookups that found something, for the reply's sources. */
@@ -118,6 +125,74 @@ async function escalate(args: Record<string, unknown>, ctx: TToolContext) {
   };
 }
 
+/** The one they have open, or a new one: asking twice is not buying twice. */
+async function saveDeal(args: Record<string, unknown>, ctx: TToolContext) {
+  const name =
+    typeof args.name === "string" ? args.name.trim().slice(0, 120) : "";
+  if (!name) return { error: "Say what they want to buy" };
+  const amount =
+    typeof args.amount === "number" && args.amount > 0
+      ? Math.min(args.amount, 1e13)
+      : undefined;
+  const open = await Deals.openOf(ctx.contactId);
+  // What the team wrote down stays as it is.
+  if (open && !open.isAutomatic) return { ok: true, note: "The team knows" };
+  const saved = open
+    ? await Deals.change(open.id, { name, amount }, { doer: Events.AI })
+    : await Deals.add(
+        {
+          name,
+          amount,
+          contactId: ctx.contactId,
+          ...(ctx.assignedTo ? { ownerId: ctx.assignedTo } : {}),
+        },
+        { doer: Events.AI }
+      );
+  return saved.ok ? { ok: true } : { error: saved.message };
+}
+
+/** "2026-12-30" or "2026-12-30 14:00", in WIB. */
+export function whenIn(text: unknown, now = new Date()) {
+  const found = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(
+    typeof text === "string" ? text.trim() : ""
+  );
+  const at = found
+    ? new Date(`${found[1]}T${found[2] ?? "09:00"}:00+07:00`)
+    : null;
+  if (!found || !at || Number.isNaN(at.getTime())) return null;
+  const isAllDay = !found[2];
+  const isToday =
+    new Date(now.getTime() + 7 * 60 * 60_000).toISOString().slice(0, 10) ===
+    found[1];
+  if (at <= now && !(isAllDay && isToday)) return null;
+  return { dueAt: at.toISOString(), isAllDay };
+}
+
+const REMINDERS_MAX = 5;
+async function remindTeam(args: Record<string, unknown>, ctx: TToolContext) {
+  const title =
+    typeof args.what === "string" ? args.what.trim().slice(0, 200) : "";
+  if (!title) return { error: "Say what the team has to do" };
+  const when = whenIn(args.when);
+  if (!when) return { error: "Give a day to come, like 2026-12-30 14:00" };
+  if (await Tasks.isWaiting(ctx.contactId, title)) return { ok: true };
+  if ((await Tasks.automaticFor(ctx.contactId)) >= REMINDERS_MAX) {
+    return { error: "The team has enough reminders for this customer" };
+  }
+  const deal = await Deals.openOf(ctx.contactId);
+  const saved = await Tasks.add(
+    {
+      title,
+      ...when,
+      contactId: ctx.contactId,
+      dealId: deal?.id,
+      assignedTo: ctx.assignedTo ?? deal?.ownerId ?? null,
+    },
+    Events.AI
+  );
+  return saved.ok ? { ok: true } : { error: saved.message };
+}
+
 export const TOOL_CATALOG: Record<TCrmAiTool, TToolSpec> = {
   search_products: {
     description:
@@ -154,6 +229,50 @@ export const TOOL_CATALOG: Record<TCrmAiTool, TToolSpec> = {
     needsStore: true,
     run: checkOrder,
   },
+  save_deal: {
+    description:
+      "Write down for the team that this customer wants to buy. Use it once they clearly do: they ask to order, to pay, for an offer or a quantity. Use it again when what they want or its total changes.",
+    parameters: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description: "What they want, in a few words: '20 linen shirts'",
+        },
+        amount: {
+          type: "number",
+          description:
+            "The total, when it is known from a tool or the chat; leave it out otherwise",
+        },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    needsStore: false,
+    run: saveDeal,
+  },
+  remind_team: {
+    description:
+      "Remind the team to do something for this customer later: call or write back at a time they asked for, send an offer, check a payment.",
+    parameters: {
+      type: "object",
+      properties: {
+        what: {
+          type: "string",
+          description: "What to do, for a colleague: 'Send the price list'",
+        },
+        when: {
+          type: "string",
+          description:
+            "The day, and the time when it matters, in WIB: '2026-12-30' or '2026-12-30 14:00'",
+        },
+      },
+      required: ["what", "when"],
+      additionalProperties: false,
+    },
+    needsStore: false,
+    run: remindTeam,
+  },
   escalate_to_human: {
     description:
       "Hand the chat to a person. Use it when the customer asks for a person, is upset, wants a refund, exchange or cancellation, reports a problem with an order or payment, or asks something you cannot answer from what you know.",
@@ -172,6 +291,18 @@ export const TOOL_CATALOG: Record<TCrmAiTool, TToolSpec> = {
     run: escalate,
   },
 };
+
+/** What it writes down: not for a draft, which is only being tried out. */
+const WRITES: readonly TCrmAiTool[] = ["save_deal", "remind_team"];
+/** The tools without some: `without` a colleague at hand, or anyone to sell to. */
+export const without = (
+  tools: TTool[],
+  { handOver = false, writes = false }: { handOver?: boolean; writes?: boolean }
+) =>
+  tools.filter(({ function: { name } }) => {
+    if (handOver && name === "escalate_to_human") return false;
+    return !(writes && (WRITES as readonly string[]).includes(name));
+  });
 
 /** Whether a tool can run with what this deployment is connected to. */
 const isAvailable = (name: TCrmAiTool) =>

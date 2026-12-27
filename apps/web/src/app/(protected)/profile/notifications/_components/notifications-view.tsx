@@ -109,6 +109,14 @@ export function NotificationsView() {
             />
           </Row>
           <Row
+            icon="solar:check-circle-linear"
+            name="A task of yours is due"
+            sound="message"
+            told={prefs.tasks}
+            canShow={canShow}
+            onChange={(tasks) => update({ tasks })}
+          />
+          <Row
             icon="solar:plain-linear"
             name="Your own go out, arrive or fail"
             sound="sent"

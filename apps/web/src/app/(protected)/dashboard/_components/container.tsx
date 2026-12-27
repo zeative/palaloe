@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/error-state";
 import { GithubStar } from "@/components/github-star";
 import { Icon } from "@/components/icon";
 import { ChatAvatar } from "@/components/inbox/chat-avatar";
+import { Dot } from "@/components/labels";
 import { AddChannelButton } from "@/components/onboarding/add-channel";
 import { OpenSampleShop } from "@/components/onboarding/sample-shop";
 import { Page, RefreshFailed } from "@/components/page";
@@ -19,7 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import { useOnboarding } from "@/services/onboarding";
 import { cn } from "@/utils/classname";
-import { nf, plural } from "@/utils/format";
+import { FILL } from "@/utils/colours";
+import { money, nf, plural } from "@/utils/format";
 import { useDashboardOverview } from "../_api";
 import { BusyHours } from "./busy-hours";
 import { WHO, Wave } from "./wave";
@@ -122,6 +124,78 @@ function Headline({ data }: { data: TCrmOverview }) {
         ))}
       </dl>
     </div>
+  );
+}
+
+/** What was sold, and what may be: the open ones side by side, by their stage. */
+function Deals({ deals }: { deals: NonNullable<TCrmOverview["deals"]> }) {
+  const { won, wonBefore, lost, currency } = deals;
+  const stages = deals.stages.filter(({ count }) => count > 0);
+  const open = stages.reduce(
+    (sum, stage) => ({
+      count: sum.count + stage.count,
+      amount: sum.amount + stage.amount,
+    }),
+    { count: 0, amount: 0 },
+  );
+  const number =
+    "font-display text-2xl leading-8 font-bold tracking-[-0.03em] tabular-nums";
+  return (
+    <section
+      aria-label="Deals"
+      className="mt-8 grid gap-x-14 gap-y-6 border-t pt-6 md:grid-cols-[auto_auto_minmax(0,1fr)]"
+    >
+      <div>
+        <h2 className="text-muted-foreground text-xs">Won</h2>
+        <p className="mt-0.5 flex items-baseline gap-2">
+          <span className={number}>{money(won.amount, currency)}</span>
+          <Change now={won.amount} before={wonBefore} />
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {plural(won.count, "deal")}
+          {lost > 0 ? `, ${nf.format(lost)} lost` : null}
+        </p>
+      </div>
+      <div>
+        <h2 className="text-muted-foreground text-xs">Open</h2>
+        <p className={cn("mt-0.5", number)}>{money(open.amount, currency)}</p>
+        <p className="text-muted-foreground text-xs">
+          {plural(open.count, "deal")}
+        </p>
+      </div>
+      {open.count > 0 ? (
+        <Link
+          href="/deals"
+          aria-label="To the deals"
+          className="focus-visible:ring-ring/50 flex min-w-0 flex-col justify-end gap-3 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <span className="flex h-2.5 gap-0.5" aria-hidden>
+            {stages.map(({ id, colour, count, amount }) => (
+              <span
+                key={id}
+                className={cn(
+                  "min-w-1.5 rounded-[3px] first:rounded-l-full last:rounded-r-full",
+                  FILL[colour],
+                )}
+                // Without a single amount, by how many there are.
+                style={{ flexGrow: open.amount > 0 ? amount : count }}
+              />
+            ))}
+          </span>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1">
+            {stages.map(({ id, name, colour, count }) => (
+              <li key={id} className="flex items-center gap-1.5 text-xs">
+                <Dot colour={colour} />
+                {name}
+                <span className="text-subtle-foreground tabular-nums">
+                  {nf.format(count)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Link>
+      ) : null}
+    </section>
   );
 }
 
@@ -298,6 +372,7 @@ export default function Container() {
               {compares ? <Channels platforms={data.platforms} /> : null}
               <BusyHours hours={data.hours} />
             </div>
+            {data.deals ? <Deals deals={data.deals} /> : null}
           </>
         ) : (
           <Loading />

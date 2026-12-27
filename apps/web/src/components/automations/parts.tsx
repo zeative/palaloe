@@ -12,9 +12,10 @@ import type {
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { useTeam } from "@/components/inbox/handler";
-import { StageBadge, TagBadge } from "@/components/labels";
+import { Dot, StageBadge, TagBadge } from "@/components/labels";
 import { logoOf } from "@/constants/platforms";
 import { useChannels } from "@/services/channels";
+import { useDealStage } from "@/services/deals";
 import { cn } from "@/utils/classname";
 
 /** What each trigger, condition and action is called and looks like. */
@@ -29,8 +30,14 @@ export const TRIGGERS: Record<TAutomationTrigger, TLook> = {
   },
   message: { icon: "solar:chat-round-dots-linear", label: "Any message" },
   "missed-call": { icon: "solar:phone-calling-linear", label: "Missed call" },
-  stage: { icon: "solar:flag-linear", label: "New stage" },
+  stage: { icon: "solar:flag-linear", label: "Contact stage" },
   tag: { icon: "solar:tag-linear", label: "New tag" },
+  "deal-stage": {
+    icon: "solar:round-arrow-right-linear",
+    label: "Deal stage",
+  },
+  "deal-won": { icon: "solar:cup-star-linear", label: "Deal won" },
+  "deal-lost": { icon: "solar:close-circle-linear", label: "Deal lost" },
 };
 
 /** `is` and `not`: how it reads one way and the other. */
@@ -69,6 +76,12 @@ export const CONDITIONS: Record<
     is: "any of",
     not: "none of",
   },
+  "deal-stage": {
+    icon: "solar:round-arrow-right-linear",
+    label: "Deal stage",
+    is: "is",
+    not: "isn't",
+  },
 };
 
 export const ACTIONS: Record<TActionType, TLook> = {
@@ -82,7 +95,13 @@ export const ACTIONS: Record<TActionType, TLook> = {
   untag: { icon: "solar:tag-linear", label: "Remove tags" },
   assign: { icon: "solar:user-check-rounded-linear", label: "Assign to" },
   hand: { icon: "solar:transfer-horizontal-linear", label: "Hand over to" },
+  deal: { icon: "solar:hand-money-linear", label: "Add a deal" },
+  task: { icon: "solar:check-circle-linear", label: "Add a task" },
 };
+
+/** When a task of an automation is due. */
+export const inDays = (days: number) =>
+  days === 0 ? "that day" : days === 1 ? "a day later" : `${days} days later`;
 
 /** Monday first, as the week goes; Sunday is 0 to a computer. */
 export const DAYS = [
@@ -158,6 +177,23 @@ export function AccountName({ id }: { id: string }) {
   );
 }
 
+/** A stage of the deals, by its colour and name. */
+export function DealStageBadge({
+  id,
+  className,
+}: {
+  id: string;
+  className?: string;
+}) {
+  const stage = useDealStage(id);
+  return (
+    <span className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
+      <Dot colour={stage?.colour} />
+      <span className="truncate">{stage?.name ?? "Gone"}</span>
+    </span>
+  );
+}
+
 const Word = ({ children }: { children: string }) => (
   <span className="bg-muted rounded-2xl rounded-bl-md px-2.5 py-0.5 text-sm">
     {children}
@@ -196,6 +232,8 @@ export function ConditionLine({
         one.values.map((id) => <StageBadge key={id} id={id} />)
       ) : one.field === "tag" ? (
         one.values.map((tag) => <TagBadge key={tag} name={tag} />)
+      ) : one.field === "deal-stage" ? (
+        one.values.map((id) => <DealStageBadge key={id} id={id} />)
       ) : (
         <span className="tabular-nums">
           {one.from}–{one.to}
@@ -223,6 +261,13 @@ export function ActionLine({ one }: { one: TAutomationAction }) {
         <span className="truncate">{one.text}</span>
       ) : one.type === "stage" ? (
         <StageBadge id={one.stageId} className="text-foreground" />
+      ) : one.type === "deal" ? (
+        <DealStageBadge id={one.stageId} className="text-foreground" />
+      ) : one.type === "task" ? (
+        <span className="min-w-0 truncate">
+          <span className="text-foreground">{one.title}</span>{" "}
+          {inDays(one.days)}
+        </span>
       ) : one.type === "tag" || one.type === "untag" ? (
         <span
           className={cn(
@@ -272,6 +317,16 @@ export const starters = (): { label: string; draft: TDraft }[] => [
       conditions: [],
       actions: [
         { type: "message", text: "Hi {name}, thanks for writing to us!" },
+      ],
+    },
+  },
+  {
+    label: "Follow up on every deal",
+    draft: {
+      trigger: "deal-stage",
+      conditions: [],
+      actions: [
+        { type: "task", title: "Ask {name} about it", days: 3, userId: null },
       ],
     },
   },

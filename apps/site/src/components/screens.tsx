@@ -13,6 +13,24 @@ const VIEWS = (
       alt: "The dashboard: a week of messages as a wave, with customers above the line and the AI and the team below it",
     },
     {
+      id: "deals",
+      name: "Deals",
+      line: "Every sale on its way, stage by stage.",
+      alt: "A board of deals in four stages, each with whom it is with, its amount and what comes next",
+    },
+    {
+      id: "contact",
+      name: "A customer",
+      line: "Chats, notes, tasks and deals in one line of time.",
+      alt: "The page of one contact: notes, chats and deals by day, and what is known of them beside it",
+    },
+    {
+      id: "tasks",
+      name: "Tasks",
+      line: "What to do, for whom, and by when.",
+      alt: "Tasks under the day they are due",
+    },
+    {
       id: "orders",
       name: "Orders",
       line: "Your own store's orders, beside the chat.",

@@ -10,7 +10,7 @@ import {
 // One request for the whole page. Live chat events refresh it (see IncomingCallProvider); polling is only the fallback.
 export function useDashboardOverview(range: TCrmAnalyticsRange) {
   const hydrated = useHydrated();
-  const cacheKey = `dashboard-overview.2:${range}`;
+  const cacheKey = `dashboard-overview.3:${range}`;
   return useQuery({
     queryKey: ["dashboard", "overview", range],
     queryFn: async () => {

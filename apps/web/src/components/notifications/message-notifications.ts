@@ -1,3 +1,5 @@
+import type { TTask } from "@palaloe/contracts";
+import { toast } from "sonner";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import type { TChat, TLiveEvent } from "@/services/inbox/types";
 import { leaveTo } from "@/utils/api";
@@ -33,32 +35,62 @@ function soundOfMessage(chatId: string) {
   if (!isBurst) playSound("message");
 }
 
-function banner(
-  platform: TPlatform,
-  chatId: string,
-  title: string,
-  body: string,
-) {
+function show({
+  title,
+  body,
+  tag,
+  path,
+}: {
+  title: string;
+  body: string;
+  tag: string;
+  /** Where pressing it leads. */
+  path: string;
+}) {
   if (!("Notification" in window) || Notification.permission !== "granted")
     return;
   // Someone looking at the app sees it there.
   if (!document.hidden && document.hasFocus()) return;
-
-  // One per chat: a burst of messages updates it instead of stacking up.
-  const notification = new Notification(
-    `${PLATFORM_META[platform].label} · ${title}`,
-    {
-      body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
-      tag: `chat-${chatId}`,
-      // The app has a sound of its own.
-      silent: true,
-    },
-  );
+  const notification = new Notification(title, {
+    body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
+    tag,
+    // The app has a sound of its own.
+    silent: true,
+  });
   notification.onclick = () => {
     window.focus();
     notification.close();
-    leaveTo(`/inbox?chat=${chatId}`);
+    leaveTo(path);
   };
+}
+
+const banner = (
+  platform: TPlatform,
+  chatId: string,
+  title: string,
+  body: string,
+) =>
+  show({
+    title: `${PLATFORM_META[platform].label} · ${title}`,
+    body,
+    // One per chat: a burst of messages updates it instead of stacking up.
+    tag: `chat-${chatId}`,
+    path: `/inbox?chat=${chatId}`,
+  });
+
+/** A task is due now. Whoever has the app open reads it there. */
+export function remindOf({ id, title, contact, deal }: TTask) {
+  const { tasks } = readNotificationPrefs();
+  const about = deal?.name ?? contact?.name ?? "";
+  if (tasks.sound) playSound("message");
+  if (!tasks.banner) return;
+  toast(title, { id: `task-${id}`, description: about || undefined });
+  show({
+    title: about ? `Task · ${about}` : "Task",
+    body: title,
+    tag: `task-${id}`,
+    path: "/tasks",
+  });
 }
 
 /** Whether a message in this chat is for them to hear of. */

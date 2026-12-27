@@ -60,7 +60,7 @@ export default function ConfirmDeleteContact({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Their chats stay in the inbox. This can&apos;t be undone.
+            Their chats, notes and tasks go with them. Their deals stay.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (

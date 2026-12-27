@@ -10,6 +10,7 @@ import {
   SETTINGS_AREA,
   WORKSPACE_AREAS,
   firstPage,
+  hasPanel,
   openAreas,
   phoneBack,
   tabOf,
@@ -19,12 +20,17 @@ test("every channel's chats are in the inbox's tab", () => {
   for (const path of ["/inbox", "/whatsapp", "/tiktok-shop"])
     expect(tabOf(path)?.id).toBe("inbox");
   expect(tabOf("/contacts")?.id).toBe("contacts");
+  expect(tabOf("/companies/01J")?.id).toBe("contacts");
+  expect(tabOf("/deals/01J")?.id).toBe("deals");
   expect(tabOf("/whatsapp/contacts")).toBeNull();
 });
 
 test("a tab has no arrow back, and what is under it has one", () => {
   expect(phoneBack("/inbox")).toBeNull();
-  expect(phoneBack("/dashboard")).toBeNull();
+  expect(phoneBack("/deals")).toBeNull();
+  // Not among the tabs, so the menu is where it was opened from.
+  expect(phoneBack("/dashboard")?.href).toBe("/menu");
+  expect(phoneBack("/deal-stages")?.href).toBe("/menu");
   expect(phoneBack("/menu")).toBeNull();
   expect(phoneBack("/whatsapp/campaigns")).toEqual({
     href: "/whatsapp",
@@ -32,6 +38,12 @@ test("a tab has no arrow back, and what is under it has one", () => {
   });
   for (const { url } of SETTINGS_AREA.items)
     expect(phoneBack(url)?.href).toBe("/menu");
+});
+
+test("companies are a press from the people, not a panel away", () => {
+  expect(hasPanel("/contacts")).toBe(false);
+  expect(hasPanel("/companies")).toBe(false);
+  expect(hasPanel("/fields")).toBe(true);
 });
 
 const roleMay = (id: string) => {
@@ -48,6 +60,8 @@ test("the rail has what a role opens", () => {
   expect(names("AGENT")).toEqual([
     "Inbox",
     "Contacts",
+    "Deals",
+    "Tasks",
     "AI",
     "Snippets",
     "Settings",

@@ -1,4 +1,11 @@
-import { apiPaths, CALL_FRAME, type TCall } from "@palaloe/contracts";
+import {
+  apiPaths,
+  CALL_FRAME,
+  type TCall,
+  type TCompanyRef,
+  type TFieldValues,
+  type TTask,
+} from "@palaloe/contracts";
 import type { ServerWebSocket, WebSocketHandler } from "bun";
 import type {
   CrmConversationStatus,
@@ -90,6 +97,10 @@ export type TCrmRealtimeEvents = {
       avatarUrl?: string | null;
       stageId?: string | null;
       tags?: string[];
+      email?: string | null;
+      company?: TCompanyRef | null;
+      ownerId?: string | null;
+      fields?: TFieldValues;
     };
   };
   /** The picture of someone who writes in a group. */
@@ -100,6 +111,18 @@ export type TCrmRealtimeEvents = {
   call_changed: { call: TCall };
   /** Someone opened the thread: nothing in it is unread any more. */
   conversation_read: { conversationId: string };
+};
+
+/** What is not of any one platform: `crm:<event>`. */
+export type TRecordEvents = {
+  /** Something about them is new. Ids only: whoever may see it asks for it. */
+  records_changed: {
+    contactId: string | null;
+    companyId: string | null;
+    dealId: string | null;
+  };
+  /** A task's time has come. */
+  task_due: { task: TTask };
 };
 
 const sockets = new Set<TSocket>();
@@ -118,6 +141,23 @@ export function publish<E extends keyof TCrmRealtimeEvents>(
   try {
     const message = frame(`${platform.toLowerCase()}:${event}`, data);
     for (const ws of sockets) ws.send(message);
+  } catch (error) {
+    log.error("Realtime publish failed", { event, error });
+  }
+}
+
+/** The same for what is of no platform; with `userId`, to that person only. */
+export function tell<E extends keyof TRecordEvents>(
+  event: E,
+  data: TRecordEvents[E],
+  userId?: string
+) {
+  if (sockets.size === 0) return;
+  try {
+    const message = frame(`crm:${event}`, data);
+    for (const ws of sockets) {
+      if (!userId || ws.data.userId === userId) ws.send(message);
+    }
   } catch (error) {
     log.error("Realtime publish failed", { event, error });
   }

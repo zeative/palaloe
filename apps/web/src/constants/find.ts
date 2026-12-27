@@ -33,6 +33,36 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   "/contacts": {
     words: "customer customers people pelanggan kontak import export csv",
   },
+  "/companies": {
+    words: "company organisation organization business account perusahaan toko",
+  },
+  "/deals": {
+    words:
+      "deal sale sales pipeline board opportunity lead penjualan prospek kanban",
+  },
+  "/tasks": {
+    words:
+      "task todo to-do reminder follow up due tugas pengingat ingatkan jadwal",
+  },
+  "/deal-stages": {
+    words: "deal pipeline board penjualan",
+    parts: [
+      [
+        "deal-stages",
+        "Deal stages",
+        "pipeline column kanban step tahap kolom penjualan",
+      ],
+      ["currency", "Currency", "money rupiah dollar idr usd mata uang"],
+    ],
+  },
+  "/fields": {
+    words: "custom field column property data isian kolom sendiri",
+    parts: [
+      ["contact-fields", "Contact fields", "custom column kolom kontak"],
+      ["company-fields", "Company fields", "custom column kolom perusahaan"],
+      ["deal-fields", "Deal fields", "custom column kolom deal"],
+    ],
+  },
   "/automations": {
     words: "automation flow rule keyword trigger bot otomatis alur kata kunci",
   },

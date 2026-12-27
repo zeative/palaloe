@@ -10,6 +10,7 @@ import { guard } from "./crm.access";
 import inboxRoutes from "./inbox.routes";
 import marketplaceRoutes from "./marketplace.routes";
 import { mintTicket } from "./realtime-ticket";
+import recordRoutes from "./records.routes";
 import webhookRoutes from "./webhook.routes";
 
 const router = new Hono();
@@ -18,6 +19,7 @@ const router = new Hono();
 router.route("/", webhookRoutes);
 router.use(signedIn, guard);
 router.route("/", inboxRoutes);
+router.route("/", recordRoutes);
 router.route("/", callRoutes);
 router.route("/", automationRoutes);
 router.route("/", campaignRoutes);

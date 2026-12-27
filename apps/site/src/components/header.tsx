@@ -6,6 +6,7 @@ import { ThemeToggle } from "./theme";
 const PLACES = [
   ["#channels", "Channels"],
   ["#ai", "AI"],
+  ["#deals", "Deals"],
   ["#automations", "Automations"],
   ["#security", "Security"],
   ["#inside", "Inside"],

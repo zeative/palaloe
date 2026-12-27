@@ -77,11 +77,12 @@ export async function remove(id: string) {
   return count > 0;
 }
 
-/** Whether one of them names a stage, a tag or a person. */
+/** Whether one of them names a stage, a tag, a person or a stage of the deals. */
 export async function names(what: {
   stage?: string;
   tag?: string;
   user?: string;
+  dealStage?: string;
 }): Promise<boolean> {
   return (await list()).some(
     ({ conditions, actions }) =>
@@ -92,7 +93,10 @@ export async function names(what: {
             one.values.includes(what.stage)) ||
           (one.field === "tag" &&
             what.tag !== undefined &&
-            one.values.includes(what.tag))
+            one.values.includes(what.tag)) ||
+          (one.field === "deal-stage" &&
+            what.dealStage !== undefined &&
+            one.values.includes(what.dealStage))
       ) ||
       actions.some(
         (one) =>
@@ -100,7 +104,11 @@ export async function names(what: {
           ((one.type === "tag" || one.type === "untag") &&
             what.tag !== undefined &&
             one.tags.includes(what.tag)) ||
-          (one.type === "assign" && one.userId === what.user)
+          (one.type === "assign" && one.userId === what.user) ||
+          (one.type === "task" &&
+            what.user !== undefined &&
+            one.userId === what.user) ||
+          (one.type === "deal" && one.stageId === what.dealStage)
       )
   );
 }

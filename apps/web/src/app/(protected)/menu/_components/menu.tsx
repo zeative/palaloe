@@ -66,9 +66,10 @@ export function Menu() {
       (item.url !== GUIDE_AREA.items[0].url || !isSetUp) &&
       isOpen(item, may),
   );
-  const ai = [...itemsOf("ai"), ...itemsOf("snippets")].filter((item) =>
-    isOpen(item, may),
-  );
+  const open = (ids: string[]) =>
+    ids.flatMap(itemsOf).filter((item) => isOpen(item, may));
+  const shop = open(["automations", "dashboard", "snippets"]);
+  const ai = open(["ai"]);
 
   return (
     <Page
@@ -106,6 +107,14 @@ export function Menu() {
       </button>
 
       <Channels />
+
+      {shop.length > 0 ? (
+        <Group>
+          {shop.map((item) => (
+            <Row key={item.url} item={item} />
+          ))}
+        </Group>
+      ) : null}
 
       {ai.length > 0 ? (
         <Group name="AI">

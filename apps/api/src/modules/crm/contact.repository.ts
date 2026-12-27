@@ -1,3 +1,4 @@
+import type { TFieldValues } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type { CrmPlatform, Prisma } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
@@ -18,6 +19,9 @@ export const CONTACT_SELECT = {
   marketplaceUsername: true,
   email: true,
   tags: true,
+  company: { select: { id: true, name: true } },
+  ownerId: true,
+  fields: true,
   avatarUrl: true,
   lastUpdated: true,
   createdAt: true,
@@ -30,6 +34,8 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
   const and: Prisma.CrmContactWhereInput[] = [];
   if (query.category) and.push({ category: query.category });
   if (query.stage) and.push({ stageId: query.stage });
+  if (query.company) and.push({ companyId: query.company });
+  if (query.owner) and.push({ ownerId: query.owner });
   if (query.tags.length > 0) and.push({ tags: { hasSome: query.tags } });
   if (query.search) {
     const term = query.search;
@@ -42,6 +48,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
         { tags: { has: term } },
+        { company: { name: { contains: term, mode: "insensitive" } } },
       ],
     });
   }
@@ -163,6 +170,9 @@ export async function create(data: {
   avatarUrl?: string | null;
   email?: string | null;
   tags?: string[];
+  companyId?: string | null;
+  ownerId?: string | null;
+  fields?: TFieldValues;
 }) {
   const stageId =
     data.stageId === undefined && !data.isGroup

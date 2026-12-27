@@ -1,8 +1,4 @@
-import {
-  type TCrmCreateContactRequest,
-  type TCrmUpdateContactRequest,
-  apiUrl,
-} from "@palaloe/contracts";
+import { type TCrmCreateContactRequest, apiUrl } from "@palaloe/contracts";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -13,7 +9,6 @@ import {
   getParams,
   request,
 } from "@/utils/api";
-import type { ContactRow } from "../_types/contact";
 
 export const useGetContacts = (params: TListParams) => {
   return useQuery({
@@ -27,29 +22,10 @@ export const useGetContacts = (params: TListParams) => {
   });
 };
 
-export const getContactById = async (
-  id: string,
-): Promise<ContactRow | null> => {
-  const { data } = await api.get(`/crm/contacts/${encodeURIComponent(id)}`);
-  return (data?.content as ContactRow) ?? null;
-};
-
 export const useCreateContact = () => {
   return useMutation({
     mutationFn: async (payload: TCrmCreateContactRequest) => {
       const { data } = await api.post("/crm/contacts", payload);
-      return data;
-    },
-  });
-};
-
-export const useUpdateContact = () => {
-  return useMutation({
-    mutationFn: async ({
-      id,
-      ...payload
-    }: { id: string } & TCrmUpdateContactRequest) => {
-      const { data } = await api.put(`/crm/contacts/${id}`, payload);
       return data;
     },
   });

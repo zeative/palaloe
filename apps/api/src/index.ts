@@ -23,6 +23,7 @@ import {
   stopMarketplaceJobs,
 } from "$modules/crm/marketplace.service";
 import * as Realtime from "$modules/crm/realtime";
+import { scheduleReminders, stopReminders } from "$modules/crm/tasks.service";
 import { syncAll as syncTemplates } from "$modules/crm/template.service";
 import * as Domain from "$modules/domain/service";
 import { ensureOwner } from "$modules/team/service";
@@ -86,6 +87,8 @@ scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);
 scheduleKnowledgeIndexer();
 onShutdown("knowledge indexer", stopKnowledgeIndexer);
+scheduleReminders();
+onShutdown("reminders", stopReminders);
 scheduleAiHousekeeping();
 onShutdown("AI replies", stopAiReplies);
 

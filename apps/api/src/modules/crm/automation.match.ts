@@ -18,6 +18,8 @@ export type TOccasion = {
   tags: string[];
   /** The ones they were just given. */
   newTags?: string[];
+  /** Where their deal was moved to. */
+  dealStageId?: string | null;
   at: Date;
 };
 
@@ -71,6 +73,8 @@ function holds(one: TAutomationCondition, what: TOccasion): boolean {
       return one.values.some((tag) =>
         (what.newTags ?? what.tags).includes(tag)
       );
+    case "deal-stage":
+      return one.values.includes(what.dealStageId ?? "");
     case "hours":
       return isWithin(what.at, one);
   }

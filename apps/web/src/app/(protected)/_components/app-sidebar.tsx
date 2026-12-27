@@ -67,8 +67,11 @@ import {
 
 const IN_GROUPS = new Set(["Campaigns", "Templates"]);
 
-const waitingText = ({ unread, escalated }: TWaiting) =>
-  [escalated > 0 && `${escalated} escalated`, unread > 0 && `${unread} unread`]
+const waitingText = ({ unread, escalated }: TWaiting, isTasks: boolean) =>
+  [
+    escalated > 0 && `${escalated} ${isTasks ? "late" : "escalated"}`,
+    unread > 0 && `${unread} ${isTasks ? "today" : "unread"}`,
+  ]
     .filter(Boolean)
     .map((part) => ` · ${part}`)
     .join("");
@@ -150,7 +153,9 @@ function RailLink({
       </TooltipTrigger>
       <TooltipContent side="right">
         {name}
-        {area.id === SETTINGS_AREA.id ? null : waitingText(waiting)}
+        {area.id === SETTINGS_AREA.id
+          ? null
+          : waitingText(waiting, area.id === "tasks")}
         {note}
       </TooltipContent>
     </Tooltip>
@@ -359,6 +364,7 @@ export function AppSidebar() {
               key={area.id}
               area={area}
               active={area.id === current?.area.id}
+              waiting={waitingIn(area)}
             />
           ))}
           <span className="min-h-2 flex-1" />

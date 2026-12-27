@@ -1,5 +1,6 @@
 import {
   apiPaths,
+  can,
   changeChecksSchema,
   changeDetectorSchema,
   crmChannelTagSchema,
@@ -71,7 +72,12 @@ router.put(paths.channelTakes, withBody(crmChannelTakesSchema), async (c) =>
 router.get(
   paths.analyticsOverview,
   withQuery(analyticsQuerySchema, async (c, { range }) =>
-    send(c, await Analytics.overview(range))
+    send(
+      c,
+      await Analytics.overview(range, {
+        deals: can(callerOf(c).access, "deals"),
+      })
+    )
   )
 );
 

@@ -177,8 +177,140 @@ const chatsOf = (shipping: TFaq, exchange: TFaq): TChat[] => [
   },
 ];
 
+/**
+ * What the shop knows of them beside the chats: an order in the making, one that is
+ * won, and what there is left to do.
+ */
+function records(
+  ownerId: string,
+  contactOf: (name: string) => string,
+  dealStages: string[],
+  now: number
+) {
+  const HOUR = 60 * MINUTE;
+  const after = (hours: number) => new Date(now + hours * HOUR);
+  const andi = contactOf("Andi Saputra");
+  const bagus = contactOf("Bagus Hidayat");
+  const company = {
+    id: sampleId(),
+    name: "Hotel Senja (sample)",
+    website: "senja.example",
+    phone: "+1 202 555 0110",
+    createdAt: after(-25),
+  };
+  // How far along each is, as far as the shop has stages for it.
+  const at = (step: number) =>
+    dealStages[Math.min(step, dealStages.length - 1)];
+  const deal = (
+    name: string,
+    amount: number,
+    contactId: string,
+    more: Partial<Prisma.CrmDealCreateManyInput> = {}
+  ) => ({
+    id: sampleId(),
+    name,
+    amount,
+    contactId,
+    ownerId,
+    stageId: at(0),
+    stageAt: after(-20),
+    createdAt: after(-20),
+    ...more,
+  });
+  const uniforms = deal("40 linen shirts for the staff", 9_800_000, andi, {
+    companyId: company.id,
+    stageId: at(2),
+  });
+  const shirts = deal("6 batik shirts", 1_350_000, bagus, {
+    status: "won",
+    stageId: at(3),
+    closedAt: after(-3),
+  });
+  const deals = [
+    uniforms,
+    shirts,
+    deal("Linen shirt, M", 245_000, contactOf("dewi_lestari88"), {
+      stageAt: after(-1),
+      isAutomatic: true,
+    }),
+    deal("2 white dresses", 890_000, contactOf("Nadia K."), {
+      stageId: at(1),
+      stageAt: after(-2),
+    }),
+  ];
+  const task = (
+    title: string,
+    hours: number,
+    more: Partial<Prisma.CrmTaskCreateManyInput>
+  ) => ({
+    id: sampleId(),
+    title,
+    dueAt: after(hours),
+    isAllDay: true,
+    assignedTo: ownerId,
+    createdBy: ownerId,
+    // Nobody is reminded of what is made up.
+    remindedAt: new Date(now),
+    ...more,
+  });
+  const team = { by: "team", userId: ownerId };
+  const then = ({ id, name, amount }: (typeof deals)[number]) => ({
+    id,
+    name,
+    amount: Number(amount),
+  });
+  return {
+    company,
+    ofCompany: [andi],
+    deals,
+    tasks: [
+      task("Send the olive one", 2, { contactId: contactOf("Sari Wulandari") }),
+      task("Ask Andi about the offer", 24, {
+        contactId: andi,
+        dealId: uniforms.id,
+      }),
+      task("Tell Nadia the white one is back", 72, {
+        contactId: contactOf("Nadia K."),
+        dealId: deals[3]?.id,
+      }),
+    ],
+    notes: [
+      {
+        id: sampleId(),
+        text: "Buys for the hotel twice a year, before the high season. Easiest to reach after 4 pm.",
+        contactId: andi,
+        authorId: ownerId,
+        createdAt: after(-18),
+      },
+    ],
+    events: [
+      ...deals.map((one) => ({
+        id: sampleId(),
+        ...(one.isAutomatic ? { by: "ai" } : team),
+        at: one.createdAt as Date,
+        contactId: one.contactId,
+        dealId: one.id,
+        what: { event: "deal-added", deal: then(one) },
+      })),
+      {
+        id: sampleId(),
+        ...team,
+        at: after(-3),
+        contactId: bagus,
+        dealId: shirts.id,
+        what: { event: "deal-won", deal: then(shirts) },
+      },
+    ],
+  };
+}
+
 /** Everything the shop is made of, ready to insert. */
-function shop(ownerId: string, stageId: string | null, now = Date.now()) {
+function shop(
+  ownerId: string,
+  stageId: string | null,
+  dealStages: string[],
+  now = Date.now()
+) {
   const minutesAgo = (minutes: number) => new Date(now - minutes * MINUTE);
   const agent = {
     id: sampleId(),
@@ -281,7 +413,18 @@ function shop(ownerId: string, stageId: string | null, now = Date.now()) {
     }
   }
 
+  const contactOf = (name: string) =>
+    contacts.find((contact) => contact.name === name)?.id as string;
+  const more = records(ownerId, contactOf, dealStages, now);
+  for (const contact of contacts) {
+    contact.ownerId = more.ofCompany.includes(contact.id) ? ownerId : null;
+    contact.companyId = contact.ownerId ? more.company.id : null;
+    // They were here before anything happened with them.
+    contact.createdAt = minutesAgo(26 * 60);
+  }
+
   return {
+    ...more,
     agent,
     channels: Object.values(channels),
     faqs: [shipping, exchange].map(({ id, question, answer }) => ({
@@ -339,12 +482,24 @@ export async function load(ownerId: string): Promise<Result<string[]>> {
     orderBy: { position: "asc" },
     take: 2,
   });
-  const rows = shop(ownerId, next?.id ?? null);
+  const dealStages = await prisma.crmDealStage.findMany({
+    orderBy: { position: "asc" },
+  });
+  const rows = shop(
+    ownerId,
+    next?.id ?? null,
+    dealStages.map(({ id }) => id)
+  );
   await prisma.$transaction([
     prisma.crmAiAgent.create({ data: rows.agent }),
     prisma.crmChannel.createMany({ data: rows.channels }),
     prisma.crmKnowledgeDocument.createMany({ data: rows.faqs }),
+    prisma.crmCompany.create({ data: rows.company }),
     prisma.crmContact.createMany({ data: rows.contacts }),
+    prisma.crmDeal.createMany({ data: rows.deals }),
+    prisma.crmTask.createMany({ data: rows.tasks }),
+    prisma.crmNote.createMany({ data: rows.notes }),
+    prisma.crmEvent.createMany({ data: rows.events }),
     prisma.crmConversation.createMany({ data: rows.conversations }),
     prisma.crmMessage.createMany({ data: rows.messages }),
     prisma.crmSnippet.createMany({ data: rows.snippets }),
@@ -355,6 +510,12 @@ export async function load(ownerId: string): Promise<Result<string[]>> {
 /** Takes the shop out again, with whatever was done in it. */
 export async function remove(): Promise<Result<null>> {
   await prisma.$transaction([
+    // A deal outlives whoever it was with; not these. Its tasks and notes go along.
+    prisma.crmDeal.deleteMany({
+      where: { OR: [inSample, { contact: inSample }] },
+    }),
+    prisma.crmTask.deleteMany({ where: inSample }),
+    prisma.crmCompany.deleteMany({ where: inSample }),
     // Chats, messages and guard logs go with their channel.
     prisma.crmChannel.deleteMany({ where: inSample }),
     prisma.crmContact.deleteMany({ where: inSample }),

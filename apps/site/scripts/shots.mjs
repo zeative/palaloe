@@ -29,6 +29,13 @@ const chat = (name) => async (page) => {
   await page.waitForTimeout(1200);
 };
 
+/** Opens the page of a contact. */
+const contact = (name) => async (page) => {
+  await page.getByText(name).first().click();
+  await page.waitForURL(/\/contacts\/./);
+  await page.waitForTimeout(1500);
+};
+
 /**
  * Name of the file, where it is in the app, and what to do there first.
  * src/components/screens.tsx has the words for each, and leaves out the ones
@@ -36,6 +43,9 @@ const chat = (name) => async (page) => {
  */
 const SHOTS = [
   { name: "dashboard", path: "/dashboard" },
+  { name: "deals", path: "/deals" },
+  { name: "contact", path: "/contacts", prepare: contact("Andi Saputra") },
+  { name: "tasks", path: "/tasks" },
   { name: "orders", path: "/inbox", prepare: chat("Sari Wulandari") },
   { name: "contacts", path: "/contacts" },
   { name: "campaigns", path: "/whatsapp/campaigns" },
@@ -57,10 +67,7 @@ const HANDS = [
   { path: "/inbox", prepare: chat("Sari Wulandari") },
   {
     path: "/contacts",
-    prepare: async (page) => {
-      await page.getByText("Raka Pradana").first().click();
-      await page.waitForTimeout(900);
-    },
+    prepare: contact("Andi Saputra"),
   },
 ];
 

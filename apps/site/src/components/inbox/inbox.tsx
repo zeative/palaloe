@@ -311,9 +311,11 @@ function Rail() {
   ];
   const pages = [
     "solar:users-group-two-rounded-linear",
+    "solar:hand-money-linear",
+    "solar:check-circle-linear",
+    "solar:routing-2-linear",
     "solar:chart-2-linear",
     "solar:sparkles-linear",
-    "solar:routing-2-linear",
   ];
   return (
     <div

@@ -17,9 +17,9 @@ const figtree = localFont({
   display: "swap",
 });
 
-const TITLE = "Palaloe: one inbox for every buyer";
+const TITLE = "Palaloe: the open-source CRM that lives in your chats";
 const DESCRIPTION =
-  "WhatsApp, Instagram, TikTok, email and marketplace chats in one inbox, with an AI you can check. Open source, on your own server.";
+  "WhatsApp, Instagram, TikTok, email and marketplace chats in one inbox, with deals, tasks and an AI you can check. Open source, on your own server.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

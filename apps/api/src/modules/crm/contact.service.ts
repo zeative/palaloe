@@ -1,6 +1,7 @@
 import type {
   TCrmCreateContactRequest,
   TCrmUpdateContactRequest,
+  TFieldValues,
 } from "@palaloe/contracts";
 import { isViaPhone } from "@palaloe/contracts";
 import { type Failure, fail, ok, type Result } from "$lib/result";
@@ -12,6 +13,8 @@ import * as Automations from "./automation.engine";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import type { TContactListQuery } from "./crm.validation";
+import * as Events from "./events.service";
+import * as Fields from "./fields.service";
 import { isObject } from "./read";
 import * as Realtime from "./realtime";
 import { touchConversation } from "./webhook.service";
@@ -74,6 +77,8 @@ export async function create(
 ): Promise<Result<unknown>> {
   const conflict = await findHandleConflict(data);
   if (conflict) return conflict;
+  const fields = await Fields.filled("contact", {}, data.fields);
+  if (!fields.ok) return fields;
   const contact = await ContactRepository.create({
     name: data.name,
     category: data.category,
@@ -83,6 +88,9 @@ export async function create(
       data.category === "INSTAGRAM" ? data.instagramUsername : null,
     email: data.email ?? null,
     tags: data.tags ?? [],
+    companyId: data.companyId,
+    ownerId: data.ownerId,
+    fields: fields.data,
   });
   return ok(contact);
 }
@@ -103,6 +111,13 @@ export async function update(
   if (data.stageId !== undefined) changes.stageId = data.stageId;
   if (data.email !== undefined) changes.email = data.email;
   if (data.tags !== undefined) changes.tags = data.tags;
+  if (data.companyId !== undefined) changes.companyId = data.companyId;
+  if (data.ownerId !== undefined) changes.ownerId = data.ownerId;
+  if (data.fields !== undefined) {
+    const fields = await Fields.filled("contact", existing.fields, data.fields);
+    if (!fields.ok) return fields;
+    changes.fields = fields.data;
+  }
   if (data.instagramUsername !== undefined) {
     changes.instagramUsername = data.instagramUsername;
   }
@@ -119,16 +134,34 @@ export async function update(
   try {
     updated = await ContactRepository.update(id, changes);
   } catch (error) {
-    // Someone threw the stage away meanwhile.
+    // Someone threw the stage or the company away meanwhile.
     if (isObject(error) && error.code === "P2003") {
-      return fail("That stage is gone", 409);
+      return fail(
+        data.companyId ? "That company is gone" : "That stage is gone",
+        409
+      );
     }
     throw error;
   }
-  const { name, stageId, tags } = updated;
+  const { name, stageId, tags, email, company, ownerId } = updated;
+  await Events.sorted(id, existing, updated);
+  if (existing.companyId !== (company?.id ?? null)) {
+    await Events.happened({ contactId: id }, { event: "company", to: company });
+  }
+  if (existing.ownerId !== ownerId) {
+    await Events.happened({ contactId: id }, { event: "owner", to: ownerId });
+  }
   Realtime.publish(updated.category, "contact_updated", {
     contactId: id,
-    changes: { name, stageId, tags },
+    changes: {
+      name,
+      stageId,
+      tags,
+      email,
+      company,
+      ownerId,
+      fields: updated.fields as TFieldValues,
+    },
   });
   // Nobody has to wait for what follows from it.
   void Automations.onSorted(id, existing).catch((error) =>

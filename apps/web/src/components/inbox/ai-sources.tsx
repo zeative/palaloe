@@ -7,6 +7,8 @@ import Link from "next/link";
 const TOOL_LABEL = {
   search_products: "Product search",
   check_order: "Order lookup",
+  save_deal: "Deal",
+  remind_team: "Reminder",
   escalate_to_human: "Handover",
 } as const;
 

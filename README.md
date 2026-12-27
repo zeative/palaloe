@@ -7,10 +7,10 @@
   </picture>
 </a>
 
-### The open-source inbox for shops that sell in chat
+### The open-source CRM for shops that sell in chat
 
-WhatsApp, Instagram, TikTok, email and marketplace chats in one place,<br>
-with an AI you can check and automations that are yours.
+WhatsApp, Instagram, TikTok, email and marketplace chats in one place, and the deals<br>
+that come out of them, with an AI you can check and automations that are yours.
 
 [![CI](https://github.com/zeative/palaloe/actions/workflows/ci.yaml/badge.svg)](https://github.com/zeative/palaloe/actions/workflows/ci.yaml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f5be2e?labelColor=1a1a18)](LICENSE)
@@ -32,6 +32,8 @@ with an AI you can check and automations that are yours.
 
 - **All of it in one list.** Marketplace buyers from Shopee and TikTok Shop sit next to
   WhatsApp, Instagram, TikTok and email, on as many numbers and accounts as you have.
+- **From chat to sale.** Deals on a board, tasks that remind you, and one page per customer
+  with everything that happened.
 - **An AI that shows its work.** Each answer says what it was based on. Correct one, and
   it knows for next time. When it should not answer, a person does.
 - **Yours.** Your server, your data, your AI key, your name and colours on it.
@@ -84,14 +86,39 @@ missed. Say once what should happen.
 <tr>
 <td width="50%" valign="top">
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/deals-dark.webp">
+  <img src="docs/images/deals-light.webp" alt="Deals on a board, stage by stage">
+</picture>
+
+### Deals on a board
+
+From the first question to the money. Stages of your own, what comes next on every card, and
+the AI writes down who wants to buy.
+
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/contact-dark.webp">
+  <img src="docs/images/contact-light.webp" alt="The page of one contact: notes, chats and deals in one line of time">
+</picture>
+
+### One page per customer
+
+Chats, notes, tasks and deals in one line of time, with what you know of them beside it.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/contacts-dark.webp">
   <img src="docs/images/contacts-light.webp" alt="Contacts with their stage and tags">
 </picture>
 
 ### Contacts, sorted your way
 
-Stages and tags in your own words and colours. In from a file or straight off the phone, and
-out again as a file.
+Stages, tags and fields in your own words. In from a file or straight off the phone, and out
+again as a file.
 
 </td>
 <td width="50%" valign="top">
@@ -102,7 +129,7 @@ out again as a file.
 
 ### The week at a glance
 
-Who wrote, who answered, and who is still waiting.
+Who wrote, who answered, who is still waiting, and what was sold.
 
 </td>
 </tr>
@@ -133,6 +160,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 
 **And also**
 
+- **Tasks** with a reminder, for whoever has them, and **companies** with their people.
 - **Calls** on WhatsApp, in the browser. The AI can take them, in a voice from ElevenLabs,
   Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
 - **Voice messages** you can read, and the AI can answer.

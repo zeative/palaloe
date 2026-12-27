@@ -53,6 +53,8 @@ const SAYS: Record<
     text: `imported ${some(note, "contact")}`,
   }),
   contact_deleted: ({ about }) => ({ text: `deleted ${about}` }),
+  company_deleted: ({ about }) => ({ text: `deleted the company ${about}` }),
+  deal_deleted: ({ about }) => ({ text: `deleted the deal ${about}` }),
   chat_cleared: ({ about }) => ({ text: `cleared the chat with ${about}` }),
   campaign_started: ({ about }) => ({ text: `started ${about}` }),
 

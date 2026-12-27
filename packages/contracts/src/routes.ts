@@ -117,6 +117,37 @@ export const apiPaths = {
     contactPicture: "/contacts/:id/picture",
     memberPicture: "/group-members/:id/picture",
     contactCustomer: "/contacts/:id/customer",
+    /** Everything that happened with them, the newest first. */
+    contactTimeline: "/contacts/:id/timeline",
+    contactNotes: "/contacts/:id/notes",
+    /** The AI reads the chat for what nobody wrote down yet; it changes nothing. */
+    contactFill: "/contacts/:id/fill",
+    companies: "/companies",
+    companyById: "/companies/:id",
+    companyTimeline: "/companies/:id/timeline",
+    companyNotes: "/companies/:id/notes",
+    /** Only who wrote one may change it. */
+    noteById: "/notes/:id",
+    deals: "/deals",
+    /** What is open, stage by stage. */
+    dealBoard: "/deals/board",
+    dealById: "/deals/:id",
+    dealTimeline: "/deals/:id/timeline",
+    dealNotes: "/deals/:id/notes",
+    dealStages: "/deal-stages",
+    /** PUT every ID in the new order. */
+    dealStageOrder: "/deal-stages/order",
+    dealStageById: "/deal-stages/:id",
+    /** What every amount is in. */
+    dealSettings: "/deal-settings",
+    tasks: "/tasks",
+    /** How many of yours are late or due today. */
+    taskCounts: "/tasks/counts",
+    taskById: "/tasks/:id",
+    /** What the team wants to know of its contacts, companies and deals. */
+    fields: "/fields",
+    fieldOrder: "/fields/order",
+    fieldById: "/fields/:id",
     conversations: "/conversations",
     conversationById: "/conversations/:id",
     conversationMessages: "/conversations/:id/messages",
@@ -337,6 +368,31 @@ export const apiUrl = {
       `${apiPaths.crm.base}/group-members/${encodeURIComponent(id)}/picture`,
     contactCustomer: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}/customer`,
+    contactTimeline: (id: string) =>
+      `${apiPaths.crm.base}/contacts/${id}/timeline`,
+    contactNotes: (id: string) => `${apiPaths.crm.base}/contacts/${id}/notes`,
+    contactFill: (id: string) => `${apiPaths.crm.base}/contacts/${id}/fill`,
+    companies: join(apiPaths.crm.base, apiPaths.crm.companies),
+    companyById: (id: string) => `${apiPaths.crm.base}/companies/${id}`,
+    companyTimeline: (id: string) =>
+      `${apiPaths.crm.base}/companies/${id}/timeline`,
+    companyNotes: (id: string) => `${apiPaths.crm.base}/companies/${id}/notes`,
+    noteById: (id: string) => `${apiPaths.crm.base}/notes/${id}`,
+    deals: join(apiPaths.crm.base, apiPaths.crm.deals),
+    dealBoard: join(apiPaths.crm.base, apiPaths.crm.dealBoard),
+    dealById: (id: string) => `${apiPaths.crm.base}/deals/${id}`,
+    dealTimeline: (id: string) => `${apiPaths.crm.base}/deals/${id}/timeline`,
+    dealNotes: (id: string) => `${apiPaths.crm.base}/deals/${id}/notes`,
+    dealStages: join(apiPaths.crm.base, apiPaths.crm.dealStages),
+    dealStageOrder: join(apiPaths.crm.base, apiPaths.crm.dealStageOrder),
+    dealStageById: (id: string) => `${apiPaths.crm.base}/deal-stages/${id}`,
+    dealSettings: join(apiPaths.crm.base, apiPaths.crm.dealSettings),
+    tasks: join(apiPaths.crm.base, apiPaths.crm.tasks),
+    taskCounts: join(apiPaths.crm.base, apiPaths.crm.taskCounts),
+    taskById: (id: string) => `${apiPaths.crm.base}/tasks/${id}`,
+    fields: join(apiPaths.crm.base, apiPaths.crm.fields),
+    fieldOrder: join(apiPaths.crm.base, apiPaths.crm.fieldOrder),
+    fieldById: (id: string) => `${apiPaths.crm.base}/fields/${id}`,
     conversations: join(apiPaths.crm.base, apiPaths.crm.conversations),
     conversationById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${id}`,

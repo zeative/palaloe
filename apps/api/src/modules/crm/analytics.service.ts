@@ -5,6 +5,7 @@ import type {
 } from "@palaloe/contracts";
 import { ok, type Result } from "$lib/result";
 import * as ConversationRepository from "./conversation.repository";
+import * as Deals from "./deals.service";
 
 /** The store works on Jakarta time (UTC+7, no daylight saving). */
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -61,7 +62,8 @@ function customerName(
 
 /** Everything the dashboard shows, in one response. */
 export async function overview(
-  range: TCrmAnalyticsRange
+  range: TCrmAnalyticsRange,
+  { deals: withDeals }: { deals: boolean } = { deals: true }
 ): Promise<Result<TCrmOverview>> {
   const now = new Date();
   const since = rangeStart(range, now);
@@ -85,6 +87,7 @@ export async function overview(
     byHour,
     escalated,
     hasChats,
+    deals,
   ] = await Promise.all([
     ConversationRepository.countMessagesBySender(since),
     ConversationRepository.countIncoming(before, since),
@@ -95,6 +98,7 @@ export async function overview(
     ConversationRepository.incomingByHour(hoursSince),
     ConversationRepository.listByStatus("ESCALATED", 5),
     ConversationRepository.any(),
+    withDeals ? Deals.totals(before, since) : null,
   ]);
 
   const aiReplies = bySender.AI ?? 0;
@@ -164,6 +168,7 @@ export async function overview(
       reason: conversation.escalationReason,
       at: conversation.lastMessageAt.toISOString(),
     })),
+    deals,
     hasChats,
   });
 }

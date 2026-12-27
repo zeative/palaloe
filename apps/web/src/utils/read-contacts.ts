@@ -1,4 +1,4 @@
-import type { TCrmImportContactsRequest } from "@palaloe/contracts";
+import type { TCrmImportContactsRequest, TField } from "@palaloe/contracts";
 import Papa from "papaparse";
 
 export type TImportRow = TCrmImportContactsRequest["rows"][number];
@@ -9,7 +9,14 @@ export type TImportRow = TCrmImportContactsRequest["rows"][number];
  * signs, so "No. WhatsApp" and "no_whatsapp" are one.
  */
 const NAMES: Record<
-  "name" | "first" | "last" | "phone" | "instagram" | "email" | "tags",
+  | "name"
+  | "first"
+  | "last"
+  | "phone"
+  | "instagram"
+  | "email"
+  | "tags"
+  | "company",
   string[]
 > = {
   name: ["name", "fullname", "nama", "namalengkap", "displayname", "customer"],
@@ -38,10 +45,20 @@ const NAMES: Record<
   instagram: ["instagram", "instagramusername", "ig", "usernameinstagram"],
   email: ["email", "emailaddress", "email1value", "surel"],
   tags: ["tags", "tag", "labels", "label", "groupmembership", "grup"],
+  company: [
+    "company",
+    "companyname",
+    "organization",
+    "organizationname",
+    "organization1name",
+    "perusahaan",
+    "namaperusahaan",
+    "instansi",
+  ],
 };
 
 const plain = (header: string) =>
-  header.toLowerCase().replace(/[^a-z0-9]/g, "");
+  header.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const list = (text: string) =>
   text
     // Google puts ":::" between its labels, and "* " before its own.
@@ -49,7 +66,7 @@ const list = (text: string) =>
     .map((tag) => tag.replace(/^\s*\*\s*/, "").trim())
     .filter((tag) => tag && tag !== "myContacts");
 
-function fromCsv(text: string): TImportRow[] {
+function fromCsv(text: string, fields: readonly TField[]): TImportRow[] {
   // The separator is found by looking: Excel writes ";" in Indonesia.
   const { data } = Papa.parse<string[]>(text, { skipEmptyLines: "greedy" });
   const [head = [], ...lines] = data;
@@ -60,6 +77,11 @@ function fromCsv(text: string): TImportRow[] {
       names.map((name) => headers.indexOf(name)).find((at) => at >= 0) ?? -1,
     ]),
   ) as Record<keyof typeof NAMES, number>;
+  // The shop's own fields, by the names the shop gave them.
+  const own = fields.flatMap(({ id, name }) => {
+    const at = headers.indexOf(plain(name));
+    return at >= 0 && !Object.values(column).includes(at) ? [{ id, at }] : [];
+  });
   if (column.phone < 0 && column.instagram < 0 && column.email < 0) {
     // No header at all: a list of names and numbers.
     const at = head.findIndex((value) => /^[+\d][\d\s().-]{7,}$/.test(value));
@@ -80,6 +102,15 @@ function fromCsv(text: string): TImportRow[] {
       instagram: read("instagram").replace(/^'/, ""),
       email: read("email").split(":::")[0].trim(),
       tags: list(read("tags")),
+      company: read("company").replace(/^'/, ""),
+      fields: Object.fromEntries(
+        own.flatMap(({ id, at }) => {
+          const value = String(line[at] ?? "")
+            .replace(/^'/, "")
+            .trim();
+          return value ? [[id, value.slice(0, 2000)]] : [];
+        }),
+      ),
     };
   });
 }
@@ -106,6 +137,7 @@ function fromVcard(text: string): TImportRow[] {
       phone: read("TEL").replace(/^tel:/i, ""),
       email: read("EMAIL"),
       tags: list(read("CATEGORIES")),
+      company: read("ORG").split(";")[0],
     };
   });
 }
@@ -122,14 +154,18 @@ function unquote(value: string) {
 }
 
 /** Everyone in a CSV or vCard file who can be reached. */
-export function readContacts(text: string): {
+export function readContacts(
+  text: string,
+  /** The shop's own, to find among its columns. */
+  fields: readonly TField[] = [],
+): {
   rows: TImportRow[];
   unreachable: number;
 } {
   const clean = text.replace(/^\uFEFF/, "");
   const all = /^\s*BEGIN:VCARD/i.test(clean)
     ? fromVcard(clean)
-    : fromCsv(clean);
+    : fromCsv(clean, fields);
   const rows = all
     .filter(({ phone, instagram, email }) => phone || instagram || email)
     .map((row) => ({
@@ -139,6 +175,7 @@ export function readContacts(text: string): {
       instagram: row.instagram?.slice(0, 60) || undefined,
       email: row.email?.slice(0, 300) || undefined,
       tags: row.tags?.slice(0, 50).map((tag) => tag.slice(0, 100)),
+      company: row.company?.slice(0, 300) || undefined,
     }));
   return { rows, unreachable: all.length - rows.length };
 }

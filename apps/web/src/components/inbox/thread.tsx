@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { StagePicker, TagPicker } from "@/components/labels";
 import {
   CustomerOrders,
-  money,
   useContactCustomer,
 } from "@/components/customer/customer-orders";
 import { Button } from "@/components/ui/button";
@@ -60,12 +59,17 @@ import { useAiTyping } from "@/services/inbox/live";
 import { useNow } from "@/hooks/use-now";
 import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
+import { money } from "@/utils/format";
 import { BEHAVIOUR, addressOf, aiOff, replyLock } from "./channels";
 import { Composer } from "./composer";
 import { ContactAvatar } from "./contact-avatar";
 import { CorrectAnswerDialog } from "./correct-answer-dialog";
 import { CallButton } from "@/components/calls/call-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { AiFill } from "@/components/records/ai-fill";
+import { DealsOf, useAddDeal } from "@/components/records/deals";
+import { Fact } from "@/components/records/fact";
+import { TasksOf } from "@/components/records/tasks";
 import { ClearMessagesDialog } from "./clear-messages-dialog";
 import { EditMessageDialog } from "./edit-message-dialog";
 import { SubjectMark, envelopeOf, subjectsOf } from "./email";
@@ -166,24 +170,6 @@ function DetailsSection({
   );
 }
 
-/** A label, and beside it something to press: every one starts at the same line. */
-const Fact = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) => (
-  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start text-sm">
-    <dt className="text-muted-foreground touch:h-10 flex h-7 items-center">
-      {label}
-    </dt>
-    <dd className="touch:min-h-10 -mr-2 flex min-h-7 min-w-0 items-center">
-      {children}
-    </dd>
-  </div>
-);
-
 const NOBODY = "nobody";
 
 /** Messages in stretches of one day each. */
@@ -212,7 +198,6 @@ export function Thread({
   const { user } = useAuth();
   const may = useMay();
   const canReply = may("inbox", "edit");
-  const canSort = may("contacts", "edit");
   const team = useTeam();
   const sortContact = useSortContact();
   const agentName = useAgentName();
@@ -235,6 +220,7 @@ export function Thread({
     isGroup ? undefined : contact?.id,
   );
   const aiTyping = useAiTyping(chat.id);
+  const newDeal = useAddDeal({ contact: contact ?? undefined });
 
   const send = useSendMessage(chat.id);
   const reactTo = useReact(chat.id);
@@ -367,13 +353,6 @@ export function Thread({
     chat.status === "ESCALATED" || (!!escalationReason && !escalationResolved);
   const handoffId = handedOver ? escalationMessageId : null;
 
-  const contactsHref = `/contacts?search=${encodeURIComponent(
-    contact?.noWhatsapp ??
-      contact?.instagramUsername ??
-      contact?.marketplaceUsername ??
-      customerName,
-  )}${contact ? `&edit=${contact.id}` : ""}`;
-
   const sortBy = (changes: { stageId?: string; tags?: string[] }) => {
     if (contact) sortContact.mutate({ id: contact.id, ...changes });
   };
@@ -420,6 +399,11 @@ export function Thread({
           <AccountTag accountId={chat.channelId} />
           <span className="truncate tabular-nums">{subtitle}</span>
         </p>
+        {contact && !isGroup ? (
+          <div className="mt-3 empty:hidden">
+            <AiFill contact={contact} />
+          </div>
+        ) : null}
       </div>
 
       {handedOver ? (
@@ -438,12 +422,12 @@ export function Thread({
       <DetailsSection
         title={isGroup ? "Chat" : "Contact"}
         action={
-          isGroup || !canSort ? null : (
+          isGroup || !contact || !may("contacts") ? null : (
             <Link
-              href={contactsHref}
+              href={`/contacts/${contact.id}`}
               className="text-muted-foreground hover:text-foreground touch:-my-3 touch:-mr-3 touch:p-3 text-xs font-medium transition-colors"
             >
-              Edit
+              Open
             </Link>
           )
         }
@@ -498,6 +482,17 @@ export function Thread({
           )}
         </dl>
       </DetailsSection>
+
+      {contact && !isGroup && may("deals") ? (
+        <DetailsSection title="Deals" action={newDeal.button}>
+          <DealsOf contactId={contact.id} />
+        </DetailsSection>
+      ) : null}
+      {contact && !isGroup && may("tasks") ? (
+        <DetailsSection title="Tasks">
+          <TasksOf contactId={contact.id} />
+        </DetailsSection>
+      ) : null}
 
       {contact && !isGroup && customer?.connected !== false ? (
         <DetailsSection
@@ -667,16 +662,18 @@ export function Thread({
                           </DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                          <Link href={contactsHref}>
-                            <Icon
-                              icon="solar:user-pen-linear"
-                              className="size-4"
-                              aria-hidden
-                            />
-                            Edit contact
-                          </Link>
-                        </DropdownMenuItem>
+                        {contact && may("contacts") ? (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/contacts/${contact.id}`}>
+                              <Icon
+                                icon="solar:user-rounded-linear"
+                                className="size-4"
+                                aria-hidden
+                              />
+                              Open contact
+                            </Link>
+                          </DropdownMenuItem>
+                        ) : null}
                       </>
                     )}
                     {chat.status !== "RESOLVED" ? (
@@ -844,6 +841,7 @@ export function Thread({
         {details}
       </aside>
 
+      {newDeal.dialog}
       <ClearMessagesDialog
         open={clearing}
         onOpenChange={setClearing}

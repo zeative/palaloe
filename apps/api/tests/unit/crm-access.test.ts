@@ -61,9 +61,12 @@ describe("the roles an install starts with", () => {
     ).text();
     for (const { id, name, access } of DEFAULT_ROLES) {
       const row = new RegExp(`\\('${id}', '${name}', '(\\{.*?\\})'`).exec(sql);
-      expect(JSON.parse(row?.[1] ?? "null")).toEqual(
-        id === OWNER ? {} : access
-      );
+      const first = JSON.parse(row?.[1] ?? "null");
+      // Deals and tasks came later (20270108000000_crm), as with contacts.
+      const { contacts } = first;
+      expect(
+        id === OWNER ? first : { ...first, deals: contacts, tasks: contacts }
+      ).toEqual(id === OWNER ? {} : access);
     }
   });
 

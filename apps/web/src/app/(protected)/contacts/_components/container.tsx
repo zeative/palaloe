@@ -2,9 +2,8 @@
 
 import { AddButton } from "@/components/add-button";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
-import { toast } from "sonner";
 import { apiUrl } from "@palaloe/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -24,12 +23,14 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META } from "@/constants/platforms";
 import { useListParams } from "@/hooks/use-list-params";
 import { useContactChoice } from "@/services/channels";
+import { useTeam } from "@/components/inbox/handler";
 import { useSortContact, useStages, useTags } from "@/services/labels";
 import { PROXY_PREFIX, getParams } from "@/utils/api";
 
-import { getContactById, useGetContacts, useOpenChat } from "../_api";
+import { useGetContacts, useOpenChat } from "../_api";
 import type { ContactRow } from "../_types/contact";
 import DialogContacts, { type IContactsRef } from "./dialogs";
+import { PeopleOrCompanies } from "./people-or-companies";
 import { ContactsTable } from "./table/contacts-table";
 import type { ContactCategoryFilter, ContactChannel } from "./contact-shared";
 
@@ -52,8 +53,7 @@ export default function Container({
   const queryClient = useQueryClient();
   const choice = useContactChoice();
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const team = useTeam();
   const dialogRef = useRef<IContactsRef>(null);
 
   const { params, setPage, setSearch, setFilter, update, searchValue } =
@@ -81,9 +81,7 @@ export default function Container({
   const tags = useTags();
   const openChat = useOpenChat();
 
-  const [searchInput, setSearchInput] = useState<string>(
-    () => searchParams.get("search") ?? searchValue,
-  );
+  const [searchInput, setSearchInput] = useState(searchValue);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const rows = useMemo<ContactRow[]>(
@@ -101,49 +99,13 @@ export default function Container({
     (params.filters?.category as ContactCategoryFilter) || "all";
   const tagFilter = (params.filters?.tags as string) || "";
   const stageFilter = (params.filters?.stage as string) || "";
+  const ownerFilter = (params.filters?.owner as string) || "";
   const isFiltered =
     !!searchValue ||
     !!tagFilter ||
     !!stageFilter ||
+    !!ownerFilter ||
     (!channel && categoryFilter !== "all");
-
-  // Inbox links arrive as `?search=…&edit=<id>`: fold `search` into the list query, open the contact by id, then drop both.
-  const handledLink = useRef<string | null>(null);
-  useEffect(() => {
-    const editId = searchParams.get("edit");
-    const legacySearch = searchParams.get("search");
-    if (!editId && legacySearch === null) return;
-    const key = `${editId}|${legacySearch}`;
-    if (handledLink.current === key) return;
-    handledLink.current = key;
-
-    const next = new URLSearchParams(searchParams.toString());
-    next.delete("edit");
-    next.delete("search");
-    if (legacySearch) {
-      next.set(
-        "searchFilters",
-        JSON.stringify(
-          Object.fromEntries(SEARCH_KEYS.map((k) => [k, legacySearch])),
-        ),
-      );
-      next.delete("page");
-    }
-    router.replace(`${pathname}${next.toString() ? `?${next}` : ""}`, {
-      scroll: false,
-    });
-
-    if (editId) {
-      getContactById(editId)
-        .then((contact) => {
-          if (contact) dialogRef.current?.openDialogEdit(contact);
-          else toast.error("That contact no longer exists.");
-        })
-        .catch(() =>
-          toast.error("Couldn't open that contact. It may have been deleted."),
-        );
-    }
-  }, [searchParams, pathname, router]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -187,6 +149,11 @@ export default function Container({
     <Page
       title="Contacts"
       count={isLoading || isFiltered ? undefined : totalData}
+      meta={
+        channel ? null : (
+          <PeopleOrCompanies className="ml-1 h-7 max-md:hidden" />
+        )
+      }
       busy={isFetching && !isLoading}
       actions={
         <>
@@ -234,7 +201,11 @@ export default function Container({
         </>
       }
       toolbar={
-        isEmpty && !isFiltered ? null : (
+        isEmpty && !isFiltered ? (
+          channel ? null : (
+            <PeopleOrCompanies className="md:hidden" />
+          )
+        ) : (
           <>
             <SearchField
               value={searchInput}
@@ -246,6 +217,9 @@ export default function Container({
               label="Search contacts"
             />
             <Filters>
+              {channel ? null : (
+                <PeopleOrCompanies className="shrink-0 md:hidden" />
+              )}
               <FilterMenu
                 label="Stage"
                 edit={{ href: "/labels", label: "Edit stages" }}
@@ -268,6 +242,17 @@ export default function Container({
                   mark: <Dot colour={colour} />,
                 }))}
               />
+              {team.length > 1 ? (
+                <FilterMenu
+                  label="Owner"
+                  value={ownerFilter}
+                  onChange={(id) => setFilter("owner", id || undefined)}
+                  options={team.map(({ id, fullName }) => ({
+                    value: id,
+                    label: fullName,
+                  }))}
+                />
+              ) : null}
               {channel || choice.length === 0 ? null : (
                 <FilterTabs
                   label="Channel"
@@ -333,7 +318,7 @@ export default function Container({
             loading={isLoading}
             busy={isFetching}
             highlightId={highlightId}
-            onEdit={(c) => dialogRef.current?.openDialogEdit(c)}
+            onOpen={(c) => router.push(`/contacts/${c.id}`)}
             onDelete={(c) => dialogRef.current?.openDialogDelete(c)}
             onChat={(c) => openChat.mutate(c.id)}
             onStage={(contact, stageId) => void moveTo(contact, stageId)}
@@ -352,7 +337,6 @@ export default function Container({
       <DialogContacts
         ref={dialogRef}
         channel={channel}
-        onChat={(c) => openChat.mutate(c.id)}
         onSaved={(id) => setHighlightId(id)}
         onDeleted={() => {
           if (rows.length === 1 && page > 1) setPage(page - 1);
