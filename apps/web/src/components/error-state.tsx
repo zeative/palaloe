@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircleIcon } from "lucide-react";
+import { Icon } from "@/components/icon";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/classname";
@@ -16,7 +16,7 @@ type ErrorStateProps = {
 
 function ErrorState({
   title = "Something went wrong",
-  description = "This didn't load. Check your connection and try again.",
+  description = "Check your connection and try again.",
   onRetry,
   retryLabel = "Retry",
   details,
@@ -27,55 +27,30 @@ function ErrorState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 py-12 text-center",
+        "flex flex-1 flex-col items-center justify-center px-6 py-14 text-center",
         className,
       )}
     >
-      <AlertCircleIcon
-        className="text-destructive size-10"
-        aria-hidden="true"
+      <Icon
+        icon="solar:danger-circle-bold-duotone"
+        className="text-destructive size-9"
+        aria-hidden
       />
-      <h3
-        className="font-semibold"
-        style={{
-          fontSize: "var(--text-h3)",
-          lineHeight: "var(--text-h3--line-height)",
-        }}
-      >
-        {title}
-      </h3>
-      <p
-        className="text-muted-foreground max-w-md"
-        style={{
-          fontSize: "var(--text-body)",
-          lineHeight: "var(--text-body--line-height)",
-        }}
-      >
+      <h3 className="mt-3 text-sm font-semibold">{title}</h3>
+      <p className="text-muted-foreground mt-0.5 max-w-xs text-sm text-balance">
         {description}
       </p>
       {onRetry ? (
-        <Button variant="outline" onClick={onRetry} className="mt-1">
+        <Button variant="outline" size="sm" onClick={onRetry} className="mt-4">
           {retryLabel}
         </Button>
       ) : null}
       {showDetails ? (
         <details className="mt-4 max-w-xl text-left">
-          <summary
-            className="text-muted-foreground cursor-pointer"
-            style={{
-              fontSize: "var(--text-caption)",
-              lineHeight: "var(--text-caption--line-height)",
-            }}
-          >
+          <summary className="text-muted-foreground cursor-pointer text-xs">
             Details
           </summary>
-          <pre
-            className="mt-2 whitespace-pre-wrap"
-            style={{
-              fontSize: "var(--text-caption)",
-              lineHeight: "var(--text-caption--line-height)",
-            }}
-          >
+          <pre className="mt-2 text-xs whitespace-pre-wrap">
             {String(details)}
           </pre>
         </details>

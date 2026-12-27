@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { PageHeader } from "@/components/page-header";
+import { Page } from "@/components/page";
 import { SectionCard } from "@/components/analytics/section-card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -16,11 +16,8 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { getError } from "@/utils/api";
-import { useNow } from "../../accounts/_components/account-shared";
-import {
-  SettingsGroupHeading,
-  UpdatingMarker,
-} from "../../ai-configuration/_components/setting-row";
+import { useNow } from "@/hooks/use-now";
+import { SettingsGroupHeading, UpdatingMarker } from "./setting-row";
 import {
   MCP_KEYS_KEY,
   useGetMcpCatalog,
@@ -159,23 +156,20 @@ export default function McpView() {
   );
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="MCP"
-        description="API keys that let AI tools like Claude read your CRM data for analysis. Every key is read-only, and you choose what each one can see."
-        actions={
-          <Button
-            ref={createRef}
-            onClick={() => setCreateOpen(true)}
-            disabled={!catalogQuery.data}
-          >
-            <Icon icon="lucide:plus" className="size-4" aria-hidden />
-            Create API key
-          </Button>
-        }
-        className="pb-0"
-      />
-
+    <Page
+      title="MCP"
+      actions={
+        <Button
+          ref={createRef}
+          onClick={() => setCreateOpen(true)}
+          disabled={!catalogQuery.data}
+        >
+          <Icon icon="solar:add-linear" className="size-4" aria-hidden />
+          Create API key
+        </Button>
+      }
+      className="gap-6 px-(--gutter) py-6"
+    >
       <div className="flex flex-col gap-4">
         <SettingsGroupHeading
           title="API keys"
@@ -194,7 +188,7 @@ export default function McpView() {
           >
             <span className="flex items-center gap-2">
               <Icon
-                icon="lucide:alert-circle"
+                icon="solar:danger-circle-linear"
                 className="text-destructive size-4"
                 aria-hidden
               />
@@ -225,7 +219,11 @@ export default function McpView() {
           <div className="bg-card rounded-xl border shadow-sm">
             <EmptyState
               icon={
-                <Icon icon="lucide:key-round" className="size-10" aria-hidden />
+                <Icon
+                  icon="solar:key-minimalistic-bold-duotone"
+                  className="size-10"
+                  aria-hidden
+                />
               }
               title={revoked.length ? "No active API keys" : "No API keys yet"}
               description="Create a key, paste it into Claude or another MCP client, and ask questions about your data."
@@ -244,7 +242,7 @@ export default function McpView() {
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="sm" className="group w-fit">
                 <Icon
-                  icon="lucide:chevron-right"
+                  icon="solar:alt-arrow-right-linear"
                   className="size-4 transition-transform group-data-[state=open]:rotate-90"
                   aria-hidden
                 />
@@ -333,6 +331,6 @@ export default function McpView() {
         confirmLabel="Show personal data"
         onConfirm={confirmPii}
       />
-    </section>
+    </Page>
   );
 }

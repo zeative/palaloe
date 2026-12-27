@@ -32,9 +32,8 @@ export function ForgotPasswordForm() {
       <div role="status" className="flex flex-col gap-2 text-sm">
         <p className="font-medium">Check your email</p>
         <p className="text-muted-foreground">
-          If {form.getValues("email")} has an account, a link to choose a new
-          password is on its way. It works for 30 minutes. Nothing arrived? An
-          owner can set a new password for you under Team.
+          If {form.getValues("email")} has an account, a link is on its way. It
+          works for 30 minutes.
         </p>
       </div>
     );
@@ -45,7 +44,7 @@ export function ForgotPasswordForm() {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(({ email }) => ask.mutate(email))}
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
         noValidate
       >
         <FormAlert>{error?.message ?? null}</FormAlert>

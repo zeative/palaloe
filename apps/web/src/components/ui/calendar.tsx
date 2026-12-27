@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "@/components/icon";
 import { DayPicker } from "react-day-picker";
 
 import { cn } from "@/utils/classname";
@@ -60,11 +60,19 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        IconLeft: ({ className, ...props }) => (
-          <ChevronLeft className={cn("h-4 w-4", className)} {...props} />
+        IconLeft: ({ className }) => (
+          <Icon
+            icon="solar:alt-arrow-left-linear"
+            className={cn("size-4", className)}
+            aria-hidden
+          />
         ),
-        IconRight: ({ className, ...props }) => (
-          <ChevronRight className={cn("h-4 w-4", className)} {...props} />
+        IconRight: ({ className }) => (
+          <Icon
+            icon="solar:alt-arrow-right-linear"
+            className={cn("size-4", className)}
+            aria-hidden
+          />
         ),
       }}
       {...props}

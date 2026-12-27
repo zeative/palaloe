@@ -31,9 +31,11 @@ export async function resolveWsTarget(): Promise<WsTarget> {
       return { status: "denied" };
     }
     const { content } = (await response.json()) as TResponse<{ url: string }>;
-    return content
-      ? { status: "ok", url: content.url }
-      : { status: "unavailable" };
+    if (!content) return { status: "unavailable" };
+    // Often a path: the page knows best how it was reached.
+    const url = new URL(content.url, window.location.origin);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return { status: "ok", url: url.href };
   } catch {
     return { status: "unavailable" };
   }

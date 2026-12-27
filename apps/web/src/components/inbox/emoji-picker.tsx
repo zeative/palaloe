@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type RefObject } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -257,7 +257,7 @@ export function EmojiPickerButton({
           aria-label="Insert emoji"
           disabled={disabled}
         >
-          <Icon icon="lucide:smile" />
+          <Icon icon="solar:smile-circle-linear" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -273,7 +273,7 @@ export function EmojiPickerButton({
         <div className="border-border border-b p-2">
           <div className="bg-muted flex h-8 items-center gap-2 rounded-md px-2.5">
             <Icon
-              icon="lucide:search"
+              icon="solar:magnifier-linear"
               className="text-muted-foreground h-3.5 w-3.5 shrink-0"
               aria-hidden
             />

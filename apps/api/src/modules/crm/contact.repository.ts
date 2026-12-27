@@ -11,6 +11,7 @@ import type { TContactListQuery } from "./crm.validation";
 export const CONTACT_SELECT = {
   id: true,
   name: true,
+  isGroup: true,
   category: true,
   label: true,
   noWhatsapp: true,
@@ -24,8 +25,9 @@ export const CONTACT_SELECT = {
   updatedAt: true,
 } satisfies Prisma.CrmContactSelect;
 
-export async function list(query: TContactListQuery) {
-  const where: Prisma.CrmContactWhereInput = {};
+/** The people. A group is a chat, not someone to keep a card of. */
+function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
+  const where: Prisma.CrmContactWhereInput = { isGroup: false };
   const and: Prisma.CrmContactWhereInput[] = [];
   if (query.category) and.push({ category: query.category });
   if (query.label) and.push({ label: query.label });
@@ -44,7 +46,26 @@ export async function list(query: TContactListQuery) {
     });
   }
   if (and.length > 0) where.AND = and;
+  return where;
+}
 
+/** One stretch of everyone who matches, for a file. */
+export async function exportPage(
+  query: TContactListQuery,
+  page: number,
+  rows: number
+) {
+  return prisma.crmContact.findMany({
+    where: peopleWhere(query),
+    select: CONTACT_SELECT,
+    orderBy: { id: "asc" },
+    skip: (page - 1) * rows,
+    take: rows,
+  });
+}
+
+export async function list(query: TContactListQuery) {
+  const where = peopleWhere(query);
   const [entries, totalData] = await Promise.all([
     prisma.crmContact.findMany({
       where,
@@ -108,12 +129,24 @@ export async function findByInstagramUsername(username: string) {
   });
 }
 
+/** By their address, whichever way they wrote before. */
+export async function findByEmail(email: string) {
+  return prisma.crmContact.findFirst({
+    where: {
+      email: { equals: email, mode: "insensitive" },
+      isGroup: false,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
 export async function create(data: {
   name: string;
   category: CrmPlatform;
   label?: CrmContactLabel | null;
   noWhatsapp?: string | null;
   waUserId?: string | null;
+  isGroup?: boolean;
   instagramId?: string | null;
   instagramUsername?: string | null;
   shopeeBuyerId?: string | null;

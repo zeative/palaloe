@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -23,7 +22,6 @@ import {
   ContactLabelBadge,
   contactLabelName,
 } from "@/components/contact-label-badge";
-import { cn } from "@/utils/classname";
 import type { TChat } from "@/services/inbox";
 
 // Filters run client-side over the loaded pages.
@@ -120,7 +118,7 @@ function chipsFor(f: ConversationFilters): Chip[] {
   for (const l of f.labels) {
     chips.push({
       key: `label-${l}`,
-      label: l === NO_LABEL ? "No label" : contactLabelName(l),
+      label: l === NO_LABEL ? "No stage" : contactLabelName(l),
       remove: (v) => ({ ...v, labels: v.labels.filter((x) => x !== l) }),
     });
   }
@@ -155,16 +153,16 @@ export function ActiveFilterChips({
             type="button"
             onClick={() => onChange(chip.remove(value))}
             aria-label={`Remove filter: ${chip.label}`}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 grid size-4 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-4 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
-            <Icon icon="lucide:x" className="h-3 w-3" aria-hidden />
+            <Icon icon="solar:close-linear" className="h-3 w-3" aria-hidden />
           </button>
         </span>
       ))}
       <button
         type="button"
         onClick={() => onChange(EMPTY_FILTERS)}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 h-6 rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 h-6 rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         Clear all
       </button>
@@ -187,11 +185,13 @@ export function FilterSheet({
 }: FilterSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
+      <SheetContent
+        aria-describedby={undefined}
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-xs"
+      >
         {/* Remounts on every open, so the draft always starts from the applied filters */}
         <FilterForm
           initial={value}
-          onCancel={() => onOpenChange(false)}
           onSubmit={(next) => {
             onApply?.(next);
             onOpenChange(false);
@@ -202,48 +202,59 @@ export function FilterSheet({
   );
 }
 
+function CheckRow({
+  id,
+  checked,
+  onChange,
+  children,
+}: {
+  id: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="hover:bg-accent/60 -mx-2 flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm transition-colors"
+    >
+      <Checkbox
+        id={id}
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {children}
+    </label>
+  );
+}
+
 function FilterForm({
   initial,
   onSubmit,
-  onCancel,
 }: {
   initial: ConversationFilters;
   onSubmit: (next: ConversationFilters) => void;
-  onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<ConversationFilters>(initial);
-  const draftCount = countActiveFilters(draft);
-
-  const toggleLabel = (l: string) =>
-    setDraft((d) => ({
-      ...d,
-      labels: d.labels.includes(l)
-        ? d.labels.filter((x) => x !== l)
-        : [...d.labels, l],
-    }));
+  const nothing =
+    countActiveFilters(draft) === 0 && countActiveFilters(initial) === 0;
 
   return (
     <>
-      <SheetHeader className="border-border border-b px-6 pt-6 pr-12 pb-4 text-left">
-        <SheetTitle>Filters</SheetTitle>
-        <SheetDescription>
-          Narrows the chats already loaded in the list. Scroll the list to load
-          more.
-        </SheetDescription>
+      <SheetHeader className="h-12 shrink-0 justify-center border-b px-5">
+        <SheetTitle className="text-sm">Filters</SheetTitle>
       </SheetHeader>
 
-      <div className="flex flex-1 flex-col gap-6 px-6 py-5">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="filter-activity" className="text-sm font-medium">
-            Last activity
-          </Label>
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="filter-activity">Last message</Label>
           <Select
             value={draft.activity}
             onValueChange={(v) =>
               setDraft((d) => ({ ...d, activity: v as ActivityRange }))
             }
           >
-            <SelectTrigger id="filter-activity" className="w-full">
+            <SelectTrigger id="filter-activity">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -256,83 +267,59 @@ function FilterForm({
           </Select>
         </div>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Lifecycle</legend>
-          <div className="border-border flex flex-col rounded-lg border">
-            {[...LIFECYCLE_OPTIONS, NO_LABEL].map((l) => {
-              const id = `filter-label-${l}`;
-              const checked = draft.labels.includes(l);
-              return (
-                <label
-                  key={l}
-                  htmlFor={id}
-                  className={cn(
-                    "border-border hover:bg-muted/50 flex cursor-pointer items-center gap-3 border-b px-3 py-2 transition-colors last:border-b-0",
-                    checked && "bg-accent",
-                  )}
-                >
-                  <Checkbox
-                    id={id}
-                    checked={checked}
-                    onChange={() => toggleLabel(l)}
-                    className="accent-primary"
-                  />
-                  {l === NO_LABEL ? (
-                    <span className="text-muted-foreground text-sm">
-                      No label
-                    </span>
-                  ) : (
-                    <ContactLabelBadge label={l} />
-                  )}
-                </label>
-              );
-            })}
-          </div>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Stage</legend>
+          {[...LIFECYCLE_OPTIONS, NO_LABEL].map((label) => (
+            <CheckRow
+              key={label}
+              id={`filter-label-${label}`}
+              checked={draft.labels.includes(label)}
+              onChange={(on) =>
+                setDraft((d) => ({
+                  ...d,
+                  labels: on
+                    ? [...d.labels, label]
+                    : d.labels.filter((other) => other !== label),
+                }))
+              }
+            >
+              {label === NO_LABEL ? (
+                <span className="text-muted-foreground">No stage</span>
+              ) : (
+                <ContactLabelBadge label={label} />
+              )}
+            </CheckRow>
+          ))}
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Delivery</legend>
-          <label
-            htmlFor="filter-failed"
-            className="border-border hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors"
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Delivery</legend>
+          <CheckRow
+            id="filter-failed"
+            checked={draft.lastMessageFailed}
+            onChange={(on) =>
+              setDraft((d) => ({ ...d, lastMessageFailed: on }))
+            }
           >
-            <Checkbox
-              id="filter-failed"
-              checked={draft.lastMessageFailed}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, lastMessageFailed: e.target.checked }))
-              }
-              className="accent-primary mt-0.5"
-            />
-            <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium">
-                Last message failed to send
-              </span>
-              <span className="text-muted-foreground text-xs">
-                Chats whose latest outgoing message didn&apos;t go through.
-              </span>
-            </span>
-          </label>
+            Last reply failed
+          </CheckRow>
         </fieldset>
       </div>
 
-      <div className="border-border bg-background sticky bottom-0 mt-auto flex items-center justify-between gap-2 border-t px-6 py-3">
+      <footer className="flex items-center justify-between border-t px-5 py-3">
         <Button
           variant="ghost"
+          size="sm"
+          className="-ml-3"
           onClick={() => onSubmit(EMPTY_FILTERS)}
-          disabled={draftCount === 0 && countActiveFilters(initial) === 0}
+          disabled={nothing}
         >
-          Reset
+          Clear
         </Button>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button onClick={() => onSubmit(draft)}>
-            Apply{draftCount > 0 ? ` (${draftCount})` : ""}
-          </Button>
-        </div>
-      </div>
+        <Button size="sm" onClick={() => onSubmit(draft)}>
+          Apply
+        </Button>
+      </footer>
     </>
   );
 }

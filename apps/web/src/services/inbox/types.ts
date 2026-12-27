@@ -1,4 +1,9 @@
-import type { TCrmConversation, TCrmMessage } from "@palaloe/contracts";
+import type {
+  TCall,
+  TCrmContact,
+  TCrmConversation,
+  TCrmMessage,
+} from "@palaloe/contracts";
 import type { TPlatform } from "@/constants/platforms";
 
 /** A message as the thread shows it; an optimistic one is still being sent. */
@@ -48,6 +53,13 @@ export type TLiveEvents = {
       | "unreadCount"
     >
   >;
+  contact_updated: {
+    contactId: string;
+    changes: Partial<Pick<TCrmContact, "name" | "avatarUrl">>;
+  };
+  author_picture: { authorId: string; url: string | null };
+  channels_changed: Record<string, never>;
+  call_changed: { call: TCall };
   conversation_read: { conversationId: string };
 };
 

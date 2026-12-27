@@ -2,13 +2,14 @@ import {
   CRM_REPLY_WINDOW_MS,
   type crmCreateBroadcastSchema,
   formatWhatsappNumber,
+  isViaPhone,
   type TCrmContactLabel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import { isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
-import * as Meta from "$pkg/meta";
 import * as BroadcastQueue from "./broadcast.queue";
 import * as BroadcastRepository from "./broadcast.repository";
 import * as ChannelRepository from "./channel.repository";
@@ -16,6 +17,7 @@ import type {
   TBroadcastPreviewQuery,
   TBroadcastRecipientsQuery,
 } from "./crm.validation";
+import { isSample } from "./sample-id";
 import { authorNames } from "./snippet.repository";
 import * as TemplateRepository from "./template.repository";
 import { resolveVariables } from "./template-message";
@@ -53,11 +55,19 @@ async function withAuthors(rows: TBroadcastRow[]) {
   });
 }
 
-/** Campaigns go out on WhatsApp and Instagram, never the web widget. */
-function isCampaignChannel<T extends { type: string }>(
-  channel: T
-): channel is T & { type: "WHATSAPP" | "INSTAGRAM" } {
-  return channel.type === "WHATSAPP" || channel.type === "INSTAGRAM";
+/**
+ * Campaigns go out through Meta: not to a marketplace, and not from the sample
+ * shop, which has nobody behind it. Never from a number linked by its QR code
+ * either: writing to many at once is what WhatsApp bans those for.
+ */
+function isCampaignChannel<
+  T extends { id: string; type: string; externalChannelId: string },
+>(channel: T): channel is T & { type: "WHATSAPP" | "INSTAGRAM" } {
+  return (
+    (channel.type === "WHATSAPP" || channel.type === "INSTAGRAM") &&
+    !isViaPhone(channel) &&
+    !isSample(channel.id)
+  );
 }
 
 function audienceFilter(
@@ -280,10 +290,8 @@ export async function start(id: string): Promise<Result<unknown>> {
       `The template is ${template.status.toLowerCase()} on Meta, not approved`
     );
   }
-  if (whatsapp ? !Meta.isWhatsappConfigured() : !Meta.isInstagramConfigured()) {
-    return UNPROCESSABLE(
-      `${whatsapp ? "WhatsApp" : "Instagram"} is not configured on the server`
-    );
+  if (!isLive(row.channel)) {
+    return UNPROCESSABLE(`${row.channel.name} is not connected`);
   }
 
   const started = await BroadcastRepository.transition(

@@ -1,0 +1,260 @@
+"use client";
+
+import {
+  AI_PROVIDERS,
+  AI_PROVIDER_INFO,
+  type TAiProvider,
+  type TAiProviders,
+  parseModelRef,
+} from "@palaloe/contracts";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ErrorState } from "@/components/error-state";
+import { Icon } from "@/components/icon";
+import { ModelPicker } from "@/components/model-picker";
+import { Section } from "@/components/page";
+import { ProviderLogo } from "@/components/provider-logo";
+import { StatusGlyph } from "@/components/status";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { updateAiGlobalConfig } from "@/services/ai-global-config";
+import {
+  modelName,
+  useAiProviders,
+  useProviderActions,
+} from "@/services/ai-providers";
+import { useAuth } from "@/stores/auth";
+import type { TApiError } from "@/utils/api";
+import { cn } from "@/utils/classname";
+import { ProviderDialog } from "./provider-dialog";
+
+/** What the AI runs on, and whether it answers: one real question says so. */
+function RunsOn({ data }: { data: TAiProviders }) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const { test } = useProviderActions();
+  const [saving, setSaving] = useState<string | null>(null);
+  const ref = saving ?? data.defaultModel;
+  const chosen = parseModelRef(ref);
+  const connected = data.connections.length > 0;
+
+  const choose = async (next: string | null) => {
+    if (!next || next === ref) return;
+    setSaving(next);
+    test.reset();
+    try {
+      await updateAiGlobalConfig({ defaultModel: next });
+      await Promise.all(
+        ["ai-providers", "ai-global-config", "onboarding"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    } catch (error) {
+      toast.error("Couldn't change the model", {
+        description: (error as TApiError).message,
+      });
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <div className="px-(--gutter) pt-6 pb-8">
+      <div className="flex flex-wrap items-center gap-4">
+        <span
+          className={cn(
+            "grid size-14 shrink-0 place-items-center rounded-2xl",
+            data.ready
+              ? "bg-foreground text-background"
+              : "texture-dots border-input text-subtle-foreground border border-dashed",
+          )}
+        >
+          {chosen && data.ready ? (
+            <ProviderLogo provider={chosen.provider} className="size-7" />
+          ) : (
+            <Icon icon="solar:cpu-bolt-linear" className="size-6" aria-hidden />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display truncate text-2xl leading-8 font-bold tracking-[-0.03em]">
+            {data.ready || saving
+              ? modelName(ref, data)
+              : connected
+                ? "No model yet"
+                : "Connect a provider"}
+          </h2>
+          <p className="text-muted-foreground truncate text-sm" role="status">
+            {test.isPending ? (
+              "Asking it something…"
+            ) : test.data ? (
+              <span className="flex items-center gap-1.5">
+                <StatusGlyph shape="done" />
+                <span className="truncate">
+                  “{test.data.reply}” in {(test.data.ms / 1000).toFixed(1)}s
+                </span>
+              </span>
+            ) : test.error ? (
+              <span className="flex items-center gap-1.5">
+                <StatusGlyph shape="failed" />
+                {(test.error as unknown as TApiError).message}
+              </span>
+            ) : chosen && data.ready ? (
+              chosen.provider === "custom" ? (
+                "Runs on your own server"
+              ) : (
+                `Runs on ${AI_PROVIDER_INFO[chosen.provider].name}`
+              )
+            ) : (
+              "With your own key"
+            )}
+          </p>
+        </div>
+        {connected ? (
+          <div className="flex shrink-0 items-center gap-2 max-sm:basis-full">
+            {data.ready && user.role === "OWNER" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={test.isPending}
+                onClick={() => test.mutate(ref)}
+              >
+                Try it
+              </Button>
+            ) : null}
+            <ModelPicker
+              value={data.defaultModel || null}
+              onChange={(next) => void choose(next)}
+              trigger={
+                <Button
+                  variant={data.ready ? "outline" : "default"}
+                  size="sm"
+                  isLoading={saving !== null}
+                >
+                  {data.ready ? "Change" : "Choose a model"}
+                </Button>
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ProviderTile({
+  provider,
+  data,
+  disabled,
+  onOpen,
+}: {
+  provider: TAiProvider;
+  data: TAiProviders;
+  disabled: boolean;
+  onOpen: () => void;
+}) {
+  const connection = data.connections.find(({ id }) => id === provider);
+  const { name } = AI_PROVIDER_INFO[provider];
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onOpen}
+        className={cn(
+          "focus-visible:ring-ring/50 enabled:hover:border-subtle-foreground/50 flex h-14 w-full items-center gap-3 rounded-xl border px-3.5 text-left transition-[background-color,border-color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
+          connection ? "border-input" : "text-muted-foreground",
+        )}
+      >
+        <ProviderLogo provider={provider} />
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-medium",
+            connection && "text-foreground",
+          )}
+        >
+          {name}
+        </span>
+        {connection ? (
+          <StatusGlyph
+            shape={connection.problem ? "failed" : "done"}
+            className="size-[1.125rem]"
+          />
+        ) : disabled ? null : (
+          <Icon
+            icon="solar:add-linear"
+            className="text-subtle-foreground size-4"
+            aria-hidden
+          />
+        )}
+        <span className="sr-only">
+          {connection ? "Connected" : "Not connected"}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function Providers() {
+  const { user } = useAuth();
+  const { data, isError, refetch } = useAiProviders();
+  const [open, setOpen] = useState<TAiProvider | null>(null);
+  // The keys are the owner's to add and take away.
+  const readOnly = user.role !== "OWNER";
+  if (isError && !data)
+    return (
+      <ErrorState
+        title="Couldn't load the providers"
+        onRetry={() => void refetch()}
+        className="flex-none"
+      />
+    );
+  return (
+    <>
+      {data ? (
+        <RunsOn data={data} />
+      ) : (
+        <div className="flex items-center gap-4 px-(--gutter) pt-6 pb-8">
+          <Skeleton className="size-14 rounded-2xl" />
+          <div className="flex flex-col gap-2.5">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-3.5 w-32" />
+          </div>
+        </div>
+      )}
+      <Section title="Providers" className="border-t">
+        <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-3">
+          {data
+            ? AI_PROVIDERS.map((provider) => (
+                <ProviderTile
+                  key={provider}
+                  provider={provider}
+                  data={data}
+                  disabled={readOnly}
+                  onOpen={() => setOpen(provider)}
+                />
+              ))
+            : AI_PROVIDERS.map((provider) => (
+                <li key={provider}>
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                </li>
+              ))}
+        </ul>
+        {readOnly ? (
+          <p className="text-subtle-foreground mt-3 text-xs">
+            Only the owner can change these.
+          </p>
+        ) : null}
+      </Section>
+      {open ? (
+        <ProviderDialog
+          key={open}
+          provider={open}
+          connection={data?.connections.find(({ id }) => id === open)}
+          onClose={() => setOpen(null)}
+          onConnected={() => setOpen(null)}
+        />
+      ) : null}
+    </>
+  );
+}

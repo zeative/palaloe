@@ -1,74 +1,166 @@
 # Self-hosting
 
-Palaloe is a web app, an API and a Postgres database. `compose.yaml` runs all
-three on one machine; 2 GB of memory is enough to build and run them.
+Palaloe is a web app, an API, a Postgres database and a small proxy in front.
+`compose.yaml` runs all four. They sit at about 200 MB of memory
+together while nothing happens; 1 GB is comfortable to run them, and 2 GB to build
+them there too. The first build takes a while, most of it for the WhatsApp engine.
 
-## On a server
+## On a server of its own
 
-You need two hostnames pointing at the machine, for example
-`inbox.example.com` for the web app and `api.example.com` for the API. The API
-has to be public: Meta and the marketplaces send messages to it, and browsers
-open the live connection on it.
+1. `cp .env.example .env`, and fill in `POSTGRES_PASSWORD`.
+2. `docker compose up -d --build`
+3. `docker compose logs api` has a link with a code: open it with your server's
+   number in it, `http://203.0.113.7/setup#code=…`, and create your account.
+4. Settings, Domain: type the name you want, such as `inbox.example.com`. The page
+   shows the one DNS record to add, watches for it, and gets the certificate.
 
-1. Put a reverse proxy in front, for HTTPS. With [Caddy](https://caddyserver.com):
+Ports 80 and 443 have to be free and open. The certificate renews itself, and a domain
+behind Cloudflare works with its proxy on or off.
 
-   ```
-   inbox.example.com {
-     reverse_proxy 127.0.0.1:3002
-   }
-   api.example.com {
-     reverse_proxy 127.0.0.1:8000
-   }
-   ```
+## On Dokploy, Coolify or another panel
 
-2. In `.env`, next to the first four values:
+A panel has ports 80 and 443 itself, and gives apps their domains.
 
-   ```sh
-   INSECURE_COOKIES=
-   WEB_URL=https://inbox.example.com
-   API_PUBLIC_URL=https://api.example.com
-   TRUST_PROXY_HOPS=1
-   OPERATOR_NAME="Your shop"
-   OPERATOR_EMAIL=privacy@example.com
-   ```
+1. Make a compose app from the repository, with `compose.yaml` as its file.
+2. Among its environment variables, set `POSTGRES_PASSWORD`: letters and digits only.
+3. Give the service `proxy` your domain, with port `80` and HTTPS on.
+4. Deploy, and open the link from the log of `api` at your domain.
 
-   `TRUST_PROXY_HOPS` is how many proxies stand in front: 1 for Caddy alone, 2
-   with Cloudflare before it. Too low, and everyone shares one sign-in limit;
-   too high, and an attacker can dodge it.
+That is all of it. `proxy` leads to the web app and to the API, so nothing else needs a
+domain or a port.
 
-3. `docker compose up -d --build`
+## The address
 
-The API applies database migrations when it starts. `OWNER_EMAIL` and
-`OWNER_PASSWORD` create the first account, once, while the database has nobody
-in it. Add the rest of the team under Settings, Team.
+Emails, and the services that deliver messages, have to know where the install is. You
+do not have to say: opening it over HTTPS as the owner is enough. Settings, Domain shows
+the address it found, and whether messages can get in there.
+
+When it changes, open the new one. WhatsApp is told by itself; Instagram and the
+marketplaces have to be given it by hand, which the same page lists.
+
+### Behind a proxy of your own
+
+When something else has ports 80 and 443 already (nginx, Traefik, another Caddy), let
+Palaloe listen on this machine only and pass a hostname on to it:
+
+```sh
+# .env
+HTTP_BIND=127.0.0.1:8080
+HTTPS_BIND=127.0.0.1:8443
+TRUSTED_PROXIES=private_ranges
+PROXY_HOST=
+```
+
+```
+inbox.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+The proxy has to send `X-Forwarded-Proto` and `X-Forwarded-Host`, and to let WebSockets
+through; Caddy and Traefik do. `TRUSTED_PROXIES` is whose word is taken for who is
+calling. Without it everyone would share one sign-in limit; with someone's address in it
+who should not be, they could dodge theirs. An empty `PROXY_HOST` says that the
+certificates are not ours to get.
+
+The API applies its database migrations when it starts, each one whole or not at all.
+
+### The first account
+
+A new install has nobody to sign in as, so its first page creates the owner. It
+asks for a setup code, which only the API's log has: whoever finds your address
+before you do cannot take the install. The link in the log fills the code in. A
+restart makes a new code, and none works once there is an owner.
+
+With `LOG_LEVEL=error` or `silent` the log does not show it. To skip the page,
+for an install set up by a script, put `OWNER_EMAIL` and `OWNER_PASSWORD` in
+`.env`: they create the owner once, while the database has nobody in it.
+
+Add the rest of the team under Settings, Team. Get started, in the side bar, has
+what is left to set up.
+
+### The sample shop
+
+Get started offers a made-up shop while the inbox has no chats. Its replies are
+kept and never sent, its contacts are in no campaign, and the AI never uses its
+answers for a real customer. "Remove it" takes out everything it added.
 
 ## Settings
 
-Any variable from [`apps/api/.env.example`](../apps/api/.env.example) can go in
-`.env`. A feature is off until its variables are set, and half a set stops the
-API at start with the name of what is missing (`docker compose logs api`).
+What stays in `.env` is what the servers themselves run on: the database, and the
+proxies in front. Everything else is the owner's to set in the app, and
+works without a restart:
 
-| To have | Set |
+| To have | In the app |
 |---|---|
-| WhatsApp, Instagram, Shopee, TikTok Shop | see [Connecting channels](channels.md) |
-| AI answers, drafts, knowledge base | `OPENAI_API_KEY` |
-| Attachments in replies and template headers | `S3_*` |
-| Products and orders | `STORE_*`, see [Connecting your store](store-connection.md) |
-| Password reset by email | `MAIL_HOST`, `MAIL_FROM` and your SMTP login |
-| The privacy policy page | `OPERATOR_NAME`, `OPERATOR_EMAIL` |
+| WhatsApp, Instagram, Shopee, TikTok Shop | "Add a channel": see [Connecting channels](channels.md) |
+| AI answers, drafts, knowledge base | AI, "Provider and model": see [The AI](#the-ai) |
+| Another address | Settings, Domain: see [The address](#the-address) |
+| Attachments in a bucket instead of on the server | Settings, Connections, "Photos and files": see [Attachments](#attachments) |
+| Products and orders | Settings, Connections, "Your store": see [Connecting your store](store-connection.md) |
+| Password reset by email | nothing, once a mailbox is connected as a channel; or Settings, Connections, "Password resets": Gmail, Resend, Mailtrap, Brevo or any SMTP server |
+| Its name, logo, colours and privacy policy | Settings, Appearance |
+
+### The keys
+
+A key pasted in the app is checked with its service first, and one that does not
+work is not kept. It is stored encrypted in the database, never sent back to a
+browser (only its last four characters are), and only the owner can see or change
+that much.
+
+It is locked with `SECRETS_KEY` when that is set (`openssl rand -base64 32`), and
+otherwise with a key made from the database password. Change either one, and the
+keys have to be pasted again.
+
+All of them can be set on the server instead, for an install made by a script:
+[`apps/api/.env.example`](../apps/api/.env.example) has the names. Half a set stops
+the API at start with the name of what is missing (`docker compose logs api`).
+
+### The AI
+
+Runs on a provider of your choice, with your own key. The owner pastes it in the
+app, under AI, "Provider and model": OpenAI, Claude, Gemini, OpenRouter,
+DeepSeek, Mistral, Groq, Grok, or a server of your own that speaks OpenAI's API,
+such as Ollama. Several can be connected at once, and each agent can use a model
+of its own. The models offered are the ones your key can use, as the provider
+lists them.
+
+- **The key** is kept like [the others](#the-keys).
+- **A server of your own** has to be reachable from the API's container. For
+  Ollama on the same machine that is `http://host.docker.internal:11434/v1`, not
+  `localhost`; on Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]`
+  to the `api` service.
+- **The knowledge base** is searched by meaning when OpenAI, Gemini or Mistral is
+  connected, whichever model answers, and by its words when none of them is.
+- **On the server instead:** `OPENAI_API_KEY` in `.env` still works.
+
+### Its own name and colours
+
+The owner gives the install a name, a logo, an accent and a mood under Settings,
+Appearance. They show on the sign-in page and in the browser tab too. The layout
+stays as it is.
 
 ### Attachments
 
-Any S3-compatible bucket works: Cloudflare R2, AWS S3, or your own server.
+Files you send, and the pictures on templates, are kept on the server, in the volume
+`files`. Nothing has to be set up. WhatsApp is handed the file itself; Instagram
+fetches it, by a link that ends after a day.
 
-- The bucket is read publicly at `S3_PUBLIC_URL`, over HTTPS, because WhatsApp
-  and Instagram download the files from there. File names are random.
-- Browsers upload to it directly, so its CORS rules must allow `PUT` with the
-  `Content-Type` header from `WEB_URL`.
+A bucket takes over once one is connected under Settings, Connections: Cloudflare R2,
+AWS S3, or any other that speaks S3. That saves a small test file, opens it at the
+public address, and deletes it again. Files from before stay where they are.
+
+- The bucket is read publicly over HTTPS, because WhatsApp and Instagram download
+  the files from there. File names are random.
+- Browsers upload to it directly, so its CORS policy must allow `PUT` with the
+  `Content-Type` header from the web app's address. The page has it ready to copy.
+
+Files customers send are not kept: WhatsApp holds them, and they are fetched when someone
+looks. Customers' profile pictures are, small, in the database.
 
 ### The privacy policy
 
-With an operator set, `/privacy-policy` describes what Palaloe does with
+Once Settings, Appearance says who runs the install, `/privacy-policy` describes what Palaloe does with
 customers' data, in your name, and Meta's app review can read it. It is a
 starting point, not legal advice: have it checked for your country and for how
 you really work.
@@ -77,8 +169,9 @@ you really work.
 
 - **Update:** `git pull && docker compose up -d --build`. Back up first.
 - **Back up:** `docker compose exec db pg_dump -U palaloe palaloe | gzip > palaloe.sql.gz`.
-  Keep `.env` as well: marketplace connections are encrypted with its
-  `SECRETS_KEY`.
+  Attachments are in the volume `files`:
+  `docker compose cp api:/data ./files`. Keep `.env` as well: the keys pasted in the app are encrypted with its
+  `SECRETS_KEY` or, without one, its `POSTGRES_PASSWORD`.
 - **Health:** `GET /health` on the API answers 200 when it can reach the
   database.
 - **Logs:** one JSON line per event on standard output. A line carries the
@@ -86,3 +179,9 @@ you really work.
   logged.
 - **One API container.** Live connections and the sign-in limit are kept in its
   memory, so a second one would only see half of them.
+- **Limits.** `compose.yaml` caps the memory of each part and the size of the logs, and
+  takes away every right the containers do not need.
+- **What it asks from outside:** the services and the AI provider you connect,
+  and api.github.com every few hours, for the number of stars in the corner.
+  Nothing about your install is sent along; without internet the number is left
+  out.

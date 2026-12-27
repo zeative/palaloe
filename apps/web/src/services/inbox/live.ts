@@ -1,6 +1,11 @@
 "use client";
 
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import type { TPage } from "@palaloe/contracts";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { alertAbout } from "@/components/notifications/message-notifications";
@@ -13,11 +18,14 @@ import {
   resolveWsTarget,
   wsReconnectDelay,
 } from "@/utils/ws";
+import { applyCall } from "@/services/calls";
 import { withMedia } from ".";
 import {
   addMessage,
   inboxKeys,
+  patchAuthor,
   patchChat,
+  patchContact,
   patchMessage,
   refreshLists,
 } from "./cache";
@@ -44,7 +52,14 @@ function apply(client: QueryClient, event: TLiveEvent) {
         changes: { status, assignedTo, unreadCount, lastInboundAt },
       });
       // It may be new, reopened, or in a list that was not showing it.
-      refreshLists(client);
+      const isListed = client
+        .getQueriesData<InfiniteData<TPage<TChat>>>({
+          queryKey: inboxKeys.lists,
+        })
+        .every(([, list]) =>
+          list?.pages.some((page) => page.entries.some((c) => c.id === id)),
+        );
+      refreshLists(client, isListed);
       break;
     }
     case "message_sent": {
@@ -94,6 +109,18 @@ function apply(client: QueryClient, event: TLiveEvent) {
       refreshLists(client);
       break;
     }
+    case "contact_updated":
+      patchContact(client, event.data.contactId, event.data.changes);
+      break;
+    case "author_picture":
+      patchAuthor(client, event.data.authorId, event.data.url);
+      break;
+    case "call_changed":
+      applyCall(client, event.data.call);
+      break;
+    case "channels_changed":
+      void client.invalidateQueries({ queryKey: ["channels"] });
+      break;
     case "conversation_read":
       patchChat(client, event.data.conversationId, { unreadCount: 0 });
       void client.invalidateQueries({ queryKey: inboxKeys.counts });

@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
+import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
-import * as OpenAi from "$pkg/openai";
+import * as Providers from "./ai-providers.service";
 import * as KnowledgeRepository from "./knowledge.repository";
+import { isSample } from "./sample-id";
+import { buildWordIndex, searchWords, type TWordIndex } from "./word-search";
 
 /**
  * The knowledge base's vectors, without a vector database.
  *
- * A document is split into chunks of a few paragraphs, each embedded with
- * OpenAI and stored as a `Float[]` beside it. Search keeps every chunk of the
+ * A document is split into chunks of a few paragraphs, each embedded by a
+ * connected AI provider and stored as a `Float[]` beside it. With no provider
+ * that embeds, the chunks are stored without and searched by their words. Search keeps every chunk of the
  * active, indexed documents in memory (a shop's knowledge base is a few
  * thousand chunks at most: a few MB) and scores them by cosine similarity.
  * The index is rebuilt after any change, and at most every INDEX_TTL_MS so a
@@ -24,6 +28,10 @@ const TICK_MS = 60_000;
 const TICK_BATCH = 20;
 const INDEX_TTL_MS = 10 * 60_000;
 const ERROR_CHARS = 500;
+/** What `embeddingModel` says on chunks that are searched by their words. */
+const BY_WORDS = "words";
+/** Part of the hash since the first version; changing it embeds all again. */
+const HASH_DIMENSIONS = 512;
 
 // --- Chunking -------------------------------------------------------------
 
@@ -132,7 +140,7 @@ export function contentHash(doc: TDocumentText, model: string): string {
     .update(
       JSON.stringify([
         model,
-        OpenAi.EMBEDDING_DIMENSIONS,
+        HASH_DIMENSIONS,
         doc.type,
         doc.title,
         doc.question,
@@ -182,8 +190,16 @@ export type TKnowledgeHit = {
   score: number;
 };
 
-let index: { entries: TIndexEntry[]; loadedAt: number } | null = null;
-let loading: Promise<TIndexEntry[]> | null = null;
+type TIndex = {
+  /** What the vectors were made with; BY_WORDS has none. */
+  model: string;
+  entries: TIndexEntry[];
+  words: TWordIndex<TIndexEntry> | null;
+  loadedAt: number;
+};
+
+let index: TIndex | null = null;
+let loading: Promise<TIndex> | null = null;
 let generation = 0;
 
 /** Drops the in-memory index; the next search reloads it. */
@@ -192,16 +208,18 @@ export function invalidateIndex() {
   index = null;
 }
 
-async function loadIndex(): Promise<TIndexEntry[]> {
-  if (index && Date.now() - index.loadedAt < INDEX_TTL_MS) return index.entries;
-  if (loading) return loading;
+async function loadIndex(model: string): Promise<TIndex> {
+  if (index?.model === model && Date.now() - index.loadedAt < INDEX_TTL_MS)
+    return index;
+  if (loading) {
+    const other = await loading;
+    if (other.model === model) return other;
+  }
   const started = generation;
   loading = (async () => {
-    const rows = await KnowledgeRepository.searchableChunks(
-      OpenAi.embeddingModel()
-    );
+    const rows = await KnowledgeRepository.searchableChunks(model);
     const entries = rows
-      .filter((row) => row.embedding.length === OpenAi.EMBEDDING_DIMENSIONS)
+      .filter((row) => model === BY_WORDS || row.embedding.length > 0)
       .map((row) => ({
         chunkId: row.id,
         documentId: row.documentId,
@@ -210,9 +228,18 @@ async function loadIndex(): Promise<TIndexEntry[]> {
         content: row.content,
         vector: normalize(row.embedding),
       }));
+    const loaded: TIndex = {
+      model,
+      entries,
+      words:
+        model === BY_WORDS
+          ? buildWordIndex(entries, (entry) => entry.content)
+          : null,
+      loadedAt: Date.now(),
+    };
     // A change made while loading leaves the result unsaved, not stale.
-    if (started === generation) index = { entries, loadedAt: Date.now() };
-    return entries;
+    if (started === generation) index = loaded;
+    return loaded;
   })().finally(() => {
     loading = null;
   });
@@ -239,13 +266,32 @@ export function rank(
  */
 export async function search(
   query: string,
-  options: { topK: number; minScore: number }
+  options: {
+    topK: number;
+    minScore: number;
+    /** Only for a chat of the sample shop: its answers are made up. */
+    withSample: boolean;
+  }
 ): Promise<{ hits: TKnowledgeHit[]; topScore: number | null }> {
-  const entries = await loadIndex();
-  if (entries.length === 0 || !query.trim())
-    return { hits: [], topScore: null };
-  const [vector] = await OpenAi.embed([query.slice(0, 4000)]);
-  const ranked = rank(entries, normalize(vector ?? []), options.topK);
+  if (!query.trim()) return { hits: [], topScore: null };
+  const embedder = await Providers.embedder();
+  const loaded = await loadIndex(
+    embedder ? Ai.embedderKey(embedder) : BY_WORDS
+  );
+  const isOpen = (entry: TIndexEntry) =>
+    options.withSample || !isSample(entry.documentId);
+  let ranked: (TIndexEntry & { score: number })[] = [];
+  if (loaded.words) {
+    ranked = searchWords(loaded.words, query.slice(0, 4000), Infinity)
+      .filter(({ item }) => isOpen(item))
+      .slice(0, options.topK)
+      .map(({ item, score }) => ({ ...item, score }));
+  } else if (embedder) {
+    const entries = loaded.entries.filter(isOpen);
+    if (entries.length === 0) return { hits: [], topScore: null };
+    const [vector] = await Ai.embed(embedder, [query.slice(0, 4000)]);
+    ranked = rank(entries, normalize(vector ?? []), options.topK);
+  }
   return {
     hits: ranked
       .filter((entry) => entry.score >= options.minScore)
@@ -271,15 +317,8 @@ export async function indexDocument(id: string): Promise<void> {
       await KnowledgeRepository.clearChunks(id);
       return;
     }
-    if (!OpenAi.isAiConfigured()) {
-      await KnowledgeRepository.setStatus(
-        id,
-        "FAILED",
-        "OPENAI_API_KEY is not set on the API"
-      );
-      return;
-    }
-    const model = OpenAi.embeddingModel();
+    const embedder = await Providers.embedder();
+    const model = embedder ? Ai.embedderKey(embedder) : BY_WORDS;
     const hash = contentHash(doc, model);
     if (doc.indexedHash === hash && doc.chunkCount > 0) {
       // The edit changed nothing that is embedded.
@@ -291,17 +330,17 @@ export async function indexDocument(id: string): Promise<void> {
       await KnowledgeRepository.setStatus(id, "FAILED", "The entry is empty");
       return;
     }
-    const vectors = await OpenAi.embed(chunks);
+    const vectors = embedder ? await Ai.embed(embedder, chunks) : [];
     await KnowledgeRepository.replaceChunks(id, {
       chunks: chunks.map((content, i) => ({
         content,
-        embedding: vectors[i] as number[],
+        embedding: vectors[i] ?? [],
       })),
       embeddingModel: model,
       indexedHash: hash,
     });
   } catch (error) {
-    const reason = OpenAi.describeError(error).slice(0, ERROR_CHARS);
+    const reason = Ai.describeError(error).slice(0, ERROR_CHARS);
     log.warn("Knowledge indexing failed", { documentId: id, reason });
     await KnowledgeRepository.setStatus(id, "FAILED", reason).catch(
       () => undefined
@@ -352,15 +391,22 @@ async function tick() {
   }
 }
 
-/**
- * Starts the indexer. A key added since the last boot retries the entries
- * that failed without one.
- */
+/** Every active document again: another provider embeds from now on. */
+async function startOver() {
+  invalidateIndex();
+  await KnowledgeRepository.requeueAll();
+  await tick();
+}
+
+/** Starts the indexer. What failed before is tried once more. */
 export function scheduleKnowledgeIndexer() {
+  Providers.whenEmbedderChanges(() => {
+    startOver().catch((error) =>
+      log.error("The knowledge base was not indexed again", { error })
+    );
+  });
   void (async () => {
-    if (OpenAi.isAiConfigured()) {
-      await KnowledgeRepository.retryFailed().catch(() => undefined);
-    }
+    await KnowledgeRepository.retryFailed().catch(() => undefined);
     await tick();
   })();
   timer = setInterval(() => void tick(), TICK_MS);

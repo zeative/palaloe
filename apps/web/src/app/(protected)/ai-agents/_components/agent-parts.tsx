@@ -1,9 +1,12 @@
 "use client";
 
-import { Icon } from "@iconify/react";
-import { useQuery } from "@tanstack/react-query";
-import { AVAILABLE_MODELS } from "@/app/(protected)/ai-configuration/_components/config-view";
+import type { TPage, TResponse } from "@palaloe/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
+  deleteAiAgentConfig,
   getAiAgentConfig,
   getAllAiAgentConfig,
 } from "@/services/ai-agent-config";
@@ -11,7 +14,7 @@ import type {
   AgentType,
   TAiAgentConfigResponse,
 } from "@/services/ai-agent-config/types";
-import { cn } from "@/utils/classname";
+import type { TPlatform } from "@/constants/platforms";
 
 export type Agent = TAiAgentConfigResponse;
 
@@ -34,40 +37,11 @@ export const useAgent = (id: string | null) =>
     retry: 1,
   });
 
-export const AGENT_TYPES: {
-  value: AgentType;
-  label: string;
-  hint: string;
-  icon: string;
-}[] = [
-  {
-    value: "CUSTOM",
-    label: "Custom",
-    hint: "A general persona with your own instructions.",
-    icon: "lucide:sparkles",
-  },
-  {
-    value: "SUPPORT",
-    label: "Support",
-    hint: "Handles questions, complaints and hand-offs.",
-    icon: "lucide:headphones",
-  },
-  {
-    value: "KNOWLEDGE",
-    label: "Knowledge",
-    hint: "Answers from the knowledge base.",
-    icon: "lucide:book-open",
-  },
-  {
-    value: "CRM",
-    label: "CRM",
-    hint: "Works with contacts and leads.",
-    icon: "lucide:users",
-  },
-];
+const AGENT_TYPES: AgentType[] = ["CUSTOM", "SUPPORT", "KNOWLEDGE", "CRM"];
 
+/** One this build does not know is saved again as a custom one. */
 export const agentTypeOf = (type: string) =>
-  AGENT_TYPES.find((t) => t.value === type) ?? AGENT_TYPES[0];
+  AGENT_TYPES.find((known) => known === type) ?? "CUSTOM";
 
 export const LANGUAGES = [
   { value: "id", label: "Indonesian" },
@@ -77,50 +51,60 @@ export const LANGUAGES = [
 export const languageLabel = (code: string) =>
   LANGUAGES.find((l) => l.value === code)?.label ?? code.toUpperCase();
 
-export const modelLabel = (value?: string | null) =>
-  value
-    ? (AVAILABLE_MODELS.find((m) => m.value === value)?.label ?? value)
-    : null;
-
-export { AVAILABLE_MODELS };
-
-export type Platform = "WHATSAPP" | "INSTAGRAM";
 export type AgentChannel = {
   id: string;
   name: string;
-  type: Platform;
+  type: TPlatform;
   agentConfigId: string | null;
-};
-
-export const PLATFORM: Record<Platform, { label: string; logo: string }> = {
-  WHATSAPP: { label: "WhatsApp", logo: "logos:whatsapp-icon" },
-  INSTAGRAM: { label: "Instagram", logo: "brand:instagram" },
 };
 
 export const errorMessage = (err: unknown) =>
   (err as { message?: string } | null)?.message || "Something went wrong";
 
-export function StatusLabel({
-  active,
-  className,
-}: {
-  active: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 text-xs font-medium",
-        active ? "text-success" : "text-muted-foreground",
-        className,
-      )}
-    >
-      <Icon
-        icon={active ? "lucide:circle-check" : "lucide:circle-pause"}
-        className="size-3.5"
-        aria-hidden
-      />
-      {active ? "Active" : "Inactive"}
-    </span>
+/** Asks, deletes, and says what answers on its channels from then on. */
+export function useDeleteAgent({ onDeleted }: { onDeleted?: () => void } = {}) {
+  const queryClient = useQueryClient();
+  const [target, setTarget] = useState<Agent | null>(null);
+  const remove = useMutation({
+    mutationFn: (agent: Agent) => deleteAiAgentConfig(agent.id),
+    onSuccess: (_res, agent) => {
+      queryClient.setQueryData<TResponse<TPage<Agent>>>(AGENTS_KEY, (old) =>
+        old?.content
+          ? {
+              ...old,
+              content: {
+                ...old.content,
+                entries: old.content.entries.filter(
+                  ({ id }) => id !== agent.id,
+                ),
+                totalData: Math.max(0, old.content.totalData - 1),
+              },
+            }
+          : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["channels"] });
+      toast.success(`Deleted ${agent.name}`);
+      setTarget(null);
+      onDeleted?.();
+    },
+    onError: (err, agent) =>
+      toast.error(`Couldn't delete ${agent.name}`, {
+        description: errorMessage(err),
+      }),
+  });
+  const dialog = (
+    <ConfirmDialog
+      open={!!target}
+      onOpenChange={(open) => !open && !remove.isPending && setTarget(null)}
+      title={`Delete ${target?.name}?`}
+      description="Its channels answer with the default instructions. This can't be undone."
+      confirmLabel="Delete"
+      confirmVariant="destructive"
+      isConfirming={remove.isPending}
+      onConfirm={() => {
+        if (target) remove.mutate(target);
+      }}
+    />
   );
+  return { ask: setTarget, dialog };
 }

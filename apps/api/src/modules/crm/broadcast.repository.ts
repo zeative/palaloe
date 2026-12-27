@@ -7,6 +7,7 @@ import type {
   Prisma,
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
+import { SAMPLE_PREFIX } from "./sample-id";
 
 /** The most contacts one campaign is made for. */
 export const MAX_AUDIENCE = 50_000;
@@ -14,7 +15,9 @@ const RECIPIENT_CHUNK = 1000;
 
 const BROADCAST_INCLUDE = {
   template: { select: { id: true, displayName: true, name: true } },
-  channel: { select: { id: true, name: true, type: true } },
+  channel: {
+    select: { id: true, name: true, type: true, externalChannelId: true },
+  },
 } satisfies Prisma.CrmBroadcastInclude;
 
 /** Each recipient status's counter; PENDING has none. */
@@ -42,14 +45,23 @@ export type TAudienceFilter = {
 
 /**
  * Who a filtered campaign reaches: contacts the channel can address, with
- * one of the labels and one of the tags when either is given.
+ * one of the labels and one of the tags when either is given. Never the
+ * sample shop's.
  */
 export function audienceWhere(
   filter: TAudienceFilter
 ): Prisma.CrmContactWhereInput {
   return {
+    NOT: { id: { startsWith: SAMPLE_PREFIX } },
     ...(filter.channelType === "WHATSAPP"
-      ? { OR: [{ noWhatsapp: { not: null } }, { waUserId: { not: null } }] }
+      ? {
+          isGroup: false,
+          // Meta does not know the addresses that come with a QR-linked number.
+          OR: [
+            { noWhatsapp: { not: null } },
+            { waUserId: { not: null }, NOT: { waUserId: { contains: "@" } } },
+          ],
+        }
       : {
           instagramId: { not: null },
           conversations: {

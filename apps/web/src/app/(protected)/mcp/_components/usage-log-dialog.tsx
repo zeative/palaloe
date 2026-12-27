@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -104,7 +104,13 @@ function LogBody({ apiKey }: { apiKey: McpKey }) {
   if (!content || content.totalData === 0) {
     return (
       <EmptyState
-        icon={<Icon icon="lucide:activity" className="size-10" aria-hidden />}
+        icon={
+          <Icon
+            icon="solar:pulse-bold-duotone"
+            className="size-10"
+            aria-hidden
+          />
+        }
         title="No calls yet"
         description="Every tool call made with this key shows up here, including failed ones."
         className="py-8"
@@ -188,7 +194,7 @@ function LogBody({ apiKey }: { apiKey: McpKey }) {
                       )}
                     >
                       <Icon
-                        icon={ok ? "lucide:check" : "lucide:x"}
+                        icon={ok ? "solar:check-linear" : "solar:close-linear"}
                         className="size-3"
                         aria-hidden
                       />
@@ -226,7 +232,11 @@ function LogBody({ apiKey }: { apiKey: McpKey }) {
             onClick={() => setPage((p) => p - 1)}
             disabled={page <= 1 || isFetching}
           >
-            <Icon icon="lucide:chevron-left" className="size-4" aria-hidden />
+            <Icon
+              icon="solar:alt-arrow-left-linear"
+              className="size-4"
+              aria-hidden
+            />
             Newer
           </Button>
           <Button
@@ -236,7 +246,11 @@ function LogBody({ apiKey }: { apiKey: McpKey }) {
             disabled={page >= content.totalPage || isFetching}
           >
             Older
-            <Icon icon="lucide:chevron-right" className="size-4" aria-hidden />
+            <Icon
+              icon="solar:alt-arrow-right-linear"
+              className="size-4"
+              aria-hidden
+            />
           </Button>
         </div>
       </div>

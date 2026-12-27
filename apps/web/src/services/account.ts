@@ -1,6 +1,7 @@
 import {
   type TAddMemberRequest,
   type TChangePasswordRequest,
+  type TCreateOwnerRequest,
   type TResetPasswordRequest,
   type TSignInRequest,
   type TUpdateMemberRequest,
@@ -8,16 +9,17 @@ import {
   type TUser,
   apiUrl,
 } from "@palaloe/contracts";
-import axios from "axios";
-import { getError, leaveTo, request } from "@/utils/api";
+import { call, leaveTo, request } from "@/utils/api";
 
 /** Signing in and out go to this app's own server, which keeps the session. */
 export async function signIn(data: TSignInRequest): Promise<void> {
-  try {
-    await axios.post("/api/session", data);
-  } catch (error) {
-    throw getError(error);
-  }
+  await call("post", "/api/session", data);
+}
+
+/** Makes the owner of a new install, and signs them in. */
+export async function createOwner(data: TCreateOwnerRequest): Promise<void> {
+  const { email } = await request<TUser>("post", apiUrl.auth.setup, data);
+  await signIn({ email, password: data.password });
 }
 
 /** Leaves whatever happens: the server drops the cookie either way. */

@@ -1,10 +1,16 @@
 "use client";
 
-import { CRM_TEAM_REACTION_SENDER } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
+import {
+  CRM_DELETE_WINDOW_MS,
+  CRM_EDIT_WINDOW_MS,
+  CRM_TEAM_REACTION_SENDER,
+  isViaPhone,
+} from "@palaloe/contracts";
+import { AccountTag } from "@/components/account-tag";
+import { Icon } from "@/components/icon";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ContactLabelBadge } from "@/components/contact-label-badge";
 import {
@@ -37,30 +43,41 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PLATFORM_META } from "@/constants/platforms";
+import { PLATFORM_META, logoOf } from "@/constants/platforms";
 import {
   type TChat,
   type TChatMessage,
+  useChangeMessage,
   useClearMessages,
   useReact,
   useSendMessage,
   useSetHandling,
+  useTyping,
 } from "@/services/inbox";
+import { useChannels } from "@/services/channels";
 import { useAiTyping } from "@/services/inbox/live";
+import { useNow } from "@/hooks/use-now";
 import { useAuth } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { BEHAVIOUR, addressOf, aiOff, replyLock } from "./channels";
 import { Composer } from "./composer";
 import { ContactAvatar } from "./contact-avatar";
 import { CorrectAnswerDialog } from "./correct-answer-dialog";
+import { CallButton } from "@/components/calls/call-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ClearMessagesDialog } from "./clear-messages-dialog";
+import { EditMessageDialog } from "./edit-message-dialog";
+import { SubjectMark, envelopeOf, subjectsOf } from "./email";
+import { nativesOf } from "./send-native";
 import { formatDay, formatTime } from "./format";
 import { HandlerBadge, useAgentName, useHandler, useTeam } from "./handler";
 import {
   Message,
   TypingRow,
-  isContinuation,
+  Run,
+  runsOf,
   sideName,
+  useAiName,
   summaryOf,
 } from "./message";
 import type { MessageMenuActions } from "./message-action-menu";
@@ -72,31 +89,49 @@ export function addressLine(address: string | undefined, name: string) {
   return address && bare(address) !== bare(name) ? address : undefined;
 }
 
-function DayDivider({ iso }: { iso: string }) {
+/** Stays at the top while its day goes by, so it is always clear when this was. */
+function Day({ iso, children }: { iso: string; children: React.ReactNode }) {
   return (
-    <div className="text-2xs text-subtle-foreground flex items-center gap-3 px-4 pt-3 pb-1 font-medium">
-      <span className="bg-border h-px flex-1" />
-      <time dateTime={iso}>{formatDay(iso)}</time>
-      <span className="bg-border h-px flex-1" />
-    </div>
+    <section className="flex flex-col">
+      <time
+        dateTime={iso}
+        className="bg-background/85 text-muted-foreground ring-border text-2xs sticky top-16.5 z-10 mx-auto mt-5 mb-1 flex h-6 items-center rounded-full px-2.5 font-medium ring-1 backdrop-blur-sm"
+      >
+        {formatDay(iso)}
+      </time>
+      {children}
+    </section>
+  );
+}
+
+/** Where the team left off, when this chat was opened. */
+function NewMark({ count }: { count: number }) {
+  return (
+    <p className="text-brand-text text-2xs mt-4 flex items-center gap-3 font-semibold">
+      <span className="bg-brand/50 h-px flex-1" />
+      {count === 1 ? "1 new message" : `${count} new messages`}
+      <span className="bg-brand/50 h-px flex-1" />
+    </p>
   );
 }
 
 /** Marks where the AI stopped and says why, in its own words. */
 export function HandoffEvent({ reason }: { reason: string | null }) {
   return (
-    <div className="mx-4 my-2.5 flex max-w-[44.5rem] items-start gap-2.5 rounded-lg border px-3 py-2">
-      <Icon
-        icon="lucide:arrow-left-right"
-        className="text-destructive mt-0.5 size-4 shrink-0"
-        aria-hidden
-      />
-      <div className="min-w-0 text-sm">
-        <p className="font-medium">The AI handed this chat to the team</p>
-        {reason ? (
-          <p className="text-muted-foreground break-words">{reason}</p>
-        ) : null}
-      </div>
+    <div className="mx-auto mt-4 mb-1 flex max-w-md flex-col items-center gap-0.5 px-4 text-center">
+      <p className="text-destructive flex items-center gap-1.5 text-xs font-semibold">
+        <Icon
+          icon="solar:danger-circle-bold"
+          className="size-3.5 shrink-0"
+          aria-hidden
+        />
+        The AI handed this over
+      </p>
+      {reason ? (
+        <p className="text-muted-foreground text-xs text-balance break-words">
+          {reason}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -123,6 +158,19 @@ function DetailsSection({
 
 const NOBODY = "nobody";
 
+/** Messages in stretches of one day each. */
+function byDay(messages: TChatMessage[]) {
+  const days: TChatMessage[][] = [];
+  let last = "";
+  for (const message of messages) {
+    const day = new Date(message.createdAt).toDateString();
+    if (day === last) days.at(-1)!.push(message);
+    else days.push([message]);
+    last = day;
+  }
+  return days;
+}
+
 /** An open chat: header, flat messages, composer, and the customer's details. */
 export function Thread({
   chat,
@@ -131,36 +179,66 @@ export function Thread({
   chat: TChat;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const team = useTeam();
   const agentName = useAgentName();
+  const aiName = useAiName();
 
   const { contact, messages, platform } = chat;
   const behaviour = BEHAVIOUR[platform];
   const customerName = contact?.name ?? "Unknown";
   const avatarUrl = contact?.avatarUrl;
+  // Many people under one name: it has no stage, no orders, and no AI.
+  const isGroup = !!contact?.isGroup;
   const handler = useHandler(chat);
-  const locked = replyLock(chat);
-  const { label: platformLabel, logo } = PLATFORM_META[platform];
+  const { data: channels } = useChannels();
+  const channel = channels?.find(({ id }) => id === chat.channelId);
+  const locked = replyLock(chat, channel);
+  const { label: platformLabel } = PLATFORM_META[platform];
+  const logo = logoOf(chat.channel ?? { type: platform });
   const subtitle = addressLine(addressOf(chat), customerName) ?? platformLabel;
-  const { data: customer } = useContactCustomer(contact?.id);
+  const { data: customer } = useContactCustomer(
+    isGroup ? undefined : contact?.id,
+  );
   const aiTyping = useAiTyping(chat.id);
 
   const send = useSendMessage(chat.id);
   const reactTo = useReact(chat.id);
+  const change = useChangeMessage(chat.id);
+  const typing = useTyping(chat.id);
+  const now = useNow();
   const setHandling = useSetHandling(chat);
   const clearMessages = useClearMessages();
 
   const [replyingTo, setReplyingTo] = useState<TChatMessage | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [editing, setEditing] = useState<TChatMessage | null>(null);
+  const [deleting, setDeleting] = useState<TChatMessage | null>(null);
   const [correcting, setCorrecting] = useState<TChatMessage | null>(null);
   const [showDetails, setShowDetails] = useState(
     searchParams.get("sidebar") !== "false",
   );
+
+  const days = useMemo(() => byDay(messages), [messages]);
+  const subjects = useMemo(() => subjectsOf(messages), [messages]);
+  // What was new when it was opened stays marked, though opening it reads it.
+  const [unread, setUnread] = useState<{ count: number; from: string | null }>({
+    count: chat.unreadCount,
+    from: null,
+  });
+  if (unread.count > 0 && !unread.from) {
+    const theirs = messages.filter(({ sender }) => sender === "USER");
+    const first = theirs[theirs.length - unread.count - 1]
+      ? theirs[theirs.length - unread.count]
+      : undefined;
+    if (first) setUnread({ count: unread.count, from: first.id });
+    // All of it is new: a mark on top of that would say nothing.
+    else if (theirs.length === unread.count)
+      setUnread({ count: 0, from: null });
+  }
 
   const { scrollRef, contentRef, onScroll, away, jumpToEnd } = useFollowEnd();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -171,7 +249,7 @@ export function Thread({
     const params = new URLSearchParams(searchParams.toString());
     if (next) params.delete("sidebar");
     else params.set("sidebar", "false");
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
   };
 
   const scrollToMessage = (id: string) => {
@@ -191,15 +269,12 @@ export function Thread({
       { status: "RESOLVED" },
       {
         onSuccess: () =>
-          toast.success(
-            "Chat ended. It reopens when the customer writes again.",
-            {
-              action: {
-                label: "Undo",
-                onClick: () => setHandling.mutate({ status, assignedTo }),
-              },
+          toast.success("Chat ended", {
+            action: {
+              label: "Undo",
+              onClick: () => setHandling.mutate({ status, assignedTo }),
             },
-          ),
+          }),
       },
     );
   };
@@ -226,7 +301,24 @@ export function Thread({
       textareaRef.current?.focus();
     },
     onReact: (emoji) => reactTo.mutate({ message: msg, emoji }),
+    ...changesTo(msg),
   });
+  /** What WhatsApp still lets us do about one we sent from a linked number. */
+  function changesTo(msg: TChatMessage) {
+    const isOurs = msg.sender !== "USER" && !msg.isOptimistic && !msg.isDeleted;
+    if (!isOurs || locked || !chat.channel || !isViaPhone(chat.channel))
+      return {};
+    const age = now - Date.parse(msg.createdAt);
+    const isText = !msg.mediaUrl && !msg.native && !!msg.externalMessageId;
+    return {
+      ...(isText && age < CRM_EDIT_WINDOW_MS
+        ? { onEdit: () => setEditing(msg) }
+        : {}),
+      ...(age < CRM_DELETE_WINDOW_MS
+        ? { onDelete: () => setDeleting(msg) }
+        : {}),
+    };
+  }
 
   /** What the customer had asked when this reply was written. */
   const questionBefore = (msg: TChatMessage) => {
@@ -251,7 +343,12 @@ export function Thread({
   const details = (
     <>
       <div className="flex flex-col items-center px-4 pt-6 pb-4 text-center">
-        <ContactAvatar name={customerName} src={avatarUrl} size={56} />
+        <ContactAvatar
+          name={customerName}
+          src={avatarUrl}
+          isGroup={isGroup}
+          size={72}
+        />
         <h2 className="mt-2.5 max-w-full text-sm font-semibold break-words">
           {customerName}
         </h2>
@@ -261,6 +358,7 @@ export function Thread({
             className="size-3.5 shrink-0"
             aria-label={platformLabel}
           />
+          <AccountTag accountId={chat.channelId} />
           <span className="truncate tabular-nums">{subtitle}</span>
         </p>
       </div>
@@ -268,29 +366,31 @@ export function Thread({
       {handedOver ? (
         <DetailsSection title="Handed over by the AI">
           <p className="text-sm break-words">
-            {escalationReason ?? "The AI passed this chat to the team."}
+            {escalationReason ?? "It gave no reason."}
           </p>
           {chat.escalatedAt ? (
             <p className="text-subtle-foreground text-xs">
-              {formatDay(chat.escalatedAt)}, {formatTime(chat.escalatedAt)}.
-              Written by the AI: check it against the chat.
+              {formatDay(chat.escalatedAt)}, {formatTime(chat.escalatedAt)}, in
+              the AI&apos;s words
             </p>
           ) : null}
         </DetailsSection>
       ) : null}
 
       <DetailsSection
-        title="Contact"
+        title={isGroup ? "Chat" : "Contact"}
         action={
-          <Link
-            href={contactsHref}
-            className="text-muted-foreground hover:text-foreground text-xs font-medium transition-colors"
-          >
-            Edit
-          </Link>
+          isGroup ? null : (
+            <Link
+              href={contactsHref}
+              className="text-muted-foreground hover:text-foreground text-xs font-medium transition-colors"
+            >
+              Edit
+            </Link>
+          )
         }
       >
-        <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-y-2 text-sm">
+        <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-y-2.5 text-sm">
           <dt className="text-muted-foreground">Assigned to</dt>
           <dd>
             <Select
@@ -317,30 +417,38 @@ export function Thread({
               </SelectContent>
             </Select>
           </dd>
-          <dt className="text-muted-foreground">Lifecycle</dt>
-          <dd>
-            {contact?.label ? (
-              <ContactLabelBadge label={contact.label} />
-            ) : (
-              <span className="text-subtle-foreground">Not set</span>
-            )}
-          </dd>
-          <dt className="text-muted-foreground self-start">Tags</dt>
-          <dd className="flex flex-wrap gap-1">
-            {contact?.tags?.length ? (
-              contact.tags.map((tag) => (
-                <Badge key={tag} variant="secondary">
-                  {tag}
-                </Badge>
-              ))
-            ) : (
-              <span className="text-subtle-foreground">None</span>
-            )}
-          </dd>
+          {isGroup ? null : (
+            <>
+              <dt className="text-muted-foreground">Stage</dt>
+              <dd>
+                {contact?.label ? (
+                  <ContactLabelBadge label={contact.label} />
+                ) : (
+                  <span className="text-subtle-foreground">—</span>
+                )}
+              </dd>
+              <dt className="text-muted-foreground self-start">Tags</dt>
+              <dd className="flex flex-wrap gap-1">
+                {contact?.tags?.length ? (
+                  contact.tags.map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="outline"
+                      className="bg-background"
+                    >
+                      {tag}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-subtle-foreground">—</span>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
       </DetailsSection>
 
-      {contact && customer?.connected !== false ? (
+      {contact && !isGroup && customer?.connected !== false ? (
         <DetailsSection title="Orders">
           <CustomerOrders contactId={contact.id} />
         </DetailsSection>
@@ -350,263 +458,328 @@ export function Thread({
 
   return (
     <div className="flex h-full min-h-0 w-full">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b pr-2.5 pl-2.5 lg:pl-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground size-7 lg:hidden"
-            aria-label="Back to chats"
-            onClick={onClose}
-          >
-            <Icon icon="lucide:arrow-left" />
-          </Button>
-          <ContactAvatar name={customerName} src={avatarUrl} size={28} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-sm leading-[1.15rem] font-semibold">
-                {customerName}
-              </h1>
-              <HandlerBadge
-                handler={handler}
-                className="text-2xs hidden h-4 max-w-32 rounded-sm px-1 sm:inline-flex [&>svg]:size-2.5!"
-              />
-            </div>
-            <p className="text-2xs text-subtle-foreground flex min-w-0 items-center gap-1 leading-[0.95rem] whitespace-nowrap">
-              <Icon
-                icon={logo}
-                className="size-3 shrink-0"
-                aria-label={platformLabel}
-              />
-              <span className="truncate tabular-nums">{subtitle}</span>
-              {customer && customer.orderCount > 0 ? (
-                <span className="tabular-nums">
-                  · {customer.orderCount}{" "}
-                  {customer.orderCount === 1 ? "order" : "orders"}
-                </span>
-              ) : null}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            {handler.kind === "mine" ? (
-              <Button
-                size="sm"
-                className="mr-1 h-7 px-2.5 text-xs"
-                onClick={endChat}
-              >
-                <Icon icon="lucide:check" className="size-3.5" aria-hidden />
-                End chat
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant={
-                  handler.kind === "escalated" || handler.kind === "nobody"
-                    ? "default"
-                    : "outline"
-                }
-                className="mr-1 h-7 px-2.5 text-xs"
-                onClick={takeOver}
-              >
-                {handler.kind === "ended" ? "Reopen" : "Take over"}
-              </Button>
-            )}
-
+      {/* The chat goes by behind its name and the reply box, which stay. */}
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        className="custom-scrollbar min-w-0 flex-1 overflow-y-auto"
+      >
+        <div ref={contentRef} className="flex min-h-full flex-col">
+          <header className="page-bar bg-background/85 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-2.5 backdrop-blur-md sm:pr-3 lg:pl-4">
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground hidden size-7 xl:inline-flex"
-              title={showDetails ? "Hide details" : "Show details"}
-              aria-label="Customer details"
-              aria-pressed={showDetails}
-              onClick={toggleDetails}
+              className="text-muted-foreground size-7 lg:hidden"
+              aria-label="Back to chats"
+              onClick={onClose}
             >
-              <Icon icon="lucide:panel-right" />
+              <Icon icon="solar:arrow-left-linear" />
             </Button>
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-7 xl:hidden"
-                  title="Customer details"
-                  aria-label="Customer details"
-                >
-                  <Icon icon="lucide:panel-right" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side="right"
-                className="w-80 max-w-[88vw] overflow-y-auto p-0"
-              >
-                <SheetTitle className="sr-only">Customer details</SheetTitle>
-                <SheetDescription className="sr-only">
-                  Contact, orders and what the AI learned
-                </SheetDescription>
-                {details}
-              </SheetContent>
-            </Sheet>
+            <ContactAvatar
+              name={customerName}
+              src={avatarUrl}
+              isGroup={isGroup}
+              size={36}
+            />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-[0.9375rem] leading-5 font-semibold">
+                  {customerName}
+                </h1>
+                {isGroup && handler.kind === "nobody" ? null : (
+                  <HandlerBadge
+                    handler={handler}
+                    className="text-2xs hidden h-4 max-w-32 rounded-sm px-1 sm:inline-flex [&>svg]:size-2.5!"
+                  />
+                )}
+              </div>
+              <p className="text-subtle-foreground flex min-w-0 items-center gap-1 text-xs leading-4 whitespace-nowrap">
+                <Icon
+                  icon={logo}
+                  className="size-3 shrink-0"
+                  aria-label={platformLabel}
+                />
+                <AccountTag accountId={chat.channelId} className="h-3.5" />
+                <span className="truncate tabular-nums">{subtitle}</span>
+                {customer && customer.orderCount > 0 ? (
+                  <span className="tabular-nums">
+                    · {customer.orderCount}{" "}
+                    {customer.orderCount === 1 ? "order" : "orders"}
+                  </span>
+                ) : null}
+              </p>
+            </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <div className="flex shrink-0 items-center gap-1">
+              {handler.kind === "mine" ? (
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-7"
-                  title="More"
-                  aria-label="Conversation options"
+                  size="sm"
+                  className="mr-1 h-8 rounded-lg px-3 text-[0.8125rem]"
+                  onClick={endChat}
                 >
-                  <Icon icon="lucide:ellipsis" />
+                  <Icon
+                    icon="solar:check-linear"
+                    className="size-3.5"
+                    aria-hidden
+                  />
+                  End chat
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
-                  Who replies
-                </DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={chat.status === "AI_HANDLED" ? "ai" : "you"}
-                  onValueChange={(value) =>
-                    value === "ai" ? giveToAi() : takeOver()
+              ) : (
+                <Button
+                  size="sm"
+                  variant={
+                    handler.kind === "escalated" ||
+                    (handler.kind === "nobody" && !isGroup)
+                      ? "default"
+                      : "outline"
                   }
+                  className="mr-1 h-8 rounded-lg px-3 text-[0.8125rem]"
+                  onClick={takeOver}
                 >
-                  <DropdownMenuRadioItem value="ai" disabled={!!aiOff(chat)}>
-                    The AI
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="you">You</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href={contactsHref}>
+                  {handler.kind === "ended" ? "Reopen" : "Take over"}
+                </Button>
+              )}
+
+              {platform === "WHATSAPP" && !isGroup ? (
+                <CallButton
+                  chatId={chat.id}
+                  name={customerName}
+                  channel={channel}
+                />
+              ) : null}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground hidden size-7 xl:inline-flex"
+                title={showDetails ? "Hide details" : "Show details"}
+                aria-label="Customer details"
+                aria-pressed={showDetails}
+                onClick={toggleDetails}
+              >
+                <Icon icon="solar:panel-right-linear" />
+              </Button>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground size-7 xl:hidden"
+                    title="Customer details"
+                    aria-label="Customer details"
+                  >
+                    <Icon icon="solar:panel-right-linear" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent
+                  side="right"
+                  className="w-80 max-w-[88vw] overflow-y-auto p-0"
+                >
+                  <SheetTitle className="sr-only">Customer details</SheetTitle>
+                  <SheetDescription className="sr-only">
+                    Contact, orders and what the AI learned
+                  </SheetDescription>
+                  {details}
+                </SheetContent>
+              </Sheet>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground size-7"
+                    title="More"
+                    aria-label="Conversation options"
+                  >
+                    <Icon icon="solar:menu-dots-bold" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  {isGroup ? null : (
+                    <>
+                      <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+                        Who replies
+                      </DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={chat.status === "AI_HANDLED" ? "ai" : "you"}
+                        onValueChange={(value) =>
+                          value === "ai" ? giveToAi() : takeOver()
+                        }
+                      >
+                        <DropdownMenuRadioItem
+                          value="ai"
+                          disabled={!!aiOff(chat)}
+                        >
+                          The AI
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="you">
+                          You
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link href={contactsHref}>
+                          <Icon
+                            icon="solar:user-pen-linear"
+                            className="size-4"
+                            aria-hidden
+                          />
+                          Edit contact
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {chat.status !== "RESOLVED" ? (
+                    <DropdownMenuItem onSelect={endChat}>
+                      <Icon
+                        icon="solar:check-linear"
+                        className="size-4"
+                        aria-hidden
+                      />
+                      End chat
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:bg-destructive-soft focus:text-destructive"
+                    onSelect={() => setClearing(true)}
+                  >
                     <Icon
-                      icon="lucide:user-round-pen"
+                      icon="solar:trash-bin-minimalistic-linear"
                       className="size-4"
                       aria-hidden
                     />
-                    Edit contact
-                  </Link>
-                </DropdownMenuItem>
-                {chat.status !== "RESOLVED" ? (
-                  <DropdownMenuItem onSelect={endChat}>
-                    <Icon icon="lucide:check" className="size-4" aria-hidden />
-                    End chat
+                    Delete messages
                   </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:bg-destructive-soft focus:text-destructive"
-                  onSelect={() => setClearing(true)}
-                >
-                  <Icon icon="lucide:trash-2" className="size-4" aria-hidden />
-                  Delete messages
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </header>
 
-        <div className="relative min-h-0 flex-1">
-          <div
-            ref={scrollRef}
-            className="custom-scrollbar absolute inset-0 overflow-y-auto"
-            onScroll={onScroll}
-          >
-            {/* A short chat sits at the bottom, next to the composer. */}
-            <div
-              ref={contentRef}
-              className="flex min-h-full flex-col justify-end pb-3"
-            >
-              {messages.map((msg, i) => {
-                const previous = messages[i - 1];
-                const newDay =
-                  !previous ||
-                  new Date(previous.createdAt).toDateString() !==
-                    new Date(msg.createdAt).toDateString();
-                return (
-                  <Fragment key={msg.id}>
-                    {newDay ? <DayDivider iso={msg.createdAt} /> : null}
-                    <Message
-                      msg={msg}
-                      agentName={agentName}
-                      customerName={customerName}
-                      avatarUrl={avatarUrl}
-                      markup={behaviour.markup}
-                      continued={
-                        previous?.id !== handoffId &&
-                        isContinuation(previous, msg)
-                      }
-                      highlighted={highlighted === msg.id}
-                      onQuotedClick={
-                        msg.quotedMessageId
-                          ? () => scrollToMessage(msg.quotedMessageId!)
-                          : undefined
-                      }
-                      onCorrect={
-                        msg.sender === "AI" && !msg.isDeleted
-                          ? () => setCorrecting(msg)
-                          : undefined
-                      }
-                      actions={actionsFor(msg)}
-                    />
-                    {msg.id === handoffId ? (
+          {/* A short chat sits at the bottom, next to the reply box. */}
+          <div className="mx-auto flex w-full max-w-[47rem] flex-1 flex-col justify-end px-4 pb-2 sm:px-5">
+            {days.map((day) => (
+              <Day key={day[0].id} iso={day[0].createdAt}>
+                {runsOf(
+                  day,
+                  (msg, next) =>
+                    msg.id === handoffId ||
+                    next.id === unread.from ||
+                    subjects.has(next.id),
+                ).map((run) => (
+                  <Fragment key={run[0].id}>
+                    {subjects.has(run[0].id) ? (
+                      <SubjectMark>{subjects.get(run[0].id)!}</SubjectMark>
+                    ) : null}
+                    {run[0].id === unread.from ? (
+                      <NewMark count={unread.count} />
+                    ) : null}
+                    <Run chat={chat} first={run[0]}>
+                      {run.map((msg, i) => (
+                        <Message
+                          key={msg.id}
+                          msg={msg}
+                          agentName={agentName}
+                          customerName={customerName}
+                          markup={behaviour.markup}
+                          inGroup={isGroup}
+                          continued={i > 0}
+                          continues={i < run.length - 1}
+                          highlighted={highlighted === msg.id}
+                          onQuotedClick={
+                            msg.quotedMessageId
+                              ? () => scrollToMessage(msg.quotedMessageId!)
+                              : undefined
+                          }
+                          onCorrect={
+                            msg.sender === "AI" && !msg.isDeleted
+                              ? () => setCorrecting(msg)
+                              : undefined
+                          }
+                          actions={actionsFor(msg)}
+                        />
+                      ))}
+                    </Run>
+                    {run.at(-1)!.id === handoffId ? (
                       <HandoffEvent reason={escalationReason} />
                     ) : null}
                   </Fragment>
-                );
-              })}
-              {aiTyping ? <TypingRow /> : null}
-            </div>
+                ))}
+              </Day>
+            ))}
+            {aiTyping ? <TypingRow /> : null}
           </div>
 
-          {away ? (
-            <button
-              type="button"
-              onClick={jumpToEnd}
-              className="bg-popover shadow-elevated text-muted-foreground hover:text-foreground animate-in fade-in slide-in-from-bottom-1 absolute bottom-2 left-1/2 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-            >
-              <Icon icon="lucide:arrow-down" className="size-3.5" aria-hidden />
-              Latest messages
-            </button>
-          ) : null}
+          <div className="from-background pointer-events-none sticky bottom-0 z-20 bg-linear-to-t from-55% to-transparent pt-5 *:pointer-events-auto">
+            {away ? (
+              <button
+                type="button"
+                onClick={jumpToEnd}
+                className="bg-popover shadow-elevated text-muted-foreground hover:text-foreground animate-in fade-in slide-in-from-bottom-1 mx-auto mb-1.5 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
+              >
+                <Icon
+                  icon="solar:arrow-down-linear"
+                  className="size-3.5"
+                  aria-hidden
+                />
+                Latest messages
+              </button>
+            ) : null}
+            <Composer
+              conversationId={chat.id}
+              platform={platform}
+              placeholder={
+                locked
+                  ? "Replies are closed"
+                  : chat.status === "AI_HANDLED"
+                    ? "The AI is answering. Write to take over…"
+                    : isGroup
+                      ? `Message ${customerName}…`
+                      : "Write a reply…"
+              }
+              locked={locked}
+              natives={nativesOf(chat)}
+              envelope={platform === "EMAIL" ? envelopeOf(messages) : undefined}
+              onTyping={typing}
+              aiReplying={chat.status === "AI_HANDLED"}
+              hasAi={!isGroup && platform !== "SHOPEE"}
+              aiOffReason={aiOff(chat)}
+              onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
+              replyingTo={
+                replyingTo && {
+                  name: sideName(
+                    replyingTo.sender,
+                    replyingTo.authorName ?? customerName,
+                    aiName,
+                  ),
+                  text: summaryOf(replyingTo),
+                }
+              }
+              onCancelReply={() => setReplyingTo(null)}
+              onSend={(text, media, native, email) => {
+                jumpToEnd();
+                // One file per message: the text and the quote ride on the first.
+                send.mutate({
+                  text,
+                  media: media[0],
+                  native,
+                  quoted: replyingTo ?? undefined,
+                  email,
+                });
+                for (const file of media.slice(1))
+                  send.mutate({ text: "", media: file });
+                setReplyingTo(null);
+              }}
+              textareaRef={textareaRef}
+            />
+          </div>
         </div>
-
-        <Composer
-          conversationId={chat.id}
-          platform={platform}
-          placeholder={
-            locked ? "Replies are closed" : `Reply on ${platformLabel}…`
-          }
-          locked={locked}
-          aiReplying={chat.status === "AI_HANDLED"}
-          aiOffReason={aiOff(chat)}
-          onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
-          replyingTo={
-            replyingTo && {
-              name: sideName(replyingTo.sender, customerName),
-              text: summaryOf(replyingTo),
-            }
-          }
-          onCancelReply={() => setReplyingTo(null)}
-          onSend={(text, media) => {
-            jumpToEnd();
-            // One file per message: the text and the quote ride on the first.
-            send.mutate({
-              text,
-              media: media[0],
-              quoted: replyingTo ?? undefined,
-            });
-            for (const file of media.slice(1))
-              send.mutate({ text: "", media: file });
-            setReplyingTo(null);
-          }}
-          textareaRef={textareaRef}
-        />
       </div>
 
       <aside
         aria-label="Customer details"
         className={cn(
-          "bg-sidebar custom-scrollbar hidden w-72 shrink-0 overflow-y-auto border-l",
+          "custom-scrollbar hidden w-72 shrink-0 overflow-y-auto border-l",
           showDetails && "xl:block",
         )}
       >
@@ -619,6 +792,25 @@ export function Thread({
         onConfirm={async () => {
           await clearMessages.mutateAsync(chat.id);
           toast.success("Messages deleted");
+        }}
+      />
+      {editing ? (
+        <EditMessageDialog
+          text={editing.content}
+          onClose={() => setEditing(null)}
+          onSave={(content) => change.mutate({ id: editing.id, content })}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title="Delete for everyone?"
+        description="It goes from the customer's phone too."
+        confirmLabel="Delete"
+        confirmVariant="destructive"
+        onConfirm={() => {
+          if (deleting) change.mutate({ id: deleting.id, content: null });
+          setDeleting(null);
         }}
       />
       {correcting ? (

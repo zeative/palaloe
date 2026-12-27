@@ -1,46 +1,56 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Icon } from "@iconify/react";
+import { connectionBehind, isViaPhone } from "@palaloe/contracts";
+import { Icon } from "@/components/icon";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ErrorState } from "@/components/error-state";
-import { PageHeader } from "@/components/page-header";
+import {
+  AddChannelButton,
+  useAddChannel,
+  useMarketplaceConnect,
+} from "@/components/onboarding/add-channel";
+import { Notice, Page, RefreshFailed } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  CHANNEL_SERVICE,
+  MARKETPLACE_PLATFORMS,
+  PLATFORM_META,
+  isMarketplacePlatform,
+  shopName,
+  type TPlatform,
+} from "@/constants/platforms";
+import { inboxKeys } from "@/services/inbox/cache";
+import { useNow } from "@/hooks/use-now";
+import { useAuth } from "@/stores/auth";
+import { plural } from "@/utils/format";
 import {
   type MarketplacePlatform,
   useGetChannels,
   useGetMarketplaceStatus,
+  useSyncMarketplaceShop,
 } from "../_api";
-import { AccountCard, AccountCardSkeleton } from "./account-card";
-import { DisconnectDialog, type DialogTarget } from "./account-dialogs";
+import { DisconnectDialog } from "./account-dialogs";
+import { AccountRow } from "./account-row";
+import { Extras } from "./extras";
 import {
   ACCOUNTS_PARAMS,
-  PLATFORM,
+  errorText,
   healthOf,
-  useNow,
   type Account,
   type AccountsResponse,
-  type HealthTone,
-  type Platform,
 } from "./account-shared";
-import {
-  MarketplaceSection,
-  useMarketplaceConnect,
-} from "./marketplace-section";
-import { REPOSITORY } from "@/constants/brand";
-import { shopName } from "@/constants/platforms";
 
-const PLATFORMS = ["WHATSAPP", "INSTAGRAM"] as const;
-const MARKETPLACES: MarketplacePlatform[] = ["SHOPEE", "TIKTOK_SHOP"];
-const TONE_ORDER: Record<HealthTone, number> = {
-  failed: 0,
-  attention: 1,
-  neutral: 2,
-  ok: 3,
-};
+const PLATFORMS: TPlatform[] = [
+  "WHATSAPP",
+  "INSTAGRAM",
+  "SHOPEE",
+  "TIKTOK_SHOP",
+  "EMAIL",
+];
 
 type OauthResult = { platform: MarketplacePlatform; label: string } & (
   { ok: true } | { ok: false; reason: string }
@@ -48,10 +58,12 @@ type OauthResult = { platform: MarketplacePlatform; label: string } & (
 
 /** Set by the marketplace callback page (accounts/connect/[platform]). */
 function readOauthResult(params: URLSearchParams): OauthResult | null {
-  const platform = MARKETPLACES.find((m) => m === params.get("marketplace"));
+  const platform = MARKETPLACE_PLATFORMS.find(
+    (m) => m === params.get("marketplace"),
+  );
   const result = params.get("marketplace_result");
   if (!platform || !result) return null;
-  const { label } = PLATFORM[platform];
+  const { label } = PLATFORM_META[platform];
   return result === "success"
     ? { platform, label: shopName(label), ok: true }
     : {
@@ -60,169 +72,6 @@ function readOauthResult(params: URLSearchParams): OauthResult | null {
         ok: false,
         reason: params.get("reason") || `${label} didn't say why.`,
       };
-}
-
-function OauthBanner({
-  result,
-  onDismiss,
-  onRetry,
-}: {
-  result: OauthResult;
-  onDismiss: () => void;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      className={
-        result.ok
-          ? "border-success/30 bg-success/6 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm"
-          : "border-destructive/30 bg-destructive/5 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm"
-      }
-      role={result.ok ? "status" : "alert"}
-    >
-      <Icon
-        icon={result.ok ? "lucide:check-circle-2" : "lucide:alert-circle"}
-        className={
-          result.ok
-            ? "text-success mt-0.5 size-4 shrink-0"
-            : "text-destructive mt-0.5 size-4 shrink-0"
-        }
-        aria-hidden
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium">
-          {result.ok
-            ? `${result.label} connected`
-            : `${result.label} wasn't connected`}
-        </span>
-        <span className="text-muted-foreground wrap-break-word">
-          {result.ok ? (
-            <>
-              It&apos;s listed below. Choose how the AI replies on it in{" "}
-              <Link
-                href="/ai-configuration"
-                className="text-foreground font-medium underline underline-offset-4"
-              >
-                AI configuration
-              </Link>
-              .
-            </>
-          ) : (
-            result.reason
-          )}
-        </span>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {!result.ok ? (
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : null}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onDismiss}
-          aria-label="Dismiss"
-        >
-          <Icon icon="lucide:x" className="size-4" aria-hidden />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** What to set on the server for each of Meta's channels. */
-const META_SETUP: Record<"WHATSAPP" | "INSTAGRAM", string[]> = {
-  WHATSAPP: [
-    "WHATSAPP_PHONE_NUMBER_ID",
-    "WHATSAPP_ACCESS_TOKEN",
-    "META_APP_SECRET",
-    "META_WEBHOOK_VERIFY_TOKEN",
-  ],
-  INSTAGRAM: [
-    "INSTAGRAM_ACCOUNT_ID",
-    "INSTAGRAM_ACCESS_TOKEN",
-    "META_APP_SECRET",
-    "META_WEBHOOK_VERIFY_TOKEN",
-  ],
-};
-
-/** WhatsApp and Instagram are connected by whoever runs the server. */
-function MetaSetup({ platform }: { platform: "WHATSAPP" | "INSTAGRAM" }) {
-  return (
-    <div className="bg-card flex items-start gap-3 rounded-xl border border-dashed px-5 py-4">
-      <Icon
-        icon="lucide:key-round"
-        className="text-muted-foreground mt-0.5 size-4 shrink-0"
-        aria-hidden
-      />
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-sm font-semibold">
-          No {PLATFORM[platform].label} {PLATFORM[platform].noun} connected
-        </span>
-        <span className="text-muted-foreground text-xs">
-          Set{" "}
-          {META_SETUP[platform].map((name, i) => (
-            <span key={name}>
-              {i > 0 ? ", " : null}
-              <code className="font-mono">{name}</code>
-            </span>
-          ))}{" "}
-          on the API server and restart it. The steps are in{" "}
-          <a
-            href={`${REPOSITORY}/blob/main/docs/channels.md`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-foreground font-medium underline underline-offset-4"
-          >
-            Connecting channels
-          </a>
-          .
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function GroupHeading({
-  platform,
-  count,
-}: {
-  platform: Platform;
-  count?: number;
-}) {
-  const p = PLATFORM[platform];
-  return (
-    <div className="flex items-center gap-2">
-      <Icon icon={p.logo} className="size-4" aria-hidden />
-      <h2 className="text-base font-semibold tracking-tight">{p.label}</h2>
-      {count !== undefined ? (
-        <span className="text-muted-foreground text-sm tabular-nums">
-          · {count} {count === 1 ? p.noun : `${p.noun}s`}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function AccountsSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-8"
-      aria-busy="true"
-      aria-label="Loading accounts"
-    >
-      {[0, 1].map((group) => (
-        <div key={group} className="flex flex-col gap-3">
-          <Skeleton className="h-5 w-40" />
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <AccountCardSkeleton />
-            <AccountCardSkeleton />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export default function AccountsView() {
@@ -234,9 +83,7 @@ export default function AccountsView() {
   const [oauthResult, setOauthResult] = useState<OauthResult | null>(() =>
     readOauthResult(searchParams),
   );
-  const [disconnectTarget, setDisconnectTarget] = useState<DialogTarget | null>(
-    null,
-  );
+  const [disconnecting, setDisconnecting] = useState<Account | null>(null);
 
   // The marketplace callback redirects here with its result: show it once, then clean the URL.
   useEffect(() => {
@@ -250,166 +97,176 @@ export default function AccountsView() {
   const { data, isLoading, isError, isFetching, refetch } =
     useGetChannels(ACCOUNTS_PARAMS);
   const { data: marketplaceStatus } = useGetMarketplaceStatus();
-  const { connect: connectMarketplace, pendingPlatform } =
-    useMarketplaceConnect();
+  const { connect: connectMarketplace } = useMarketplaceConnect();
+  const setUp = useAddChannel((state) => state.setUp);
+  const isOwner = useAuth().user.role === "OWNER";
   const accounts: Account[] = useMemo(
-    () => (data as AccountsResponse | undefined)?.content?.entries ?? [],
+    () =>
+      ((data as AccountsResponse | undefined)?.content?.entries ?? []).filter(
+        // The sample shop's are no accounts of yours.
+        (account) => !account.sample,
+      ),
     [data],
   );
 
-  const marketplaceGroups = useMemo(
-    () =>
-      MARKETPLACES.map((platform) => ({
-        platform,
-        items: accounts
-          .filter((a) => a.type === platform)
-          .map((account) => ({ account, health: healthOf(account, now) }))
-          .sort(
-            (a, b) =>
-              TONE_ORDER[a.health.tone] - TONE_ORDER[b.health.tone] ||
-              a.account.name.localeCompare(b.account.name),
-          ),
-      })),
-    [accounts, now],
-  );
-
-  const groups = useMemo(
-    () =>
-      PLATFORMS.map((platform) => ({
-        platform,
-        items: accounts
-          .filter((a) => a.type === platform)
-          .map((account) => ({ account, health: healthOf(account, now) }))
-          .sort(
-            (a, b) =>
-              TONE_ORDER[a.health.tone] - TONE_ORDER[b.health.tone] ||
-              a.account.name.localeCompare(b.account.name),
-          ),
-      })),
-    [accounts, now],
-  );
+  const {
+    mutateAsync: sync,
+    isPending: syncing,
+    variables: syncingId,
+  } = useSyncMarketplaceShop();
+  const runSync = async (account: Account) => {
+    try {
+      const { messages } = await sync(account.id);
+      await queryClient.invalidateQueries({ queryKey: ["channels"] });
+      await queryClient.invalidateQueries({ queryKey: inboxKeys.all });
+      toast.success(
+        messages > 0
+          ? `${plural(messages, "new message")} from ${account.name}`
+          : `${account.name} is up to date`,
+      );
+    } catch (err) {
+      toast.error(`Couldn't reach ${account.name}. ${errorText(err)}`);
+    }
+  };
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Accounts"
-        description="The WhatsApp numbers, Instagram accounts and marketplace shops your chats come from."
-        actions={
-          <>
-            {isFetching && !isLoading ? (
-              <span
-                className="text-muted-foreground inline-flex items-center gap-1.5 text-xs"
-                role="status"
-              >
-                <Icon
-                  icon="lucide:loader-2"
-                  className="size-3.5 animate-spin"
-                  aria-hidden
-                />
-                Updating…
-              </span>
-            ) : null}
-          </>
-        }
-        className="pb-0"
-      />
-
+    <Page
+      busy={isFetching && !isLoading}
+      actions={accounts.length > 0 ? <AddChannelButton /> : null}
+    >
       {oauthResult ? (
-        <OauthBanner
-          result={oauthResult}
-          onDismiss={() => setOauthResult(null)}
-          onRetry={() => {
-            setOauthResult(null);
-            void connectMarketplace(oauthResult.platform);
-          }}
+        <Notice
+          tone={oauthResult.ok ? "neutral" : "danger"}
+          icon={oauthResult.ok ? "solar:check-linear" : undefined}
+          role={oauthResult.ok ? "status" : "alert"}
+          action={
+            <div className="flex items-center gap-1">
+              {oauthResult.ok ? null : (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    setOauthResult(null);
+                    void connectMarketplace(oauthResult.platform);
+                  }}
+                >
+                  Try again
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Dismiss"
+                onClick={() => setOauthResult(null)}
+              >
+                <Icon icon="solar:close-linear" aria-hidden />
+              </Button>
+            </div>
+          }
+        >
+          {oauthResult.ok
+            ? `${oauthResult.label} connected`
+            : `${oauthResult.label} wasn't connected. ${oauthResult.reason}`}
+        </Notice>
+      ) : null}
+      {isError && data ? (
+        <RefreshFailed
+          what="your accounts"
+          onRetry={() => void refetch()}
+          retrying={isFetching}
         />
       ) : null}
-
-      {isError && data ? (
-        <div
-          className="border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-          role="alert"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Icon
-              icon="lucide:alert-circle"
-              className="text-destructive size-4 shrink-0"
-              aria-hidden
-            />
-            Couldn&apos;t refresh accounts. Showing the last loaded list.
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          >
-            {isFetching ? "Retrying…" : "Retry"}
-          </Button>
-        </div>
-      ) : null}
-
-      {isLoading ? (
-        <AccountsSkeleton />
-      ) : isError && !data ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <ErrorState
-            title="Couldn't load accounts"
-            description="The list of connected accounts didn't load. Nothing was changed."
-            onRetry={() => refetch()}
-          />
+      {isError && !data ? (
+        <ErrorState
+          title="Couldn't load your accounts"
+          onRetry={() => void refetch()}
+        />
+      ) : !isLoading && accounts.length === 0 ? (
+        <div className="mx-auto w-full max-w-[47rem] px-(--gutter) pt-6">
+          <div className="texture-dots border-input flex flex-wrap items-center gap-4 rounded-2xl border border-dashed px-5 py-6">
+            <h2 className="font-display min-w-0 flex-1 text-[1.0625rem] font-bold tracking-[-0.02em]">
+              No channels yet
+            </h2>
+            <AddChannelButton />
+          </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-8" aria-busy={isFetching}>
-          {groups.map(({ platform, items }) => (
-            <section
-              key={platform}
-              className="flex flex-col gap-3"
-              aria-label={PLATFORM[platform].label}
-            >
-              <GroupHeading platform={platform} count={items.length} />
-              {items.length === 0 ? (
-                <MetaSetup platform={platform} />
-              ) : (
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                  {items.map(({ account, health }) => (
-                    <AccountCard
-                      key={account.id}
-                      account={account}
-                      health={health}
-                      now={now}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
+        <ul
+          className="mx-auto w-full max-w-[47rem] px-(--gutter) pt-3"
+          aria-busy={isFetching}
+        >
+          {isLoading
+            ? [0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-4 py-4">
+                  <Skeleton className="size-13 rounded-2xl" />
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3.5 w-24" />
+                  </div>
+                </li>
+              ))
+            : PLATFORMS.map((platform) => {
+                const own = accounts
+                  .filter((account) => account.type === platform)
+                  .map((account) => ({
+                    account,
+                    health: healthOf(account, now),
+                  }))
+                  .sort(
+                    (a, b) =>
+                      a.health.rank - b.health.rank ||
+                      a.account.name.localeCompare(b.account.name),
+                  );
+                const market = isMarketplacePlatform(platform)
+                  ? platform
+                  : null;
+                return own.map(({ account, health }) => (
+                  <AccountRow
+                    key={account.id}
+                    account={account}
+                    health={health}
+                    note={
+                      isViaPhone(account)
+                        ? "linked by QR code"
+                        : market &&
+                            marketplaceStatus?.[market].replies === false
+                          ? "replies go through Seller Centre"
+                          : undefined
+                    }
+                    shop={
+                      market
+                        ? {
+                            owner: isOwner && {
+                              onReconnect: () =>
+                                void connectMarketplace(market),
+                              onDisconnect: () => setDisconnecting(account),
+                            },
+                            onSync: () => void runSync(account),
+                            syncing: syncing && syncingId === account.id,
+                          }
+                        : undefined
+                    }
+                    onKeys={() => {
+                      const behind = connectionBehind(account);
+                      if (!behind)
+                        setUp(CHANNEL_SERVICE[PLATFORM_META[platform].channel]);
+                      else
+                        setUp(
+                          behind.service,
+                          account.connected ? behind.id : undefined,
+                        );
+                    }}
+                  />
+                ));
+              })}
+        </ul>
       )}
-
-      {isLoading || (isError && !data) ? null : (
-        <div className="flex flex-col gap-8" aria-busy={isFetching}>
-          {marketplaceGroups.map(({ platform, items }) => (
-            <MarketplaceSection
-              key={platform}
-              platform={platform}
-              status={marketplaceStatus}
-              items={items}
-              now={now}
-              onDisconnect={(a, returnFocus) =>
-                setDisconnectTarget({ account: a, returnFocus })
-              }
-              connect={connectMarketplace}
-              connecting={pendingPlatform === platform}
-            />
-          ))}
-        </div>
-      )}
+      <Extras />
 
       <DisconnectDialog
-        target={disconnectTarget}
-        onClose={() => setDisconnectTarget(null)}
+        account={disconnecting}
+        onClose={() => setDisconnecting(null)}
       />
-    </section>
+    </Page>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@iconify/react";
+import { AccountTag } from "@/components/account-tag";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { SectionCard } from "@/components/analytics/section-card";
-import { EmptyState } from "@/components/empty-state";
-import { ErrorState } from "@/components/error-state";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -17,21 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  PLATFORM_META,
-  isMarketplacePlatform,
-  type TPlatform,
-} from "@/constants/platforms";
+import { PLATFORM_META, logoOf, type TPlatform } from "@/constants/platforms";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import {
@@ -45,13 +31,6 @@ import {
   ReplyGuardLogsDialog,
   type GuardLogChannel,
 } from "./reply-guard-logs-dialog";
-import {
-  SettingList,
-  SettingRow,
-  SettingsGroupHeading,
-  UpdatingMarker,
-} from "./setting-row";
-
 type Channel = {
   id: string;
   name: string;
@@ -60,8 +39,8 @@ type Channel = {
   instagramUsername?: string | null;
   agentConfigId: string | null;
   agentConfig?: { id: string; name: string } | null;
+  sample: boolean;
   chatbotEnabled: boolean;
-  commentAutomationEnabled: boolean;
   replyGuardMode: ReplyGuardMode;
 };
 
@@ -75,26 +54,12 @@ type ChannelPatch = Partial<Pick<Channel, ChannelField>>;
 const CHANNEL_PARAMS = { rows: 100 };
 const CHANNELS_KEY = ["channels", CHANNEL_PARAMS] as const;
 
-const GUARD_MODES: { value: ReplyGuardMode; label: string; hint: string }[] = [
-  {
-    value: "OFF",
-    label: "Off",
-    hint: "The AI answers every message, on topic or not.",
-  },
-  {
-    value: "SHADOW",
-    label: "Shadow",
-    hint: "The AI answers as usual and logs what it would skip. Review the log before going Active.",
-  },
-  {
-    value: "ACTIVE",
-    label: "Active",
-    hint: "The AI stays silent on off-topic questions and ones the knowledge base can't answer.",
-  },
-];
-
-const guardLabel = (mode: ReplyGuardMode) =>
-  GUARD_MODES.find((m) => m.value === mode)?.label ?? mode;
+/** What the AI does with a question its knowledge does not cover. */
+const GUARD_MODES: Record<ReplyGuardMode, { label: string; hint: string }> = {
+  OFF: { label: "Answers anyway", hint: "Off topic too" },
+  SHADOW: { label: "Trial run", hint: "Answers, and logs what it would skip" },
+  ACTIVE: { label: "Stays silent", hint: "Leaves it to your team" },
+};
 
 function patchChannel(
   old: ChannelsResponse | undefined,
@@ -124,7 +89,7 @@ function useChannelSettingMutation() {
     channel: Channel,
     field: F,
     value: Channel[F],
-    copy: { success: string; reverted: string },
+    failed: string,
   ) => {
     const pendingKey = `${channel.id}:${field}`;
     const previous = channel[field];
@@ -147,12 +112,11 @@ function useChannelSettingMutation() {
       } else {
         await updateToggles({ id: channel.id, [field]: value });
       }
-      toast.success(copy.success);
     } catch (err) {
       queryClient.setQueryData<ChannelsResponse>(CHANNELS_KEY, (old) =>
         patchChannel(old, channel.id, { [field]: previous }),
       );
-      toast.error(copy.reverted, { description: getError(err).message });
+      toast.error(failed, { description: getError(err).message });
     } finally {
       setPending((s) => {
         const next = new Set(s);
@@ -170,28 +134,7 @@ function useChannelSettingMutation() {
   };
 }
 
-function PendingIcon({ show }: { show: boolean }) {
-  return (
-    <Icon
-      icon="lucide:loader-2"
-      className={cn(
-        "text-muted-foreground size-3.5 animate-spin",
-        !show && "invisible",
-      )}
-      aria-hidden
-    />
-  );
-}
-
-function OnOff({ on }: { on: boolean }) {
-  return (
-    <span className="text-muted-foreground w-12 text-xs">
-      {on ? "On" : "Off"}
-    </span>
-  );
-}
-
-function ChannelCard({
+function ChannelRow({
   channel,
   agents,
   agentsLoading,
@@ -208,179 +151,127 @@ function ChannelCard({
 }) {
   const { save, isPending } = mutation;
   const platform = PLATFORM_META[channel.type] ?? PLATFORM_META.WHATSAPP;
-  const handle = isMarketplacePlatform(channel.type)
-    ? null
-    : channel.type === "WHATSAPP"
-      ? channel.phone
-      : channel.instagramUsername && `@${channel.instagramUsername}`;
-  const agentName = (id: string | null) =>
-    id
-      ? (agents.find((a) => a.id === id)?.name ??
-        channel.agentConfig?.name ??
-        "the assigned agent")
-      : "the default settings";
   // Keeps the trigger labelled while agents load or when the assigned agent isn't in the first page.
   const assignedMissing =
     !!channel.agentConfigId &&
     !agents.some((a) => a.id === channel.agentConfigId);
-  const guardHint = GUARD_MODES.find(
-    (m) => m.value === channel.replyGuardMode,
-  )?.hint;
   // Shopee's Open Platform rules forbid chatbot replies; the API refuses it too.
   const aiForbidden = channel.type === "SHOPEE";
+  const failed = `Couldn't change ${channel.name}`;
 
   return (
-    <SectionCard
-      title={channel.name}
-      description={handle || platform.label}
-      action={
-        <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
-          <Icon icon={platform.logo} className="size-3.5" aria-hidden />
-          {platform.label}
+    <li className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 first:pt-0 last:border-b-0 last:pb-0">
+      <span className="flex min-w-0 flex-1 basis-32 items-center gap-2.5">
+        <Icon
+          icon={logoOf(channel)}
+          className="size-[1.125rem] shrink-0"
+          aria-label={platform.label}
+        />
+        <AccountTag accountId={channel.id} />
+        <span className="truncate text-sm">{channel.name}</span>
+      </span>
+      {aiForbidden ? (
+        <span className="text-subtle-foreground text-xs">
+          Shopee allows no AI replies
         </span>
-      }
-    >
-      <SettingList>
-        <SettingRow
-          label="AI agent"
-          description="The persona that answers on this channel."
-        >
-          <PendingIcon show={isPending(channel.id, "agentConfigId")} />
-          <Select
-            value={channel.agentConfigId ?? "none"}
-            disabled={isPending(channel.id, "agentConfigId")}
-            onValueChange={(val) => {
-              const next = val === "none" ? null : val;
-              save(channel, "agentConfigId", next, {
-                success: `${channel.name} now uses ${agentName(next)}`,
-                reverted: `Couldn't change the agent for ${channel.name}. It still uses ${agentName(channel.agentConfigId)}.`,
-              });
-            }}
-          >
-            <SelectTrigger
-              className="h-9 w-full sm:w-56"
-              aria-label={`AI agent for ${channel.name}`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Default (global settings)</SelectItem>
-              {assignedMissing && channel.agentConfigId ? (
-                <SelectItem value={channel.agentConfigId}>
-                  {channel.agentConfig?.name ??
-                    (agentsLoading ? "Loading…" : "Assigned agent")}
-                </SelectItem>
-              ) : null}
-              {agents.map((agent) => (
-                <SelectItem key={agent.id} value={agent.id}>
-                  {agent.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingRow>
-
-        <SettingRow
-          label="AI auto-reply"
-          description={
-            aiForbidden
-              ? "Shopee doesn't allow chatbot replies in buyer chats, so your team answers every Shopee chat."
-              : "The AI answers incoming messages. Off leaves every chat to your team."
-          }
-          htmlFor={`chatbot-${channel.id}`}
-        >
-          <PendingIcon show={isPending(channel.id, "chatbotEnabled")} />
-          <Switch
-            id={`chatbot-${channel.id}`}
-            checked={channel.chatbotEnabled && !aiForbidden}
-            disabled={aiForbidden || isPending(channel.id, "chatbotEnabled")}
-            onCheckedChange={(on) =>
-              save(channel, "chatbotEnabled", on, {
-                success: `AI auto-reply turned ${on ? "on" : "off"} for ${channel.name}`,
-                reverted: `Couldn't turn ${on ? "on" : "off"} AI auto-reply for ${channel.name}. It's back ${on ? "off" : "on"}.`,
-              })
-            }
-          />
-          <OnOff on={channel.chatbotEnabled && !aiForbidden} />
-        </SettingRow>
-
-        <SettingRow label="Knowledge guard" description={guardHint}>
-          <PendingIcon show={isPending(channel.id, "replyGuardMode")} />
-          <Select
-            value={channel.replyGuardMode}
-            disabled={isPending(channel.id, "replyGuardMode")}
-            onValueChange={(val) => {
-              const mode = val as ReplyGuardMode;
-              if (mode === "ACTIVE") return onRequestActive(channel);
-              save(channel, "replyGuardMode", mode, {
-                success: `Knowledge guard set to ${guardLabel(mode)} on ${channel.name}`,
-                reverted: `Couldn't change the knowledge guard on ${channel.name}. It's still ${guardLabel(channel.replyGuardMode)}.`,
-              });
-            }}
-          >
-            <SelectTrigger
-              className="h-9 w-28"
-              aria-label={`Knowledge guard for ${channel.name}`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {GUARD_MODES.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              onOpenLog({
-                id: channel.id,
-                name: channel.name,
-                type: channel.type,
-              })
-            }
-          >
-            <Icon icon="lucide:list" className="size-4" aria-hidden />
-            Log
-          </Button>
-        </SettingRow>
-      </SettingList>
-    </SectionCard>
-  );
-}
-
-function ChannelsSkeleton() {
-  return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2" aria-busy="true">
-      {[0, 1].map((card) => (
-        <div key={card} className="bg-card rounded-xl border shadow-sm">
-          <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
-            <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-3 w-28" />
-            </div>
-            <Skeleton className="h-6 w-24" />
-          </div>
-          <div className="flex flex-col divide-y p-5">
-            {[0, 1, 2, 3].map((row) => (
-              <div
-                key={row}
-                className="flex items-center justify-between gap-6 py-4 first:pt-0 last:pb-0"
+      ) : (
+        <>
+          {/* What it does there matters once it answers there. */}
+          {channel.chatbotEnabled ? (
+            <span className="flex items-center gap-1.5 @max-2xl:order-last @max-2xl:basis-full">
+              <Select
+                value={channel.agentConfigId ?? "none"}
+                disabled={isPending(channel.id, "agentConfigId")}
+                onValueChange={(val) =>
+                  save(
+                    channel,
+                    "agentConfigId",
+                    val === "none" ? null : val,
+                    failed,
+                  )
+                }
               >
-                <div className="flex flex-col gap-1.5">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-56" />
-                </div>
-                <Skeleton className="h-9 w-28" />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+                <SelectTrigger
+                  className="h-8 w-40 @max-2xl:flex-1"
+                  aria-label={`Agent on ${channel.name}`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Default</SelectItem>
+                  {assignedMissing && channel.agentConfigId ? (
+                    <SelectItem value={channel.agentConfigId}>
+                      {channel.agentConfig?.name ??
+                        (agentsLoading ? "Loading…" : "Assigned agent")}
+                    </SelectItem>
+                  ) : null}
+                  {agents.map((agent) => (
+                    <SelectItem key={agent.id} value={agent.id}>
+                      {agent.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={channel.replyGuardMode}
+                disabled={isPending(channel.id, "replyGuardMode")}
+                onValueChange={(val) => {
+                  const mode = val as ReplyGuardMode;
+                  if (mode === "ACTIVE") return onRequestActive(channel);
+                  save(channel, "replyGuardMode", mode, failed);
+                }}
+              >
+                <SelectTrigger
+                  className="h-8 w-40 @max-2xl:flex-1"
+                  aria-label={`When it doesn't know, on ${channel.name}`}
+                >
+                  <SelectValue>
+                    {GUARD_MODES[channel.replyGuardMode].label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(GUARD_MODES) as ReplyGuardMode[]).map(
+                    (mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        <span className="flex flex-col">
+                          {GUARD_MODES[mode].label}
+                          <span className="text-subtle-foreground text-xs">
+                            {GUARD_MODES[mode].hint}
+                          </span>
+                        </span>
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+              {channel.replyGuardMode === "OFF" ? null : (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() =>
+                    onOpenLog({
+                      id: channel.id,
+                      name: channel.name,
+                      type: channel.type,
+                    })
+                  }
+                >
+                  Log
+                </Button>
+              )}
+            </span>
+          ) : null}
+          <Switch
+            checked={channel.chatbotEnabled}
+            disabled={isPending(channel.id, "chatbotEnabled")}
+            onCheckedChange={(on) =>
+              save(channel, "chatbotEnabled", on, failed)
+            }
+            aria-label={`The AI answers on ${channel.name}`}
+          />
+        </>
+      )}
+    </li>
   );
 }
 
@@ -394,129 +285,76 @@ export function ChannelSettings() {
   const [confirmActive, setConfirmActive] = useState<Channel | null>(null);
   const [logChannel, setLogChannel] = useState<GuardLogChannel | null>(null);
 
-  const channels: Channel[] =
-    (data as ChannelsResponse | undefined)?.content?.entries ?? [];
+  const channels = (
+    (data as ChannelsResponse | undefined)?.content?.entries ?? []
+  ).filter(
+    // The sample shop's are no accounts of yours.
+    (channel) => !channel.sample,
+  );
   const agents: Agent[] = agentsData?.content?.entries ?? [];
 
-  const switchToActive = () => {
-    if (!confirmActive) return;
-    const channel = confirmActive;
-    setConfirmActive(null);
-    mutation.save(channel, "replyGuardMode", "ACTIVE", {
-      success: `Knowledge guard is Active on ${channel.name}`,
-      reverted: `Couldn't switch ${channel.name} to Active. It's still ${guardLabel(channel.replyGuardMode)}.`,
-    });
-  };
+  // Without a channel there is nowhere to answer, and other pages say so.
+  if (!isLoading && channels.length === 0 && !isError) return null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroupHeading
-        title="Channels"
-        description="How the AI replies on each connected account. Changes save as you make them."
-        aside={isFetching && !isLoading ? <UpdatingMarker /> : null}
-      />
-
-      {isError && data ? (
-        <div
-          className="border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-          role="alert"
-        >
-          <span className="flex items-center gap-2">
-            <Icon
-              icon="lucide:alert-circle"
-              className="text-destructive size-4"
-              aria-hidden
-            />
-            Couldn&apos;t refresh channels. Showing the last loaded settings.
-          </span>
+    <>
+      <Section title="Answers on" className="border-b!">
+        {isError && !data ? (
           <Button
             variant="outline"
             size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
+            className="w-fit"
+            onClick={() => void refetch()}
+            isLoading={isFetching}
           >
-            {isFetching ? "Retrying…" : "Retry"}
+            Couldn&apos;t load your channels. Retry
           </Button>
-        </div>
-      ) : null}
+        ) : isLoading ? (
+          <div className="flex flex-col gap-5 py-1" aria-busy="true">
+            {["w-1/3", "w-1/4"].map((width) => (
+              <Skeleton key={width} className={cn("h-4", width)} />
+            ))}
+          </div>
+        ) : (
+          <ul>
+            {channels.map((channel) => (
+              <ChannelRow
+                key={channel.id}
+                channel={channel}
+                agents={agents}
+                agentsLoading={agentsLoading}
+                mutation={mutation}
+                onRequestActive={setConfirmActive}
+                onOpenLog={setLogChannel}
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
 
-      {isLoading ? (
-        <ChannelsSkeleton />
-      ) : isError && !data ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <ErrorState
-            title="Couldn't load channels"
-            description="Channel AI settings didn't load. Nothing was changed."
-            onRetry={() => refetch()}
-          />
-        </div>
-      ) : channels.length === 0 ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <EmptyState
-            icon={<Icon icon="lucide:plug" className="size-10" aria-hidden />}
-            title="No channels connected"
-            description="Connect a WhatsApp or Instagram account to choose how the AI replies there."
-            action={{ label: "Go to Accounts", href: "/accounts" }}
-          />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {channels.map((channel) => (
-            <ChannelCard
-              key={channel.id}
-              channel={channel}
-              agents={agents}
-              agentsLoading={agentsLoading}
-              mutation={mutation}
-              onRequestActive={setConfirmActive}
-              onOpenLog={setLogChannel}
-            />
-          ))}
-        </div>
-      )}
-
-      <AlertDialog
+      <ConfirmDialog
         open={!!confirmActive}
         onOpenChange={(open) => !open && setConfirmActive(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Switch {confirmActive?.name} to Active?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Customers will get no AI reply to off-topic questions or ones the
-              knowledge base can&apos;t answer. Check the log first to see which
-              messages that affects.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (confirmActive)
-                  setLogChannel({
-                    id: confirmActive.id,
-                    name: confirmActive.name,
-                    type: confirmActive.type,
-                  });
-                setConfirmActive(null);
-              }}
-            >
-              Review log
-            </Button>
-            <AlertDialogAction onClick={switchToActive}>
-              Switch to Active
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`Stay silent on ${confirmActive?.name}?`}
+        description="Your team answers what your documents and FAQs don't cover."
+        confirmLabel="Stay silent"
+        onConfirm={() => {
+          if (!confirmActive) return;
+          const channel = confirmActive;
+          setConfirmActive(null);
+          void mutation.save(
+            channel,
+            "replyGuardMode",
+            "ACTIVE",
+            `Couldn't change ${channel.name}`,
+          );
+        }}
+      />
 
       <ReplyGuardLogsDialog
         channel={logChannel}
         onOpenChange={(open) => !open && setLogChannel(null)}
       />
-    </div>
+    </>
   );
 }

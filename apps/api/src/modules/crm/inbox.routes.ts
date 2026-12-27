@@ -1,22 +1,31 @@
 import {
   apiPaths,
+  crmChannelTagSchema,
+  crmChannelTakesSchema,
   crmCorrectionSchema,
   crmCreateContactSchema,
   crmDraftSchema,
+  crmEditMessageSchema,
+  crmImportContactsSchema,
+  crmPhoneContactsSchema,
   crmReactionSchema,
   crmSaveSnippetSchema,
   crmSendMessageSchema,
   crmUpdateContactSchema,
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
+  placeLinkSchema,
 } from "@palaloe/contracts";
-import { Hono } from "hono";
-import { callerOf } from "$lib/access";
-import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
+import { type Context, Hono } from "hono";
+import { callerOf, only } from "$lib/access";
+import { bodyOf, idOf, refuse, send, withBody, withQuery } from "$lib/http";
+import { ok } from "$lib/result";
+import * as Storage from "$pkg/storage";
 import * as AiDraft from "./ai-draft.service";
 import * as Analytics from "./analytics.service";
 import * as Channels from "./channel.service";
 import * as Contacts from "./contact.service";
+import * as ContactImport from "./contact-import.service";
 import * as Conversations from "./conversation.service";
 import {
   analyticsQuerySchema,
@@ -26,6 +35,9 @@ import {
   snippetListQuerySchema,
 } from "./crm.validation";
 import * as CustomerLink from "./customer-link.service";
+import * as Pictures from "./pictures.service";
+import * as Places from "./places.service";
+import { fileKey, serveFile } from "./serve-file";
 import * as Snippets from "./snippet.service";
 import * as Uploads from "./upload.service";
 
@@ -35,6 +47,24 @@ const paths = apiPaths.crm;
 const router = new Hono();
 
 router.get(paths.channels, async (c) => send(c, await Channels.list()));
+router.put(paths.channelTag, withBody(crmChannelTagSchema), async (c) =>
+  send(
+    c,
+    await Channels.setTag(idOf(c), bodyOf(c, crmChannelTagSchema)),
+    "Saved"
+  )
+);
+router.put(
+  paths.channelTakes,
+  only("OWNER"),
+  withBody(crmChannelTakesSchema),
+  async (c) =>
+    send(
+      c,
+      await Channels.setTakes(idOf(c), bodyOf(c, crmChannelTakesSchema)),
+      "Saved"
+    )
+);
 router.get(
   paths.analyticsOverview,
   withQuery(analyticsQuerySchema, async (c, { range }) =>
@@ -58,8 +88,68 @@ router.post(paths.contacts, withBody(crmCreateContactSchema), async (c) =>
     201
   )
 );
+// Before the ones about a single contact, whose paths these would match.
+router.get(
+  paths.contactsExport,
+  withQuery(contactListQuerySchema, (_c, query) => {
+    const name = `contacts-${new Date().toISOString().slice(0, 10)}.csv`;
+    return new Response(ContactImport.exportFile(query), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${name}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  })
+);
+router.post(
+  paths.contactsImport,
+  withBody(crmImportContactsSchema),
+  async (c) =>
+    send(
+      c,
+      await ContactImport.importRows(bodyOf(c, crmImportContactsSchema)),
+      "Contacts imported"
+    )
+);
+// The phone is the owner's, and so are the people in it.
+router.get(paths.contactsOnPhone, only("OWNER"), async (c) =>
+  send(c, await ContactImport.phoneBooks())
+);
+router.post(
+  paths.contactsOnPhone,
+  only("OWNER"),
+  withBody(crmPhoneContactsSchema),
+  async (c) => {
+    const { channelId } = bodyOf(c, crmPhoneContactsSchema);
+    return send(
+      c,
+      await ContactImport.importPhone(channelId),
+      "Contacts imported"
+    );
+  }
+);
+router.post(paths.contactChat, async (c) =>
+  send(c, await Contacts.openChat(idOf(c)))
+);
 router.get(paths.contactById, async (c) =>
   send(c, await Contacts.getById(idOf(c)))
+);
+/** A new picture gets a new address, so this one never changes. */
+const picture = (c: Context, bytes: Uint8Array<ArrayBuffer> | null) =>
+  bytes
+    ? new Response(bytes, {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "private, max-age=31536000, immutable",
+        },
+      })
+    : refuse(c, 404, "No picture");
+router.get(paths.contactPicture, async (c) =>
+  picture(c, await Pictures.ofContact(idOf(c)))
+);
+router.get(paths.memberPicture, async (c) =>
+  picture(c, await Pictures.ofMember(idOf(c)))
 );
 router.put(paths.contactById, withBody(crmUpdateContactSchema), async (c) =>
   send(
@@ -130,6 +220,27 @@ router.post(paths.conversationReset, async (c) =>
 router.post(paths.conversationDraft, withBody(crmDraftSchema), async (c) =>
   send(c, await AiDraft.draft(idOf(c), bodyOf(c, crmDraftSchema)))
 );
+router.patch(
+  paths.conversationMessage,
+  withBody(crmEditMessageSchema),
+  async (c) => {
+    const { content } = bodyOf(c, crmEditMessageSchema);
+    const messageId = c.req.param("messageId");
+    return send(
+      c,
+      await Conversations.editMessage(idOf(c), messageId, content)
+    );
+  }
+);
+router.delete(paths.conversationMessage, async (c) =>
+  send(c, await Conversations.deleteMessage(idOf(c), c.req.param("messageId")))
+);
+router.post(paths.conversationTyping, async (c) =>
+  send(c, await Conversations.typing(idOf(c)))
+);
+router.post(paths.places, withBody(placeLinkSchema), async (c) =>
+  send(c, await Places.find(bodyOf(c, placeLinkSchema).link))
+);
 router.post(paths.messageReactions, withBody(crmReactionSchema), async (c) =>
   send(
     c,
@@ -155,32 +266,61 @@ router.post(paths.messageCorrection, withBody(crmCorrectionSchema), async (c) =>
   )
 );
 
+/**
+ * What a browser may open by itself. Anything else a customer sent, a page or a
+ * drawing with a script in it, is only ever saved: here it would run as us.
+ */
+const OPENS =
+  /^(image\/(jpeg|png|webp|gif)|audio\/[\w.+-]+|video\/[\w.+-]+|application\/pdf)$/;
+
 /** Streams a received attachment; the browser loads it like any image. */
 router.get(paths.messageMedia, async (c) => {
   const result = await Conversations.media(idOf(c));
   if (!result.ok) return send(c, result);
   const { body, mimeType, size, filename } = result.data;
+  const type = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const opens = OPENS.test(type);
+  const name = filename
+    ? `; filename*=UTF-8''${encodeURIComponent(filename)}`
+    : "";
   return new Response(body, {
     headers: {
-      "Content-Type": mimeType,
+      "Content-Type": opens ? type : "application/octet-stream",
+      "Content-Disposition": `${opens ? "inline" : "attachment"}${name}`,
       // The bytes never change, but they are a customer's: no shared caches.
       "Cache-Control": "private, max-age=86400",
       "X-Content-Type-Options": "nosniff",
       ...(size === null ? {} : { "Content-Length": String(size) }),
-      ...(filename
-        ? {
-            "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
-          }
-        : {}),
     },
   });
 });
+
+/** For a frame that runs nothing: what is in it came from anywhere. */
+router.get(paths.messageOriginal, async (c) =>
+  send(c, await Conversations.original(idOf(c)))
+);
 
 // --- What agents reply with -------------------------------------------------
 
 router.post(paths.uploads, withBody(crmUploadSchema), (c) =>
   send(c, Uploads.create(bodyOf(c, crmUploadSchema)))
 );
+
+/**
+ * The bytes of a file kept on this server. Past the limit on bodies (server.ts),
+ * so it is held to the size it was announced with.
+ */
+router.put(paths.file, async (c) => {
+  const body = c.req.raw.body;
+  const isKept = body && (await Storage.take(fileKey(c), body));
+  return isKept
+    ? send(c, ok(null), "Saved", 201)
+    : refuse(c, 422, "The file could not be saved. Attach it again.");
+});
+router.get(paths.file, (c) => {
+  const file = Storage.onDisk(fileKey(c));
+  return file ? serveFile(c, file) : refuse(c, 404, "File not found");
+});
 
 router.get(
   paths.snippets,

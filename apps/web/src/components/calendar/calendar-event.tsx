@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { cn } from "@/utils/classname";
 import { useCalendarContext } from "./calendar-context";
 import { eventColor } from "./calendar-tailwind-classes";
@@ -12,17 +12,17 @@ export const MEETING_STATUS: Record<
 > = {
   SCHEDULED: {
     label: "Scheduled",
-    icon: "lucide:calendar-clock",
+    icon: "solar:calendar-mark-linear",
     className: "border-border bg-background text-foreground",
   },
   COMPLETED: {
     label: "Completed",
-    icon: "lucide:circle-check",
+    icon: "solar:check-circle-linear",
     className: "border-success/30 bg-success/10 text-success",
   },
   CANCELED: {
     label: "Canceled",
-    icon: "lucide:circle-x",
+    icon: "solar:close-circle-linear",
     className: "border-border bg-muted text-muted-foreground",
   },
 };
@@ -49,7 +49,7 @@ function meetingProvider(link: string) {
     return { label: "Join Zoom", icon: "logos:zoom-icon" };
   if (/teams\.(microsoft|live)\.com/i.test(link))
     return { label: "Join Teams", icon: "logos:microsoft-teams" };
-  return { label: "Open meeting link", icon: "lucide:external-link" };
+  return { label: "Open meeting link", icon: "solar:square-share-line-linear" };
 }
 
 export function MeetingLink({

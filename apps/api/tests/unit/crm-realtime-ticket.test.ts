@@ -11,6 +11,7 @@ import {
 const NOW = 1_800_000_000_000;
 const session = {
   sessionId: "01J00000000000000000000000",
+  userId: "u1",
   sessionExpiresAt: NOW + 15 * 60 * 1000,
 };
 

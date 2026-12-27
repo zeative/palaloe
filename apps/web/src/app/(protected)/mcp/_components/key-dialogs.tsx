@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export function SecretReveal({ revealed }: { revealed: Revealed }) {
         role="note"
       >
         <Icon
-          icon="lucide:triangle-alert"
+          icon="solar:danger-triangle-linear"
           className="text-warning mt-0.5 size-4 shrink-0"
           aria-hidden
         />

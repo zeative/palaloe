@@ -6,7 +6,12 @@ import type {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
-import { EMAIL_TAKEN, hashPassword, isEmailTaken } from "$modules/auth/service";
+import {
+  dropResetLinks,
+  EMAIL_TAKEN,
+  hashPassword,
+  isEmailTaken,
+} from "$modules/auth/service";
 import * as Sessions from "$modules/auth/sessions";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
@@ -58,6 +63,7 @@ export async function update(
       ...(password ? { password: await hashPassword(password) } : {}),
     },
   });
+  if (password || data.email) await dropResetLinks(id);
   if (password) await Sessions.endAll(id);
   return ok(Sessions.userView(user));
 }

@@ -14,7 +14,7 @@ import * as TiktokShop from "$pkg/tiktok-shop";
 import { createApp } from "../../src/server";
 
 /**
- * Shopee and Tokopedia & Shop chats: request and webhook signatures against
+ * Shopee and TikTok Shop chats: request and webhook signatures against
  * the vectors in the marketplaces' own documentation, token encryption, the
  * environment rules, and the routes with no marketplace configured (as in
  * tests, and on a server nobody has given credentials yet).
@@ -141,6 +141,14 @@ describe("token encryption", () => {
   });
 });
 
+describe("a word made from the install's key", () => {
+  test("is the same every time, and another one for another purpose", () => {
+    expect(Secrets.derive("a")).toBe(Secrets.derive("a"));
+    expect(Secrets.derive("a")).not.toBe(Secrets.derive("b"));
+    expect(Secrets.derive("a")).toMatch(/^[A-Za-z0-9]{30,32}$/);
+  });
+});
+
 describe("marketplace environment", () => {
   const valid = {
     DATABASE_URL: "postgres://user:pass@127.0.0.1:5432/db",
@@ -159,17 +167,6 @@ describe("marketplace environment", () => {
     expect(
       envSchema.safeParse({ ...valid, ...shared, SHOPEE_PARTNER_ID: "123" })
         .success
-    ).toBe(false);
-  });
-
-  test("an app without the encryption key and public URLs is refused", async () => {
-    expect(
-      envSchema.safeParse({
-        ...valid,
-        TIKTOK_SHOP_APP_KEY: "k",
-        TIKTOK_SHOP_APP_SECRET: "s",
-        TIKTOK_SHOP_SERVICE_ID: "1",
-      }).success
     ).toBe(false);
   });
 
@@ -195,15 +192,14 @@ describe("marketplace environment", () => {
 });
 
 describe("marketplace status without credentials", () => {
-  test("both are off and say what is missing", async () => {
+  test("both are off and name the address the server lacks", async () => {
     const res = MarketplaceService.status();
     if (!res.ok) throw new Error(res.message);
     const { data } = res;
     expect(data.SHOPEE.configured).toBe(false);
-    expect(data.SHOPEE.missing).toContain("SHOPEE_PARTNER_KEY");
+    expect(data.SHOPEE.missing).toEqual(["API_PUBLIC_URL"]);
     expect(data.SHOPEE.aiReplies).toBe(false);
     expect(data.TIKTOK_SHOP.configured).toBe(false);
-    expect(data.TIKTOK_SHOP.missing).toContain("TIKTOK_SHOP_APP_SECRET");
   });
 
   test("Shopee replies are blocked with a reason", async () => {

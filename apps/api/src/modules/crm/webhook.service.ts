@@ -2,22 +2,29 @@ import {
   apiUrl,
   CRM_WHATSAPP_DIGITS_PATTERN,
   formatWhatsappNumber,
+  type TShownNative,
 } from "@palaloe/contracts";
 import type {
   CrmDeliveryStatus,
   CrmPlatform,
   CrmSender,
 } from "$generated/prisma/client/client";
+import * as Connections from "$modules/connections/service";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import * as AiReply from "./ai-reply";
 import * as BroadcastService from "./broadcast.service";
+import * as CallEvents from "./call-events";
 import * as ChannelRepository from "./channel.repository";
+import * as Comments from "./comments.service";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor } from "./conversation.service";
+import * as Native from "./native";
 import { withReaction } from "./reaction";
+import { asArray, asString, isObject } from "./read";
 import * as Realtime from "./realtime";
+import { textOf } from "./text-of";
 
 /**
  * Meta's messaging webhooks, after the controller has checked the signature.
@@ -29,13 +36,6 @@ import * as Realtime from "./realtime";
  */
 
 type TJson = Record<string, unknown>;
-
-export const isObject = (value: unknown): value is TJson =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-export const asArray = (value: unknown): unknown[] =>
-  Array.isArray(value) ? value : [];
-export const asString = (value: unknown): string | null =>
-  typeof value === "string" && value !== "" ? value : null;
 
 /** Prisma's unique-constraint violation: a concurrent delivery got there first. */
 export const isUniqueViolation = (error: unknown) =>
@@ -73,8 +73,10 @@ export async function handle(payload: unknown): Promise<void> {
     for (const entry of asArray(payload.entry)) {
       if (!isObject(entry)) continue;
       for (const change of asArray(entry.changes)) {
-        if (!isObject(change) || change.field !== "messages") continue;
-        if (isObject(change.value)) await handleWhatsappValue(change.value);
+        if (!isObject(change) || !isObject(change.value)) continue;
+        if (change.field === "messages" || change.field === "calls") {
+          await handleWhatsappValue(change.value, change.field);
+        }
       }
     }
   } else if (payload.object === "instagram") {
@@ -84,6 +86,13 @@ export async function handle(payload: unknown): Promise<void> {
       if (!accountId) continue;
       for (const event of asArray(entry.messaging)) {
         if (isObject(event)) await handleInstagramEvent(accountId, event);
+      }
+      // One event, or a list of them: it depends on the kind of app.
+      for (const change of [entry, ...asArray(entry.changes)]) {
+        if (!isObject(change) || change.field !== "comments") continue;
+        if (isObject(change.value)) {
+          await Comments.handle(accountId, change.value);
+        }
       }
     }
   }
@@ -107,6 +116,8 @@ export type TInbound = {
   at: Date;
   /** USER for the customer; AGENT for an echo of what the business sent. */
   sender: CrmSender;
+  /** The AI stays out of it: a group, or mail nobody wrote. */
+  isForPeople?: boolean;
 };
 
 /**
@@ -115,6 +126,8 @@ export type TInbound = {
  */
 export async function touchConversation(inbound: TInbound) {
   const isCustomer = inbound.sender === "USER";
+  const opensWith = () =>
+    inbound.isForPeople ? "AGENT_HANDLED" : openStatusFor(inbound.channelId);
   let created = false;
   let conversation = await ConversationRepository.findByChannelAndContact(
     inbound.channelId,
@@ -127,7 +140,7 @@ export async function touchConversation(inbound: TInbound) {
         externalId: inbound.externalId,
         contactId: inbound.contactId,
         channelId: inbound.channelId,
-        status: await openStatusFor(inbound.channelId),
+        status: await opensWith(),
         lastMessageAt: inbound.at,
         lastInboundAt: isCustomer ? inbound.at : null,
       });
@@ -154,7 +167,7 @@ export async function touchConversation(inbound: TInbound) {
       // A customer writing again reopens a closed thread.
       ...(isCustomer && conversation.status === "RESOLVED"
         ? {
-            status: await openStatusFor(inbound.channelId),
+            status: await opensWith(),
             escalationResolved: false,
           }
         : {}),
@@ -191,15 +204,19 @@ export async function announceMessage(
 }
 
 /** What a reply points at, for the bubble's quote. */
-async function quoteOf(conversationId: string, externalId: string | null) {
+export async function quoteOf(
+  conversationId: string,
+  externalId: string | null
+) {
   if (!externalId) return {};
   const quoted =
     await ConversationRepository.findMessageByExternalId(externalId);
   if (!quoted || quoted.conversationId !== conversationId) return {};
   return {
     quotedMessageId: quoted.id,
-    quotedContent: quoted.content.slice(0, QUOTE_PREVIEW),
+    quotedContent: textOf(quoted).slice(0, QUOTE_PREVIEW),
     quotedSender: quoted.sender,
+    quotedAuthor: quoted.authorName,
   };
 }
 
@@ -223,7 +240,7 @@ export async function storeMessage(
   }
 }
 
-async function applyReaction(
+export async function applyReaction(
   platform: CrmPlatform,
   targetExternalId: string | null,
   contactId: string,
@@ -279,7 +296,13 @@ const WHATSAPP_STATUS: Record<string, CrmDeliveryStatus> = {
   failed: "FAILED",
 };
 
-async function handleWhatsappValue(value: TJson) {
+/** The first event of an account proves its webhook works. */
+const noteHeard = (service: "whatsapp" | "instagram", account: string) =>
+  Connections.heardFrom([`${service}:${account}`]).catch((error) =>
+    log.error("An account's first event was not noted", { error })
+  );
+
+async function handleWhatsappValue(value: TJson, field: "messages" | "calls") {
   const metadata = isObject(value.metadata) ? value.metadata : {};
   const phoneNumberId = asString(metadata.phone_number_id);
   if (!phoneNumberId) return;
@@ -288,6 +311,7 @@ async function handleWhatsappValue(value: TJson) {
     log.warn("Webhook for an unknown WhatsApp number, skipped", {});
     return;
   }
+  await noteHeard("whatsapp", phoneNumberId);
 
   // Profile names, keyed by both handles WhatsApp may send.
   const names = new Map<string, string>();
@@ -302,9 +326,14 @@ async function handleWhatsappValue(value: TJson) {
     }
   }
 
+  if (field === "calls") {
+    await CallEvents.fromMeta(channel, value, names);
+    return;
+  }
   for (const message of asArray(value.messages)) {
     if (!isObject(message)) continue;
     try {
+      if (await CallEvents.onPermission(message)) continue;
       await handleWhatsappMessage(channel.id, message, names);
     } catch (error) {
       log.error("WhatsApp message not stored", { error });
@@ -321,12 +350,12 @@ async function handleWhatsappValue(value: TJson) {
 }
 
 /** Phone as stored on a contact: digits only, or null when it is not a number. */
-function whatsappDigits(value: string | null): string | null {
+export function whatsappDigits(value: string | null): string | null {
   const digits = value?.replace(/\D/g, "") ?? "";
   return CRM_WHATSAPP_DIGITS_PATTERN.test(digits) ? digits : null;
 }
 
-async function upsertWhatsappContact(
+export async function upsertWhatsappContact(
   phone: string | null,
   userId: string | null,
   profileName: string | null
@@ -421,6 +450,7 @@ async function handleWhatsappMessage(
   });
 
   let content = "";
+  let native: TShownNative | null = null;
   let media: {
     mediaType?: string;
     mediaId?: string;
@@ -439,8 +469,12 @@ async function handleWhatsappMessage(
       mediaFilename: asString(body.filename) ?? undefined,
     };
   } else {
-    // Locations, contact cards, buttons and the rest are not rendered yet.
-    content = `[Unsupported WhatsApp message: ${type}]`;
+    native = Native.fromMeta(type, message);
+    const order = isObject(message.order) ? message.order : {};
+    content =
+      Native.tapped(type, message) ??
+      asString(order.text) ??
+      (native ? "" : `[Unsupported WhatsApp message: ${type}]`);
   }
 
   const context = isObject(message.context) ? message.context : {};
@@ -451,6 +485,7 @@ async function handleWhatsappMessage(
     externalMessageId,
     createdAt: at,
     ...media,
+    ...(native ? { native } : {}),
     ...(await quoteOf(conversation.id, asString(context.id))),
   });
 
@@ -491,7 +526,16 @@ async function handleWhatsappStatus(status: TJson) {
     fromUnixSeconds(status.timestamp),
     deliveryError
   );
+  await applyStatus(externalMessageId, next, deliveryError);
+}
 
+/** Moves a WhatsApp message forward: sent, delivered, read, or not at all. */
+export async function applyStatus(
+  externalMessageId: string,
+  next: CrmDeliveryStatus,
+  deliveryError: string | null = null,
+  platform: CrmPlatform = "WHATSAPP"
+) {
   const message =
     await ConversationRepository.findMessageByExternalId(externalMessageId);
   if (!message) return;
@@ -502,7 +546,7 @@ async function handleWhatsappStatus(status: TJson) {
     deliveryStatus: next,
     ...(deliveryError ? { deliveryError: deliveryError.slice(0, 500) } : {}),
   });
-  Realtime.publish("WHATSAPP", "message_status_update", {
+  Realtime.publish(platform, "message_status_update", {
     conversationId: message.conversationId,
     messageId: message.id,
     deliveryStatus: next,
@@ -526,11 +570,11 @@ const INSTAGRAM_MEDIA: Record<string, string> = {
 
 const ECHO_RETRY_MS = 3_000;
 
-async function upsertInstagramContact(igsid: string) {
+export async function upsertInstagramContact(accountId: string, igsid: string) {
   const existing = await ContactRepository.findByInstagramId(igsid);
   if (existing) {
     if (!existing.instagramUsername)
-      void fillInstagramProfile(existing.id, igsid);
+      void fillInstagramProfile(accountId, existing.id, igsid);
     return existing.id;
   }
   try {
@@ -540,7 +584,7 @@ async function upsertInstagramContact(igsid: string) {
       label: "NEW_LEAD",
       instagramId: igsid,
     });
-    void fillInstagramProfile(created.id, igsid);
+    void fillInstagramProfile(accountId, created.id, igsid);
     return created.id;
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
@@ -555,9 +599,13 @@ async function upsertInstagramContact(igsid: string) {
  * from the User Profile API. Best effort and off the webhook's path: a
  * contact without them still works, it just reads "Instagram user".
  */
-async function fillInstagramProfile(contactId: string, igsid: string) {
+async function fillInstagramProfile(
+  accountId: string,
+  contactId: string,
+  igsid: string
+) {
   try {
-    const profile = await Meta.instagramUserProfile(igsid);
+    const profile = await Meta.instagramUserProfile(accountId, igsid);
     const contact = await ContactRepository.findRowById(contactId);
     if (!contact) return;
     await ContactRepository.update(contactId, {
@@ -583,6 +631,7 @@ async function handleInstagramEvent(accountId: string, event: TJson) {
       log.warn("Webhook for an unknown Instagram account, skipped", {});
       return;
     }
+    await noteHeard("instagram", accountId);
     if (isObject(event.message)) {
       await handleInstagramMessage(channel.id, accountId, event, event.message);
     } else if (isObject(event.reaction)) {
@@ -632,7 +681,7 @@ async function handleInstagramMessage(
     if (await ConversationRepository.findMessageByExternalId(mid)) return;
   }
 
-  const contactId = await upsertInstagramContact(igsid);
+  const contactId = await upsertInstagramContact(accountId, igsid);
   const at = fromUnixMillis(event.timestamp);
   const sender: CrmSender = isEcho ? "AGENT" : "USER";
   const { conversation, created } = await touchConversation({

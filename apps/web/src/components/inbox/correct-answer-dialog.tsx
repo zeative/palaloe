@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -57,9 +56,7 @@ export function CorrectAnswerDialog({
       { messageId: message.id, ...data },
       {
         onSuccess: () => {
-          toast.success(
-            "Saved as an FAQ. The AI uses it from the next question on.",
-          );
+          toast.success("Saved as an FAQ");
           onClose();
         },
         onError: (error) =>
@@ -73,17 +70,13 @@ export function CorrectAnswerDialog({
       open
       onOpenChange={(open) => !open && !correct.isPending && onClose()}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-w-lg" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {message.correctedFaqId
               ? "Change the correction"
               : "Correct this answer"}
           </DialogTitle>
-          <DialogDescription>
-            Write what the AI should say next time. The customer&apos;s chat
-            stays as it is.
-          </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form
@@ -100,10 +93,6 @@ export function CorrectAnswerDialog({
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
-                  <FormDescription>
-                    Word it as a general question: the AI matches similar ones
-                    too.
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -118,7 +107,7 @@ export function CorrectAnswerDialog({
                     <Textarea rows={6} {...field} />
                   </FormControl>
                   <FormDescription>
-                    Leave out names: any customer can get this answer.
+                    Any customer can get this answer
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -129,6 +118,7 @@ export function CorrectAnswerDialog({
         <DialogFooter>
           <Button
             variant="outline"
+            size="sm"
             onClick={onClose}
             disabled={correct.isPending}
           >
@@ -137,9 +127,10 @@ export function CorrectAnswerDialog({
           <Button
             type="submit"
             form="correct-answer"
-            disabled={correct.isPending}
+            size="sm"
+            isLoading={correct.isPending}
           >
-            {correct.isPending ? "Saving…" : "Save as FAQ"}
+            Save as FAQ
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,7 +1,11 @@
 "use client";
 
-import type { TCrmMessageSource } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
+import type {
+  TCrmMessageSource,
+  TNative,
+  TNativeType,
+} from "@palaloe/contracts";
+import { Icon } from "@/components/icon";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { SnippetAttachments } from "@/components/snippets/snippet-attachments";
@@ -10,6 +14,13 @@ import {
   useSnippetPicker,
 } from "@/components/snippets/snippet-picker";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import type { TPlatform } from "@/constants/platforms";
 import { type TOutgoingMedia, draftReply } from "@/services/inbox";
@@ -19,6 +30,7 @@ import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { AiSources } from "./ai-sources";
 import { BEHAVIOUR } from "./channels";
+import { EnvelopeFields, type TEnvelope, badAddress, changedIn } from "./email";
 import {
   FilePreviewImage,
   insertAtSelection,
@@ -27,16 +39,19 @@ import {
 } from "./composer-tools";
 import { EmojiPickerButton } from "./emoji-picker";
 import { FormatMenu } from "./format-menu";
+import { NATIVE, SendNative } from "./send-native";
+import { VoiceRecorder, canRecord } from "./voice-recorder";
 
 const FILE_ICON: Record<string, string> = {
-  video: "lucide:video",
-  audio: "lucide:music",
+  video: "solar:videocamera-linear",
+  audio: "solar:music-note-linear",
 };
 
 // A half-written reply survives switching chats, and never follows you into another one.
 const drafts = new Map<string, string>();
 
-const TOOL_CLASS = "text-muted-foreground hover:text-foreground size-7";
+const TOOL_CLASS =
+  "text-muted-foreground hover:text-foreground size-8 rounded-lg [&_svg]:size-[1.125rem]";
 
 function Notice({
   icon,
@@ -46,13 +61,13 @@ function Notice({
   children: React.ReactNode;
 }) {
   return (
-    <p
+    <div
       role="status"
-      className="text-muted-foreground flex items-center gap-2 px-1 pb-2 text-xs"
+      className="text-muted-foreground bg-muted mb-2 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs"
     >
-      <Icon icon={icon} className="size-3.5 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </p>
+      <Icon icon={icon} className="size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">{children}</span>
+    </div>
   );
 }
 
@@ -62,11 +77,15 @@ export function Composer({
   placeholder,
   locked,
   aiReplying,
+  hasAi,
   aiOffReason,
   onAiReplyingChange,
   replyingTo,
   onCancelReply,
+  natives,
+  envelope,
   onSend,
+  onTyping,
   textareaRef,
 }: {
   conversationId: string;
@@ -75,12 +94,25 @@ export function Composer({
   /** Why replying is off, or null when it is not. */
   locked: React.ReactNode;
   aiReplying: boolean;
+  /** Where the AI never answers, there is no switch for it. */
+  hasAi: boolean;
   /** Why the AI cannot answer here by itself. */
   aiOffReason?: string;
   onAiReplyingChange: (on: boolean) => void;
   replyingTo?: { name: string; text: string } | null;
   onCancelReply?: () => void;
-  onSend: (text: string, media: TOutgoingMedia[]) => void;
+  /** What the channel has of its own to send: contacts, places… */
+  natives: TNativeType[];
+  /** For an email: what the answer goes out with, unless it is changed here. */
+  envelope?: TEnvelope;
+  onSend: (
+    text: string,
+    media: TOutgoingMedia[],
+    native?: TNative,
+    email?: { subject?: string; cc?: string[] },
+  ) => void;
+  /** While something is being typed. */
+  onTyping?: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const options = BEHAVIOUR[platform];
@@ -90,11 +122,16 @@ export function Composer({
   const [uploading, setUploading] = useState(false);
   const [attachments, setAttachments] = useState<TSnippetAttachment[]>([]);
   const [drafting, setDrafting] = useState(false);
+  const [adding, setAdding] = useState<TNativeType | null>(null);
+  const [recording, setRecording] = useState(false);
   /** The AI's last draft, until it is sent, undone or emptied. */
   const [draft, setDraft] = useState<{
     sources: TCrmMessageSource[];
     before: string;
   } | null>(null);
+  /** Typed over the envelope; null while it is as it came. */
+  const [ownEnvelope, setOwnEnvelope] = useState<TEnvelope | null>(null);
+  const written = ownEnvelope ?? envelope;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const setText = (next: string) => {
@@ -126,6 +163,15 @@ export function Composer({
 
   const busy = uploading || drafting;
   const isEmpty = !text.trim() && !file && attachments.length === 0;
+  const isAddressed =
+    !written || (written.subject.trim() !== "" && !badAddress(written.cc));
+
+  const pickFile = (accept: string = options.accept) => {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.accept = accept;
+    input.click();
+  };
 
   const upload = async (picked: File): Promise<TOutgoingMedia | null> => {
     setUploading(true);
@@ -165,7 +211,7 @@ export function Composer({
   };
 
   const send = async () => {
-    if (isEmpty || busy) return;
+    if (isEmpty || busy || !isAddressed) return;
     const uploaded = file ? await upload(file) : null;
     if (file && !uploaded) return;
 
@@ -178,7 +224,13 @@ export function Composer({
         mediaMimeType: a.mimeType ?? "",
       })),
     ];
-    onSend(text, media);
+    onSend(
+      text,
+      media,
+      undefined,
+      written && envelope ? changedIn(written, envelope) : undefined,
+    );
+    setOwnEnvelope(null);
     setText("");
     setFile(null);
     setAttachments([]);
@@ -186,10 +238,12 @@ export function Composer({
   };
 
   return (
-    <div className="relative shrink-0 px-3 pt-1 pb-3">
-      {locked ? <Notice icon="lucide:lock">{locked}</Notice> : null}
+    <div className="relative mx-auto w-full max-w-[47rem] shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
+      {locked ? (
+        <Notice icon="solar:lock-keyhole-minimalistic-linear">{locked}</Notice>
+      ) : null}
 
-      <div className="border-input bg-card shadow-card focus-within:border-subtle-foreground flex flex-col rounded-xl border transition-colors duration-(--duration-fast)">
+      <div className="bg-card shadow-float focus-within:shadow-float-on flex flex-col rounded-2xl transition-shadow duration-(--duration-fast)">
         {replyingTo ? (
           <div className="flex items-center gap-2 px-3 pt-2.5 text-xs">
             <div className="border-input text-muted-foreground flex min-w-0 flex-1 gap-1.5 border-l-2 pl-2">
@@ -202,11 +256,19 @@ export function Composer({
               type="button"
               aria-label="Cancel reply"
               onClick={onCancelReply}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 grid size-5 shrink-0 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
-              <Icon icon="lucide:x" className="size-3.5" />
+              <Icon icon="solar:close-linear" className="size-3.5" />
             </button>
           </div>
+        ) : null}
+
+        {written ? (
+          <EnvelopeFields
+            value={written}
+            onChange={setOwnEnvelope}
+            disabled={!canReply}
+          />
         ) : null}
 
         {file || attachments.length > 0 ? (
@@ -216,7 +278,7 @@ export function Composer({
                 <span className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center overflow-hidden rounded-md">
                   {uploading ? (
                     <Icon
-                      icon="lucide:loader-2"
+                      icon="solar:loader-linear"
                       className="size-4 animate-spin"
                     />
                   ) : file.type.startsWith("image/") ? (
@@ -227,7 +289,8 @@ export function Composer({
                   ) : (
                     <Icon
                       icon={
-                        FILE_ICON[file.type.split("/")[0]] ?? "lucide:file-text"
+                        FILE_ICON[file.type.split("/")[0]] ??
+                        "solar:document-text-linear"
                       }
                       className="size-4"
                       aria-hidden
@@ -242,9 +305,9 @@ export function Composer({
                   aria-label="Remove attachment"
                   disabled={uploading}
                   onClick={() => setFile(null)}
-                  className="bg-foreground text-background focus-visible:ring-ring/70 absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                  className="bg-foreground text-background focus-visible:ring-ring/50 absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
                 >
-                  <Icon icon="lucide:x" className="size-3" />
+                  <Icon icon="solar:close-linear" className="size-3" />
                 </button>
               </div>
             ) : null}
@@ -258,9 +321,19 @@ export function Composer({
           </div>
         ) : null}
 
+        {recording ? (
+          <VoiceRecorder
+            onCancel={() => setRecording(false)}
+            onDone={async ({ file: recorded, isVoice }) => {
+              const media = await upload(recorded);
+              if (media) onSend("", [{ ...media, isVoice }]);
+            }}
+          />
+        ) : null}
         <textarea
+          hidden={recording}
           ref={textareaRef}
-          rows={1}
+          rows={written ? 3 : 1}
           value={text}
           disabled={!canReply}
           readOnly={drafting}
@@ -269,6 +342,7 @@ export function Composer({
           aria-label={placeholder}
           onChange={(e) => {
             setText(e.target.value);
+            if (e.target.value) onTyping?.();
             snippets.sync(
               e.target.value,
               e.target.selectionStart ?? e.target.value.length,
@@ -276,23 +350,28 @@ export function Composer({
           }}
           onKeyDown={(e) => {
             if (snippets.onKeyDown(e)) return;
-            // Enter also commits an IME candidate; only a plain Enter sends.
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
+            // Enter also commits an IME candidate; only a plain Enter sends. In
+            // an email it starts a new line, and takes Ctrl to send.
+            const sends = written ? e.ctrlKey || e.metaKey : !e.shiftKey;
+            if (e.key === "Enter" && sends && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void send();
             }
           }}
-          className="custom-scrollbar placeholder:text-subtle-foreground max-h-36 min-h-9 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-base outline-none disabled:cursor-not-allowed sm:text-sm"
+          className={cn(
+            "custom-scrollbar placeholder:text-subtle-foreground min-h-11 w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-base leading-[1.45] outline-none disabled:cursor-not-allowed sm:text-[0.875rem]",
+            written ? "max-h-[min(40svh,22rem)]" : "max-h-44",
+          )}
         />
 
         {draft ? (
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 text-xs">
             <span className="text-brand-text flex items-center gap-1.5 font-medium">
-              <Icon icon="lucide:sparkles" className="size-3.5" aria-hidden />
+              <Icon
+                icon="solar:sparkles-linear"
+                className="size-3.5"
+                aria-hidden
+              />
               {draft.sources.length > 0
                 ? "AI draft, based on"
                 : "AI draft with no source. Check it before sending."}
@@ -306,14 +385,19 @@ export function Composer({
                 setText(draft.before);
                 setDraft(null);
               }}
-              className="hover:text-foreground focus-visible:ring-ring/70 ml-auto rounded-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="hover:text-foreground focus-visible:ring-ring/50 ml-auto rounded-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               Undo
             </button>
           </div>
         ) : null}
 
-        <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
+        <div
+          className={cn(
+            "flex items-center gap-0.5 px-2 pb-2",
+            recording && "hidden",
+          )}
+        >
           <input
             ref={fileInputRef}
             type="file"
@@ -326,17 +410,65 @@ export function Composer({
               if (picked) setFile(picked);
             }}
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            className={TOOL_CLASS}
-            title="Attach a file"
-            aria-label="Attach a file"
-            disabled={busy || !canReply}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Icon icon="lucide:paperclip" />
-          </Button>
+          {natives.length === 0 ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={TOOL_CLASS}
+              title="Attach a file"
+              aria-label="Attach a file"
+              disabled={busy || !canReply}
+              onClick={() => pickFile()}
+            >
+              <Icon icon="solar:paperclip-linear" />
+            </Button>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={TOOL_CLASS}
+                  title="Add"
+                  aria-label="Add a file, contact or place"
+                  disabled={busy || !canReply}
+                >
+                  <Icon icon="solar:add-circle-linear" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="w-48">
+                <DropdownMenuItem
+                  onSelect={() => pickFile("image/*,video/mp4")}
+                >
+                  <Icon
+                    icon="solar:gallery-minimalistic-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
+                  Photo or video
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => pickFile()}>
+                  <Icon
+                    icon="solar:document-text-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
+                  Document
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {natives.map((type) => (
+                  <DropdownMenuItem key={type} onSelect={() => setAdding(type)}>
+                    <Icon
+                      icon={NATIVE[type].icon}
+                      className="size-4"
+                      aria-hidden
+                    />
+                    {NATIVE[type].label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <EmojiPickerButton
             className={cn(TOOL_CLASS, "hidden sm:inline-flex")}
             disabled={!canReply}
@@ -370,7 +502,7 @@ export function Composer({
             title="Snippets"
             disabled={!canReply}
             onClick={snippets.toggle}
-            className="text-muted-foreground hover:text-foreground aria-pressed:bg-accent h-7 gap-1.5 px-2 text-xs"
+            className="text-muted-foreground hover:text-foreground aria-pressed:bg-accent h-8 gap-1.5 rounded-lg px-2 text-xs"
           >
             <kbd className="border-input grid h-4 min-w-4 place-items-center rounded-sm border px-1 font-sans text-[10px] leading-none">
               /
@@ -387,10 +519,12 @@ export function Composer({
             }
             disabled={!canReply || busy}
             onClick={() => void writeDraft()}
-            className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
+            className="text-muted-foreground hover:text-foreground h-8 gap-1.5 rounded-lg px-2 text-xs"
           >
             <Icon
-              icon={drafting ? "lucide:loader-2" : "lucide:wand-sparkles"}
+              icon={
+                drafting ? "solar:loader-linear" : "solar:magic-wand-3-linear"
+              }
               className={cn("size-3.5", drafting && "animate-spin")}
               aria-hidden
             />
@@ -399,46 +533,83 @@ export function Composer({
             </span>
           </Button>
 
-          <label
-            title={
-              aiOffReason ??
-              (aiReplying
-                ? "The AI answers this chat. Turn off to reply yourself."
-                : "Turn on to let the AI answer this chat.")
-            }
-            className={cn(
-              "ml-auto flex cursor-pointer items-center gap-2 pr-2 text-xs font-medium",
-              aiReplying ? "text-brand-text" : "text-muted-foreground",
-            )}
-          >
-            <Icon icon="lucide:sparkles" className="size-3.5" aria-hidden />
-            AI replies
-            <Switch
-              checked={aiReplying}
-              // It can always be turned off, even where it can't be turned on.
-              disabled={!!aiOffReason && !aiReplying}
-              onCheckedChange={onAiReplyingChange}
-              className="data-[state=checked]:bg-brand"
-            />
-          </label>
+          {aiReplying || hasAi ? (
+            <label
+              title={
+                aiOffReason ??
+                (aiReplying
+                  ? "The AI answers this chat. Turn off to reply yourself."
+                  : "Turn on to let the AI answer this chat.")
+              }
+              className={cn(
+                "ml-auto flex cursor-pointer items-center gap-2 pr-2.5 text-xs font-medium",
+                aiReplying ? "text-brand-text" : "text-muted-foreground",
+              )}
+            >
+              <Icon
+                icon="solar:sparkles-linear"
+                className="size-3.5"
+                aria-hidden
+              />
+              AI replies
+              <Switch
+                checked={aiReplying}
+                // It can always be turned off, even where it can't be turned on.
+                disabled={!!aiOffReason && !aiReplying}
+                onCheckedChange={onAiReplyingChange}
+                className="data-[state=checked]:bg-brand"
+              />
+            </label>
+          ) : null}
 
-          <Button
-            size="icon"
-            className="size-7 rounded-lg"
-            aria-label="Send"
-            title="Send (Enter)"
-            disabled={isEmpty || busy || !canReply}
-            onClick={() => void send()}
-          >
-            <Icon
-              icon={uploading ? "lucide:loader-2" : "lucide:arrow-up"}
-              className={cn(uploading && "animate-spin")}
-            />
-          </Button>
+          {isEmpty && natives.length > 0 && canRecord() ? (
+            <Button
+              variant="outline"
+              size="icon"
+              className={cn(
+                "size-8 rounded-full",
+                !(aiReplying || hasAi) && "ml-auto",
+              )}
+              aria-label="Record a voice message"
+              title="Voice message"
+              disabled={busy || !canReply}
+              onClick={() => setRecording(true)}
+            >
+              <Icon icon="solar:microphone-3-linear" />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              className={cn(
+                "size-8 rounded-full",
+                !(aiReplying || hasAi) && "ml-auto",
+              )}
+              aria-label="Send"
+              title={written ? "Send (Ctrl+Enter)" : "Send (Enter)"}
+              disabled={isEmpty || busy || !canReply || !isAddressed}
+              onClick={() => void send()}
+            >
+              <Icon
+                icon={
+                  uploading ? "solar:loader-linear" : "solar:arrow-up-linear"
+                }
+                className={cn(uploading && "animate-spin")}
+              />
+            </Button>
+          )}
         </div>
       </div>
 
       <SnippetPickerPanel {...snippets.panelProps} />
+      <SendNative
+        type={adding}
+        text={text}
+        onClose={() => setAdding(null)}
+        onSend={(native, words) => {
+          onSend(words, [], native);
+          if (words) setText("");
+        }}
+      />
     </div>
   );
 }

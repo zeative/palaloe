@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
+import { Icon } from "@/components/icon";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 
 import { cn } from "@/utils/classname";
@@ -72,7 +72,11 @@ function ContextMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto" />
+      <Icon
+        icon="solar:alt-arrow-right-linear"
+        className="ml-auto"
+        aria-hidden
+      />
     </ContextMenuPrimitive.SubTrigger>
   );
 }
@@ -123,6 +127,11 @@ function ContextMenuItem({
   return (
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
+      // It opens under the pointer: letting go of the right button would press
+      // whatever happens to be there.
+      onPointerUp={(event) => {
+        if (event.button === 2) event.preventDefault();
+      }}
       data-inset={inset}
       data-variant={variant}
       className={cn(
@@ -152,7 +161,7 @@ function ContextMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <Icon icon="solar:check-linear" className="size-4" aria-hidden />
         </ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -176,7 +185,7 @@ function ContextMenuRadioItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
+          <span className="size-1.5 rounded-full bg-current" />
         </ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -224,10 +233,7 @@ function ContextMenuShortcut({
   return (
     <span
       data-slot="context-menu-shortcut"
-      className={cn(
-        "text-muted-foreground ml-auto text-xs tracking-widest",
-        className,
-      )}
+      className={cn("text-muted-foreground ml-auto text-xs", className)}
       {...props}
     />
   );

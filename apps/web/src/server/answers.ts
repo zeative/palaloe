@@ -15,5 +15,21 @@ export const answer = <T>(
 
 export const unreachable = () =>
   answer(502, "The server cannot be reached. Try again in a moment.");
+
+/** Its own limit comes too late: by then all of it is in this one's memory. */
+const MAX_BODY_BYTES = 1024 * 1024;
+
+/**
+ * Refuses a body before reading it; files go straight to the bucket. One that
+ * does not say its length arrives in pieces, which no page of ours does.
+ */
+export function tooLarge(request: Request) {
+  const length = request.headers.get("content-length");
+  const isTooLarge = length
+    ? !(Number(length) <= MAX_BODY_BYTES)
+    : request.headers.has("transfer-encoding");
+  return isTooLarge ? answer(413, "The request is too large") : null;
+}
+
 export const foreign = () =>
   answer(403, "Refused: this came from another site");

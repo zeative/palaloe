@@ -1,10 +1,13 @@
 /**
- * The inbox: WhatsApp, Instagram and marketplace (Shopee, TikTok Shop)
+ * The inbox: WhatsApp, Instagram, email and marketplace (Shopee, TikTok Shop)
  * conversations answered by the shop's team. Enums mirror the `Crm*` enums in
  * apps/api/prisma/schema.prisma; the request schemas are what the `/crm`
  * routes validate.
  */
 import { z } from "zod";
+import { modelRefSchema } from "./ai-providers";
+import { CALL_MODES, type TCallMode } from "./calls";
+import { nativeSchema, type TShownNative } from "./native";
 import { normalizeWhatsappNumber } from "./phone";
 
 export const CRM_PLATFORMS = [
@@ -13,6 +16,7 @@ export const CRM_PLATFORMS = [
   "WEB",
   "SHOPEE",
   "TIKTOK_SHOP",
+  "EMAIL",
 ] as const;
 export type TCrmPlatform = (typeof CRM_PLATFORMS)[number];
 
@@ -26,17 +30,14 @@ export const isCrmMarketplacePlatform = (
 ): platform is TCrmMarketplacePlatform =>
   (CRM_MARKETPLACE_PLATFORMS as readonly string[]).includes(platform);
 
-/**
- * What a platform is called on screen. TikTok Shop runs as "Tokopedia &
- * Shop" in Indonesia since the Tokopedia merger, and sellers there know it by
- * that name, so Palaloe never says "TikTok" to them.
- */
+/** What a platform is called on screen. */
 export const CRM_PLATFORM_LABELS: Record<TCrmPlatform, string> = {
   WHATSAPP: "WhatsApp",
   INSTAGRAM: "Instagram",
   WEB: "Web",
   SHOPEE: "Shopee",
-  TIKTOK_SHOP: "Tokopedia & Shop",
+  TIKTOK_SHOP: "TikTok Shop",
+  EMAIL: "Email",
 };
 
 export const CRM_MARKETPLACE_SHOP_STATUSES = [
@@ -103,26 +104,55 @@ const httpsUrlSchema = z
   .url({ protocol: /^https$/, error: "Must be an https:// URL" })
   .max(2048);
 
+/** The path of a file kept on this server; its first group is the key. */
+export const OWN_FILE_PATTERN =
+  /^\/crm\/files\/((?:attachments|templates)\/[0-9A-Za-z]{10,40}\.[a-z0-9]{2,5})$/;
+
+/** What was uploaded here: a path of ours, or an address in the bucket. */
+const fileUrlSchema = z.union(
+  [httpsUrlSchema, z.string().regex(OWN_FILE_PATTERN)],
+  { error: "Upload the file again" }
+);
+
 // ---------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------
 
+/** The longest text of a chat message, and of an email. */
+export const CRM_TEXT_MAX = 4096;
+export const CRM_EMAIL_TEXT_MAX = 20_000;
+
 export const crmSendMessageSchema = z
   .strictObject({
-    content: z.string().max(4096).default(""),
+    content: z.string().max(CRM_EMAIL_TEXT_MAX).default(""),
     senderType: z.enum(["AGENT", "AI"]).default("AGENT"),
-    mediaUrl: httpsUrlSchema.optional(),
+    mediaUrl: fileUrlSchema.optional(),
     mediaType: z.enum(CRM_OUTBOUND_MEDIA_TYPES).optional(),
     mediaFilename: z.string().trim().max(255).optional(),
     mediaMimeType: z.string().trim().max(127).optional(),
+    /** Recorded just now: it plays as a voice message, not as a music file. */
+    isVoice: z.boolean().optional(),
+    /** Instead of a file; only buttons go with a text, which they answer. */
+    native: nativeSchema.optional(),
     quotedMessageId: z.string().trim().min(1).max(64).optional(),
+    /** An email. Left out, it answers the last one: same subject, same people. */
+    subject: z.string().trim().min(1).max(300).optional(),
+    cc: z.array(z.email().max(254)).max(20).optional(),
   })
   .superRefine((value, ctx) => {
-    if (!value.content.trim() && !value.mediaUrl) {
+    const needsText = !value.native || value.native.type === "buttons";
+    if (!value.content.trim() && !value.mediaUrl && needsText) {
       ctx.addIssue({
         code: "custom",
         path: ["content"],
         message: "Write a message or attach a file",
+      });
+    }
+    if (value.native && value.mediaUrl) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["native"],
+        message: "Send the file on its own",
       });
     }
     if (value.mediaUrl && !value.mediaType) {
@@ -134,6 +164,14 @@ export const crmSendMessageSchema = z
     }
   });
 export type TCrmSendMessageRequest = z.input<typeof crmSendMessageSchema>;
+
+export const crmEditMessageSchema = z.strictObject({
+  content: z.string().trim().min(1).max(4096),
+});
+export type TCrmEditMessageRequest = z.input<typeof crmEditMessageSchema>;
+/** WhatsApp takes a changed text this long, and a deletion this long. */
+export const CRM_EDIT_WINDOW_MS = 15 * 60_000;
+export const CRM_DELETE_WINDOW_MS = 48 * 60 * 60_000;
 
 export const crmUpdateConversationStatusSchema = z.strictObject({
   status: z.enum(CRM_CONVERSATION_STATUSES),
@@ -222,7 +260,7 @@ const crmInstagramUsernameSchema = z
 
 const crmContactFields = {
   name: z.string().trim().min(1).max(120),
-  category: z.enum(["WHATSAPP", "INSTAGRAM"]),
+  category: z.enum(["WHATSAPP", "INSTAGRAM", "EMAIL"]),
   noWhatsapp: crmWhatsappSchema.nullable().optional(),
   instagramUsername: crmInstagramUsernameSchema.nullable().optional(),
   email: z.email().max(254).nullable().optional(),
@@ -233,6 +271,13 @@ const crmContactFields = {
 export const crmCreateContactSchema = z
   .strictObject(crmContactFields)
   .superRefine((value, ctx) => {
+    if (value.category === "EMAIL" && !value.email) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["email"],
+        message: "Enter an email address",
+      });
+    }
     if (value.category === "WHATSAPP" && !value.noWhatsapp) {
       ctx.addIssue({
         code: "custom",
@@ -256,8 +301,51 @@ export const crmUpdateContactSchema = z
   .partial();
 export type TCrmUpdateContactRequest = z.infer<typeof crmUpdateContactSchema>;
 
+/** How many contacts one import request brings; a long file takes several. */
+export const CRM_IMPORT_ROWS = 1000;
+/** Rows are checked one by one, so a bad one does not hold up the rest. */
+export const crmImportContactsSchema = z.strictObject({
+  rows: z
+    .array(
+      z.strictObject({
+        name: z.string().max(300),
+        phone: z.string().max(60).optional(),
+        instagram: z.string().max(60).optional(),
+        email: z.string().max(300).optional(),
+        tags: z.array(z.string().max(100)).max(50).optional(),
+      })
+    )
+    .min(1)
+    .max(CRM_IMPORT_ROWS),
+  /** Contacts that are here already: left as they are, or filled in anew. */
+  known: z.enum(["keep", "update"]).default("keep"),
+});
+export type TCrmImportContactsRequest = z.input<typeof crmImportContactsSchema>;
+export type TCrmImportResult = {
+  added: number;
+  updated: number;
+  /** Here already, and kept. */
+  kept: number;
+  /** Without a number or username that can be used. */
+  invalid: number;
+};
+
+export const crmPhoneContactsSchema = z.strictObject({
+  channelId: z.string().max(64),
+});
+/** What a linked phone's address book has. */
+export type TCrmPhoneBook = {
+  channelId: string;
+  name: string;
+  phone: string | null;
+  /** Saved on the phone by name. */
+  saved: number;
+  /** Of those, not here yet. */
+  isNew: number;
+};
+
 export const crmSnippetAttachmentSchema = z.strictObject({
-  url: httpsUrlSchema,
+  url: fileUrlSchema,
   type: z.enum(["image", "document"]),
   name: z.string().trim().min(1).max(255),
   size: z
@@ -428,7 +516,7 @@ export const crmSaveTemplateSchema = z
     channelId: z.string().trim().min(1).max(64),
     headerType: z.enum(CRM_TEMPLATE_HEADER_TYPES).nullish(),
     headerText: optionalText(CRM_TEMPLATE_LIMITS.header),
-    headerMediaUrl: httpsUrlSchema.nullish().or(z.literal("")),
+    headerMediaUrl: fileUrlSchema.nullish().or(z.literal("")),
     headerMediaHandle: optionalText(2048),
     bodyText: z.string().trim().min(1).max(CRM_TEMPLATE_LIMITS.body),
     bodyVariables: z.array(z.string()).optional(),
@@ -620,9 +708,9 @@ export const crmUploadSchema = z
 export type TCrmUploadRequest = z.infer<typeof crmUploadSchema>;
 
 export type TCrmUpload = {
-  /** PUT the file here, with its content type. */
+  /** PUT the file here, with its content type: a path of the API, or a bucket's address. */
   uploadUrl: string;
-  /** Where the file is served from afterwards. */
+  /** What to call the file by from then on. */
   url: string;
   mediaType: TCrmOutboundMediaType;
 };
@@ -667,6 +755,51 @@ export const CRM_ANALYTICS_RANGES = [
 ] as const;
 export type TCrmAnalyticsRange = (typeof CRM_ANALYTICS_RANGES)[number];
 
+/** What was written in one stretch of time, by whom. */
+export type TCrmVolumePoint = {
+  /** When the stretch starts. */
+  at: string;
+  incoming: number;
+  ai: number;
+  agent: number;
+};
+
+/** Everything the dashboard shows. */
+export type TCrmOverview = {
+  range: TCrmAnalyticsRange;
+  since: string;
+  generatedAt: string;
+  kpis: {
+    incomingMessages: number;
+    /** Messages in as long a time right before it. */
+    incomingBefore: number;
+    activeConversations: number;
+    aiReplies: number;
+    agentReplies: number;
+    aiReplyShare: number;
+    agentReplyShare: number;
+    openEscalations: number;
+  };
+  /** Hours for up to a week, a quarter of a day for a month, days beyond. */
+  step: "hour" | "quarter" | "day";
+  trend: TCrmVolumePoint[];
+  /**
+   * Customers' messages per weekday (Monday first) and hour, in store time,
+   * over the last four weeks or the range when that is longer.
+   */
+  hours: number[][];
+  platforms: { platform: string; count: number; share: number }[];
+  escalations: {
+    conversationId: string;
+    platform: string;
+    customerName: string;
+    reason: string | null;
+    at: string | null;
+  }[];
+  /** Whether anyone has ever written, in this range or before it. */
+  hasChats: boolean;
+};
+
 // ---------------------------------------------------------------------------
 // AI: agents, defaults, knowledge base, per-channel settings
 // ---------------------------------------------------------------------------
@@ -692,15 +825,6 @@ export type TCrmVectorStatus = (typeof CRM_VECTOR_STATUSES)[number];
 
 export const CRM_REPLY_GUARD_MODES = ["OFF", "SHADOW", "ACTIVE"] as const;
 export type TCrmReplyGuardMode = (typeof CRM_REPLY_GUARD_MODES)[number];
-
-/** The models Palaloe offers; the backend sends the id to OpenAI as is. */
-export const CRM_AI_MODELS = [
-  "gpt-4.1-mini",
-  "gpt-4.1",
-  "gpt-5.4-mini",
-  "gpt-5.4",
-] as const;
-export type TCrmAiModel = (typeof CRM_AI_MODELS)[number];
 
 export const CRM_AI_LANGUAGES = ["id", "en"] as const;
 
@@ -743,8 +867,7 @@ const crmAiAgentFields = {
   forbiddenTopics: optionalText(CRM_AI_LIMITS.forbiddenTopics),
   isActive: z.boolean(),
   /** Null falls back to the AI defaults. */
-  modelOverride: z
-    .enum(CRM_AI_MODELS)
+  modelOverride: modelRefSchema
     .nullish()
     .or(z.literal(""))
     .transform((value) => value || null),
@@ -780,7 +903,7 @@ export type TCrmAiToolConfig = z.infer<typeof crmAiToolConfigSchema>;
 
 export const crmUpdateAiConfigSchema = z
   .strictObject({
-    defaultModel: z.enum(CRM_AI_MODELS),
+    defaultModel: modelRefSchema,
     defaultTemperature: z.number().min(0).max(2),
     defaultMaxTokens: z.number().int().min(50).max(4000),
     ragEnabled: z.boolean(),
@@ -892,6 +1015,38 @@ export type TCrmMarketplaceConnectRequest = z.infer<
 // Responses
 // ---------------------------------------------------------------------------
 
+/** For the tag of an account. Never saffron, which means "look here". */
+export const ACCOUNT_COLOURS = [
+  "pink",
+  "blue",
+  "lime",
+  "orange",
+  "violet",
+  "teal",
+  "coral",
+  "stone",
+] as const;
+export type TAccountColour = (typeof ACCOUNT_COLOURS)[number];
+
+export const ACCOUNT_LABEL_MAX = 4;
+export const crmChannelTagSchema = z.strictObject({
+  label: z
+    .string()
+    .trim()
+    .max(ACCOUNT_LABEL_MAX, "Four letters at most")
+    .nullable()
+    .transform((value) => value || null),
+  colour: z.enum(ACCOUNT_COLOURS).nullable(),
+});
+export type TCrmChannelTagRequest = z.input<typeof crmChannelTagSchema>;
+
+export const crmChannelTakesSchema = z.strictObject({
+  groups: z.boolean().optional(),
+  automatic: z.boolean().optional(),
+  calls: z.enum(CALL_MODES).optional(),
+});
+export type TCrmChannelTakesRequest = z.input<typeof crmChannelTakesSchema>;
+
 export type TCrmChannel = {
   id: string;
   name: string;
@@ -901,13 +1056,29 @@ export type TCrmChannel = {
   externalChannelId: string;
   /** The server has the credentials to send and receive here right now. */
   connected: boolean;
+  /**
+   * Replies go out from it now. Not when it is connected but stopped: signed
+   * out on the phone, or its token was taken back (see `token.problem`).
+   */
+  canSend: boolean;
+  /** A few letters to tell it from the others there; null: the app picks. */
+  label: string | null;
+  colour: TAccountColour | null;
+  /** Groups come in too. Only a number linked by its QR code can have any. */
+  groups: boolean;
+  /** Newsletters and notifications come in too. Only a mailbox gets any. */
+  automatic: boolean;
+  /** Who picks up when a customer calls. */
+  calls: TCallMode;
+  /** How its token is doing; null for marketplaces and what is not connected. */
+  token: { expiresAt: string | null; problem: string | null } | null;
+  /** Part of the sample shop: nothing sent here reaches anyone. */
+  sample: boolean;
   lastUpdated: string;
   agentConfigId: string | null;
   agentConfig: { id: string; name: string } | null;
   chatbotEnabled: boolean;
   replyGuardMode: TCrmReplyGuardMode;
-  /** Instagram comment-to-DM is not built yet: always false. */
-  commentAutomationEnabled: false;
   /** The connected shop behind a marketplace channel; null for Meta channels. */
   marketplace: TCrmMarketplaceShop | null;
   createdAt: string;
@@ -932,11 +1103,11 @@ export type TCrmMarketplaceShop = {
 export type TCrmMarketplaceStatus = Record<
   TCrmMarketplacePlatform,
   {
-    /** App credentials are set on the API: shops can be connected. */
+    /** Its app's keys are in: shops can be connected. */
     configured: boolean;
     /** Pointed at the marketplace's sandbox rather than production. */
     sandbox: boolean;
-    /** The env variables still missing, for the Accounts page. */
+    /** Public addresses the API was not given (WEB_URL, API_PUBLIC_URL). */
     missing: string[];
     /** Where the marketplace must push events (its app console asks). */
     webhookUrl: string | null;
@@ -952,6 +1123,8 @@ export type TCrmMarketplaceStatus = Record<
 export type TCrmContact = {
   id: string;
   name: string;
+  /** A WhatsApp group: many people under one name, and no customer. */
+  isGroup: boolean;
   category: TCrmPlatform;
   label: TCrmContactLabel | null;
   noWhatsapp: string | null;
@@ -988,6 +1161,14 @@ export type TCrmMessageSource =
     }
   | { type: "tool"; name: TCrmAiTool };
 
+export type TCrmEmail = {
+  subject: string;
+  /** Who else it went to. */
+  cc: string[];
+  /** It can be shown the way it was laid out, pictures and all. */
+  hasOriginal: boolean;
+};
+
 export type TCrmMessage = {
   id: string;
   conversationId: string;
@@ -999,11 +1180,19 @@ export type TCrmMessage = {
   mediaType: string | null;
   mediaFilename: string | null;
   mediaMimeType: string | null;
+  /** A contact, a place, a poll… instead of, or under, the text. */
+  native: TShownNative | null;
+  /** What makes it an email; null on every other message. */
+  email: TCrmEmail | null;
   externalMessageId: string | null;
   reactions: TCrmMessageReaction[] | null;
   quotedMessageId: string | null;
   quotedContent: string | null;
   quotedSender: string | null;
+  /** In a group: which of its people wrote it, and whom it answers. */
+  authorId: string | null;
+  authorName: string | null;
+  quotedAuthor: string | null;
   isDeleted: boolean;
   editedAt: string | null;
   deliveryStatus: TCrmDeliveryStatus | null;
@@ -1038,6 +1227,8 @@ export type TCrmConversation = {
   channel: TCrmChannel | null;
   /** The list carries the latest message only; the detail the recent ones, oldest first. */
   messages: TCrmMessage[];
+  /** The detail of a group: the pictures of who wrote in it, by `authorId`. */
+  authorPictures?: Record<string, string>;
 };
 
 /** An order in the connected store, as the agent sees it. */

@@ -1,4 +1,6 @@
 import { afterEach } from "bun:test";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { restoreFetch } from "./stub-fetch";
 
 /**
@@ -16,6 +18,7 @@ const defaults: Record<string, string> = {
   META_APP_SECRET: "test-meta-app-secret",
   WHATSAPP_PHONE_NUMBER_ID: "100200300",
   WHATSAPP_ACCESS_TOKEN: "test-whatsapp-token",
+  WHATSAPP_WEB_ENGINE: path.join(import.meta.dirname, "fake-engine.ts"),
   OPENAI_API_KEY: "test-openai-key",
   STORE_API_URL: "https://store.test/api",
   STORE_API_KEY: "test-store-key",
@@ -24,6 +27,7 @@ const defaults: Record<string, string> = {
   S3_ACCESS_KEY_ID: "test",
   S3_SECRET_ACCESS_KEY: "test-secret",
   S3_PUBLIC_URL: "https://files.test",
+  FILES_DIR: path.join(tmpdir(), "palaloe-test-files"),
   // Bytes 0..31, so the encryption of shop tokens can be exercised.
   SECRETS_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
 };

@@ -1,29 +1,43 @@
 import {
+  CRM_DELETE_WINDOW_MS,
+  CRM_EDIT_WINDOW_MS,
   CRM_PLATFORM_LABELS,
   CRM_REPLY_WINDOW_MS,
   CRM_TEAM_REACTION_SENDER,
+  CRM_TEXT_MAX,
+  connectionBehind,
   type crmSendMessageSchema,
   isCrmMarketplacePlatform,
+  isViaPhone,
   type TCrmConversationCounts,
   type TCrmPlatform,
   type TCrmUpdateConversationStatusRequest,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
-import { isAiConfigured } from "$pkg/config";
+import * as Connections from "$modules/connections/service";
+import { isLive, whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import * as Storage from "$pkg/storage";
+import * as Web from "$pkg/whatsapp-web";
+import * as Providers from "./ai-providers.service";
 import * as AiReply from "./ai-reply";
 import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
 import type { TConversationListQuery } from "./crm.validation";
+import * as Email from "./email.service";
 import * as MarketplaceService from "./marketplace.service";
+import * as Outbound from "./outbound";
+import * as Pictures from "./pictures.service";
 import { withReaction } from "./reaction";
 import * as Realtime from "./realtime";
+import { isSample } from "./sample-id";
+import { textOf } from "./text-of";
 
 /**
  * Where a new or reopened conversation lands: with the AI when the channel
- * has AI replies on (and the API has an OpenAI key), else with the team.
+ * has AI replies on (and a provider is connected), else with the team.
  */
 export async function openStatusFor(
   channelId: string
@@ -32,7 +46,7 @@ export async function openStatusFor(
   // Never Shopee: its chat API terms prohibit chatbot replies.
   return channel?.chatbotEnabled &&
     channel.type !== "SHOPEE" &&
-    isAiConfigured()
+    (await Providers.isReady())
     ? "AI_HANDLED"
     : "AGENT_HANDLED";
 }
@@ -43,7 +57,9 @@ export async function list(
   query: TConversationListQuery,
   callerId: string
 ): Promise<Result<unknown>> {
-  return ok(await ConversationRepository.list(query, callerId));
+  const page = await ConversationRepository.list(query, callerId);
+  for (const chat of page.entries) Pictures.wantFor(chat);
+  return ok(page);
 }
 
 export async function counts(
@@ -68,7 +84,17 @@ export async function markRead(id: string): Promise<Result<null>> {
 export async function getById(id: string): Promise<Result<unknown>> {
   const conversation = await ConversationRepository.findDetail(id);
   if (!conversation) return NOT_FOUND();
-  return ok(conversation);
+  if (!conversation.contact.isGroup) return ok(conversation);
+  const authors = new Set(
+    conversation.messages.flatMap(({ authorId }) => authorId ?? [])
+  );
+  return ok({
+    ...conversation,
+    authorPictures: await Pictures.ofAuthors(
+      [...authors],
+      conversation.channel
+    ),
+  });
 }
 
 export type TConversationForSending = NonNullable<
@@ -80,6 +106,10 @@ export function replyBlocker(
   conversation: TConversationForSending
 ): string | null {
   const { platform, contact } = conversation;
+  // Replies in the sample shop are acted out, so nothing has to be connected.
+  // Shopee stays closed there, as it is for a real shop.
+  const sample = isSample(conversation.id);
+  if (sample && platform === "TIKTOK_SHOP") return null;
   // Marketplaces have no 24-hour window: the platform enforces its own rules.
   if (isCrmMarketplacePlatform(platform)) {
     return MarketplaceService.replyBlocker(
@@ -87,16 +117,24 @@ export function replyBlocker(
       conversation.channel.marketplaceShop
     );
   }
-  if (platform === "WHATSAPP") {
-    if (!Meta.isWhatsappConfigured()) return "WhatsApp is not connected";
+  if (sample) {
+    // Only the 24-hour window below applies.
+  } else if (platform === "WHATSAPP") {
+    const trouble = whyNot(conversation.channel);
+    if (trouble) return trouble;
+    // The way WhatsApp itself does it: write whenever you like.
+    if (isViaPhone(conversation.channel)) return null;
     if (!contact.noWhatsapp && !contact.waUserId) {
       return "This contact has no WhatsApp number";
     }
   } else if (platform === "INSTAGRAM") {
-    if (!Meta.isInstagramConfigured()) return "Instagram is not connected";
+    const trouble = whyNot(conversation.channel);
+    if (trouble) return trouble;
     if (!contact.instagramId) {
       return "This contact has not messaged the Instagram account yet";
     }
+  } else if (platform === "EMAIL") {
+    return whyNot(conversation.channel);
   } else {
     return "Replies on this channel are not supported";
   }
@@ -107,21 +145,19 @@ export function replyBlocker(
   return null;
 }
 
-const INSTAGRAM_ATTACHMENT: Record<string, Meta.TInstagramAttachmentType> = {
-  image: "image",
-  video: "video",
-  audio: "audio",
-  document: "file",
-};
-
-/** Sends the message to Meta; resolves to the platform's message ID. */
+/**
+ * Sends the message to its platform; resolves to the platform's message ID.
+ * In the sample shop nothing leaves this server.
+ */
 async function deliver(
   conversation: TConversationForSending,
   data: z.output<typeof crmSendMessageSchema>,
-  quotedExternalId: string | null
+  quotedExternalId: string | null,
+  email: Email.TStoredEmail | null
 ): Promise<string | null> {
-  const { contact } = conversation;
+  if (isSample(conversation.id)) return null;
   const text = data.content.trim();
+  if (email) return Email.deliver(conversation, email, text, data);
 
   if (isCrmMarketplacePlatform(conversation.platform)) {
     if (data.mediaUrl && data.mediaType && data.mediaType !== "image") {
@@ -141,30 +177,28 @@ async function deliver(
     });
   }
 
-  if (conversation.platform === "WHATSAPP") {
-    const recipient = { phone: contact.noWhatsapp, userId: contact.waUserId };
-    if (data.mediaUrl && data.mediaType) {
-      return Meta.whatsappSendMedia(recipient, data.mediaType, data.mediaUrl, {
-        caption: text || null,
-        filename: data.mediaFilename,
-        replyToMessageId: quotedExternalId,
-      });
-    }
-    return Meta.whatsappSendText(recipient, text, quotedExternalId);
-  }
-
-  const igsid = contact.instagramId as string;
-  if (data.mediaUrl && data.mediaType) {
-    const mid = await Meta.instagramSendAttachment(
-      igsid,
-      INSTAGRAM_ATTACHMENT[data.mediaType] ?? "file",
-      data.mediaUrl
+  if (data.native) {
+    return Outbound.sendNative(
+      conversation,
+      data.native,
+      text,
+      quotedExternalId
     );
-    // Instagram attachments carry no caption: the text follows on its own.
-    if (text) await Meta.instagramSendText(igsid, text);
-    return mid;
   }
-  return Meta.instagramSendText(igsid, text, quotedExternalId);
+  return data.mediaUrl && data.mediaType
+    ? Outbound.sendMedia(
+        conversation,
+        {
+          type: data.mediaType,
+          url: data.mediaUrl,
+          filename: data.mediaFilename,
+          mimeType: data.mediaMimeType,
+          isVoice: data.isVoice,
+        },
+        text,
+        quotedExternalId
+      )
+    : Outbound.sendText(conversation, text, quotedExternalId);
 }
 
 export async function sendMessage(
@@ -180,12 +214,31 @@ export async function sendMessage(
   if (blocker) {
     return fail(blocker, 422);
   }
+  if (conversation.platform !== "EMAIL" && data.content.length > CRM_TEXT_MAX) {
+    return fail(`A message takes ${CRM_TEXT_MAX} characters`, 422);
+  }
+  // Fetched from this server or by the platform: nobody sends it elsewhere.
+  if (data.mediaUrl && !Storage.isOwnFile(data.mediaUrl)) {
+    return fail("Attach the file again: this one is not in your bucket", 422);
+  }
+
+  if (
+    data.native &&
+    !isSample(conversationId) &&
+    !Outbound.takes(conversation, data.native.type)
+  ) {
+    return fail(`${conversation.channel.name} can't send that`, 422);
+  }
 
   const quoted = data.quotedMessageId
     ? await ConversationRepository.findMessage(data.quotedMessageId)
     : null;
   const quote =
     quoted && quoted.conversationId === conversationId ? quoted : null;
+  const email =
+    conversation.platform === "EMAIL"
+      ? await Email.envelope(conversation, data, quote?.email)
+      : null;
 
   const now = new Date();
   const message = await ConversationRepository.createMessage({
@@ -201,11 +254,14 @@ export async function sendMessage(
           mediaMimeType: data.mediaMimeType,
         }
       : {}),
+    ...(data.native ? { native: data.native } : {}),
+    ...(email ? { email } : {}),
     ...(quote
       ? {
           quotedMessageId: quote.id,
-          quotedContent: quote.content,
+          quotedContent: textOf(quote),
           quotedSender: quote.sender,
+          quotedAuthor: quote.authorName,
         }
       : {}),
     deliveryStatus: "PENDING",
@@ -217,20 +273,19 @@ export async function sendMessage(
     externalId = await deliver(
       conversation,
       data,
-      quote?.externalMessageId ?? null
+      quote?.externalMessageId ?? null,
+      email
     );
   } catch (error) {
     const isMarketplace = isCrmMarketplacePlatform(conversation.platform);
     const reason = isMarketplace
       ? MarketplaceService.sendFailure(error)
-      : error instanceof Meta.MetaApiError
-        ? error.message
-        : "Could not reach Meta";
+      : Outbound.failure(error);
+    await noteDeadToken(conversation.channel, error);
     log.error("Reply failed", {
       conversationId,
       platform: conversation.platform,
-      status: error instanceof Meta.MetaApiError ? error.status : undefined,
-      code: error instanceof Meta.MetaApiError ? error.code : undefined,
+      ...Outbound.failureFields(error),
     });
     const failed = await ConversationRepository.updateMessage(message.id, {
       deliveryStatus: "FAILED",
@@ -282,15 +337,144 @@ export async function sendMessage(
   }
 
   // Answering is reading: blue ticks on the customer's side.
-  if (conversation.platform === "WHATSAPP") {
+  if (["WHATSAPP", "EMAIL"].includes(conversation.platform)) {
     const lastInbound =
       await ConversationRepository.latestInboundExternalId(conversationId);
-    if (lastInbound) {
-      Meta.whatsappMarkRead(lastInbound).catch(() => undefined);
-    }
+    if (lastInbound) Outbound.markRead(conversation, lastInbound);
   }
 
   return ok(sent);
+}
+
+const EDIT_TROUBLE =
+  "Only on a number linked by QR code, and only what you sent";
+
+/** One of ours that WhatsApp still lets us change, and where it is. */
+async function changeable(
+  conversationId: string,
+  messageId: string,
+  windowMs: number
+) {
+  const [conversation, message] = await Promise.all([
+    ConversationRepository.findForSending(conversationId),
+    ConversationRepository.findMessage(messageId),
+  ]);
+  if (!conversation || message?.conversationId !== conversationId) {
+    return fail("Message not found", 404);
+  }
+  if (message.sender === "USER" || !isViaPhone(conversation.channel)) {
+    return fail(EDIT_TROUBLE, 422);
+  }
+  if (Date.now() - message.createdAt.getTime() > windowMs) {
+    return fail("It is too long ago for WhatsApp to change this", 422);
+  }
+  const trouble = whyNot(conversation.channel);
+  if (trouble) return fail(trouble, 422);
+  return ok({ conversation, message, key: message.externalMessageId });
+}
+
+async function settleChange(
+  conversationId: string,
+  messageId: string,
+  updates: { content?: string; editedAt?: Date; isDeleted?: boolean }
+) {
+  const updated = await ConversationRepository.updateMessage(
+    messageId,
+    updates
+  );
+  Realtime.publish("WHATSAPP", "message_updated", {
+    conversationId,
+    messageId,
+    updates,
+  });
+  return ok(updated);
+}
+
+/** Changes the text of a reply, on the customer's phone too. */
+export async function editMessage(
+  conversationId: string,
+  messageId: string,
+  content: string
+): Promise<Result<unknown>> {
+  const found = await changeable(conversationId, messageId, CRM_EDIT_WINDOW_MS);
+  if (!found.ok) return found;
+  const { conversation, message, key } = found.data;
+  if (message.mediaUrl || message.native || message.isDeleted || !key) {
+    return fail("Only a text can be changed", 422);
+  }
+  try {
+    await Web.editText(
+      conversation.channel.externalChannelId,
+      conversation.externalId,
+      key,
+      content
+    );
+  } catch (error) {
+    return fail(`It was not changed: ${Outbound.failure(error)}`, 422);
+  }
+  return settleChange(conversationId, messageId, {
+    content,
+    editedAt: new Date(),
+  });
+}
+
+/** Takes a reply back, for everyone in the chat. */
+export async function deleteMessage(
+  conversationId: string,
+  messageId: string
+): Promise<Result<unknown>> {
+  const found = await changeable(
+    conversationId,
+    messageId,
+    CRM_DELETE_WINDOW_MS
+  );
+  if (!found.ok) return found;
+  const { conversation, key } = found.data;
+  // One that never went out only has to go here.
+  if (key) {
+    try {
+      await Web.takeBack(
+        conversation.channel.externalChannelId,
+        conversation.externalId,
+        key
+      );
+    } catch (error) {
+      return fail(`It was not deleted: ${Outbound.failure(error)}`, 422);
+    }
+  }
+  return settleChange(conversationId, messageId, { isDeleted: true });
+}
+
+/** Someone is writing a reply: the customer sees that on WhatsApp. */
+export async function typing(id: string): Promise<Result<null>> {
+  const conversation = await ConversationRepository.findForSending(id);
+  if (!conversation) return NOT_FOUND();
+  if (!isSample(id) && !replyBlocker(conversation)) {
+    Outbound.typing(
+      conversation,
+      await ConversationRepository.latestInboundExternalId(id)
+    );
+  }
+  return ok(null);
+}
+
+/**
+ * Meta answers 190 to a token that was taken back or ran out. The next replies
+ * would fail as well, so the account says so before anyone writes them.
+ */
+async function noteDeadToken(
+  channel: TConversationForSending["channel"],
+  error: unknown
+) {
+  const behind = connectionBehind(channel);
+  if (!behind || !(error instanceof Meta.MetaApiError) || error.code !== 190) {
+    return;
+  }
+  const label = CRM_PLATFORM_LABELS[channel.type];
+  await Connections.noteProblem(
+    behind.id,
+    `${label} no longer takes this token. Paste a new one.`
+  );
 }
 
 export async function updateStatus(
@@ -299,6 +483,9 @@ export async function updateStatus(
 ): Promise<Result<unknown>> {
   const conversation = await ConversationRepository.findForEvent(id);
   if (!conversation) return NOT_FOUND();
+  if (data.status === "AI_HANDLED" && conversation.contact.isGroup) {
+    return fail("The AI does not answer in groups", 422);
+  }
   // Given to an AI that never answers there, the customer would wait forever.
   if (
     data.status === "AI_HANDLED" &&
@@ -307,7 +494,9 @@ export async function updateStatus(
     return fail(
       conversation.platform === "SHOPEE"
         ? "Shopee does not allow AI replies"
-        : "AI replies are off for this account",
+        : (await Providers.isReady())
+          ? "AI replies are off for this account"
+          : Providers.NOT_READY,
       422
     );
   }
@@ -341,7 +530,9 @@ export async function reset(id: string): Promise<Result<unknown>> {
   if (!conversation) return NOT_FOUND();
   await ConversationRepository.clearMessages(id);
   const updated = await ConversationRepository.update(id, {
-    status: await openStatusFor(conversation.channelId),
+    status: conversation.contact.isGroup
+      ? "AGENT_HANDLED"
+      : await openStatusFor(conversation.channelId),
     assignedTo: null,
     escalationReason: null,
     escalationResolved: false,
@@ -371,7 +562,8 @@ export async function react(
   if (!message || message.conversationId !== conversationId) {
     return fail("Message not found", 404);
   }
-  if (!message.externalMessageId) {
+  const sample = isSample(conversationId);
+  if (!message.externalMessageId && !sample) {
     return fail(
       "This message was never delivered, so it cannot take a reaction",
       422
@@ -381,31 +573,24 @@ export async function react(
   if (isCrmMarketplacePlatform(conversation.platform)) {
     return fail("Marketplace chats do not support reactions", 422);
   }
+  if (conversation.platform === "EMAIL") {
+    return fail("An email takes no reactions", 422);
+  }
 
   try {
-    const { contact } = conversation;
-    if (conversation.platform === "WHATSAPP" && Meta.isWhatsappConfigured()) {
-      await Meta.whatsappSendReaction(
-        { phone: contact.noWhatsapp, userId: contact.waUserId },
-        message.externalMessageId,
+    // In the sample shop it is kept here and sent nowhere.
+    if (!sample) {
+      const trouble = whyNot(conversation.channel);
+      if (trouble) return fail(trouble, 422);
+      await Outbound.react(
+        conversation,
+        message.externalMessageId as string,
         emoji
       );
-    } else if (
-      conversation.platform === "INSTAGRAM" &&
-      Meta.isInstagramConfigured() &&
-      contact.instagramId
-    ) {
-      await Meta.instagramSendReaction(
-        contact.instagramId,
-        message.externalMessageId,
-        emoji
-      );
-    } else {
-      return fail("This channel is not connected", 422);
     }
   } catch (error) {
     return fail(
-      `The reaction was not accepted: ${error instanceof Meta.MetaApiError ? error.message : "could not reach Meta"}`,
+      `The reaction was not accepted: ${Outbound.failure(error)}`,
       422
     );
   }
@@ -427,9 +612,9 @@ export async function react(
 }
 
 /**
- * A received WhatsApp attachment, streamed from Meta. Meta's URL needs the
- * token and expires within minutes, so it is resolved on every view rather
- * than stored. Instagram attachments carry a public CDN URL and never come here.
+ * A received attachment: out of an email, from our own storage. One of WhatsApp's
+ * is streamed from where WhatsApp keeps it. Its URL needs a key and expires within minutes, so it is resolved on every view
+ * rather than stored. Instagram attachments carry a public CDN URL and never come here.
  */
 export async function media(messageId: string): Promise<
   Result<{
@@ -443,16 +628,37 @@ export async function media(messageId: string): Promise<
   if (!message?.mediaId) {
     return fail("Media not found", 404);
   }
-  // A marketplace image or video kept as its link (Tokopedia & Shop needs
+  const stored = Email.storedFile(message.mediaId);
+  if (stored) {
+    const file = await Storage.opened(stored);
+    return file
+      ? ok({
+          ...file,
+          mimeType: message.mediaMimeType ?? "application/octet-stream",
+          filename: message.mediaFilename,
+        })
+      : fail("This file is no longer on the server", 404);
+  }
+  // A marketplace image or video kept as its link (TikTok Shop needs
   // the shop's token to read it); a WhatsApp media id otherwise.
   if (message.mediaId.startsWith("https://")) {
     return marketplaceMedia(message);
   }
-  if (!Meta.isWhatsappConfigured()) {
-    return fail("WhatsApp is not connected", 422);
+  const conversation = await ConversationRepository.findForSending(
+    message.conversationId
+  );
+  if (!conversation || !isLive(conversation.channel)) {
+    return fail("This WhatsApp number is not connected", 422);
   }
+  const { externalChannelId } = conversation.channel;
   try {
-    const file = await Meta.whatsappDownloadMedia(message.mediaId);
+    const file = isViaPhone(conversation.channel)
+      ? await Web.downloadMedia(
+          externalChannelId,
+          conversation.externalId,
+          message.mediaId
+        )
+      : await Meta.whatsappDownloadMedia(externalChannelId, message.mediaId);
     return ok({
       ...file,
       mimeType: message.mediaMimeType || file.mimeType,
@@ -466,6 +672,12 @@ export async function media(messageId: string): Promise<
     // WhatsApp keeps received media for a limited time only.
     return fail("This attachment is no longer available from WhatsApp", 404);
   }
+}
+
+/** An email the way it was laid out. */
+export async function original(messageId: string): Promise<Result<string>> {
+  const html = await ConversationRepository.originalOf(messageId);
+  return html === null ? fail("Message not found", 404) : ok(html);
 }
 
 async function marketplaceMedia(

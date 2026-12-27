@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   apiUrl,
+  type TCrmContact,
   type TCrmConversation,
   type TCrmConversationCounts,
   type TCrmCustomerLink,
   type TCrmDraft,
+  type TCrmImportResult,
   type TCrmMessage,
   type TPage,
 } from "@palaloe/contracts";
@@ -12,7 +14,13 @@ import * as AiReply from "$modules/crm/ai-reply";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import { prisma } from "$pkg/prisma";
 import { stubFetch, type TCall } from "../stub-fetch";
-import { addPerson, receiveWhatsapp, signIn, useDatabase } from "./harness";
+import {
+  addPerson,
+  app,
+  receiveWhatsapp,
+  signIn,
+  useDatabase,
+} from "./harness";
 
 useDatabase();
 
@@ -382,5 +390,201 @@ describe("attachments", () => {
       size: 50 * 1024 * 1024,
     });
     expect(tooBig.status).toBe(400);
+  });
+});
+
+describe("contacts by the hundreds", () => {
+  const bring = (rows: object[], known = "keep") =>
+    call<TCrmImportResult>("POST", crm.contactsImport, { rows, known });
+
+  test("come in once each, however the numbers are written", async () => {
+    const { content } = await bring([
+      { name: "Sari", phone: "0855-5000-1111", tags: ["vip"] },
+      { name: "Sari W", phone: "+62 855 5000 1111" },
+      { name: "Hana", instagram: "@hana.putri" },
+      { name: "", phone: "6281234567891" },
+      { name: "Broken", phone: "12" },
+    ]);
+    expect(content).toEqual({ added: 3, updated: 0, kept: 0, invalid: 1 });
+    const again = await bring([
+      { name: "Someone else", phone: "085550001111" },
+    ]);
+    expect(again.content).toMatchObject({ added: 0, kept: 1 });
+    const updated = await bring(
+      [{ name: "Sari Wulandari", phone: "085550001111", tags: ["kantor"] }],
+      "update"
+    );
+    expect(updated.content).toMatchObject({ updated: 1 });
+    const { content: found } = await call<TPage<TCrmContact>>(
+      "GET",
+      `${crm.contacts}?searchFilters=${encodeURIComponent('{"name":"sari"}')}`
+    );
+    expect(found.entries).toMatchObject([
+      { name: "Sari Wulandari", noWhatsapp: "6285550001111" },
+    ]);
+  });
+
+  test("go out whole, and as text in Excel", async () => {
+    await prisma.crmContact.createMany({
+      data: Array.from({ length: 1205 }, (_, i) => ({
+        id: `c${String(i).padStart(5, "0")}`,
+        name: i === 0 ? '=HYPERLINK("x")' : `Person, ${i}`,
+        category: "WHATSAPP" as const,
+        noWhatsapp: `62811${String(i).padStart(7, "0")}`,
+      })),
+    });
+    const { token } = await signIn("budi@shop.test");
+    const file = await app.request(crm.contactsExport, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(file.headers.get("content-disposition")).toContain("attachment");
+    const lines = (await file.text()).trim().split("\r\n");
+    expect(lines).toHaveLength(1206);
+    expect(lines[1]).toStartWith(`"'=HYPERLINK(""x"")",+62 811-0000-000,`);
+    expect(lines[2]).toStartWith('"Person, 1",');
+  });
+});
+
+describe("WhatsApp's own kinds of message, through Meta", () => {
+  const from = "6285550001111";
+  const thread = async () => {
+    const [chat] = await list();
+    return {
+      id: chat?.id as string,
+      messages: (
+        await call<{ messages: TCrmMessage[] }>(
+          "GET",
+          crm.conversationById(chat?.id as string)
+        )
+      ).content.messages,
+    };
+  };
+
+  test("come in as what they are", async () => {
+    await receiveWhatsapp({
+      from,
+      message: {
+        type: "location",
+        location: { latitude: -6.2, longitude: 106.8, name: "Rumah" },
+      },
+    });
+    await receiveWhatsapp({
+      from,
+      message: {
+        type: "contacts",
+        contacts: [
+          {
+            name: { formatted_name: "Budi" },
+            phones: [{ phone: "+62 811 222 333", wa_id: "62811222333" }],
+          },
+        ],
+      },
+    });
+    await receiveWhatsapp({
+      from,
+      message: {
+        type: "interactive",
+        interactive: {
+          type: "button_reply",
+          button_reply: { id: "option-1", title: "Jadi ambil" },
+        },
+      },
+    });
+    await receiveWhatsapp({
+      from,
+      message: {
+        type: "order",
+        order: {
+          catalog_id: "1",
+          text: "Ini ya kak",
+          product_items: [
+            {
+              product_retailer_id: "GAYO-1KG",
+              quantity: 2,
+              item_price: 285000,
+              currency: "IDR",
+            },
+          ],
+        },
+      },
+    });
+    const { messages } = await thread();
+    expect(messages).toMatchObject([
+      { native: { type: "location", name: "Rumah" }, content: "" },
+      { native: { type: "contact", people: [{ phone: "62811222333" }] } },
+      { native: null, content: "Jadi ambil" },
+      {
+        content: "Ini ya kak",
+        native: { count: 2, total: { amount: 570000, currency: "IDR" } },
+      },
+    ]);
+  });
+
+  test("go out in Meta's own form", async () => {
+    await receiveWhatsapp({ from, text: "Masih ada?" });
+    const asked = outside();
+    const { id } = await thread();
+    const say = (body: object) =>
+      call("POST", crm.conversationMessages(id), {
+        senderType: "AGENT",
+        ...body,
+      });
+    await say({
+      content: "Mau diambil?",
+      native: { type: "buttons", options: ["Ya", "Nanti"] },
+    });
+    await say({
+      native: {
+        type: "contact",
+        people: [{ name: "Gudang", phone: "6281200001111" }],
+      },
+    });
+    const bodies = asked
+      .filter(({ url }) => url.pathname.endsWith("/messages"))
+      .map(({ body }) => body)
+      .filter((body) => (body as { type?: string }).type);
+    expect(bodies).toMatchObject([
+      {
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: { text: "Mau diambil?" },
+          action: { buttons: [{ reply: { title: "Ya" } }, {}] },
+        },
+      },
+      {
+        type: "contacts",
+        contacts: [{ phones: [{ wa_id: "6281200001111" }] }],
+      },
+    ]);
+    const poll = {
+      type: "poll",
+      question: "Kapan?",
+      options: ["Pagi", "Sore"],
+      isMultiple: false,
+    };
+    expect((await say({ native: poll })).status).toBe(422);
+  });
+
+  test("a link from Google Maps is followed to its place", async () => {
+    stubFetch(({ url }) =>
+      url.hostname === "maps.app.goo.gl"
+        ? new Response(null, {
+            status: 302,
+            headers: {
+              Location:
+                "https://www.google.com/maps/place/Kopi/@-6.9,107.6,17z/data=!3d-6.91!4d107.61",
+            },
+          })
+        : new Response(null, { status: 500 })
+    );
+    const find = (link: string) => call("POST", crm.places, { link });
+    expect((await find("https://maps.app.goo.gl/abc")).content).toEqual({
+      latitude: -6.91,
+      longitude: 107.61,
+      name: "Kopi",
+    });
+    // Nobody is sent anywhere else.
+    expect((await find("https://169.254.169.254/")).status).toBe(422);
   });
 });

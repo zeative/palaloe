@@ -2,10 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Icon } from "@iconify/react";
 import { type MarketplacePlatform, useConnectMarketplace } from "../../_api";
-import { PLATFORM, errorText } from "../../_components/account-shared";
-import { shopName } from "@/constants/platforms";
+import { errorText } from "../../_components/account-shared";
+import { Page } from "@/components/page";
+import { Spinner } from "@/components/ui/spinner";
+import { PLATFORM_META, shopName } from "@/constants/platforms";
 
 const PLATFORM_BY_SLUG: Record<string, MarketplacePlatform> = {
   shopee: "SHOPEE",
@@ -13,7 +14,7 @@ const PLATFORM_BY_SLUG: Record<string, MarketplacePlatform> = {
 };
 
 /**
- * Where Shopee and Tokopedia & Shop send the seller back after they approve the app.
+ * Where Shopee and TikTok Shop send the seller back after they approve the app.
  * The marketplace puts the authorization code on the URL; this page hands it, with the
  * state the API issued, to the API under the admin's own session, then returns to the
  * Accounts page with the result. Nothing is exchanged in the browser.
@@ -47,7 +48,7 @@ export default function MarketplaceConnectCallback() {
     if (!code)
       return finish(
         "error",
-        `${PLATFORM[platform].label} didn't return an approval. Access may have been declined.`,
+        `${PLATFORM_META[platform].label} didn't return an approval. Access may have been declined.`,
       );
     if (!state)
       return finish(
@@ -60,18 +61,16 @@ export default function MarketplaceConnectCallback() {
       .catch((err) => finish("error", errorText(err)));
   }, [platform, search, connect, router]);
 
-  const label = platform ? PLATFORM[platform].label : "the marketplace";
+  const label = platform ? PLATFORM_META[platform].label : "the marketplace";
   return (
-    <div
-      className="text-muted-foreground flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm"
-      role="status"
-    >
-      <Icon
-        icon="lucide:loader-2"
-        className="size-6 animate-spin"
-        aria-hidden
-      />
-      Connecting your {shopName(label)}…
-    </div>
+    <Page>
+      <div
+        className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3 text-sm"
+        role="status"
+      >
+        <Spinner />
+        Connecting your {shopName(label)}…
+      </div>
+    </Page>
   );
 }

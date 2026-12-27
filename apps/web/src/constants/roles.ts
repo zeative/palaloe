@@ -7,12 +7,12 @@ export const ROLE_META: Record<
 > = {
   OWNER: {
     label: "Owner",
-    icon: "lucide:crown",
+    icon: "solar:crown-minimalistic-linear",
     can: "Everything, including who is on the team",
   },
   ADMIN: {
     label: "Admin",
-    icon: "lucide:shield",
+    icon: "solar:shield-linear",
     can: "The inbox, campaigns, AI and settings",
   },
 };

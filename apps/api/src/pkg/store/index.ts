@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { env, isStoreConfigured } from "$pkg/config";
+import { isOn, keysOf, type TConnectionKeys } from "$pkg/connections";
 
 /**
  * The shop's own system: its products, and the orders of one customer.
@@ -7,9 +7,9 @@ import { env, isStoreConfigured } from "$pkg/config";
  * Palaloe does not keep a catalogue or orders. A shop that wants the AI to
  * answer "is it in stock?" and "where is my order?" serves two read-only
  * endpoints (docs/store-connection.md), and this client calls them with
- * STORE_API_KEY as a bearer token.
+ * the shop's key as a bearer token.
  *
- * Optional like every $pkg integration: without STORE_API_URL a call throws
+ * Optional like every $pkg integration: without a store a call throws
  * StoreNotConfiguredError and nothing leaves this process.
  */
 
@@ -17,7 +17,7 @@ const TIMEOUT_MS = 8_000;
 
 export class StoreNotConfiguredError extends Error {
   constructor() {
-    super("No store is connected — set STORE_API_URL and STORE_API_KEY");
+    super("No store is connected");
     this.name = "StoreNotConfiguredError";
   }
 }
@@ -86,10 +86,11 @@ export type TStoreCustomer = z.infer<typeof customerSchema>;
 async function get<T>(
   path: string,
   params: Record<string, string | undefined>,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  keys: TConnectionKeys["store"] | null = keysOf("store")
 ): Promise<T> {
-  if (!isStoreConfigured()) throw new StoreNotConfiguredError();
-  const url = new URL(`${env.STORE_API_URL?.replace(/\/+$/, "")}${path}`);
+  if (!keys) throw new StoreNotConfiguredError();
+  const url = new URL(`${keys.url.replace(/\/+$/, "")}${path}`);
   for (const [key, value] of Object.entries(params)) {
     if (value) url.searchParams.set(key, value);
   }
@@ -98,7 +99,7 @@ async function get<T>(
   try {
     response = await fetch(url, {
       headers: {
-        Authorization: `Bearer ${env.STORE_API_KEY}`,
+        Authorization: `Bearer ${keys.key}`,
         Accept: "application/json",
       },
       // The key must not follow a redirect to another host.
@@ -127,11 +128,16 @@ async function get<T>(
 }
 
 /** The best matches for what a customer is looking for. */
-export async function searchProducts(query: string, limit = 5) {
+export async function searchProducts(
+  query: string,
+  limit = 5,
+  keys?: TConnectionKeys["store"]
+) {
   const { products } = await get(
     "/products",
     { query, limit: String(limit) },
-    z.object({ products: z.array(productSchema).max(50) })
+    z.object({ products: z.array(productSchema).max(50) }),
+    keys
   );
   return products.slice(0, limit);
 }
@@ -148,4 +154,5 @@ export async function findCustomer(by: {
   );
 }
 
-export { isStoreConfigured };
+/** Whether the shop's own products and orders can be looked up. */
+export const isStoreConfigured = () => isOn("store");

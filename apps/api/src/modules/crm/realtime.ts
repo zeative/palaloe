@@ -1,4 +1,4 @@
-import { apiPaths } from "@palaloe/contracts";
+import { apiPaths, CALL_FRAME, type TCall } from "@palaloe/contracts";
 import type { ServerWebSocket, WebSocketHandler } from "bun";
 import type {
   CrmConversationStatus,
@@ -15,7 +15,8 @@ import { redeemTicket, type TTicketSession } from "./realtime-ticket";
  * `/ws`, and whatever changes a thread (a webhook, another admin's reply) is
  * pushed to all of them. Palaloe names events `<platform>:<event>`, e.g.
  * `whatsapp:message_received`, and only reads; nothing is accepted from a
- * socket but a keepalive ping.
+ * socket but a keepalive ping. A socket opened for a call (`?call=`) carries its
+ * sound both ways, and nothing else.
  *
  * One process: sockets and tickets are in memory, which holds while the API
  * runs as a single container. A second replica needs a shared bus (Redis).
@@ -28,10 +29,13 @@ const WS_CLOSE_GOING_AWAY = 1001;
 
 /** How often open sockets are checked against their session. */
 const SESSION_CHECK_MS = 30_000;
-/** A client only ever sends `{"event":"ping"}`. */
-const MAX_CLIENT_MESSAGE_BYTES = 1024;
+/** A ping, or a frame of a call: 60 ms of sound. */
+const MAX_CLIENT_MESSAGE_BYTES = CALL_FRAME * 2;
 
-type TSocketData = TTicketSession;
+type TSocketData = TTicketSession & {
+  /** Set on a socket that carries the sound of a call instead of events. */
+  call?: string;
+};
 type TSocket = ServerWebSocket<TSocketData>;
 
 type TMessage = Awaited<
@@ -78,6 +82,17 @@ export type TCrmRealtimeEvents = {
     escalatedAt?: Date | null;
     unreadCount?: number;
   };
+  /** Their picture has come in, or a group was given another name. */
+  contact_updated: {
+    contactId: string;
+    changes: { name?: string; avatarUrl?: string | null };
+  };
+  /** The picture of someone who writes in a group. */
+  author_picture: { authorId: string; url: string | null };
+  /** An account was connected, taken out, or stopped working. */
+  channels_changed: Record<string, never>;
+  /** A call rings, is picked up, or is over. */
+  call_changed: { call: TCall };
   /** Someone opened the thread: nothing in it is unread any more. */
   conversation_read: { conversationId: string };
 };
@@ -120,10 +135,11 @@ type TUpgrader = {
  * connection is upgraded, and a Response otherwise.
  */
 export function upgrade(req: Request, server: TUpgrader): Response | undefined {
-  const ticket = new URL(req.url).searchParams.get("ticket");
-  const session = redeemTicket(ticket);
+  const { searchParams } = new URL(req.url);
+  const session = redeemTicket(searchParams.get("ticket"));
   if (!session) return new Response("Unauthorized", { status: 401 });
-  if (server.upgrade(req, { data: session })) return undefined;
+  const call = searchParams.get("call") ?? undefined;
+  if (server.upgrade(req, { data: { ...session, call } })) return undefined;
   return new Response("Expected a WebSocket upgrade", { status: 400 });
 }
 
@@ -162,16 +178,47 @@ function stopSessionChecks() {
   sessionTimer = null;
 }
 
+/** The other end of a socket with sound on it (calls.service). */
+export type TEarpiece = {
+  heard: (frame: Uint8Array) => void;
+  closed: () => void;
+};
+let pickUp: (
+  call: string,
+  userId: string,
+  play: (frame: Uint8Array) => void,
+  close: () => void
+) => TEarpiece | null = () => null;
+export function whenSpeaking(run: typeof pickUp) {
+  pickUp = run;
+}
+const earpieces = new Map<TSocket, TEarpiece>();
+
 export const websocket: WebSocketHandler<TSocketData> = {
   data: {} as TSocketData,
   maxPayloadLength: MAX_CLIENT_MESSAGE_BYTES,
   open(ws) {
+    const { call, userId } = ws.data;
+    if (call) {
+      const end = pickUp(
+        call,
+        userId,
+        (frame) => void ws.sendBinary(frame),
+        () => ws.close(1000, "The call is over")
+      );
+      if (end) earpieces.set(ws, end);
+      else ws.close(1000, "There is no such call");
+      return;
+    }
     sockets.add(ws);
     startSessionChecks();
     ws.send(frame("connected", null));
   },
   message(ws, message) {
-    if (typeof message !== "string") return;
+    if (typeof message !== "string") {
+      earpieces.get(ws)?.heard(message);
+      return;
+    }
     try {
       const parsed = JSON.parse(message) as { event?: unknown };
       if (parsed?.event === "ping") ws.send(frame("pong", null));
@@ -180,6 +227,8 @@ export const websocket: WebSocketHandler<TSocketData> = {
     }
   },
   close(ws) {
+    earpieces.get(ws)?.closed();
+    earpieces.delete(ws);
     sockets.delete(ws);
     if (sockets.size === 0) stopSessionChecks();
   },

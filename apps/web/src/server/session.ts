@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
 import { cache } from "react";
 import { serverEnv } from "./env";
+import { originOf } from "./origin";
 
 /**
  * The session lives in one httpOnly cookie. Only this server reads it: the
@@ -24,27 +25,37 @@ const COOKIE_MAX_AGE_S = 60 * 24 * 60 * 60;
 export const tokenOf = (request: NextRequest) =>
   request.cookies.get(COOKIE)?.value;
 
-export function keepSession(response: NextResponse, token: string) {
+export function keepSession(
+  request: NextRequest,
+  response: NextResponse,
+  token: string,
+) {
   response.cookies.set(COOKIE, token, {
     httpOnly: true,
-    // Localhost is plain HTTP in development.
-    secure: process.env.NODE_ENV === "production" && !allowsPlainHttp(),
+    // Localhost is plain HTTP in development, and a new install is opened by
+    // its server's number before it has a name.
+    secure:
+      originOf(request.headers).isSafe ||
+      (process.env.NODE_ENV === "production" && !allowsPlainHttp()),
     sameSite: "lax",
     path: "/",
     maxAge: COOKIE_MAX_AGE_S,
   });
 }
 
-/** For a self-hosted install on a local network without TLS. */
+/** Set by compose.yaml, whose proxy only offers plain HTTP to an install without a name. */
 const allowsPlainHttp = () => process.env.INSECURE_COOKIES === "true";
 
 export const dropSession = (response: NextResponse) =>
   response.cookies.delete(COOKIE);
 
+/** The token of whoever asks, for a call the layout makes on their behalf. */
+export const sessionToken = async () => (await cookies()).get(COOKIE)?.value;
+
 /** Calls the API from this server, as whoever holds `token`. */
 export function callApi(
   path: string,
-  { token, ...init }: RequestInit & { token?: string } = {},
+  { token, ...init }: RequestInit & { token?: string; duplex?: "half" } = {},
 ) {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -62,7 +73,7 @@ export function callApi(
  * sending someone to sign in would not help them.
  */
 export const currentUser = cache(async (): Promise<TUser | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = await sessionToken();
   if (!token) return null;
   const response = await callApi(apiUrl.auth.session, { token });
   if (response.status === 401) return null;
@@ -93,7 +104,6 @@ export function isForeign(request: NextRequest): boolean {
   if (site) return site !== "same-origin";
   const origin = request.headers.get("origin");
   if (!origin) return false;
-  const host =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const { host } = originOf(request.headers);
   return !URL.canParse(origin) || new URL(origin).host !== host;
 }

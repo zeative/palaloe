@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { useState } from "react";
 import { type TThemePreference, useTheme } from "@/components/theme";
@@ -28,9 +28,9 @@ const THEME_OPTIONS: {
   label: string;
   icon: string;
 }[] = [
-  { value: "light", label: "Light", icon: "lucide:sun" },
-  { value: "dark", label: "Dark", icon: "lucide:moon" },
-  { value: "system", label: "Match system", icon: "lucide:monitor" },
+  { value: "light", label: "Light", icon: "solar:sun-2-linear" },
+  { value: "dark", label: "Dark", icon: "solar:moon-linear" },
+  { value: "system", label: "Match system", icon: "solar:monitor-linear" },
 ];
 
 /** Your picture at the foot of the rail: profile, appearance, sign out. */
@@ -48,7 +48,7 @@ export function AccountMenu() {
             type="button"
             aria-label={`Account menu for ${name}`}
             title={name}
-            className="focus-visible:ring-sidebar-ring/70 mt-1 shrink-0 rounded-full transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-sidebar-ring/50 mt-1 shrink-0 rounded-full transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
           >
             <ContactAvatar name={name} size={28} />
           </button>
@@ -64,7 +64,7 @@ export function AccountMenu() {
           <DropdownMenuItem asChild>
             <Link href="/profile">
               <Icon
-                icon="lucide:circle-user-round"
+                icon="solar:user-circle-linear"
                 className="size-4"
                 aria-hidden
               />
@@ -73,14 +73,22 @@ export function AccountMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/change-password">
-              <Icon icon="lucide:key-round" className="size-4" aria-hidden />
+              <Icon
+                icon="solar:key-minimalistic-linear"
+                className="size-4"
+                aria-hidden
+              />
               Change password
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
-              <Icon icon="lucide:sun-moon" className="size-4" aria-hidden />
-              Appearance
+              <Icon
+                icon="solar:moon-stars-linear"
+                className="size-4"
+                aria-hidden
+              />
+              Theme
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-44">
               <DropdownMenuRadioGroup
@@ -101,13 +109,13 @@ export function AccountMenu() {
           </DropdownMenuSub>
           <DropdownMenuItem asChild>
             <a href={REPOSITORY} target="_blank" rel="noreferrer">
-              <Icon icon="lucide:code" className="size-4" aria-hidden />
+              <Icon icon="solar:code-linear" className="size-4" aria-hidden />
               Source code
             </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setLogoutOpen(true)}>
-            <Icon icon="lucide:log-out" className="size-4" aria-hidden />
+            <Icon icon="solar:logout-2-linear" className="size-4" aria-hidden />
             Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>

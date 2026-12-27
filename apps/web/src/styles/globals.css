@@ -11,10 +11,15 @@
 @theme inline {
   /* Inter for the interface; Figtree, the wordmark's face, for display
 	   titles only (page titles, sign-in, empty states). */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-inter-latin), var(--font-inter-rest), ui-sans-serif, system-ui,
+    sans-serif;
   --font-display:
-    var(--font-figtree), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    var(--font-figtree), var(--font-inter-latin), var(--font-inter-rest),
+    ui-sans-serif, system-ui, sans-serif;
+  --font-serif:
+    var(--font-inter-latin), var(--font-inter-rest), ui-sans-serif, system-ui,
+    sans-serif;
 
   /* Compact type: the interface reads at 13px (`text-sm`). */
   --text-2xs: 0.6875rem;
@@ -75,7 +80,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Radius: 8px base. Controls 6px, cards and panels 12px, sheets 16px. */
+  /* Radius: 10px base. Controls 8px, menus 10px, the page 14px, dialogs 18px. */
   --radius-xs: calc(var(--radius) - 6px);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -108,8 +113,13 @@
   --ease-in-out: var(--ease-in-out);
 
   --shadow-card: var(--shadow-card);
+  --shadow-ink: var(--shadow-ink);
+  --shadow-key: var(--shadow-key);
+  --shadow-panel: var(--shadow-panel);
   --shadow-lift: var(--shadow-lift);
   --shadow-elevated: var(--shadow-elevated);
+  --shadow-float: var(--shadow-float);
+  --shadow-float-on: var(--shadow-float-on);
 }
 
 button,
@@ -117,32 +127,32 @@ a {
   @apply cursor-pointer;
 }
 
-/* Light. Warm neutrals: ink on white, paper for the side panel, stone for
-   the rail. Saffron is the brand colour and marks only three things: unread
+/* Light. One quiet ground for the rail and the side panel, and the page a
+   white sheet on it. Saffron is the brand colour and marks only three things: unread
    counts, the AI, and the logo. Actions are ink. */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
   --canvas: #ffffff;
   --background: #ffffff;
-  --foreground: #1a1a18;
-  --rail: #f2f2ef;
+  --foreground: #1a1a19;
+  --rail: #f7f7f5;
   --card: #ffffff;
-  --card-foreground: #1a1a18;
+  --card-foreground: #1a1a19;
   --popover: #ffffff;
-  --popover-foreground: #1a1a18;
-  --primary: #1a1a18;
+  --popover-foreground: #1a1a19;
+  --primary: #1a1a19;
   --primary-foreground: #ffffff;
-  --secondary: #f2f2ef;
-  --secondary-foreground: #1a1a18;
-  --muted: #f2f2ef;
-  --muted-foreground: #62625b;
-  --subtle-foreground: #72726a;
-  --accent: #f0f0ed;
-  --accent-foreground: #1a1a18;
-  --border: #eaeae6;
-  --input: #dcdcd6;
-  --ring: #8a6200;
+  --secondary: #f2f2f0;
+  --secondary-foreground: #1a1a19;
+  --muted: #f3f3f1;
+  --muted-foreground: #5f5f5a;
+  --subtle-foreground: #71716b;
+  --accent: #f3f3f1;
+  --accent-foreground: #1a1a19;
+  --border: #ededea;
+  --input: #dededa;
+  --ring: #1a1a19;
 
   --brand: #f5be2e;
   --brand-foreground: #2a1f00;
@@ -166,20 +176,22 @@ a {
   --channel-whatsapp: #2ba160;
   --channel-instagram: #d63f7e;
   --channel-shopee: #ee5a2c;
-  --channel-tiktok: #1a1a18;
+  --channel-tiktok: #000000;
+  --channel-tiktok-note: #ffffff;
 
-  --chart-customers: #3451b2;
-  --chart-ai: #c28500;
-  --chart-team: #0f8a6a;
+  /* Who wrote: customers in stone, the AI in its own colour, people in ink. */
+  --chart-customers: #c6c6bf;
+  --chart-ai: var(--brand);
+  --chart-team: var(--foreground);
 
-  --sidebar: #f8f8f6;
-  --sidebar-foreground: #1a1a18;
-  --sidebar-primary: #1a1a18;
+  --sidebar: #f7f7f5;
+  --sidebar-foreground: #1a1a19;
+  --sidebar-primary: #1a1a19;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebebe7;
-  --sidebar-accent-foreground: #1a1a18;
-  --sidebar-border: #eaeae6;
-  --sidebar-ring: #8a6200;
+  --sidebar-accent: #ebebe8;
+  --sidebar-accent-foreground: #1a1a19;
+  --sidebar-border: #ededea;
+  --sidebar-ring: #1a1a19;
 
   /* Type scale for titles. Body text uses Tailwind's text-sm / text-xs. */
   --text-display: 2.25rem;
@@ -204,36 +216,64 @@ a {
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  --shadow-card: 0 1px 2px 0 rgb(20 20 10 / 4%);
-  --shadow-lift: 0 1px 2px 0 rgb(20 20 10 / 6%), 0 0 0 1px var(--border);
+  /* Where a page's content starts and ends, so bars, filters and rows line up. */
+  --gutter: 1rem;
+  /* The room a page has: the window, less the ground around the sheet. */
+  --sheet-height: 100svh;
+
+  /* A drafting sheet: dots where something will be put or is only shown. */
+  --dot: rgb(0 0 0 / 11%);
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.2 7.4 2.5 2.5 5.1-5.6'/%3E%3C/svg%3E");
+
+  /* What can be pressed stands a hair off the page; what floats, clearly. */
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 4%);
+  --shadow-ink:
+    inset 0 1px 0 0 rgb(255 255 255 / 14%), 0 1px 2px 0 rgb(0 0 0 / 16%);
+  --shadow-key: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  --shadow-lift: 0 1px 2px 0 rgb(0 0 0 / 8%), 0 0 0 0.5px rgb(0 0 0 / 6%);
+  --shadow-panel: 0 0 0 1px rgb(0 0 0 / 5%), 0 1px 3px 0 rgb(0 0 0 / 4%);
   --shadow-elevated:
-    0 0 0 1px rgb(20 20 10 / 5%), 0 12px 32px -12px rgb(20 20 10 / 22%);
+    0 0 0 1px rgb(0 0 0 / 6%), 0 10px 30px -10px rgb(0 0 0 / 18%);
+  /* The reply box, over the chat that goes by behind it. */
+  --shadow-float:
+    0 0 0 1px rgb(0 0 0 / 7%), 0 1px 2px 0 rgb(0 0 0 / 4%),
+    0 12px 28px -14px rgb(0 0 0 / 16%);
+  --shadow-float-on:
+    0 0 0 1px rgb(0 0 0 / 16%), 0 1px 2px 0 rgb(0 0 0 / 4%),
+    0 14px 32px -14px rgb(0 0 0 / 22%);
+}
+
+@media (width >= 48rem) {
+  :root {
+    --gutter: 1.5rem;
+    --sheet-height: calc(100svh - 1rem);
+  }
 }
 
 /* Dark. Graphite surfaces stepping up in lightness toward the content. */
 .dark {
   color-scheme: dark;
 
-  --canvas: #19191c;
-  --background: #19191c;
+  --canvas: #18181b;
+  --background: #18181b;
   --foreground: #ededef;
-  --rail: #0e0e10;
-  --card: #1e1e22;
+  --rail: #101012;
+  --card: #1d1d20;
   --card-foreground: #ededef;
-  --popover: #202024;
+  --popover: #1f1f23;
   --popover-foreground: #ededef;
   --primary: #ededef;
   --primary-foreground: #121214;
-  --secondary: #26262b;
+  --secondary: #25252a;
   --secondary-foreground: #ededef;
-  --muted: #222226;
+  --muted: #232327;
   --muted-foreground: #a1a1a9;
   --subtle-foreground: #8a8a93;
-  --accent: #26262b;
+  --accent: #232327;
   --accent-foreground: #ededef;
-  --border: #2a2a30;
-  --input: #36363d;
-  --ring: #f5be2e;
+  --border: #27272b;
+  --input: #35353b;
+  --ring: #ededef;
 
   --brand: #f5be2e;
   --brand-foreground: #221a00;
@@ -256,25 +296,89 @@ a {
   --channel-whatsapp: #2ba160;
   --channel-instagram: #d63f7e;
   --channel-shopee: #ee5a2c;
-  --channel-tiktok: #3a3a41;
+  --channel-tiktok: #ffffff;
+  --channel-tiktok-note: #000000;
 
-  --chart-customers: #6f8df0;
-  --chart-ai: #c99000;
-  --chart-team: #2fa483;
+  --chart-customers: #55555c;
+  --chart-ai: var(--brand);
+  --chart-team: var(--foreground);
 
-  --sidebar: #141416;
+  --sidebar: #101012;
   --sidebar-foreground: #ededef;
   --sidebar-primary: #ededef;
   --sidebar-primary-foreground: #121214;
-  --sidebar-accent: #242428;
+  --sidebar-accent: #212125;
   --sidebar-accent-foreground: #ededef;
   --sidebar-border: #232327;
-  --sidebar-ring: #f5be2e;
+  --sidebar-ring: #ededef;
+
+  --dot: rgb(255 255 255 / 11%);
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23121214' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.2 7.4 2.5 2.5 5.1-5.6'/%3E%3C/svg%3E");
 
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 30%);
-  --shadow-lift: 0 1px 2px 0 rgb(0 0 0 / 40%), 0 0 0 1px var(--border);
+  --shadow-ink: 0 1px 2px 0 rgb(0 0 0 / 40%);
+  --shadow-key: 0 1px 2px 0 rgb(0 0 0 / 25%);
+  --shadow-lift:
+    0 1px 2px 0 rgb(0 0 0 / 35%), 0 0 0 0.5px rgb(255 255 255 / 8%);
+  --shadow-panel: 0 0 0 1px rgb(255 255 255 / 5%);
   --shadow-elevated:
-    0 0 0 1px rgb(255 255 255 / 6%), 0 16px 40px -12px rgb(0 0 0 / 60%);
+    0 0 0 1px rgb(255 255 255 / 7%), 0 16px 40px -12px rgb(0 0 0 / 60%);
+  --shadow-float:
+    0 0 0 1px rgb(255 255 255 / 9%), 0 12px 28px -14px rgb(0 0 0 / 70%);
+  --shadow-float-on:
+    0 0 0 1px rgb(255 255 255 / 20%), 0 12px 28px -14px rgb(0 0 0 / 70%);
+}
+
+@utility texture-dots {
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: center;
+}
+
+/* How far something is, on a thin line: a voice message. */
+@utility track {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 9px;
+    background: linear-gradient(
+      to right,
+      var(--foreground) var(--at),
+      color-mix(in srgb, var(--foreground) 18%, transparent) var(--at)
+    );
+  }
+  &::-moz-range-track {
+    height: 3px;
+    border-radius: 9px;
+    background: linear-gradient(
+      to right,
+      var(--foreground) var(--at),
+      color-mix(in srgb, var(--foreground) 18%, transparent) var(--at)
+    );
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--foreground);
+  }
+  &::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--foreground);
+  }
+  &:disabled {
+    cursor: default;
+  }
+  &:disabled::-webkit-slider-thumb {
+    background: color-mix(in srgb, var(--foreground) 35%, transparent);
+  }
 }
 
 @layer base {
@@ -284,10 +388,30 @@ a {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+    /* Letters land where the font wants them, not on whole pixels: without it
+       Linux spaces 13px text unevenly on an ordinary screen. */
+    text-rendering: geometricPrecision;
   }
   body {
     @apply bg-canvas text-foreground font-sans;
+    /* Inter is drawn loose for small sizes; at 13px it reads better drawn in. */
+    letter-spacing: -0.006em;
+  }
+  /* Browsers reset this one on form controls. */
+  :where(button, input, textarea, select) {
+    text-rendering: inherit;
+  }
+  /* Typed, not clicked up and down. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
   }
   ::selection {
     background: var(--brand-soft);
@@ -320,6 +444,20 @@ a {
   box-shadow:
     0 0 10px var(--brand),
     0 0 5px var(--brand) !important;
+}
+
+/* A page's bar gets its line when the page has moved under it. Browsers
+   without scroll timelines leave the line out, and miss nothing else. */
+@keyframes page-bar-line {
+  to {
+    border-color: var(--border);
+  }
+}
+.page-bar {
+  border-color: transparent;
+  animation: page-bar-line linear both;
+  animation-timeline: scroll();
+  animation-range: 0 1rem;
 }
 
 @layer components {
@@ -362,7 +500,6 @@ a {
 
   .markdown-content {
     line-height: 1.6;
-    letter-spacing: 0.01em;
   }
 
   .markdown-content p {

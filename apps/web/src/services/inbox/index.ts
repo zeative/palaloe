@@ -6,6 +6,7 @@ import {
   type TCrmCorrectionRequest,
   type TCrmDraft,
   type TCrmOutboundMediaType,
+  type TNative,
   type TPage,
   apiUrl,
 } from "@palaloe/contracts";
@@ -16,6 +17,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { playSound } from "@/components/notifications/sound-effects";
 import type { TPlatform } from "@/constants/platforms";
@@ -106,13 +108,52 @@ export type TOutgoingMedia = {
   mediaType: TCrmOutboundMediaType;
   mediaFilename: string;
   mediaMimeType: string;
+  /** Recorded just now, to play as a voice message. */
+  isVoice?: boolean;
 };
 
-type TOutgoing = {
+export type TOutgoing = {
   text: string;
   media?: TOutgoingMedia;
+  native?: TNative;
   quoted?: TChatMessage;
+  /** An email whose subject or copies someone changed. */
+  email?: { subject?: string; cc?: string[] };
 };
+
+/** Changes or takes back one of ours, on the customer's phone too. */
+export function useChangeMessage(chatId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, content }: { id: string; content: string | null }) =>
+      content === null
+        ? request<TChatMessage>("delete", crm.conversationMessage(chatId, id))
+        : request<TChatMessage>("patch", crm.conversationMessage(chatId, id), {
+            content,
+          }),
+    onSuccess: ({ id, content, editedAt, isDeleted }) =>
+      patchMessage(client, chatId, id, { content, editedAt, isDeleted }),
+    onError: (error) => toast.error((error as unknown as TApiError).message),
+  });
+}
+
+/** An email the way it was laid out, as HTML. */
+export const useOriginal = (messageId: string) =>
+  useQuery({
+    queryKey: ["original", messageId],
+    queryFn: () => request<string>("get", crm.messageOriginal(messageId)),
+    staleTime: Infinity,
+  });
+
+/** Tells the customer someone is writing, every few seconds at most. */
+export function useTyping(chatId: string) {
+  const last = useRef(0);
+  return useCallback(() => {
+    if (Date.now() - last.current < 8_000) return;
+    last.current = Date.now();
+    void request("post", crm.conversationTyping(chatId)).catch(() => undefined);
+  }, [chatId]);
+}
 
 /** Shows the reply at once, then settles it with what the API stored. */
 export function useSendMessage(chatId: string) {
@@ -121,15 +162,17 @@ export function useSendMessage(chatId: string) {
   return useMutation({
     // One at a time, so several files arrive in the order they were picked.
     scope: { id: `send-${chatId}` },
-    mutationFn: async ({ text, media, quoted }: TOutgoing) =>
+    mutationFn: async ({ text, media, native, quoted, email }: TOutgoing) =>
       withMedia(
         await request<TChatMessage>("post", crm.conversationMessages(chatId), {
           content: text,
           ...media,
+          ...(native ? { native } : {}),
           ...(quoted ? { quotedMessageId: quoted.id } : {}),
+          ...email,
         }),
       ),
-    onMutate: ({ text, media, quoted }) => {
+    onMutate: ({ text, media, native, quoted }) => {
       const draft: TChatMessage = {
         id: `sending-${crypto.randomUUID()}`,
         conversationId: chatId,
@@ -140,12 +183,17 @@ export function useSendMessage(chatId: string) {
         mediaType: null,
         mediaFilename: null,
         mediaMimeType: null,
+        native: native ?? null,
+        email: null,
         ...media,
         externalMessageId: null,
         reactions: null,
         quotedMessageId: quoted?.id ?? null,
         quotedContent: quoted?.content ?? null,
         quotedSender: quoted?.sender ?? null,
+        quotedAuthor: quoted?.authorName ?? null,
+        authorId: null,
+        authorName: null,
         isDeleted: false,
         editedAt: null,
         deliveryStatus: "PENDING",
@@ -155,7 +203,9 @@ export function useSendMessage(chatId: string) {
         createdAt: new Date().toISOString(),
         isOptimistic: true,
       };
-      addMessage(client, chatId, draft, { changes: { unreadCount: 0 } });
+      addMessage(client, chatId, withMedia(draft), {
+        changes: { unreadCount: 0 },
+      });
       return { draftId: draft.id };
     },
     onSuccess: (message, _sent, { draftId }) => {

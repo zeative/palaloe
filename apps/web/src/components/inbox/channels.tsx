@@ -1,10 +1,16 @@
-import { CRM_REPLY_WINDOW_MS } from "@palaloe/contracts";
+import {
+  CRM_REPLY_WINDOW_MS,
+  type TCrmChannel,
+  formatWhatsappNumber,
+  isViaPhone,
+} from "@palaloe/contracts";
 import Link from "next/link";
 import type { TPlatform } from "@/constants/platforms";
 import type { TChat } from "@/services/inbox";
 import type { TSnippetChannel } from "@/services/snippet/types";
 import { UPLOAD_TYPES } from "@/services/upload";
 import { displayBuyerHandle, displayIgHandle } from "./handles";
+import { Disconnected } from "./disconnected";
 import type { TMarkup } from "./message";
 
 /** What a channel's chats can do. Everything else is the same everywhere. */
@@ -52,11 +58,25 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
   },
   SHOPEE: MARKETPLACE,
   TIKTOK_SHOP: MARKETPLACE,
+  EMAIL: {
+    markup: "basic",
+    formatting: false,
+    quotes: true,
+    reactions: false,
+    snippets: "ALL",
+    accept: UPLOAD_TYPES.join(","),
+    replyWindow: false,
+  },
 };
 
 /** The customer's number or handle, when it is one a person can read. */
 export function addressOf({ platform, contact }: TChat): string | undefined {
-  if (platform === "WHATSAPP") return contact?.noWhatsapp ?? undefined;
+  if (contact?.isGroup) return "Group";
+  if (platform === "WHATSAPP")
+    return contact?.noWhatsapp
+      ? formatWhatsappNumber(contact.noWhatsapp)
+      : undefined;
+  if (platform === "EMAIL") return contact?.email ?? undefined;
   if (platform === "INSTAGRAM") {
     const handle = displayIgHandle(contact?.instagramUsername);
     return handle ? `@${handle}` : undefined;
@@ -65,11 +85,19 @@ export function addressOf({ platform, contact }: TChat): string | undefined {
 }
 
 /** Why a reply cannot be sent, or null. The API refuses the same cases. */
-export function replyLock(chat: TChat, now = Date.now()): React.ReactNode {
+export function replyLock(
+  chat: TChat,
+  /** The account it goes out from; undefined while that is not known yet. */
+  account?: TCrmChannel,
+  now = Date.now(),
+): React.ReactNode {
   const { platform, lastInboundAt } = chat;
+  if (account && !account.canSend && platform !== "SHOPEE")
+    return <Disconnected account={account} />;
   if (platform === "SHOPEE")
     return "Shopee hasn't opened its reply API to Palaloe yet. Answer this buyer in Seller Centre.";
   if (!BEHAVIOUR[platform].replyWindow) return null;
+  if (chat.channel && isViaPhone(chat.channel)) return null;
   if (lastInboundAt && now - Date.parse(lastInboundAt) < CRM_REPLY_WINDOW_MS)
     return null;
 
@@ -94,6 +122,7 @@ export function replyLock(chat: TChat, now = Date.now()): React.ReactNode {
 
 /** Why the AI cannot answer here by itself, or undefined. */
 export function aiOff(chat: TChat): string | undefined {
+  if (chat.contact?.isGroup) return "The AI doesn't answer in groups";
   if (chat.platform === "SHOPEE") return "Shopee doesn't allow AI replies";
   if (!chat.channel?.chatbotEnabled)
     return "AI replies are off for this account. Turn them on under AI configuration.";

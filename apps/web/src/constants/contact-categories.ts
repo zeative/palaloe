@@ -7,7 +7,12 @@
  * and nothing in the backend's HTTP layer validates `category` — the only guard
  * is the Postgres enum itself.
  */
-export const CONTACT_CATEGORIES = ["WHATSAPP", "INSTAGRAM", "WEB"] as const;
+export const CONTACT_CATEGORIES = [
+  "WHATSAPP",
+  "INSTAGRAM",
+  "EMAIL",
+  "WEB",
+] as const;
 
 /** A category this client knows how to talk about. Safe to use in allow-lists. */
 export type TKnownContactCategory = (typeof CONTACT_CATEGORIES)[number];
@@ -25,6 +30,7 @@ export type TContactCategory = TKnownContactCategory | (string & {});
 const CONTACT_CATEGORY_LABELS: Record<TKnownContactCategory, string> = {
   WHATSAPP: "WhatsApp",
   INSTAGRAM: "Instagram",
+  EMAIL: "Email",
   WEB: "Web",
 };
 

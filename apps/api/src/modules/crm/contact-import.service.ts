@@ -1,0 +1,259 @@
+import {
+  CRM_INSTAGRAM_USERNAME_PATTERN,
+  CRM_WHATSAPP_DIGITS_PATTERN,
+  type crmImportContactsSchema,
+  formatWhatsappNumber,
+  isViaPhone,
+  normalizeWhatsappNumber,
+  type TCrmImportResult,
+  type TCrmPhoneBook,
+} from "@palaloe/contracts";
+import { ulid } from "ulid";
+import { z } from "zod";
+import { fail, ok, type Result } from "$lib/result";
+import { whyNot } from "$pkg/connections";
+import { log } from "$pkg/logger";
+import { prisma } from "$pkg/prisma";
+import * as Web from "$pkg/whatsapp-web";
+import * as AiSettingsRepository from "./ai-settings.repository";
+import * as ContactRepository from "./contact.repository";
+import type { TContactListQuery } from "./crm.validation";
+
+/** Contacts by the hundreds: in from a file or a phone, and out as a file. */
+
+type TImport = z.output<typeof crmImportContactsSchema>;
+type TPerson = {
+  name: string;
+  phone: string | null;
+  instagram: string | null;
+  email: string | null;
+  tags: string[];
+};
+
+const EMPTY: TCrmImportResult = { added: 0, updated: 0, kept: 0, invalid: 0 };
+const isEmail = (value: string) => z.email().max(254).safeParse(value).success;
+
+/** What tells one person from another. */
+const handleOf = ({ phone, instagram, email }: TPerson) =>
+  phone ?? (instagram ? `@${instagram.toLowerCase()}` : (email as string));
+
+/** A row as it can be kept, or null when nobody could be reached with it. */
+function read(row: TImport["rows"][number]): TPerson | null {
+  const digits = normalizeWhatsappNumber(row.phone ?? "");
+  const phone = CRM_WHATSAPP_DIGITS_PATTERN.test(digits) ? digits : null;
+  const username = row.instagram?.trim().replace(/^@/, "") ?? "";
+  const instagram = CRM_INSTAGRAM_USERNAME_PATTERN.test(username)
+    ? username
+    : null;
+  const address = row.email?.trim().toLowerCase() ?? "";
+  const email = isEmail(address) ? address : null;
+  if (!phone && !instagram && !email) return null;
+  const tags = (row.tags ?? [])
+    .map((tag) => tag.trim().slice(0, 40))
+    .filter(Boolean);
+  return {
+    name:
+      row.name.trim().slice(0, 120) ||
+      (phone
+        ? formatWhatsappNumber(phone)
+        : instagram
+          ? `@${instagram}`
+          : (email as string)),
+    phone,
+    instagram,
+    email,
+    tags: [...new Set(tags)].slice(0, 20),
+  };
+}
+
+export async function importRows({
+  rows,
+  known,
+}: TImport): Promise<Result<TCrmImportResult>> {
+  const result = { ...EMPTY };
+  // One person once, whatever the file says; their last row counts.
+  const people = new Map<string, TPerson>();
+  for (const row of rows) {
+    const person = read(row);
+    if (person) people.set(handleOf(person), person);
+    else result.invalid++;
+  }
+
+  const all = [...people.values()];
+  const existing = await prisma.crmContact.findMany({
+    where: {
+      OR: [
+        { noWhatsapp: { in: all.flatMap(({ phone }) => phone ?? []) } },
+        {
+          instagramUsername: {
+            in: all.flatMap(({ instagram }) => instagram ?? []),
+            mode: "insensitive",
+          },
+        },
+        {
+          email: {
+            in: all.flatMap(({ email }) => email ?? []),
+            mode: "insensitive",
+          },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      noWhatsapp: true,
+      instagramUsername: true,
+      email: true,
+      tags: true,
+    },
+  });
+  const byPhone = new Map(existing.map((one) => [one.noWhatsapp, one]));
+  const byUsername = new Map(
+    existing.map((one) => [one.instagramUsername?.toLowerCase(), one])
+  );
+  const byEmail = new Map(
+    existing.map((one) => [one.email?.toLowerCase(), one])
+  );
+
+  const fresh: TPerson[] = [];
+  for (const person of all) {
+    const here =
+      (person.phone && byPhone.get(person.phone)) ||
+      (person.instagram && byUsername.get(person.instagram.toLowerCase())) ||
+      (person.email && byEmail.get(person.email));
+    if (!here) fresh.push(person);
+    else if (known === "keep") result.kept++;
+    else {
+      await ContactRepository.update(here.id, {
+        name: person.name,
+        ...(person.email ? { email: person.email } : {}),
+        tags: [...new Set([...here.tags, ...person.tags])].slice(0, 20),
+      });
+      result.updated++;
+    }
+  }
+  const { count } = await prisma.crmContact.createMany({
+    data: fresh.map(({ name, phone, instagram, email, tags }) => ({
+      id: ulid(),
+      name,
+      category: phone
+        ? ("WHATSAPP" as const)
+        : instagram
+          ? ("INSTAGRAM" as const)
+          : ("EMAIL" as const),
+      label: "NEW_LEAD" as const,
+      noWhatsapp: phone,
+      instagramUsername: instagram,
+      email,
+      tags,
+    })),
+    skipDuplicates: true,
+  });
+  result.added = count;
+  result.kept += fresh.length - count;
+  return ok(result);
+}
+
+// --- From a linked phone --------------------------------------------------------
+
+/** The phones linked now, and how many of their people are not here yet. */
+export async function phoneBooks(): Promise<Result<TCrmPhoneBook[]>> {
+  const channels = (await AiSettingsRepository.listChannels()).filter(
+    (channel) => isViaPhone(channel) && !whyNot(channel)
+  );
+  const books: TCrmPhoneBook[] = [];
+  for (const { id, name, phone, externalChannelId } of channels) {
+    try {
+      const saved = await Web.phoneBook(externalChannelId);
+      const here = await prisma.crmContact.count({
+        where: { noWhatsapp: { in: saved.map((one) => one.phone) } },
+      });
+      const isNew = Math.max(0, saved.length - here);
+      books.push({ channelId: id, name, phone, saved: saved.length, isNew });
+    } catch (error) {
+      log.warn("A phone's address book was not read", { error });
+    }
+  }
+  return ok(books);
+}
+
+export async function importPhone(
+  channelId: string
+): Promise<Result<TCrmImportResult>> {
+  const channel = await AiSettingsRepository.findChannel(channelId);
+  if (!channel || !isViaPhone(channel)) return fail("Number not found", 404);
+  const trouble = whyNot(channel);
+  if (trouble) return fail(trouble, 422);
+  let saved: { phone: string; name: string }[];
+  try {
+    saved = await Web.phoneBook(channel.externalChannelId);
+  } catch (error) {
+    log.warn("A phone's address book was not read", { error });
+    return fail("The phone did not answer. Try again in a moment.", 422);
+  }
+  const total = { ...EMPTY };
+  for (let i = 0; i < saved.length; i += 1000) {
+    const part = await importRows({
+      rows: saved.slice(i, i + 1000),
+      known: "keep",
+    });
+    if (!part.ok) return part;
+    for (const key of Object.keys(total) as (keyof TCrmImportResult)[]) {
+      total[key] += part.data[key];
+    }
+  }
+  return ok(total);
+}
+
+// --- Out as a file ----------------------------------------------------------------
+
+/** The names an import reads back. */
+const COLUMNS = [
+  "Name",
+  "WhatsApp",
+  "Instagram",
+  "Email",
+  "Tags",
+  "Stage",
+  "Added",
+];
+const PAGE = 1000;
+
+/** Quoted where it has to be, and never a formula: a customer picks their name. */
+function cell(value: string | null): string {
+  const text = /^[=+\-@\t\r]/.test(value ?? "") ? `'${value}` : (value ?? "");
+  return /[",\n\r;]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** A CSV with everyone the filters match, a page at a time. */
+export function exportFile(
+  query: TContactListQuery
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let page = 0;
+  return new ReadableStream({
+    start(controller) {
+      // The mark makes Excel read it as UTF-8.
+      controller.enqueue(encoder.encode(`\uFEFF${COLUMNS.join(",")}\r\n`));
+    },
+    async pull(controller) {
+      page++;
+      const rows = await ContactRepository.exportPage(query, page, PAGE);
+      const lines = rows.map((one) =>
+        [
+          cell(one.name),
+          // With its spaces, so Excel does not take it for a number.
+          one.noWhatsapp ? formatWhatsappNumber(one.noWhatsapp) : "",
+          cell(one.instagramUsername),
+          cell(one.email),
+          cell(one.tags.join(", ")),
+          one.label?.toLowerCase().replaceAll("_", " ") ?? "",
+          one.createdAt.toISOString().slice(0, 10),
+        ].join(",")
+      );
+      if (lines.length > 0) {
+        controller.enqueue(encoder.encode(`${lines.join("\r\n")}\r\n`));
+      }
+      if (rows.length < PAGE) controller.close();
+    },
+  });
+}

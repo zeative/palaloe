@@ -1,10 +1,20 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useAiOff } from "@/components/onboarding/ai-off-notice";
+import { SearchField } from "@/components/filters";
+import { RowMenu } from "@/components/list";
+import {
+  Status,
+  type TStatusShape,
+  type TStatusTone,
+} from "@/components/status";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -12,63 +22,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/utils/classname";
-import type { VectorStatus } from "./api";
+import { nameOf, type KnowledgeActions } from "./actions";
+import type { KnowledgeEntry, VectorStatus } from "./api";
 
 export const STATUS_META: Record<
   VectorStatus,
-  { label: string; icon: string; tone: string }
+  { label: string; shape: TStatusShape; tone?: TStatusTone }
 > = {
-  INDEXED: {
-    label: "Indexed",
-    icon: "lucide:circle-check",
-    tone: "bg-success/10 text-success",
-  },
-  PENDING: {
-    label: "Indexing",
-    icon: "lucide:loader-2",
-    tone: "bg-warning/10 text-warning",
-  },
-  FAILED: {
-    label: "Failed",
-    icon: "lucide:circle-alert",
-    tone: "bg-destructive/10 text-destructive",
-  },
-  DISABLED: {
-    label: "Not used by AI",
-    icon: "lucide:circle-off",
-    tone: "bg-muted text-muted-foreground",
-  },
+  INDEXED: { label: "Ready", shape: "done" },
+  PENDING: { label: "Reading", shape: "running" },
+  FAILED: { label: "Failed", shape: "failed" },
+  DISABLED: { label: "Off", shape: "off" },
 };
 
-export function StatusBadge({ status }: { status: VectorStatus }) {
-  const meta = STATUS_META[status];
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
-        meta.tone,
-      )}
-    >
-      <Icon
-        icon={meta.icon}
-        className={cn(
-          "size-3",
-          status === "PENDING" && "motion-safe:animate-spin",
-        )}
-        aria-hidden
-      />
-      {meta.label}
-    </span>
-  );
-}
-
-export function InactiveTag() {
-  return (
-    <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs font-medium">
-      Inactive
-    </span>
-  );
+export function EntryStatus({ status }: { status: VectorStatus }) {
+  const { label, ...look } = STATUS_META[status];
+  return <Status {...look}>{label}</Status>;
 }
 
 const STATUS_VALUES: VectorStatus[] = [
@@ -97,6 +66,8 @@ export function useListParams() {
       status?: VectorStatus | null;
     }) => {
       const next = new URLSearchParams(sp.toString());
+      // Only says that a new one was asked for.
+      next.delete("new");
       const put = (key: string, value: string | null) =>
         value ? next.set(key, value) : next.delete(key);
       if ("search" in patch) put("q", patch.search?.trim() || null);
@@ -113,22 +84,19 @@ export function useListParams() {
   return { page, search, status, update };
 }
 
+/** Search and status, for documents and FAQs alike. */
 export function ListToolbar({
   search,
   status,
   onSearch,
   onStatus,
-  searchPlaceholder,
-  searchLabel,
-  children,
+  label,
 }: {
   search: string;
   status: VectorStatus | null;
   onSearch: (value: string) => void;
   onStatus: (value: VectorStatus | null) => void;
-  searchPlaceholder: string;
-  searchLabel: string;
-  children?: React.ReactNode;
+  label: string;
 }) {
   const [input, setInput] = useState(search);
   const [syncedSearch, setSyncedSearch] = useState(search);
@@ -146,154 +114,89 @@ export function ListToolbar({
   }, [input, search, onSearch]);
 
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center">
-      <div className="relative md:w-72">
-        <Icon
-          icon="lucide:search"
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          aria-hidden
-        />
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchLabel}
-          className="h-9 pl-9"
-        />
-      </div>
+    <>
+      <SearchField
+        value={input}
+        onChange={setInput}
+        placeholder={label}
+        label={label}
+      />
       <Select
         value={status ?? "ALL"}
-        onValueChange={(v) =>
-          onStatus(v === "ALL" ? null : (v as VectorStatus))
+        onValueChange={(value) =>
+          onStatus(value === "ALL" ? null : (value as VectorStatus))
         }
       >
-        <SelectTrigger className="h-9 md:w-44" aria-label="Indexing status">
+        <SelectTrigger
+          aria-label="Status"
+          className="hover:bg-accent/60 h-8 w-fit gap-1.5 border-transparent bg-transparent px-2.5 shadow-none"
+        >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="ALL">All statuses</SelectItem>
-          {STATUS_VALUES.map((s) => (
-            <SelectItem key={s} value={s}>
-              {STATUS_META[s].label}
+        <SelectContent align="end">
+          <SelectItem value="ALL">All</SelectItem>
+          {STATUS_VALUES.map((value) => (
+            <SelectItem key={value} value={value}>
+              {STATUS_META[value].label}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <div className="flex items-center gap-3 md:ml-auto">{children}</div>
-    </div>
-  );
-}
-
-export function ListStatus({
-  isFetching,
-  isLoading,
-  pendingCount,
-  total,
-  noun,
-}: {
-  isFetching: boolean;
-  isLoading: boolean;
-  pendingCount: number;
-  total: number | null;
-  noun: [string, string];
-}) {
-  return (
-    <>
-      {pendingCount > 0 ? (
-        <span
-          className="text-muted-foreground inline-flex items-center gap-1.5 text-xs"
-          role="status"
-        >
-          <Icon
-            icon="lucide:loader-2"
-            className="size-3.5 motion-safe:animate-spin"
-            aria-hidden
-          />
-          Indexing {pendingCount} on this page…
-        </span>
-      ) : isFetching && !isLoading ? (
-        <span
-          className="text-muted-foreground inline-flex items-center gap-1.5 text-xs"
-          role="status"
-        >
-          <Icon
-            icon="lucide:loader-2"
-            className="size-3.5 motion-safe:animate-spin"
-            aria-hidden
-          />
-          Updating…
-        </span>
-      ) : null}
-      {total !== null ? (
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {total} {total === 1 ? noun[0] : noun[1]}
-        </span>
-      ) : null}
     </>
   );
 }
 
-export function RefreshErrorBanner({
-  label,
-  onRetry,
-  retrying,
+/** What can be done with one entry. */
+export function EntryMenu({
+  entry,
+  actions,
+  onEdit,
 }: {
-  label: string;
-  onRetry: () => void;
-  retrying: boolean;
+  entry: KnowledgeEntry;
+  actions: KnowledgeActions;
+  onEdit: () => void;
 }) {
+  const aiOff = useAiOff();
   return (
-    <div
-      className="border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-      role="alert"
-    >
-      <span>Couldn&apos;t refresh {label}. Showing the last loaded list.</span>
-      <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
-        {retrying ? "Retrying…" : "Retry"}
-      </Button>
-    </div>
+    <RowMenu label={`More actions for ${nameOf(entry)}`}>
+      <DropdownMenuItem onSelect={onEdit}>
+        <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
+        Edit
+      </DropdownMenuItem>
+      {entry.vectorStatus !== "PENDING" && !aiOff ? (
+        <DropdownMenuItem
+          onSelect={() => actions.reindex(entry)}
+          disabled={actions.isReindexing(entry.id)}
+        >
+          <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
+          Read again
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        className="text-destructive focus:text-destructive"
+        onSelect={() => actions.askDelete(entry)}
+      >
+        <Icon
+          icon="solar:trash-bin-minimalistic-linear"
+          className="size-4"
+          aria-hidden
+        />
+        Delete
+      </DropdownMenuItem>
+    </RowMenu>
   );
 }
 
-export function Pagination({
-  page,
-  totalPage,
-  totalData,
-  noun,
-  disabled,
-  onPage,
-}: {
-  page: number;
-  totalPage: number;
-  totalData: number;
-  noun: string;
-  disabled: boolean;
-  onPage: (page: number) => void;
-}) {
-  if (totalPage <= 1) return null;
+/** "Read all again", in the page's own menu: rarely needed, so not a button. */
+export function PageMenu({ actions }: { actions: KnowledgeActions }) {
+  if (useAiOff()) return null;
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-muted-foreground tabular-nums">
-        Page {page} of {totalPage} · {totalData} {noun}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page <= 1 || disabled}
-          onClick={() => onPage(page - 1)}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page >= totalPage || disabled}
-          onClick={() => onPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
-    </div>
+    <RowMenu label="More actions">
+      <DropdownMenuItem onSelect={actions.askReindexAll}>
+        <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
+        Read all again
+      </DropdownMenuItem>
+    </RowMenu>
   );
 }

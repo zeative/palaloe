@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/utils/classname";
 import { RollingNumber } from "./rolling-number";
@@ -29,7 +29,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "bg-card flex flex-col gap-3 rounded-xl border p-5 shadow-sm",
+        "bg-card flex flex-col gap-3 rounded-xl border p-4",
         tone === "attention" && "border-destructive/30 bg-destructive/4",
       )}
     >
@@ -57,7 +57,7 @@ export function StatCard({
             <RollingNumber
               value={value}
               resetKey={resetKey}
-              className="text-3xl font-semibold tracking-tight"
+              className="font-display text-[1.625rem] leading-8 font-bold tracking-[-0.025em]"
             />
             {badge ? (
               <span className="text-muted-foreground text-sm font-medium tabular-nums">

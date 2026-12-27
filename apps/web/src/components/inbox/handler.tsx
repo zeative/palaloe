@@ -1,7 +1,7 @@
 "use client";
 
 import type { TUser } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { TEAM_KEY, listTeam } from "@/services/account";
@@ -18,12 +18,12 @@ const LOOK: Record<
   THandlerKind,
   { icon: string; variant: React.ComponentProps<typeof Badge>["variant"] }
 > = {
-  ai: { icon: "lucide:sparkles", variant: "brand" },
-  escalated: { icon: "lucide:circle-alert", variant: "danger" },
-  mine: { icon: "lucide:user-round", variant: "secondary" },
-  teammate: { icon: "lucide:users-round", variant: "secondary" },
-  nobody: { icon: "lucide:user-round-plus", variant: "warning" },
-  ended: { icon: "lucide:check", variant: "secondary" },
+  ai: { icon: "solar:sparkles-linear", variant: "brand" },
+  escalated: { icon: "solar:danger-circle-linear", variant: "danger" },
+  mine: { icon: "solar:user-rounded-linear", variant: "secondary" },
+  teammate: { icon: "solar:users-group-rounded-linear", variant: "secondary" },
+  nobody: { icon: "solar:user-plus-rounded-linear", variant: "warning" },
+  ended: { icon: "solar:check-linear", variant: "secondary" },
 };
 
 /** Who has a chat now. `team` names the others; without it they are "a teammate". */

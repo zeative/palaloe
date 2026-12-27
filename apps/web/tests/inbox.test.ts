@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { type InfiniteData, QueryClient } from "@tanstack/react-query";
-import type { TPage } from "@palaloe/contracts";
+import type { TCrmChannel, TPage } from "@palaloe/contracts";
 import { replyLock } from "@/components/inbox/channels";
 import { handlerOf } from "@/components/inbox/handler";
 import {
@@ -24,11 +24,16 @@ const message = (
   mediaType: null,
   mediaFilename: null,
   mediaMimeType: null,
+  native: null,
+  email: null,
   externalMessageId: null,
   reactions: null,
   quotedMessageId: null,
   quotedContent: null,
   quotedSender: null,
+  authorId: null,
+  authorName: null,
+  quotedAuthor: null,
   isDeleted: false,
   editedAt: null,
   deliveryStatus: null,
@@ -123,16 +128,28 @@ describe("when replies are closed", () => {
   const hour = 60 * 60_000;
 
   test("WhatsApp and Instagram close a day after the customer wrote", () => {
-    expect(replyLock(chat("a"), at + 23 * hour)).toBeNull();
-    expect(replyLock(chat("a"), at + 25 * hour)).not.toBeNull();
+    expect(replyLock(chat("a"), undefined, at + 23 * hour)).toBeNull();
+    expect(replyLock(chat("a"), undefined, at + 25 * hour)).not.toBeNull();
     const instagram = chat("a", { platform: "INSTAGRAM", lastInboundAt: null });
-    expect(replyLock(instagram, at)).toContain("hasn't written to you yet");
+    expect(replyLock(instagram, undefined, at)).toContain(
+      "hasn't written to you yet",
+    );
   });
 
-  test("Tokopedia & Shop has no such window, Shopee has no replies", () => {
+  test("an account that is off closes its chats, whatever the hour", () => {
+    const account = { canSend: true } as TCrmChannel;
+    expect(replyLock(chat("a"), account, at)).toBeNull();
+    expect(
+      replyLock(chat("a"), { ...account, canSend: false }, at),
+    ).toBeTruthy();
+  });
+
+  test("TikTok Shop has no such window, Shopee has no replies", () => {
     const shop = chat("a", { platform: "TIKTOK_SHOP" });
-    expect(replyLock(shop, at + 99 * hour)).toBeNull();
-    expect(replyLock(chat("a", { platform: "SHOPEE" }), at)).not.toBeNull();
+    expect(replyLock(shop, undefined, at + 99 * hour)).toBeNull();
+    expect(
+      replyLock(chat("a", { platform: "SHOPEE" }), undefined, at),
+    ).not.toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,18 +13,28 @@ import {
 
 // WhatsApp's own markup; the customer's app renders it.
 const FORMATS = [
-  { marker: "*", label: "Bold", icon: "lucide:bold", sample: "*text*" },
-  { marker: "_", label: "Italic", icon: "lucide:italic", sample: "_text_" },
+  {
+    marker: "*",
+    label: "Bold",
+    icon: "solar:text-bold-linear",
+    sample: "*text*",
+  },
+  {
+    marker: "_",
+    label: "Italic",
+    icon: "solar:text-italic-linear",
+    sample: "_text_",
+  },
   {
     marker: "~",
     label: "Strikethrough",
-    icon: "lucide:strikethrough",
+    icon: "solar:text-cross-linear",
     sample: "~text~",
   },
   {
     marker: "```",
     label: "Monospace",
-    icon: "lucide:code",
+    icon: "solar:code-linear",
     sample: "```text```",
   },
 ] as const;
@@ -53,7 +63,7 @@ export function FormatMenu({
           aria-label="Format text"
           disabled={disabled}
         >
-          <Icon icon="lucide:type" />
+          <Icon icon="solar:text-format-linear" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -3,7 +3,9 @@ import { callerOf, signedIn } from "$lib/access";
 import { send } from "$lib/http";
 import { ok } from "$lib/result";
 import aiRoutes from "./ai.routes";
+import callRoutes from "./call.routes";
 import campaignRoutes from "./campaign.routes";
+import commentRoutes from "./comment.routes";
 import inboxRoutes from "./inbox.routes";
 import marketplaceRoutes from "./marketplace.routes";
 import { mintTicket } from "./realtime-ticket";
@@ -15,17 +17,25 @@ const router = new Hono();
 router.route("/", webhookRoutes);
 router.use(signedIn);
 router.route("/", inboxRoutes);
+router.route("/", callRoutes);
+router.route("/", commentRoutes);
 router.route("/", campaignRoutes);
 router.route("/", aiRoutes);
 router.route("/", marketplaceRoutes);
 
 /** Trades the caller's session for a single-use live-inbox ticket. */
 export function realtimeTicket(c: Context) {
-  const { sessionId, sessionExpiresAt } = callerOf(c);
+  const { id, sessionId, sessionExpiresAt } = callerOf(c);
   c.header("Cache-Control", "no-store");
   return send(
     c,
-    ok(mintTicket({ sessionId, sessionExpiresAt: sessionExpiresAt.getTime() }))
+    ok(
+      mintTicket({
+        sessionId,
+        userId: id,
+        sessionExpiresAt: sessionExpiresAt.getTime(),
+      })
+    )
   );
 }
 

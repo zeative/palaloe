@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach } from "bun:test";
 import { createHmac } from "node:crypto";
 import { apiUrl, type TResponse, type TSession } from "@palaloe/contracts";
-import { syncChannelsFromEnv } from "$modules/crm/channel.service";
+import * as Connections from "$modules/connections/service";
+import { syncChannels } from "$modules/crm/channel.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import * as Team from "$modules/team/service";
 import { env } from "$pkg/config";
@@ -37,7 +38,8 @@ export function useDatabase() {
     const list = tables.map((row) => `"${row.tablename}"`).join(", ");
     await prisma.$executeRawUnsafe(`TRUNCATE ${list} CASCADE`);
     KnowledgeIndexer.invalidateIndex();
-    await syncChannelsFromEnv();
+    await Connections.load();
+    await syncChannels();
   });
 }
 
@@ -93,9 +95,11 @@ let messageNumber = 0;
 /** A WhatsApp text from a customer, the way Meta delivers it. */
 export async function receiveWhatsapp(input: {
   from: string;
-  text: string;
+  text?: string;
   name?: string;
   id?: string;
+  /** Anything but a text: { type: "location", location: {…} }. */
+  message?: { type: string } & Record<string, unknown>;
 }) {
   const id = input.id ?? `wamid.${++messageNumber}`;
   const body = JSON.stringify({
@@ -116,9 +120,11 @@ export async function receiveWhatsapp(input: {
                 {
                   id,
                   from: input.from,
-                  type: "text",
                   timestamp: String(Math.floor(Date.now() / 1000)),
-                  text: { body: input.text },
+                  ...(input.message ?? {
+                    type: "text",
+                    text: { body: input.text },
+                  }),
                 },
               ],
             },

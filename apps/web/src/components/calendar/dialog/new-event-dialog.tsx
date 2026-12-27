@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addHours, isSameDay, startOfHour } from "date-fns";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,7 +82,7 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
           <Button type="submit" disabled={create.isPending}>
             {create.isPending ? (
               <Icon
-                icon="lucide:loader-2"
+                icon="solar:loader-linear"
                 className="size-4 animate-spin"
                 aria-hidden
               />

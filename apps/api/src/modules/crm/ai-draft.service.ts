@@ -5,14 +5,15 @@ import {
   type TCrmDraftRequest,
 } from "@palaloe/contracts";
 import { fail, ok, type Result } from "$lib/result";
-import { isAiConfigured } from "$pkg/config";
+import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
-import * as OpenAi from "$pkg/openai";
 import { compose, settingsFor } from "./ai-compose";
+import * as Providers from "./ai-providers.service";
 import * as ConversationRepository from "./conversation.repository";
 import * as KnowledgeRepository from "./knowledge.repository";
 import * as KnowledgeService from "./knowledge.service";
 import * as Realtime from "./realtime";
+import { isSample } from "./sample-id";
 
 /** Where the team and the AI work together: drafts, and corrections. */
 
@@ -28,9 +29,7 @@ export async function draft(
   conversationId: string,
   { draft: typed }: TCrmDraftRequest
 ): Promise<Result<TCrmDraft>> {
-  if (!isAiConfigured()) {
-    return fail("The AI is not set up on the server (OPENAI_API_KEY)", 422);
-  }
+  if (!(await Providers.isReady())) return fail(Providers.NOT_READY, 422);
   const conversation =
     await ConversationRepository.findForSending(conversationId);
   if (!conversation) return fail("Conversation not found", 404);
@@ -66,7 +65,7 @@ export async function draft(
     if (!text) return fail("The AI could not write a draft. Try again.", 422);
     return ok({ text, sources });
   } catch (error) {
-    const reason = OpenAi.describeError(error);
+    const reason = Ai.describeError(error);
     log.error("An AI draft failed", { conversationId, reason });
     return fail(`The AI could not write a draft: ${reason}`, 422);
   }
@@ -102,7 +101,9 @@ export async function correct(
     : null;
   const saved = existing
     ? await KnowledgeService.update(existing.id, entry)
-    : await KnowledgeService.create({ type: "FAQ", ...entry }, authorId);
+    : await KnowledgeService.create({ type: "FAQ", ...entry }, authorId, {
+        sample: isSample(conversationId),
+      });
   if (!saved.ok) return saved;
 
   const updated = await ConversationRepository.updateMessage(messageId, {

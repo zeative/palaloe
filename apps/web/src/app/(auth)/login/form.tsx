@@ -36,7 +36,7 @@ export function LoginForm() {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((values) => login.mutate(values))}
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
         noValidate
         aria-busy={busy}
       >
@@ -77,9 +77,7 @@ export function LoginForm() {
             </FormItem>
           )}
         />
-        <SubmitButton busy={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </SubmitButton>
+        <SubmitButton busy={busy}>Sign in</SubmitButton>
       </form>
     </Form>
   );

@@ -1,15 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Icon } from "@iconify/react";
 import { useMutation } from "@tanstack/react-query";
-import { PageHeader } from "@/components/page-header";
-import { BackLink } from "@/components/analytics/back-link";
-import { SectionCard } from "@/components/analytics/section-card";
+import { toast } from "sonner";
+import { Notice, Page, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -45,111 +42,45 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 const EXTRAS = [
-  {
-    label: "Upper and lower case letters",
-    test: (v: string) => /[a-z]/.test(v) && /[A-Z]/.test(v),
-  },
-  { label: "A number", test: (v: string) => /\d/.test(v) },
-  { label: "A symbol", test: (v: string) => /[^A-Za-z0-9]/.test(v) },
+  (v: string) => /[a-z]/.test(v) && /[A-Z]/.test(v),
+  (v: string) => /\d/.test(v),
+  (v: string) => /[^A-Za-z0-9]/.test(v),
 ];
 
 const STRENGTH = [
-  { label: "Weak", bar: "bg-destructive", text: "text-destructive" },
-  { label: "Fair", bar: "bg-warning", text: "text-warning" },
-  { label: "Good", bar: "bg-success", text: "text-success" },
-  { label: "Strong", bar: "bg-success", text: "text-success" },
+  { label: "Weak", bar: "bg-destructive" },
+  { label: "Fair", bar: "bg-warning" },
+  { label: "Good", bar: "bg-success" },
+  { label: "Strong", bar: "bg-success" },
 ];
 
-function Rule({ met, label }: { met: boolean; label: string }) {
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-1.5 text-xs",
-        met ? "text-foreground" : "text-muted-foreground",
-      )}
-    >
-      <Icon
-        icon={met ? "lucide:check" : "lucide:circle"}
-        className={cn("size-3.5 shrink-0", met ? "text-success" : "size-2.5")}
-        aria-hidden
-      />
-      {label}
-      <span className="sr-only">{met ? "(done)" : "(not yet)"}</span>
-    </li>
-  );
-}
-
-function PasswordHints({ value }: { value: string }) {
-  const longEnough = value.length >= MIN_LENGTH;
-  const extras = EXTRAS.filter((e) => e.test(value)).length;
-  // Length is the requirement; the extras only move the meter.
+/** How good it is, in four steps. Length is the rule; the rest is advice. */
+function Strength({ value }: { value: string }) {
+  const extras = EXTRAS.filter((test) => test(value)).length;
   const level = !value
     ? -1
-    : !longEnough
+    : value.length < MIN_LENGTH
       ? 0
       : Math.min(3, extras + (value.length >= 12 ? 1 : 0));
-  const strength = level >= 0 ? STRENGTH[level] : null;
-
   return (
-    <div className="bg-muted/30 flex flex-col gap-2 rounded-lg border px-3 py-2.5">
-      <div className="flex items-center gap-3">
-        <div className="flex flex-1 gap-1" aria-hidden>
-          {STRENGTH.map((s, i) => (
-            <span
-              key={s.label}
-              className={cn(
-                "bg-muted h-1 flex-1 rounded-full",
-                strength && i <= level && strength.bar,
-              )}
-            />
-          ))}
-        </div>
-        <span
-          className={cn(
-            "w-12 text-right text-xs font-medium",
-            strength ? strength.text : "text-muted-foreground",
-          )}
-          aria-live="polite"
-        >
-          {strength ? strength.label : "—"}
-        </span>
-      </div>
-      <ul className="flex flex-col gap-1">
-        <Rule
-          met={longEnough}
-          label={`At least ${MIN_LENGTH} characters (required)`}
-        />
-        {EXTRAS.map((e) => (
-          <Rule key={e.label} met={e.test(value)} label={e.label} />
+    <div className="flex items-center gap-3">
+      <div className="flex flex-1 gap-1" aria-hidden>
+        {STRENGTH.map(({ label }, i) => (
+          <span
+            key={label}
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors",
+              i <= level ? STRENGTH[level].bar : "bg-muted",
+            )}
+          />
         ))}
-      </ul>
-    </div>
-  );
-}
-
-// The API keeps this session and ends every other one.
-function SuccessPanel() {
-  return (
-    <div
-      className="flex flex-col items-center gap-3 py-6 text-center"
-      role="status"
-    >
-      <span className="bg-success/10 text-success flex size-12 items-center justify-center rounded-full">
-        <Icon icon="lucide:check" className="size-6" aria-hidden />
-      </span>
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">Password changed</h2>
-        <p className="text-muted-foreground max-w-sm text-sm">
-          You&apos;re still signed in here. Every other device was signed out
-          and needs the new password.
-        </p>
       </div>
-      <Button asChild>
-        <Link href="/profile">
-          <Icon icon="lucide:arrow-left" className="size-4" aria-hidden />
-          Back to profile
-        </Link>
-      </Button>
+      <span
+        className="text-subtle-foreground shrink-0 text-right text-xs whitespace-nowrap"
+        aria-live="polite"
+      >
+        {level < 1 ? `${MIN_LENGTH} characters or more` : STRENGTH[level].label}
+      </span>
     </div>
   );
 }
@@ -170,6 +101,11 @@ export default function Container() {
     mutation.mutate(
       { oldPassword: values.oldPassword, newPassword: values.newPassword },
       {
+        // This session stays; the API ends every other one.
+        onSuccess: () => {
+          form.reset();
+          toast.success("Password changed. Other devices are signed out.");
+        },
         onError: (err) => {
           const message = errorMessage(err);
           if (/old password|current password/i.test(message)) {
@@ -187,118 +123,73 @@ export default function Container() {
   });
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        breadcrumbs={<BackLink href="/profile" label="Profile" />}
-        title="Change password"
-        description="Every other device is signed out once it's changed."
-        className="pb-0"
-      />
-
-      <SectionCard
-        title={mutation.isSuccess ? "All set" : "New password"}
-        description={
-          mutation.isSuccess
-            ? undefined
-            : "Confirm it's you, then choose a new password."
-        }
-        className="w-full max-w-xl"
-      >
-        {mutation.isSuccess ? (
-          <SuccessPanel />
-        ) : (
-          <Form {...form}>
-            <form
-              onSubmit={onSubmit}
-              className="flex flex-col gap-5"
-              noValidate
-            >
-              {formError ? (
-                <div
-                  className="border-destructive/30 bg-destructive/5 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
-                  role="alert"
-                >
-                  <Icon
-                    icon="lucide:alert-circle"
-                    className="text-destructive mt-0.5 size-4 shrink-0"
-                    aria-hidden
-                  />
-                  <span>
-                    Couldn&apos;t change your password: {formError}. Your
-                    entries are still here — try again.
-                  </span>
-                </div>
-              ) : null}
-
-              <FormField
-                control={form.control}
-                name="oldPassword"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel>Current password</FormLabel>
-                    <FormControl>
-                      <PasswordInput
-                        autoComplete="current-password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="newPassword"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel>New password</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                    <PasswordHints value={newPassword} />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel>Confirm new password</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
-
-              <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-                <Button type="submit" disabled={mutation.isPending}>
-                  <Icon
-                    icon={
-                      mutation.isPending
-                        ? "lucide:loader-2"
-                        : "lucide:key-round"
-                    }
-                    className={cn(
-                      "size-4",
-                      mutation.isPending && "animate-spin",
-                    )}
-                    aria-hidden
-                  />
-                  {mutation.isPending
-                    ? "Changing password…"
-                    : "Change password"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        )}
-      </SectionCard>
-    </section>
+    <Page
+      narrow
+      title="Password"
+      actions={
+        <Button
+          type="submit"
+          form="password"
+          size="sm"
+          isLoading={mutation.isPending}
+        >
+          Change it
+        </Button>
+      }
+    >
+      {formError ? (
+        <Notice tone="danger" role="alert">
+          {formError}
+        </Notice>
+      ) : null}
+      <Form {...form}>
+        <form id="password" onSubmit={onSubmit} noValidate>
+          <Section title="Now" bodyClassName="max-w-sm">
+            <FormField
+              control={form.control}
+              name="oldPassword"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Current password</FormLabel>
+                  <FormControl>
+                    <PasswordInput autoComplete="current-password" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </Section>
+          <Section title="New" bodyClassName="max-w-sm gap-4">
+            <FormField
+              control={form.control}
+              name="newPassword"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>New password</FormLabel>
+                  <FormControl>
+                    <PasswordInput autoComplete="new-password" {...field} />
+                  </FormControl>
+                  <Strength value={newPassword} />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="confirmPassword"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Once more</FormLabel>
+                  <FormControl>
+                    <PasswordInput autoComplete="new-password" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </Section>
+        </form>
+      </Form>
+    </Page>
   );
 }

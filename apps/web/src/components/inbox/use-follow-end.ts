@@ -12,6 +12,7 @@ export function useFollowEnd() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const lastTop = useRef(0);
   const [away, setAway] = useState(false);
 
   useEffect(() => {
@@ -30,6 +31,10 @@ export function useFollowEnd() {
     const el = scrollRef.current;
     if (!el) return;
     const isAway = el.scrollHeight - el.scrollTop - el.clientHeight > AWAY;
+    // A picture that loads puts the end further away too, but nobody scrolled.
+    const movedUp = el.scrollTop < lastTop.current;
+    lastTop.current = el.scrollTop;
+    if (isAway && !movedUp && following.current) return;
     following.current = !isAway;
     setAway(isAway);
   }, []);

@@ -6,7 +6,9 @@ import type {
 import { prisma } from "$pkg/prisma";
 
 const TEMPLATE_INCLUDE = {
-  channel: { select: { id: true, name: true, type: true } },
+  channel: {
+    select: { id: true, name: true, type: true, externalChannelId: true },
+  },
   _count: { select: { broadcasts: true } },
 } satisfies Prisma.CrmTemplateInclude;
 

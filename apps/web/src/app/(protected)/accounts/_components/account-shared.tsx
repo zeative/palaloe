@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Icon } from "@iconify/react";
+import { formatWhatsappNumber } from "@palaloe/contracts";
+import type { TPlatform } from "@/constants/platforms";
+import type { TStatusShape, TStatusTone } from "@/components/status";
 import { getError } from "@/utils/api";
-import { cn } from "@/utils/classname";
+import { formatDate } from "@/utils/format";
 
-export type Platform = "WHATSAPP" | "INSTAGRAM" | "SHOPEE" | "TIKTOK_SHOP";
+export type Platform = TPlatform;
 
 export type MarketplaceShop = {
   platform: "SHOPEE" | "TIKTOK_SHOP";
@@ -23,9 +24,12 @@ export type Account = {
   id: string;
   name: string;
   type: Platform;
+  externalChannelId: string;
   phone?: string | null;
   instagramUsername?: string | null;
   connected: boolean;
+  token?: { expiresAt: string | null; problem: string | null } | null;
+  sample: boolean;
   lastUpdated?: string | null;
   marketplace?: MarketplaceShop | null;
   createdAt?: string;
@@ -40,87 +44,32 @@ export type AccountsResponse = { content?: { entries?: Account[] } };
 // Same params as the AI configuration page, so both screens share one cached list.
 export const ACCOUNTS_PARAMS = { rows: 100 };
 
-export const PLATFORM: Record<
-  Platform,
-  { label: string; logo: string; noun: string; via: string }
-> = {
-  WHATSAPP: {
-    label: "WhatsApp",
-    logo: "logos:whatsapp-icon",
-    noun: "number",
-    via: "Meta Business",
-  },
-  INSTAGRAM: {
-    label: "Instagram",
-    logo: "brand:instagram",
-    noun: "account",
-    via: "Instagram Login",
-  },
-  SHOPEE: {
-    label: "Shopee",
-    logo: "brand:shopee",
-    noun: "shop",
-    via: "Shopee Open Platform",
-  },
-  TIKTOK_SHOP: {
-    label: "Tokopedia & Shop",
-    logo: "brand:tokopedia-shop",
-    noun: "shop",
-    via: "Partner Center",
-  },
-};
-
 export const handleOf = (
-  a: Pick<Account, "type" | "phone" | "instagramUsername" | "marketplace">,
+  a: Pick<
+    Account,
+    "type" | "phone" | "instagramUsername" | "marketplace" | "externalChannelId"
+  >,
 ) => {
-  if (a.type === "WHATSAPP") return a.phone || null;
+  if (a.type === "WHATSAPP")
+    return a.phone ? formatWhatsappNumber(a.phone) : null;
   if (a.type === "INSTAGRAM")
     return a.instagramUsername ? `@${a.instagramUsername}` : null;
+  if (a.type === "EMAIL") return a.externalChannelId;
   if (!a.marketplace) return null;
-  return `Shop ID ${a.marketplace.shopId}${a.marketplace.region ? ` · ${a.marketplace.region}` : ""}`;
+  return `Shop ${a.marketplace.shopId}`;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export type HealthTone = "ok" | "attention" | "failed" | "neutral";
-
 export type Health = {
-  tone: HealthTone;
+  /** The worst first, which is also the order they are listed in. */
+  rank: 0 | 1 | 2 | 3;
+  shape: TStatusShape;
+  tone?: TStatusTone;
   label: string;
-  icon: string;
-  detail: string;
+  /** On hover, for whoever has to fix it. */
+  detail?: string;
 };
-
-export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  });
-
-export const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Jakarta",
-  });
-
-export function relativeTime(iso: string, now: number) {
-  const diff = now - new Date(iso).getTime();
-  if (diff < 60_000) return "just now";
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} ${days === 1 ? "day" : "days"} ago`;
-  return formatDate(iso);
-}
 
 /**
  * A marketplace shop is healthy while its seller authorization lasts and the API can still
@@ -131,119 +80,66 @@ function marketplaceHealth(
   shop: MarketplaceShop | null | undefined,
   now: number,
 ): Health {
-  if (!shop || shop.status === "DISCONNECTED") {
+  if (!shop || shop.status === "DISCONNECTED")
+    return { rank: 2, shape: "off", label: "Disconnected" };
+  if (shop.status === "REAUTH_REQUIRED")
     return {
-      tone: "neutral",
-      label: "Disconnected",
-      icon: "lucide:unplug",
-      detail:
-        "Not receiving buyer chats. Its past conversations stay in the inbox.",
+      rank: 0,
+      shape: "failed",
+      label: "Needs reconnecting",
+      detail: shop.lastError ?? undefined,
     };
-  }
-  if (shop.status === "REAUTH_REQUIRED") {
-    return {
-      tone: "failed",
-      label: "Reconnect needed",
-      icon: "lucide:x-circle",
-      detail: shop.lastError
-        ? `The marketplace refused the shop's tokens: ${shop.lastError}. Reconnect to receive and send chats again.`
-        : "The shop's authorization ended or was revoked. Reconnect to receive and send chats again.",
-    };
-  }
   const ends = shop.authorizationExpiresAt;
   if (ends) {
     const left = new Date(ends).getTime() - now;
-    const days = Math.ceil(left / DAY);
-    if (left <= 0) {
+    if (left <= 0)
+      return { rank: 0, shape: "failed", label: "Needs reconnecting" };
+    if (left <= 14 * DAY)
       return {
-        tone: "failed",
-        label: "Authorization ended",
-        icon: "lucide:x-circle",
-        detail: `The seller's authorization ended on ${formatDate(ends)}. Reconnect to keep receiving chats.`,
+        rank: 1,
+        shape: "waiting",
+        tone: "warning",
+        label: `Ends ${formatDate(ends)}`,
+        detail: "The seller's approval runs out. Reconnect before then.",
       };
-    }
-    if (days <= 14) {
-      return {
-        tone: "attention",
-        label: "Ends soon",
-        icon: "lucide:alert-triangle",
-        detail: `The seller's authorization ends in ${days} ${days === 1 ? "day" : "days"} (${formatDate(ends)}). Reconnect before then.`,
-      };
-    }
   }
-  if (shop.lastError) {
+  if (shop.lastError)
     return {
-      tone: "attention",
-      label: "Check connection",
-      icon: "lucide:alert-triangle",
-      detail: `Last attempt failed: ${shop.lastError}. Palaloe retries on its own.`,
+      rank: 1,
+      shape: "waiting",
+      tone: "warning",
+      label: "Trying again",
+      detail: shop.lastError,
     };
-  }
-  return {
-    tone: "ok",
-    label: "Connected",
-    icon: "lucide:check-circle-2",
-    detail: ends
-      ? `Authorized until ${formatDate(ends)}. Tokens renew automatically.`
-      : "Tokens renew automatically.",
-  };
+  return { rank: 3, shape: "done", label: "Connected" };
 }
 
+/** A WhatsApp or Instagram account is as healthy as the token behind it. */
 export function healthOf(account: Account, now: number): Health {
   if (isMarketplaceAccount(account))
     return marketplaceHealth(account.marketplace, now);
-  return account.connected
-    ? {
-        tone: "ok",
-        label: "Connected",
-        icon: "lucide:check-circle-2",
-        detail: "Uses the access token set on the server.",
-      }
-    : {
-        tone: "neutral",
-        label: "Not connected",
-        icon: "lucide:unplug",
-        detail:
-          "The server no longer has this account's credentials. Its past chats stay in the inbox.",
-      };
-}
-
-const TONE: Record<HealthTone, string> = {
-  ok: "bg-success/10 text-success",
-  attention: "bg-warning/10 text-warning",
-  failed: "bg-destructive/10 text-destructive",
-  neutral: "bg-muted text-muted-foreground",
-};
-
-export function HealthBadge({
-  health,
-  className,
-}: {
-  health: Health;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
-        TONE[health.tone],
-        className,
-      )}
-    >
-      <Icon icon={health.icon} className="size-3" aria-hidden />
-      {health.label}
-    </span>
-  );
-}
-
-/** Current time that re-renders every `intervalMs`, for relative dates and expiry checks. */
-export function useNow(intervalMs = 60_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
+  if (!account.connected)
+    return { rank: 2, shape: "off", label: "Disconnected" };
+  const { expiresAt, problem } = account.token ?? {};
+  const left = expiresAt ? new Date(expiresAt).getTime() - now : Infinity;
+  if (left <= 0) return { rank: 0, shape: "failed", label: "Token ended" };
+  if (problem)
+    return {
+      rank: 1,
+      shape: "waiting",
+      tone: "warning",
+      label: "Needs a look",
+      detail: problem,
+    };
+  if (left <= 14 * DAY)
+    return {
+      rank: 1,
+      shape: "waiting",
+      tone: "warning",
+      label: `Ends ${formatDate(expiresAt as string)}`,
+      detail: "The token runs out then. Paste a new one before.",
+    };
+  return { rank: 3, shape: "done", label: "Connected" };
 }
 
 export const errorText = (error: unknown) => getError(error).message;

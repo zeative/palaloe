@@ -23,6 +23,8 @@ export type TTicketSession = {
   sessionId: string;
   /** In ms since epoch. */
   sessionExpiresAt: number;
+  /** Whose it is. */
+  userId: string;
 };
 
 type TTicketEntry = TTicketSession & { expiresAt: number };
@@ -63,6 +65,7 @@ export function redeemTicket(
   if (entry.expiresAt <= now || entry.sessionExpiresAt <= now) return null;
   return {
     sessionId: entry.sessionId,
+    userId: entry.userId,
     sessionExpiresAt: entry.sessionExpiresAt,
   };
 }

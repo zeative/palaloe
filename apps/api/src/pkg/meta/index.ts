@@ -1,10 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import {
-  env,
-  isInstagramConfigured,
-  isWhatsappConfigured,
-  isWhatsappTemplatesConfigured,
-} from "$pkg/config";
+import type { TInstagramPost, TNative } from "@palaloe/contracts";
+import { env } from "$pkg/config";
+import { accountOf, metaSecrets, metaVerifyToken } from "$pkg/connections";
 
 /**
  * Meta's messaging APIs for Palaloe inbox, over plain fetch:
@@ -12,13 +9,13 @@ import {
  * - WhatsApp Cloud API: `POST graph.facebook.com/{version}/{phone-number-id}/messages`
  * - Instagram API with Instagram Login: `POST graph.instagram.com/{version}/{ig-id}/messages`
  *
- * Optional like every $pkg integration: a call on an unconfigured channel
- * throws a named error instead of reaching Meta with an empty token. Tokens
- * come from the environment and never leave this file.
+ * There can be several numbers and accounts, so every call says which one it is
+ * `from`. One that is not connected throws a named error instead of reaching
+ * Meta with an empty token. What it takes to connect one is in ./setup.
  */
 
 const FACEBOOK_GRAPH = "https://graph.facebook.com";
-const INSTAGRAM_GRAPH = "https://graph.instagram.com";
+export const INSTAGRAM_GRAPH = "https://graph.instagram.com";
 const REQUEST_TIMEOUT_MS = 15_000;
 /** A header sample can be a 16 MB video. */
 const UPLOAD_TIMEOUT_MS = 120_000;
@@ -34,49 +31,44 @@ export class MetaApiError extends Error {
   }
 }
 
-export {
-  isInstagramConfigured,
-  isWhatsappConfigured,
-  isWhatsappTemplatesConfigured,
-};
+/** Whether WhatsApp templates can be submitted from this number, and synced. */
+export const hasTemplates = (from: string) =>
+  Boolean(accountOf("whatsapp", from)?.accountId);
 
-function whatsappCredentials() {
-  if (!isWhatsappConfigured()) {
-    throw new Error(
-      "WhatsApp is not configured — set WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN"
-    );
-  }
-  return {
-    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID as string,
-    token: env.WHATSAPP_ACCESS_TOKEN as string,
-  };
+/** `from`: which of our numbers, by its phone number ID. */
+export function whatsappCredentials(from: string) {
+  const keys = accountOf("whatsapp", from);
+  if (!keys) throw new Error("This WhatsApp number is not connected");
+  return { phoneNumberId: keys.phoneNumberId, token: keys.accessToken };
 }
 
-function instagramCredentials() {
-  if (!isInstagramConfigured()) {
-    throw new Error(
-      "Instagram is not configured — set INSTAGRAM_ACCOUNT_ID and INSTAGRAM_ACCESS_TOKEN"
-    );
-  }
-  return {
-    accountId: env.INSTAGRAM_ACCOUNT_ID as string,
-    token: env.INSTAGRAM_ACCESS_TOKEN as string,
-  };
+/** `from`: which of our accounts, by its professional account ID. */
+function instagramCredentials(from: string) {
+  const keys = accountOf("instagram", from);
+  if (!keys) throw new Error("This Instagram account is not connected");
+  return { accountId: keys.accountId, token: keys.accessToken };
 }
 
-async function graphRequest(
+export async function graphRequest(
   url: string,
   token: string,
   init: { method: "GET" | "POST" | "DELETE"; body?: unknown }
 ): Promise<Record<string, unknown>> {
+  const isForm = init.body instanceof FormData;
   const res = await fetch(url, {
     method: init.method,
     headers: {
       Authorization: `Bearer ${token}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.body && !isForm ? { "Content-Type": "application/json" } : {}),
     },
-    body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    body: isForm
+      ? (init.body as FormData)
+      : init.body
+        ? JSON.stringify(init.body)
+        : undefined,
+    signal: AbortSignal.timeout(
+      isForm ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+    ),
   });
   const json = (await res.json().catch(() => null)) as Record<
     string,
@@ -114,7 +106,7 @@ export type TWhatsappRecipient = {
   userId?: string | null;
 };
 
-function whatsappAddress(recipient: TWhatsappRecipient) {
+export function whatsappAddress(recipient: TWhatsappRecipient) {
   if (recipient.phone) return { to: `+${recipient.phone.replace(/^\+/, "")}` };
   if (recipient.userId) return { recipient: recipient.userId };
   throw new Error("A WhatsApp recipient needs a phone number or a user ID");
@@ -131,11 +123,12 @@ function firstMessageId(json: Record<string, unknown>): string | null {
 
 /** Sends a text message; resolves to its `wamid`. */
 export async function whatsappSendText(
+  from: string,
   recipient: TWhatsappRecipient,
   body: string,
   replyToMessageId?: string | null
 ): Promise<string | null> {
-  const { phoneNumberId, token } = whatsappCredentials();
+  const { phoneNumberId, token } = whatsappCredentials(from);
   const json = await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
     method: "POST",
     body: {
@@ -154,19 +147,45 @@ export async function whatsappSendText(
 
 export type TWhatsappMediaType = "image" | "document" | "video" | "audio";
 
-/** Sends an attachment by public link; resolves to its `wamid`. */
+/** Hands Meta a file to send; resolves to the media ID it goes by. */
+export async function whatsappUploadMedia(
+  from: string,
+  file: Blob,
+  mimeType: string
+): Promise<string> {
+  const { phoneNumberId, token } = whatsappCredentials(from);
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", mimeType);
+  form.set("file", new Blob([file], { type: mimeType }), "file");
+  const json = await graphRequest(
+    graphUrl(`${encodeURIComponent(phoneNumberId)}/media`),
+    token,
+    { method: "POST", body: form }
+  );
+  if (typeof json.id !== "string") {
+    throw new MetaApiError("Meta did not take the file", 502);
+  }
+  return json.id;
+}
+
+/** Sends an attachment, uploaded or by public link; resolves to its `wamid`. */
 export async function whatsappSendMedia(
+  from: string,
   recipient: TWhatsappRecipient,
   type: TWhatsappMediaType,
-  link: string,
+  file: { id: string } | { link: string },
   options: {
     caption?: string | null;
     filename?: string | null;
     replyToMessageId?: string | null;
+    /** Plays as a voice message. */
+    isVoice?: boolean;
   } = {}
 ): Promise<string | null> {
-  const { phoneNumberId, token } = whatsappCredentials();
-  const media: Record<string, string> = { link };
+  const { phoneNumberId, token } = whatsappCredentials(from);
+  const media: Record<string, string | boolean> = { ...file };
+  if (options.isVoice) media.voice = true;
   // Audio carries no caption; only documents carry a file name.
   if (options.caption && type !== "audio") media.caption = options.caption;
   if (options.filename && type === "document")
@@ -187,9 +206,88 @@ export async function whatsappSendMedia(
   return firstMessageId(json);
 }
 
+/** Contacts, a place, or answers to tap under a text. Meta has no polls. */
+export async function whatsappSendNative(
+  from: string,
+  recipient: TWhatsappRecipient,
+  native: Exclude<TNative, { type: "poll" }>,
+  text: string,
+  replyToMessageId?: string | null
+): Promise<string | null> {
+  const { phoneNumberId, token } = whatsappCredentials(from);
+  const json = await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
+    method: "POST",
+    body: {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      ...whatsappAddress(recipient),
+      ...(replyToMessageId
+        ? { context: { message_id: replyToMessageId } }
+        : {}),
+      ...nativeBody(native, text),
+    },
+  });
+  return firstMessageId(json);
+}
+
+function nativeBody(
+  native: Exclude<TNative, { type: "poll" }>,
+  text: string
+): Record<string, unknown> {
+  if (native.type === "contact") {
+    return {
+      type: "contacts",
+      contacts: native.people.map(({ name, phone }) => ({
+        name: { formatted_name: name, first_name: name },
+        phones: [{ phone: `+${phone}`, wa_id: phone, type: "CELL" }],
+      })),
+    };
+  }
+  if (native.type === "location") {
+    const { type: _, ...location } = native;
+    return { type: "location", location };
+  }
+  return {
+    type: "interactive",
+    interactive: {
+      type: "button",
+      body: { text },
+      action: {
+        buttons: native.options.map((title, i) => ({
+          type: "reply",
+          reply: { id: `option-${i + 1}`, title },
+        })),
+      },
+    },
+  };
+}
+
+/**
+ * "typing…" on the customer's phone, until the reply or for 25 seconds. It
+ * marks what they wrote as read as well.
+ */
+export async function whatsappTyping(
+  from: string,
+  messageId: string
+): Promise<void> {
+  const { phoneNumberId, token } = whatsappCredentials(from);
+  await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
+    method: "POST",
+    body: {
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: messageId,
+      typing_indicator: { type: "text" },
+    },
+  });
+}
+
 /** Blue ticks on `messageId` and every earlier message in the chat. */
-export async function whatsappMarkRead(messageId: string): Promise<void> {
-  const { phoneNumberId, token } = whatsappCredentials();
+export async function whatsappMarkRead(
+  from: string,
+  messageId: string
+): Promise<void> {
+  const { phoneNumberId, token } = whatsappCredentials(from);
   await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
     method: "POST",
     body: {
@@ -202,11 +300,12 @@ export async function whatsappMarkRead(messageId: string): Promise<void> {
 
 /** Reacts to a received message; an empty emoji removes the reaction. */
 export async function whatsappSendReaction(
+  from: string,
   recipient: TWhatsappRecipient,
   messageId: string,
   emoji: string
 ): Promise<void> {
-  const { phoneNumberId, token } = whatsappCredentials();
+  const { phoneNumberId, token } = whatsappCredentials(from);
   await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
     method: "POST",
     body: {
@@ -223,12 +322,15 @@ export async function whatsappSendReaction(
  * Downloads a received attachment. Meta hands out a URL for the media ID that
  * expires after five minutes and needs the token, so it is resolved per call.
  */
-export async function whatsappDownloadMedia(mediaId: string): Promise<{
+export async function whatsappDownloadMedia(
+  from: string,
+  mediaId: string
+): Promise<{
   body: ReadableStream<Uint8Array> | null;
   mimeType: string;
   size: number | null;
 }> {
-  const { token } = whatsappCredentials();
+  const { token } = whatsappCredentials(from);
   const info = await graphRequest(
     `${FACEBOOK_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(mediaId)}`,
     token,
@@ -260,30 +362,32 @@ export async function whatsappDownloadMedia(mediaId: string): Promise<{
 // WhatsApp templates (WhatsApp Business Management API)
 // ---------------------------------------------------------------------------
 
-function whatsappAccount() {
-  const { token } = whatsappCredentials();
-  if (!env.WHATSAPP_BUSINESS_ACCOUNT_ID) {
-    throw new Error(
-      "WhatsApp templates are not configured — set WHATSAPP_BUSINESS_ACCOUNT_ID"
-    );
+function whatsappAccount(from: string) {
+  const { token } = whatsappCredentials(from);
+  const accountId = accountOf("whatsapp", from)?.accountId;
+  if (!accountId) {
+    throw new Error("WhatsApp templates need the WhatsApp account's ID");
   }
-  return { accountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID, token };
+  return { accountId, token };
 }
 
-const graphUrl = (path: string) =>
+export const graphUrl = (path: string) =>
   `${FACEBOOK_GRAPH}/${env.META_GRAPH_API_VERSION}/${path}`;
 
 /** A template component as Meta's API spells it (HEADER, BODY, …). */
 export type TWhatsappTemplateComponent = Record<string, unknown>;
 
 /** Sends a template for review: `POST /{waba-id}/message_templates`. */
-export async function whatsappCreateTemplate(template: {
-  name: string;
-  language: string;
-  category: string;
-  components: TWhatsappTemplateComponent[];
-}): Promise<{ id: string | null; status: string | null }> {
-  const { accountId, token } = whatsappAccount();
+export async function whatsappCreateTemplate(
+  from: string,
+  template: {
+    name: string;
+    language: string;
+    category: string;
+    components: TWhatsappTemplateComponent[];
+  }
+): Promise<{ id: string | null; status: string | null }> {
+  const { accountId, token } = whatsappAccount(from);
   const json = await graphRequest(
     graphUrl(`${encodeURIComponent(accountId)}/message_templates`),
     token,
@@ -297,10 +401,11 @@ export async function whatsappCreateTemplate(template: {
 
 /** Replaces a rejected or paused template's components; Meta reviews it again. */
 export async function whatsappEditTemplate(
+  from: string,
   templateId: string,
   components: TWhatsappTemplateComponent[]
 ): Promise<void> {
-  const { token } = whatsappAccount();
+  const { token } = whatsappAccount(from);
   await graphRequest(graphUrl(encodeURIComponent(templateId)), token, {
     method: "POST",
     body: { components },
@@ -308,12 +413,15 @@ export async function whatsappEditTemplate(
 }
 
 /** A template's review status and the components Meta holds for it. */
-export async function whatsappGetTemplate(templateId: string): Promise<{
+export async function whatsappGetTemplate(
+  from: string,
+  templateId: string
+): Promise<{
   status: string | null;
   rejectedReason: string | null;
   components: TWhatsappTemplateComponent[];
 }> {
-  const { token } = whatsappAccount();
+  const { token } = whatsappAccount(from);
   const json = await graphRequest(
     `${graphUrl(encodeURIComponent(templateId))}?fields=name,status,rejected_reason,components`,
     token,
@@ -333,10 +441,11 @@ export async function whatsappGetTemplate(templateId: string): Promise<{
 
 /** Deletes one language of a template (`hsm_id` + `name`), not every language. */
 export async function whatsappDeleteTemplate(
+  from: string,
   name: string,
   templateId: string
 ): Promise<void> {
-  const { accountId, token } = whatsappAccount();
+  const { accountId, token } = whatsappAccount(from);
   const query = new URLSearchParams({ hsm_id: templateId, name });
   await graphRequest(
     `${graphUrl(`${encodeURIComponent(accountId)}/message_templates`)}?${query}`,
@@ -347,6 +456,7 @@ export async function whatsappDeleteTemplate(
 
 /** Sends an approved template; resolves to its `wamid`. */
 export async function whatsappSendTemplate(
+  from: string,
   recipient: TWhatsappRecipient,
   template: {
     name: string;
@@ -354,7 +464,7 @@ export async function whatsappSendTemplate(
     components: TWhatsappTemplateComponent[];
   }
 ): Promise<string | null> {
-  const { phoneNumberId, token } = whatsappCredentials();
+  const { phoneNumberId, token } = whatsappCredentials(from);
   const json = await graphRequest(whatsappMessagesUrl(phoneNumberId), token, {
     method: "POST",
     body: {
@@ -377,9 +487,11 @@ export async function whatsappSendTemplate(
 export type TWhatsappQualityRating = "GREEN" | "YELLOW" | "RED" | "UNKNOWN";
 
 /** The number's quality rating; UNKNOWN when Meta does not say or cannot be asked. */
-export async function whatsappQualityRating(): Promise<TWhatsappQualityRating> {
+export async function whatsappQualityRating(
+  from: string
+): Promise<TWhatsappQualityRating> {
   try {
-    const { phoneNumberId, token } = whatsappCredentials();
+    const { phoneNumberId, token } = whatsappCredentials(from);
     const json = await graphRequest(
       `${graphUrl(encodeURIComponent(phoneNumberId))}?fields=quality_rating`,
       token,
@@ -403,8 +515,8 @@ export const META_UPLOAD_MIME_TYPES = [
 ] as const;
 export type TMetaUploadMimeType = (typeof META_UPLOAD_MIME_TYPES)[number];
 
-export const isMetaUploadConfigured = () =>
-  isWhatsappConfigured() && Boolean(env.META_APP_ID);
+export const canUploadSamples = (from: string) =>
+  Boolean(accountOf("whatsapp", from)?.appId);
 
 /**
  * Uploads a sample file through the Resumable Upload API and resolves to its
@@ -412,21 +524,21 @@ export const isMetaUploadConfigured = () =>
  * The token travels in the Authorization header, never in the URL.
  */
 export async function metaUploadSample(
+  from: string,
   bytes: Uint8Array,
   mimeType: TMetaUploadMimeType,
   fileName: string
 ): Promise<string> {
-  const { token } = whatsappCredentials();
-  if (!env.META_APP_ID) {
-    throw new Error("Meta uploads are not configured — set META_APP_ID");
-  }
+  const { token } = whatsappCredentials(from);
+  const appId = accountOf("whatsapp", from)?.appId;
+  if (!appId) throw new Error("Meta uploads need the Meta app's ID");
   const query = new URLSearchParams({
     file_name: fileName,
     file_length: String(bytes.byteLength),
     file_type: mimeType,
   });
   const session = await graphRequest(
-    `${graphUrl(`${encodeURIComponent(env.META_APP_ID)}/uploads`)}?${query}`,
+    `${graphUrl(`${encodeURIComponent(appId)}/uploads`)}?${query}`,
     token,
     { method: "POST" }
   );
@@ -465,11 +577,12 @@ function instagramMessagesUrl(accountId: string) {
 
 /** Sends a DM to an Instagram-scoped user ID; resolves to its `mid`. */
 export async function instagramSendText(
+  from: string,
   igsid: string,
   text: string,
   replyToMessageId?: string | null
 ): Promise<string | null> {
-  const { accountId, token } = instagramCredentials();
+  const { accountId, token } = instagramCredentials(from);
   const json = await graphRequest(instagramMessagesUrl(accountId), token, {
     method: "POST",
     body: {
@@ -481,15 +594,74 @@ export async function instagramSendText(
   return typeof json.message_id === "string" ? json.message_id : null;
 }
 
+/** Writes to whoever commented: once for each comment, within a week. */
+export async function instagramAnswerComment(
+  from: string,
+  commentId: string,
+  text: string
+): Promise<{ igsid: string | null; messageId: string | null }> {
+  const { accountId, token } = instagramCredentials(from);
+  const json = await graphRequest(instagramMessagesUrl(accountId), token, {
+    method: "POST",
+    body: { recipient: { comment_id: commentId }, message: { text } },
+  });
+  const id = (value: unknown) => (typeof value === "string" ? value : null);
+  return { igsid: id(json.recipient_id), messageId: id(json.message_id) };
+}
+
+/** Under the comment, for everyone to read. */
+export async function instagramReplyToComment(
+  from: string,
+  commentId: string,
+  message: string
+): Promise<void> {
+  const { token } = instagramCredentials(from);
+  await graphRequest(
+    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(commentId)}/replies`,
+    token,
+    { method: "POST", body: { message } }
+  );
+}
+
+/** The latest posts, or the one with that ID. */
+export async function instagramPosts(
+  from: string,
+  id?: string
+): Promise<TInstagramPost[]> {
+  const { accountId, token } = instagramCredentials(from);
+  const query = new URLSearchParams({
+    fields: "id,caption,media_type,media_url,thumbnail_url,permalink",
+    ...(id ? {} : { limit: "24" }),
+  });
+  const json = await graphRequest(
+    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${id ? encodeURIComponent(id) : `${accountId}/media`}?${query}`,
+    token,
+    { method: "GET" }
+  );
+  const rows = (id ? [json] : (json.data ?? [])) as Record<string, unknown>[];
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return rows.map((row) => ({
+    id: text(row.id),
+    url: text(row.permalink),
+    caption: text(row.caption).slice(0, 200),
+    // A video's own address is the video.
+    picture:
+      text(row.thumbnail_url) ||
+      (row.media_type === "VIDEO" ? "" : text(row.media_url)) ||
+      null,
+  }));
+}
+
 export type TInstagramAttachmentType = "image" | "video" | "audio" | "file";
 
 /** Sends one attachment by public URL; Instagram attachments have no caption. */
 export async function instagramSendAttachment(
+  from: string,
   igsid: string,
   type: TInstagramAttachmentType,
   url: string
 ): Promise<string | null> {
-  const { accountId, token } = instagramCredentials();
+  const { accountId, token } = instagramCredentials(from);
   const json = await graphRequest(instagramMessagesUrl(accountId), token, {
     method: "POST",
     body: {
@@ -503,14 +675,19 @@ export async function instagramSendAttachment(
 /**
  * Name and username of someone who messaged the account (User Profile API,
  * `GET graph.instagram.com/{version}/{igsid}`). Only allowed once they have
- * sent us a message; the picture URL expires within days, so it is not kept.
+ * sent us a message; the picture's address stops working within days.
  */
 export async function instagramUserProfile(
+  from: string,
   igsid: string
-): Promise<{ name: string | null; username: string | null }> {
-  const { token } = instagramCredentials();
+): Promise<{
+  name: string | null;
+  username: string | null;
+  picture: string | null;
+}> {
+  const { token } = instagramCredentials(from);
   const json = await graphRequest(
-    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username`,
+    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username,profile_pic`,
     token,
     { method: "GET" }
   );
@@ -518,16 +695,21 @@ export async function instagramUserProfile(
     name: typeof json.name === "string" && json.name ? json.name : null,
     username:
       typeof json.username === "string" && json.username ? json.username : null,
+    picture:
+      typeof json.profile_pic === "string" && json.profile_pic
+        ? json.profile_pic
+        : null,
   };
 }
 
 /** Reacts to a message; an empty emoji removes our reaction. */
 export async function instagramSendReaction(
+  from: string,
   igsid: string,
   messageId: string,
   emoji: string
 ): Promise<void> {
-  const { accountId, token } = instagramCredentials();
+  const { accountId, token } = instagramCredentials(from);
   await graphRequest(instagramMessagesUrl(accountId), token, {
     method: "POST",
     body: {
@@ -544,13 +726,8 @@ export async function instagramSendReaction(
 // Webhooks
 // ---------------------------------------------------------------------------
 
-/** Whether the webhook can be verified at all: a token and a secret exist. */
-export function isMetaWebhookConfigured(): boolean {
-  return Boolean(
-    env.META_WEBHOOK_VERIFY_TOKEN &&
-      (env.META_APP_SECRET || env.INSTAGRAM_APP_SECRET)
-  );
-}
+/** Whether anything Meta sends could be checked: there is a secret to do it with. */
+export const isMetaWebhookConfigured = () => metaSecrets().length > 0;
 
 function sameString(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -558,17 +735,15 @@ function sameString(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-/** The GET handshake: the verify token typed into the App Dashboard. */
+/** The GET handshake: the verify token pasted into the App Dashboard. */
 export function isValidVerifyToken(token: string | undefined): boolean {
-  if (!env.META_WEBHOOK_VERIFY_TOKEN || !token) return false;
-  return sameString(token, env.META_WEBHOOK_VERIFY_TOKEN);
+  const expected = metaVerifyToken();
+  return Boolean(expected && token && sameString(token, expected));
 }
 
 /**
  * `X-Hub-Signature-256: sha256=<hex>`, an HMAC-SHA256 of the raw body with the
- * app secret. WhatsApp signs with the Meta app secret; an Instagram Login app
- * may sign with its own Instagram app secret, so either configured secret is
- * accepted.
+ * app secret. Any secret we hold may have signed it (see metaSecrets).
  */
 export function isValidMetaSignature(
   rawBody: string,
@@ -576,10 +751,7 @@ export function isValidMetaSignature(
 ): boolean {
   if (!header?.startsWith("sha256=")) return false;
   const received = header.slice("sha256=".length).trim().toLowerCase();
-  const secrets = [env.META_APP_SECRET, env.INSTAGRAM_APP_SECRET].filter(
-    (secret): secret is string => Boolean(secret)
-  );
-  return secrets.some((secret) =>
+  return metaSecrets().some((secret) =>
     sameString(
       createHmac("sha256", secret).update(rawBody, "utf8").digest("hex"),
       received

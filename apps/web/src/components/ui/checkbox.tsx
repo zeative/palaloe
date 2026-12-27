@@ -12,10 +12,10 @@ const Checkbox = React.forwardRef<
     ref={ref}
     role="checkbox"
     className={cn(
-      "border-input bg-background size-4 shrink-0 rounded-[4px] border shadow-sm transition-colors",
-      "focus-visible:ring-ring focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+      "border-input bg-background hover:border-subtle-foreground/60 size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border bg-center bg-no-repeat transition-[border-color,background-color] duration-(--duration-fast)",
+      "checked:border-primary checked:bg-primary checked:bg-[image:var(--tick)] checked:shadow-none",
+      "focus-visible:ring-ring/50 focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
       "disabled:cursor-not-allowed disabled:opacity-50",
-      "accent-primary checked:bg-primary checked:border-primary",
       className,
     )}
     {...props}

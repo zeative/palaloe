@@ -5,30 +5,33 @@ import { cn } from "@/utils/classname";
 import { Spinner } from "./spinner";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,box-shadow,opacity] duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,opacity,translate] duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-card hover:bg-primary/88",
+          "bg-primary text-primary-foreground shadow-ink hover:bg-primary/88 active:translate-y-px active:shadow-none",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+          "bg-destructive text-destructive-foreground shadow-ink hover:bg-destructive/90 active:translate-y-px active:shadow-none",
         outline:
-          "border border-input bg-background shadow-card hover:bg-accent hover:text-accent-foreground",
+          "border border-input bg-background shadow-key hover:border-subtle-foreground/45 active:translate-y-px active:shadow-none data-[state=open]:bg-accent",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground active:bg-input/60 data-[state=open]:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
         // AI actions ("Draft with AI"): the one place a button wears the brand.
         brand: "bg-brand-soft text-brand-text hover:bg-brand-soft/70",
       },
       size: {
         default: "h-9 px-3.5",
-        sm: "h-8 gap-1.5 px-3 text-[0.8125rem]",
+        sm: "h-8 gap-1.5 px-3",
         lg: "h-10 px-5",
-        xs: "h-6 gap-1 rounded-sm px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-7 gap-1.5 px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5",
         icon: "size-9",
         "icon-sm": "size-8",
+        // In dense rows.
+        "icon-xs": "size-7",
         "icon-lg": "size-10",
       },
     },

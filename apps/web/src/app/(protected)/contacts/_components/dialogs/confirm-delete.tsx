@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@iconify/react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -57,30 +56,19 @@ export default function ConfirmDeleteContact({
 
   return (
     <AlertDialog open={open} onOpenChange={close}>
-      <AlertDialogContent className="max-w-md">
-        <AlertDialogHeader className="pb-0">
+      <AlertDialogContent>
+        <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Their details, tags and lifecycle stage are removed for good, along
-            with their rows in past campaign recipient lists (campaign totals
-            are kept). Past conversations stay in the inbox, unlinked. This
-            can&apos;t be undone.
+            Their chats stay in the inbox. This can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
-          <div
-            className="border-destructive/30 bg-destructive/5 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
-            role="alert"
-          >
-            <Icon
-              icon="lucide:alert-circle"
-              className="text-destructive mt-0.5 size-4 shrink-0"
-              aria-hidden
-            />
-            <span>{error}</span>
-          </div>
+          <p role="alert" className="text-destructive text-xs">
+            {error}
+          </p>
         ) : null}
-        <AlertDialogFooter className="pt-0">
+        <AlertDialogFooter>
           <AlertDialogCancel disabled={remove.isPending}>
             Cancel
           </AlertDialogCancel>
@@ -88,15 +76,9 @@ export default function ConfirmDeleteContact({
             variant="destructive"
             onClick={confirm}
             disabled={remove.isPending || !contact}
+            isLoading={remove.isPending}
           >
-            {remove.isPending ? (
-              <Icon
-                icon="lucide:loader-2"
-                className="size-4 animate-spin"
-                aria-hidden
-              />
-            ) : null}
-            {remove.isPending ? "Deleting…" : "Delete contact"}
+            Delete
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

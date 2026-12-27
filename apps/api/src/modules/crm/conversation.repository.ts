@@ -4,9 +4,9 @@ import {
   type TCrmConversationQueue,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
-import type {
-  CrmConversationStatus,
-  CrmPlatform,
+import {
+  type CrmConversationStatus,
+  type CrmPlatform,
   Prisma,
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
@@ -27,11 +27,16 @@ export const MESSAGE_SELECT = {
   mediaType: true,
   mediaFilename: true,
   mediaMimeType: true,
+  native: true,
+  email: true,
   externalMessageId: true,
   reactions: true,
   quotedMessageId: true,
   quotedContent: true,
   quotedSender: true,
+  authorId: true,
+  authorName: true,
+  quotedAuthor: true,
   isDeleted: true,
   editedAt: true,
   deliveryStatus: true,
@@ -45,9 +50,11 @@ export const MESSAGE_SELECT = {
 const queueFilters = (callerId: string) =>
   ({
     mine: { status: { not: "RESOLVED" }, assignedTo: callerId },
+    // A group is people talking to each other: nobody in it is waiting.
     unassigned: {
       status: { in: ["ESCALATED", "AGENT_HANDLED"] },
       assignedTo: null,
+      contact: { isGroup: false },
     },
     ai: { status: "AI_HANDLED" },
   }) satisfies Record<TCrmConversationQueue, Prisma.CrmConversationWhereInput>;
@@ -73,29 +80,43 @@ export async function list(query: TConversationListQuery, callerId: string) {
     };
   }
 
-  const [entries, totalData] = await Promise.all([
+  const [chats, totalData] = await Promise.all([
     prisma.crmConversation.findMany({
       where,
-      include: {
-        contact: { select: CONTACT_SELECT },
-        channel: true,
-        messages: {
-          select: MESSAGE_SELECT,
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
-      },
+      include: { contact: { select: CONTACT_SELECT }, channel: true },
       orderBy: { lastMessageAt: "desc" },
       skip: (query.page - 1) * query.rows,
       take: query.rows,
     }),
     prisma.crmConversation.count({ where }),
   ]);
+  const latest = await latestMessages(chats.map(({ id }) => id));
   return {
-    entries,
+    entries: chats.map((chat) => {
+      const message = latest.get(chat.id);
+      return { ...chat, messages: message ? [message] : [] };
+    }),
     totalData,
     totalPage: Math.max(1, Math.ceil(totalData / query.rows)),
   };
+}
+
+/**
+ * The last message of each chat. As part of the chats, Prisma would fetch every
+ * message they have and drop all but one.
+ */
+async function latestMessages(chats: string[]) {
+  const ids = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT latest.id FROM unnest(${chats}::text[]) AS chat (id)
+    CROSS JOIN LATERAL (
+      SELECT id FROM "CrmMessage" WHERE "conversationId" = chat.id
+      ORDER BY "createdAt" DESC LIMIT 1
+    ) AS latest`;
+  const messages = await prisma.crmMessage.findMany({
+    where: { id: { in: ids.map(({ id }) => id) } },
+    select: MESSAGE_SELECT,
+  });
+  return new Map(messages.map((one) => [one.conversationId, one]));
 }
 
 /** Threads per queue, and what each channel has waiting. */
@@ -190,6 +211,14 @@ export async function findByChannelAndContact(
   });
 }
 
+/** The chat a contact was last in, on whatever account. */
+export const latestOf = (contactId: string) =>
+  prisma.crmConversation.findFirst({
+    where: { contactId },
+    orderBy: { lastMessageAt: "desc" },
+    select: { id: true },
+  });
+
 export async function create(data: {
   platform: CrmPlatform;
   externalId: string;
@@ -230,6 +259,21 @@ export async function latestInboundExternalId(conversationId: string) {
   return row?.externalMessageId ?? null;
 }
 
+/** The email last written there, by anyone: a reply goes on from it. */
+export async function latestEmail(conversationId: string) {
+  return prisma.crmMessage.findFirst({
+    where: { conversationId, email: { not: Prisma.AnyNull } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { email: true, sender: true },
+  });
+}
+
+export const keepOriginal = (messageId: string, html: string) =>
+  prisma.crmEmailOriginal.create({ data: { messageId, html } });
+export const originalOf = async (messageId: string) =>
+  (await prisma.crmEmailOriginal.findUnique({ where: { messageId } }))?.html ??
+  null;
+
 /** The last `take` messages, oldest first, for the AI's context. */
 export async function recentMessages(conversationId: string, take: number) {
   const rows = await prisma.crmMessage.findMany({
@@ -240,6 +284,8 @@ export async function recentMessages(conversationId: string, take: number) {
       id: true,
       sender: true,
       content: true,
+      authorName: true,
+      native: true,
       mediaType: true,
       isDeleted: true,
       createdAt: true,
@@ -301,16 +347,43 @@ export async function countActiveByPlatform(since: Date) {
   });
 }
 
-/** Messages per Jakarta calendar day and sender, from `since`. */
-export async function dailyMessageCounts(since: Date) {
-  return prisma.$queryRaw<{ day: string; sender: string; count: bigint }[]>`
-		SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS day,
+/**
+ * Messages per sender in steps of `seconds` from `since`: each row's `step` is
+ * how many of them lie between the two.
+ */
+export async function messageCountsByStep(since: Date, seconds: number) {
+  return prisma.$queryRaw<{ step: number; sender: string; count: bigint }[]>`
+		SELECT FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${since}::timestamp)) / ${seconds}::int)::int AS step,
 		       "sender"::text AS sender,
 		       COUNT(*) AS count
 		FROM "CrmMessage"
 		WHERE "createdAt" >= ${since}
-		GROUP BY 1, 2
-		ORDER BY 1`;
+		GROUP BY 1, 2`;
+}
+
+/** Customers' messages per weekday (1 is Monday) and hour in Jakarta. */
+export async function incomingByHour(since: Date) {
+  return prisma.$queryRaw<{ day: number; hour: number; count: bigint }[]>`
+		SELECT EXTRACT(ISODOW FROM t)::int AS day,
+		       EXTRACT(HOUR FROM t)::int AS hour,
+		       COUNT(*) AS count
+		FROM (
+		  SELECT ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta' AS t
+		  FROM "CrmMessage"
+		  WHERE "createdAt" >= ${since} AND "sender" = 'USER'
+		) AS incoming
+		GROUP BY 1, 2`;
+}
+
+export async function countIncoming(from: Date, to: Date) {
+  return prisma.crmMessage.count({
+    where: { sender: "USER", createdAt: { gte: from, lt: to } },
+  });
+}
+
+export async function any() {
+  const one = await prisma.crmConversation.findFirst({ select: { id: true } });
+  return one !== null;
 }
 
 export async function listByStatus(
@@ -320,26 +393,6 @@ export async function listByStatus(
   return prisma.crmConversation.findMany({
     where: { status },
     include: { contact: { select: CONTACT_SELECT } },
-    orderBy: { lastMessageAt: "desc" },
-    take,
-  });
-}
-
-export async function listRecent(take: number) {
-  return prisma.crmConversation.findMany({
-    include: {
-      contact: { select: CONTACT_SELECT },
-      messages: {
-        select: {
-          content: true,
-          sender: true,
-          mediaType: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
-    },
     orderBy: { lastMessageAt: "desc" },
     take,
   });

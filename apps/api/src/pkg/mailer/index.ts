@@ -1,27 +1,46 @@
 import { createTransport } from "nodemailer";
-import { env, isMailerConfigured } from "$pkg/config";
+import { webAddress } from "$pkg/address";
+import { accountsOf, keysOf, type TConnectionKeys } from "$pkg/connections";
 
-/** Sends one email over SMTP. Throws when mail is not set up or refused. */
-export async function sendMail(message: {
-  to: string;
-  subject: string;
-  text: string;
-  html: string;
-}) {
-  if (!isMailerConfigured()) {
-    throw new Error("Mail is not set up — set MAIL_HOST and MAIL_FROM");
-  }
+/** The server set up for it, or else a mailbox customers write to. */
+function sender(): TConnectionKeys["email"] | null {
+  const own = keysOf("email");
+  if (own) return own;
+  const [mailbox] = accountsOf("mailbox");
+  if (!mailbox) return null;
+  const { address, password, user, smtp } = mailbox.keys;
+  const [host = "", port = "465"] = smtp.split(":");
+  return { host, port, user: user ?? address, password, from: address };
+}
+
+/** A reset email needs a mailer, and a web app to link to. */
+export const isPasswordResetConfigured = () =>
+  sender() !== null && webAddress() !== null;
+
+/**
+ * Sends one email over SMTP. Throws when mail is not set up or refused. With
+ * `keys`, through a server that is not connected yet.
+ */
+export async function sendMail(
+  message: { to: string; subject: string; text: string; html: string },
+  keys: TConnectionKeys["email"] | null = sender()
+) {
+  if (!keys) throw new Error("Email is not connected");
+  const port = Number(keys.port);
   const transport = createTransport({
-    host: env.MAIL_HOST,
-    port: env.MAIL_PORT,
+    host: keys.host,
+    port,
     // 465 speaks TLS from the start; other ports upgrade with STARTTLS.
-    secure: env.MAIL_PORT === 465,
-    auth: env.MAIL_USER
-      ? { user: env.MAIL_USER, pass: env.MAIL_PASSWORD ?? "" }
+    secure: port === 465,
+    auth: keys.user
+      ? { user: keys.user, pass: keys.password ?? "" }
       : undefined,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   try {
-    await transport.sendMail({ from: env.MAIL_FROM, ...message });
+    await transport.sendMail({ from: keys.from, ...message });
   } finally {
     transport.close();
   }

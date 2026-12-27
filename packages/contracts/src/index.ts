@@ -4,7 +4,15 @@
  * else.
  */
 export * from "./account";
+export * from "./ai-providers";
+export * from "./appearance";
+export * from "./calls";
+export * from "./comments";
+export * from "./connections";
 export * from "./crm";
+export * from "./domain";
+export * from "./native";
+export * from "./onboarding";
 export * from "./phone";
 export * from "./response";
 export * from "./routes";

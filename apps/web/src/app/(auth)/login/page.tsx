@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { APP_NAME } from "@/constants/brand";
+import { authStatus } from "@/server/setup";
+import { appearance } from "@/server/site";
 import { AuthCard } from "../_components/auth-card";
 import { LoginForm } from "./form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function Page() {
+export default async function Page() {
+  // Nobody could sign in to a new install: it starts with its owner.
+  if ((await authStatus())?.needsOwner) redirect("/setup");
+  const { name } = await appearance();
   return (
     <AuthCard
-      title={`Sign in to ${APP_NAME}`}
-      description="Use the account your team gave you."
-      footer={
-        <Link
-          href="/forgot-password"
-          className="hover:text-foreground underline underline-offset-4"
-        >
-          Forgot your password?
-        </Link>
-      }
+      title={`Sign in to ${name ?? APP_NAME}`}
+      footer={<Link href="/forgot-password">Forgot your password?</Link>}
     >
       <LoginForm />
     </AuthCard>

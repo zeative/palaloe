@@ -6,6 +6,7 @@ import type {
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
 import type { TKnowledgeListQuery } from "./crm.validation";
+import { sampleId } from "./sample-id";
 
 /** Every column Palaloe shows; never the chunks or their vectors. */
 const DOCUMENT_SELECT = {
@@ -66,11 +67,14 @@ export async function create(data: {
   content: string;
   isActive: boolean;
   createdById: string;
+  /** Learned from a chat of the sample shop: it leaves with the shop. */
+  sample?: boolean;
 }) {
+  const { sample, ...document } = data;
   return prisma.crmKnowledgeDocument.create({
     data: {
-      id: ulid(),
-      ...data,
+      id: sample ? sampleId() : ulid(),
+      ...document,
       charLength: data.content.length,
       vectorStatus: data.isActive ? "PENDING" : "DISABLED",
     },

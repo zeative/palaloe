@@ -48,11 +48,14 @@ policy page.
 
 - One repository: a Next.js web app, an API on Bun and Postgres, and the
   contract between them.
-- Areas: one inbox for WhatsApp, Instagram, Shopee and Tokopedia & Shop,
+- Areas: one inbox for WhatsApp, Instagram, Shopee and TikTok Shop,
   contacts, campaigns, templates, AI agents and configuration, knowledge base,
   snippets, dashboard, accounts, team.
 - The AI answers from the knowledge base and from the shop's own store, through
   two endpoints the shop serves. It shows its sources and can be corrected.
+- A new install starts with its owner's account and a guide, Get started, whose
+  steps tick themselves off. A sample shop can be opened in an empty inbox; it
+  is acted out, and never reaches a customer.
 - One shop per install, set up by whoever runs the server. A hosted SaaS needs
   many shops in one install, and channels connected from the app.
 - Screens for a calendar, MCP keys, insights and Instagram comment

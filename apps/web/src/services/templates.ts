@@ -1,3 +1,4 @@
+import { mediaSrc } from "@/utils/media-url";
 import type { TCrmSaveTemplateRequest } from "@palaloe/contracts";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/utils/api";
@@ -97,7 +98,7 @@ export const useUploadHeaderMedia = () => {
       const upload: HeaderUpload | undefined = data?.content ?? data;
       if (!upload?.uploadUrl)
         throw new Error("Couldn't get an upload link. Try again.");
-      const put = await fetch(upload.uploadUrl, {
+      const put = await fetch(mediaSrc(upload.uploadUrl) as string, {
         method: "PUT",
         headers: { "Content-Type": file.type },
         body: file,

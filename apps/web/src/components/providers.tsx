@@ -1,10 +1,9 @@
 "use client";
 
-// Registers the channel logos before anything renders one.
-import "@/components/brand/brand-icons";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Toaster } from "sonner";
+import { StatusGlyph } from "@/components/status";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { TApiError } from "@/utils/api";
 
@@ -30,7 +29,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={client}>
       <TooltipProvider>
         {children}
-        <Toaster position="top-center" richColors />
+        <Toaster
+          position="bottom-center"
+          gap={8}
+          icons={{
+            success: <StatusGlyph shape="done" className="size-4" />,
+            error: <StatusGlyph shape="failed" className="size-4" />,
+          }}
+          toastOptions={{
+            className:
+              "font-sans! w-fit! max-w-(--width)! mx-auto! inset-x-0! gap-2.5! rounded-xl! border-0! bg-popover! px-3.5! py-2.5! text-sm! text-popover-foreground! shadow-elevated!",
+          }}
+        />
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -1,0 +1,19 @@
+# On top of compose.yaml, for a server where nothing else has ports 80 and 443. It
+# is opened by the server's number at once, and the owner can give it a domain in
+# the app (Settings, Domain), certificate included.
+#
+# .env.example turns it on (COMPOSE_FILE). Panels such as Dokploy and Coolify read
+# compose.yaml alone and have those ports themselves.
+services:
+  proxy:
+    environment:
+      # Nobody is in front, unless .env says so.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+      - "${HTTPS_BIND:-443}:443/udp"
+
+  api:
+    environment:
+      PROXY_HOST: ${PROXY_HOST-proxy}

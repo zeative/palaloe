@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -81,9 +80,7 @@ export function MemberDialog({
         : addMember({ ...values, password }),
     onSuccess: ({ fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
-      toast.success(
-        member ? `Saved ${fullName}` : `${fullName} can sign in now`,
-      );
+      toast.success(member ? "Saved" : `${fullName} can sign in now`);
       onClose();
     },
     onError: (error) => {
@@ -97,16 +94,9 @@ export function MemberDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>
-            {member ? `Edit ${member.fullName}` : "Add someone"}
-          </DialogTitle>
-          <DialogDescription>
-            {member
-              ? "Changes apply from their next click."
-              : "Give them the email and password yourself: no invitation is sent."}
-          </DialogDescription>
+          <DialogTitle>{member ? member.fullName : "Add someone"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form
@@ -167,7 +157,7 @@ export function MemberDialog({
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        {ROLE_META[field.value].can}.
+                        {ROLE_META[field.value].can}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -186,8 +176,8 @@ export function MemberDialog({
                       </FormControl>
                       <FormDescription>
                         {member
-                          ? "Leave empty to keep the current one. A new one signs them out everywhere."
-                          : "They can change it from their profile."}
+                          ? "Empty keeps the current one"
+                          : "Pass it on yourself; they can change it"}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -198,11 +188,21 @@ export function MemberDialog({
           </form>
         </Form>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            disabled={save.isPending}
+          >
             Cancel
           </Button>
-          <Button type="submit" form="member" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : member ? "Save" : "Add to the team"}
+          <Button
+            type="submit"
+            form="member"
+            size="sm"
+            isLoading={save.isPending}
+          >
+            {member ? "Save" : "Add"}
           </Button>
         </DialogFooter>
       </DialogContent>

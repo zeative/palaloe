@@ -31,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (reset.isSuccess) {
     return (
       <div role="status" className="flex flex-col gap-4 text-sm">
-        <p>Your password is changed, and every device was signed out.</p>
+        <p>Changed. Every device is signed out.</p>
         <Button asChild>
           <Link href="/login">Sign in</Link>
         </Button>
@@ -46,7 +46,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         onSubmit={form.handleSubmit(({ newPassword }) =>
           reset.mutate({ token, newPassword }),
         )}
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
         noValidate
       >
         <FormAlert>{error?.message ?? null}</FormAlert>

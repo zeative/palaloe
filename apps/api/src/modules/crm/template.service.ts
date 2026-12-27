@@ -1,15 +1,18 @@
 import {
   CRM_TEMPLATE_MEDIA,
+  isViaPhone,
   type TCrmSaveTemplate,
   type TCrmTemplateMediaType,
   type TCrmTemplateUploadRequest,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { fail, ok, type Result } from "$lib/result";
+import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
 import * as ChannelRepository from "./channel.repository";
+import { isSample } from "./sample-id";
 import { authorNames } from "./snippet.repository";
 import type { TTemplateStatus } from "./template.repository";
 import * as TemplateRepository from "./template.repository";
@@ -32,7 +35,7 @@ type TTemplateRow = NonNullable<
 >;
 
 /** Where header files live in the bucket. */
-const HEADER_FOLDER = "crm/templates";
+const HEADER_FOLDER = "templates";
 /** WhatsApp edits are allowed only before or after a failed review. */
 const EDITABLE: TTemplateStatus[] = ["DRAFT", "REJECTED"];
 
@@ -56,7 +59,7 @@ const UNPROCESSABLE = (message: string, field?: string) =>
 
 const NOT_CONFIGURED = () =>
   UNPROCESSABLE(
-    "WhatsApp templates are not set up on the server: WHATSAPP_BUSINESS_ACCOUNT_ID is missing"
+    "Templates need the WhatsApp account's ID. Add it under Settings, Connections."
   );
 
 const isUniqueViolation = (error: unknown) =>
@@ -86,22 +89,15 @@ async function present(row: TTemplateRow) {
   return template;
 }
 
-/** The base every uploaded header's public URL starts with, or null. */
-function headerUrlBase(): string | null {
-  return Storage.isStorageConfigured()
-    ? Storage.publicUrl(`${HEADER_FOLDER}/`)
-    : null;
-}
-
-/** The bucket key of a header uploaded here; null for any other URL. */
+/** The file name of a header uploaded here; null for any other URL. */
 function headerObjectName(url: string | null): string | null {
-  const base = headerUrlBase();
-  if (!url || !base || !url.startsWith(base)) return null;
-  const key = url.slice(base.length);
+  if (!url || !Storage.isOwnFile(url)) return null;
   // One ULID-named file, nothing that could climb out of the folder.
-  return /^[0-9A-Za-z]+\.[a-z0-9]+$/.test(key)
-    ? `${HEADER_FOLDER}/${key}`
-    : null;
+  return (
+    new RegExp(`/${HEADER_FOLDER}/([0-9A-Za-z]+\\.[a-z0-9]+)$`).exec(
+      url
+    )?.[1] ?? null
+  );
 }
 
 function mimeOf(objectName: string): TCrmTemplateMediaType | null {
@@ -142,11 +138,11 @@ async function ensureHeaderHandle(
   if (!isMediaHeader(template.headerType) || template.headerMediaHandle) {
     return { handle: template.headerMediaHandle, error: null };
   }
-  if (!Meta.isMetaUploadConfigured()) {
+  if (!Meta.canUploadSamples(template.channel.externalChannelId)) {
     return {
       handle: null,
       error:
-        "Media headers need META_APP_ID on the server to upload the sample to Meta",
+        "A header with a file needs the Meta app's ID. Add it under Settings, Connections.",
     };
   }
   const objectName = headerObjectName(template.headerMediaUrl);
@@ -156,7 +152,10 @@ async function ensureHeaderHandle(
   }
   let bytes: Uint8Array;
   try {
-    bytes = await Storage.read(objectName, CRM_TEMPLATE_MEDIA[mime].maxBytes);
+    bytes = await Storage.read(
+      template.headerMediaUrl as string,
+      CRM_TEMPLATE_MEDIA[mime].maxBytes
+    );
   } catch (error) {
     log.error("Template header not readable from storage", {
       templateId: template.id,
@@ -169,9 +168,10 @@ async function ensureHeaderHandle(
   }
   try {
     const handle = await Meta.metaUploadSample(
+      template.channel.externalChannelId,
       bytes,
       mime,
-      objectName.split("/").pop() as string
+      objectName
     );
     return { handle, error: null };
   } catch (error) {
@@ -229,7 +229,9 @@ export async function create(
   authorId: string
 ): Promise<Result<unknown>> {
   const channel = await ChannelRepository.findById(data.channelId);
-  if (!channel) return UNPROCESSABLE("Pick a channel", "channelId");
+  if (!channel || isSample(channel.id) || isViaPhone(channel)) {
+    return UNPROCESSABLE("Pick a connected channel", "channelId");
+  }
   const name = toTemplateName(data.name);
   if (!name) {
     return UNPROCESSABLE("Use letters or digits in the name", "name");
@@ -281,7 +283,9 @@ export async function update(
   }
   if (data.channelId !== row.channelId) {
     const channel = await ChannelRepository.findById(data.channelId);
-    if (!channel) return UNPROCESSABLE("Pick a channel", "channelId");
+    if (!channel || isSample(channel.id) || isViaPhone(channel)) {
+      return UNPROCESSABLE("Pick a connected channel", "channelId");
+    }
   }
 
   // The handle is ours, never the client's: it names the file Meta was
@@ -320,9 +324,10 @@ export async function remove(id: string): Promise<Result<unknown>> {
     );
   }
 
-  if (row.metaTemplateId && Meta.isWhatsappTemplatesConfigured()) {
+  const from = row.channel.externalChannelId;
+  if (row.metaTemplateId && Meta.hasTemplates(from)) {
     try {
-      await Meta.whatsappDeleteTemplate(row.name, row.metaTemplateId);
+      await Meta.whatsappDeleteTemplate(from, row.name, row.metaTemplateId);
     } catch (error) {
       // Meta keeping a copy does not stop Palaloe forgetting it.
       log.warn("Template delete on Meta failed", {
@@ -348,7 +353,8 @@ export async function submit(id: string): Promise<Result<unknown>> {
   if (!EDITABLE.includes(row.status)) {
     return fail("This template has already been submitted", 409);
   }
-  if (!Meta.isWhatsappTemplatesConfigured()) return NOT_CONFIGURED();
+  const from = row.channel.externalChannelId;
+  if (!Meta.hasTemplates(from)) return NOT_CONFIGURED();
 
   const header = await ensureHeaderHandle(row);
   if (header.error !== null) return UNPROCESSABLE(header.error);
@@ -361,9 +367,9 @@ export async function submit(id: string): Promise<Result<unknown>> {
   let status: TTemplateStatus = "PENDING";
   try {
     if (metaTemplateId) {
-      await Meta.whatsappEditTemplate(metaTemplateId, components);
+      await Meta.whatsappEditTemplate(from, metaTemplateId, components);
     } else {
-      const created = await Meta.whatsappCreateTemplate({
+      const created = await Meta.whatsappCreateTemplate(from, {
         name: row.name,
         language: row.language,
         category: row.category,
@@ -400,7 +406,10 @@ export async function submit(id: string): Promise<Result<unknown>> {
 
 /** Pulls one template's review status from Meta. */
 async function pullStatus(row: TTemplateRow): Promise<TTemplateRow> {
-  const remote = await Meta.whatsappGetTemplate(row.metaTemplateId as string);
+  const remote = await Meta.whatsappGetTemplate(
+    row.channel.externalChannelId,
+    row.metaTemplateId as string
+  );
   const status = (remote.status && META_STATUS[remote.status]) || row.status;
   const rejectedReason = status === "REJECTED" ? remote.rejectedReason : null;
   if (status === row.status && rejectedReason === row.metaRejectionReason) {
@@ -418,7 +427,9 @@ export async function sync(id: string): Promise<Result<unknown>> {
   if (row.channel.type !== "WHATSAPP" || !row.metaTemplateId) {
     return UNPROCESSABLE("This template has not been submitted to Meta");
   }
-  if (!Meta.isWhatsappTemplatesConfigured()) return NOT_CONFIGURED();
+  if (!Meta.hasTemplates(row.channel.externalChannelId)) {
+    return NOT_CONFIGURED();
+  }
   try {
     return ok(await present(await pullStatus(row)));
   } catch (error) {
@@ -428,15 +439,20 @@ export async function sync(id: string): Promise<Result<unknown>> {
   }
 }
 
+const canSync = () =>
+  accountsOf("whatsapp").some(({ account }) => Meta.hasTemplates(account));
+
 /** Pulls every template whose review can still change; never throws. */
 export async function syncAll(): Promise<{ synced: number; failed: number }> {
-  if (!Meta.isWhatsappTemplatesConfigured()) return { synced: 0, failed: 0 };
+  if (!canSync()) return { synced: 0, failed: 0 };
   let synced = 0;
   let failed = 0;
   for (const { id } of await TemplateRepository.listSyncable()) {
     try {
       const row = await TemplateRepository.findById(id);
-      if (row) await pullStatus(row);
+      // Its number was taken out: nobody to ask about it.
+      if (!row || !Meta.hasTemplates(row.channel.externalChannelId)) continue;
+      await pullStatus(row);
       synced += 1;
     } catch (error) {
       failed += 1;
@@ -451,7 +467,7 @@ export async function syncAll(): Promise<{ synced: number; failed: number }> {
 }
 
 export async function syncAllRequest(): Promise<Result<unknown>> {
-  if (!Meta.isWhatsappTemplatesConfigured()) return NOT_CONFIGURED();
+  if (!canSync()) return NOT_CONFIGURED();
   return ok(await syncAll());
 }
 
@@ -461,17 +477,16 @@ export async function syncAllRequest(): Promise<Result<unknown>> {
  * is the public link campaigns send and Meta's sample is made from.
  */
 export function uploadHeader(data: TCrmTemplateUploadRequest): Result<unknown> {
-  if (!headerUrlBase()) {
+  if (!Storage.isStorageConfigured()) {
     return UNPROCESSABLE(
-      "File storage with a public URL (S3_*) is not set up on the server"
+      "This server has no folder for files. Connect a bucket under Settings, Connections."
     );
   }
   const media = CRM_TEMPLATE_MEDIA[data.contentType];
   const storageKey = `${HEADER_FOLDER}/${ulid()}.${media.ext}`;
   return ok({
-    uploadUrl: Storage.uploadUrl(storageKey),
+    ...Storage.place(storageKey, media.maxBytes),
     storageKey,
-    url: Storage.publicUrl(storageKey),
     headerType: media.header,
   });
 }

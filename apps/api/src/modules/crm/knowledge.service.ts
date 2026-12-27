@@ -28,7 +28,8 @@ export async function getById(id: string): Promise<Result<unknown>> {
 
 export async function create(
   data: TCreateInput,
-  authorId: string
+  authorId: string,
+  { sample = false } = {}
 ): Promise<Result<{ id: string }>> {
   const doc = await KnowledgeRepository.create({
     type: data.type,
@@ -38,6 +39,7 @@ export async function create(
     content: data.content,
     isActive: data.isActive,
     createdById: authorId,
+    sample,
   });
   if (doc.isActive) KnowledgeIndexer.enqueue(doc.id);
   return ok(doc);

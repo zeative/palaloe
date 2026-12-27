@@ -1,4 +1,4 @@
-import { apiPaths } from "@palaloe/contracts";
+import { apiPaths, apiUrl } from "@palaloe/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -7,14 +7,18 @@ import { secureHeaders } from "hono/secure-headers";
 import { signedIn } from "$lib/access";
 import { refuse, send } from "$lib/http";
 import { ok } from "$lib/result";
+import appearanceRoutes from "$modules/appearance/routes";
 import authRoutes from "$modules/auth/routes";
+import connectionRoutes from "$modules/connections/routes";
 import crmRoutes, { realtimeTicket } from "$modules/crm/crm.routes";
+import domainRoutes from "$modules/domain/routes";
+import onboardingRoutes from "$modules/onboarding/routes";
 import teamRoutes from "$modules/team/routes";
-import { env } from "$pkg/config";
+import { webAddress } from "$pkg/address";
 import { log, requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 
-/** Files are uploaded straight to storage, so no body needs more than this. */
+/** Files have a way of their own, so no body needs more than this. */
 const MAX_BODY_BYTES = 1024 * 1024;
 /** Polled by orchestrators: logging them would drown the rest. */
 const QUIET = new Set(["/ping", "/health"]);
@@ -39,16 +43,31 @@ export function createApp() {
     });
   });
   app.use(secureHeaders());
-  app.use(cors({ origin: env.WEB_URL ? [new URL(env.WEB_URL).origin] : [] }));
   app.use(
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => refuse(c, 413, "The request is too large"),
+    cors({
+      // Looked up each time: the owner can change it while this runs.
+      origin: (origin) => {
+        const web = webAddress();
+        return web && new URL(web).origin === origin ? origin : null;
+      },
     })
+  );
+  const limited = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (c) => refuse(c, 413, "The request is too large"),
+  });
+  app.use((c, next) =>
+    c.req.method === "PUT" && c.req.path.startsWith(apiUrl.crm.file(""))
+      ? next()
+      : limited(c, next)
   );
 
   app.route(apiPaths.auth.base, authRoutes);
   app.route(apiPaths.team.base, teamRoutes);
+  app.route(apiPaths.appearance.base, appearanceRoutes);
+  app.route(apiPaths.onboarding.base, onboardingRoutes);
+  app.route(apiPaths.connections.base, connectionRoutes);
+  app.route(apiPaths.domain.base, domainRoutes);
   app.route(apiPaths.crm.base, crmRoutes);
   // Issues the live inbox's socket ticket. The WebSocket upgrade on the same
   // path is taken in index.ts, before it gets here.

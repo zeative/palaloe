@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/utils/classname";
+import { nf } from "@/utils/format";
 
-const nf = new Intl.NumberFormat("id-ID");
 const DELTA_VISIBLE_MS = 2500;
 
 type Change = {
@@ -120,13 +120,12 @@ export function RollingNumber({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className={cn(
-                "inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-                change.delta > 0
-                  ? "bg-success/10 text-success"
-                  : "bg-destructive/10 text-destructive",
+                "font-sans text-xs font-medium tracking-normal tabular-nums",
+                change.delta > 0 ? "text-success" : "text-muted-foreground",
               )}
             >
-              {change.delta > 0 ? "▲" : "▼"} {nf.format(Math.abs(change.delta))}
+              {change.delta > 0 ? "+" : "−"}
+              {nf.format(Math.abs(change.delta))}
             </motion.span>
           ) : null}
         </AnimatePresence>

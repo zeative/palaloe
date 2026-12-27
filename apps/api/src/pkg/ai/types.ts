@@ -1,0 +1,96 @@
+import type { TAiProvider } from "@palaloe/contracts";
+
+/** How to reach a provider. Built per call; the key is never kept elsewhere. */
+export type TAiConnection = {
+  provider: TAiProvider;
+  baseUrl: string;
+  /** Null for a server of one's own that asks for none. */
+  apiKey: string | null;
+};
+
+export class AiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly provider: TAiProvider,
+    readonly code?: string
+  ) {
+    super(message);
+    this.name = "AiError";
+  }
+
+  /** The key itself was refused, whatever status the provider chose for it. */
+  get keyRefused(): boolean {
+    return (
+      this.status === 401 ||
+      this.status === 403 ||
+      // Gemini and Grok answer 400 to a key they do not know.
+      (this.status === 400 && /api key/i.test(this.message))
+    );
+  }
+}
+
+export type TToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+export type TChatMessage =
+  | { role: "system" | "user"; content: string }
+  | {
+      role: "assistant";
+      content: string | null;
+      tool_calls?: TToolCall[];
+      /**
+       * The turn exactly as the provider wrote it. Models that think send
+       * signed reasoning along with a tool call and refuse the next request
+       * when it does not come back untouched.
+       */
+      raw?: unknown;
+    }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export type TTool = {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+};
+
+/** A JSON schema the final answer must follow. */
+export type TResponseSchema = {
+  name: string;
+  schema: Record<string, unknown>;
+};
+
+export type TChatInput = {
+  model: string;
+  messages: TChatMessage[];
+  tools?: TTool[];
+  temperature?: number;
+  maxTokens: number;
+  /** The answer's shape; tool calls are unaffected. */
+  responseSchema?: TResponseSchema;
+};
+
+export type TChatResult = {
+  content: string | null;
+  toolCalls: TToolCall[];
+  finishReason: string | null;
+  usage: { promptTokens: number; completionTokens: number };
+  /** To hand back as the `raw` of this turn. */
+  raw?: unknown;
+};
+
+export type TJson = Record<string, unknown>;
+
+export const isObject = (value: unknown): value is TJson =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+export const asString = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
+export const CHAT_TIMEOUT_MS = 90_000;
+export const LIST_TIMEOUT_MS = 15_000;

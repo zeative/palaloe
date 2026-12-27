@@ -1,0 +1,223 @@
+import { isViaPhone, type TNative, type TNativeType } from "@palaloe/contracts";
+import type { CrmPlatform } from "$generated/prisma/client/client";
+import { MailboxError, MailboxRefused } from "$pkg/mailbox";
+import * as Meta from "$pkg/meta";
+import * as Storage from "$pkg/storage";
+import * as Web from "$pkg/whatsapp-web";
+import * as Email from "./email.service";
+
+/**
+ * Sending on WhatsApp and Instagram: the one place that knows whether an
+ * account goes through Meta or is linked by its QR code. Marketplaces and email
+ * have their own (marketplace.service, email.service).
+ */
+
+/** What is needed of a conversation to answer in it. */
+export type TThread = {
+  platform: CrmPlatform;
+  /** The customer's address there; for a linked number, their JID. */
+  externalId: string;
+  channel: { type: CrmPlatform; externalChannelId: string };
+  contact: {
+    noWhatsapp: string | null;
+    waUserId: string | null;
+    instagramId: string | null;
+  };
+};
+
+const INSTAGRAM_ATTACHMENT: Record<string, Meta.TInstagramAttachmentType> = {
+  image: "image",
+  video: "video",
+  audio: "audio",
+  document: "file",
+};
+
+const from = ({ channel }: TThread) => channel.externalChannelId;
+const igsid = ({ contact }: TThread) => contact.instagramId as string;
+/**
+ * WhatsApp's user IDs differ per business, so with numbers of two of them the
+ * one this chat came in with is right, and the contact's may not be.
+ */
+const recipient = ({
+  contact,
+  externalId,
+}: TThread): Meta.TWhatsappRecipient => ({
+  phone: contact.noWhatsapp,
+  userId: /^\d+$/.test(externalId) ? contact.waUserId : externalId,
+});
+
+/** Resolves to the platform's ID of the message. */
+export async function sendText(
+  thread: TThread,
+  text: string,
+  quotedExternalId?: string | null
+): Promise<string | null> {
+  if (isViaPhone(thread.channel)) {
+    return Web.sendText(from(thread), thread.externalId, text, {
+      quoted: quotedExternalId,
+    });
+  }
+  return thread.platform === "WHATSAPP"
+    ? Meta.whatsappSendText(
+        from(thread),
+        recipient(thread),
+        text,
+        quotedExternalId
+      )
+    : Meta.instagramSendText(
+        from(thread),
+        igsid(thread),
+        text,
+        quotedExternalId
+      );
+}
+
+export type TOutgoingMedia = {
+  type: Meta.TWhatsappMediaType;
+  /** Of a file uploaded here ($pkg/storage). */
+  url: string;
+  filename?: string | null;
+  mimeType?: string | null;
+  isVoice?: boolean;
+};
+
+export async function sendMedia(
+  thread: TThread,
+  media: TOutgoingMedia,
+  caption: string,
+  quotedExternalId?: string | null
+): Promise<string | null> {
+  if (isViaPhone(thread.channel)) {
+    return Web.sendMedia(from(thread), thread.externalId, media, {
+      caption,
+      quoted: quotedExternalId,
+      isVoice: media.isVoice,
+    });
+  }
+  if (thread.platform === "WHATSAPP") {
+    // A file on this server is handed over, so nobody has to reach in for it.
+    const here = Storage.local(media.url);
+    return Meta.whatsappSendMedia(
+      from(thread),
+      recipient(thread),
+      media.type,
+      here
+        ? {
+            id: await Meta.whatsappUploadMedia(
+              from(thread),
+              here,
+              media.mimeType || here.type
+            ),
+          }
+        : { link: media.url },
+      {
+        caption: caption || null,
+        filename: media.filename,
+        replyToMessageId: quotedExternalId,
+        isVoice: media.isVoice,
+      }
+    );
+  }
+  const id = await Meta.instagramSendAttachment(
+    from(thread),
+    igsid(thread),
+    INSTAGRAM_ATTACHMENT[media.type] ?? "file",
+    Storage.linkFor(media.url)
+  );
+  // Instagram attachments carry no caption: the text follows on its own.
+  if (caption) {
+    await Meta.instagramSendText(from(thread), igsid(thread), caption);
+  }
+  return id;
+}
+
+/** What a channel has of its own to send; the web app offers the same. */
+export function takes(thread: TThread, type: TNativeType): boolean {
+  if (thread.platform !== "WHATSAPP") return false;
+  const isMetas = type === "buttons";
+  const isPhones = type === "poll";
+  return isViaPhone(thread.channel) ? !isMetas : !isPhones;
+}
+
+export async function sendNative(
+  thread: TThread,
+  native: TNative,
+  text: string,
+  quotedExternalId?: string | null
+): Promise<string | null> {
+  if (isViaPhone(thread.channel)) {
+    return Web.sendNative(from(thread), thread.externalId, native);
+  }
+  if (native.type === "poll") throw new Error("Meta has no polls");
+  return Meta.whatsappSendNative(
+    from(thread),
+    recipient(thread),
+    native,
+    text,
+    quotedExternalId
+  );
+}
+
+/** "typing…" on the other side. Best effort: nothing waits for it. */
+export function typing(thread: TThread, lastInbound: string | null): void {
+  if (thread.platform !== "WHATSAPP") return;
+  const sent = isViaPhone(thread.channel)
+    ? Web.typing(from(thread), thread.externalId)
+    : lastInbound
+      ? Meta.whatsappTyping(from(thread), lastInbound)
+      : null;
+  sent?.catch(() => undefined);
+}
+
+/** An empty emoji takes the reaction back. */
+export async function react(
+  thread: TThread,
+  externalMessageId: string,
+  emoji: string
+): Promise<void> {
+  if (isViaPhone(thread.channel)) {
+    return Web.react(from(thread), thread.externalId, externalMessageId, emoji);
+  }
+  return thread.platform === "WHATSAPP"
+    ? Meta.whatsappSendReaction(
+        from(thread),
+        recipient(thread),
+        externalMessageId,
+        emoji
+      )
+    : Meta.instagramSendReaction(
+        from(thread),
+        igsid(thread),
+        externalMessageId,
+        emoji
+      );
+}
+
+/** Blue ticks on the customer's side, or read in the mailbox. Best effort: nothing waits for it. */
+export function markRead(thread: TThread, externalMessageId: string): void {
+  if (thread.platform === "EMAIL") {
+    Email.markRead(from(thread), externalMessageId);
+    return;
+  }
+  if (thread.platform !== "WHATSAPP") return;
+  const sent = isViaPhone(thread.channel)
+    ? Web.markRead(from(thread), thread.externalId, externalMessageId)
+    : Meta.whatsappMarkRead(from(thread), externalMessageId);
+  sent.catch(() => undefined);
+}
+
+/** Why it did not go out, in the platform's own words where it gave any. */
+export function failure(error: unknown): string {
+  if (error instanceof Meta.MetaApiError) return error.message;
+  if (error instanceof Web.WhatsappWebError) return error.message;
+  if (error instanceof MailboxError || error instanceof MailboxRefused) {
+    return error.message;
+  }
+  return "Could not reach it";
+}
+
+/** For the log: never the message itself. */
+export const failureFields = (error: unknown) =>
+  error instanceof Meta.MetaApiError || error instanceof Web.WhatsappWebError
+    ? { status: error.status, code: error.code }
+    : {};

@@ -9,12 +9,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCreateContact } from "../../_api";
 import {
+  CATEGORY,
+  CATEGORY_UNCHANGED,
   ContactForm,
   cleanUsername,
   contactSchema,
@@ -32,7 +33,7 @@ export default function DialogAdd({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  lockedCategory?: "WhatsApp" | "Instagram";
+  lockedCategory?: "WhatsApp" | "Instagram" | "Email";
   onCreated?: (id?: string) => void;
 }) {
   const initial = emptyContactValues(lockedCategory ?? "WhatsApp");
@@ -59,7 +60,10 @@ export default function DialogAdd({
     try {
       const res = await create.mutateAsync({
         name: value.name,
-        category: value.category === "Instagram" ? "INSTAGRAM" : "WHATSAPP",
+        category:
+          value.category === CATEGORY_UNCHANGED
+            ? "WHATSAPP"
+            : CATEGORY[value.category],
         ...(value.category === "WhatsApp"
           ? { noWhatsapp: value.noWhatsapp?.trim() }
           : {}),
@@ -70,39 +74,29 @@ export default function DialogAdd({
         tags: value.tags ?? [],
       });
       await queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      toast.success(`${value.name} added to contacts`);
+      toast.success(`${value.name} added`);
       onCreated?.(res?.content?.id);
       onOpenChange(false);
       form.reset(initial);
     } catch (err) {
-      setError(
-        serverMessage(
-          err,
-          "Couldn't add this contact. Check the details and try again.",
-        ),
-      );
+      setError(serverMessage(err, "Couldn't add this contact. Try again."));
     }
   });
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
-        className="max-w-lg gap-0 p-6"
+        className="max-w-md"
+        aria-describedby={undefined}
         onInteractOutside={(e) => create.isPending && e.preventDefault()}
       >
-        <DialogHeader className="gap-1.5 pb-5">
+        <DialogHeader>
           <DialogTitle>Add contact</DialogTitle>
-          <DialogDescription>
-            {lockedCategory
-              ? `Save a ${lockedCategory} contact so you can message and track them.`
-              : "Save a customer so you can message and track them."}
-          </DialogDescription>
         </DialogHeader>
         <ContactForm
           form={form}
           onSubmit={onSubmit}
-          submitLabel="Add contact"
-          pendingLabel="Adding…"
+          submitLabel="Add"
           pending={create.isPending}
           error={error}
           onCancel={() => close(false)}

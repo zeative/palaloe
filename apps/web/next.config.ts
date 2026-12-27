@@ -7,8 +7,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   poweredByHeader: false,
+  // Pictures come from the bucket as they are; the Dockerfile leaves out the
+  // tools to resize them.
+  images: { unoptimized: true },
   // `next dev` would write an AGENTS.md into the working tree.
   agentRules: false,
+  experimental: { agentUpgrade: false },
   headers: async () => [
     {
       source: "/:path*",

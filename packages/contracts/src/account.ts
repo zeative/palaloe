@@ -40,6 +40,26 @@ export const signInSchema = z.strictObject({
 });
 export type TSignInRequest = z.input<typeof signInSchema>;
 
+/** What someone who is not signed in may know about this install. */
+export type TAuthStatus = {
+  /** Nobody has an account yet: the first visitor makes the owner's. */
+  needsOwner: boolean;
+  /** Whether "Forgot your password?" can send an email. */
+  passwordReset: boolean;
+};
+
+export const createOwnerSchema = z.strictObject({
+  /**
+   * From the API's log. It proves the person can see the server, so a stranger
+   * who finds a new install first cannot take it.
+   */
+  code: z.string().trim().min(1, "Enter the setup code").max(100),
+  fullName,
+  email,
+  password: newPassword,
+});
+export type TCreateOwnerRequest = z.input<typeof createOwnerSchema>;
+
 /** What the API hands the web app's server, which keeps `token` in a cookie. */
 export type TSession = {
   user: TUser;

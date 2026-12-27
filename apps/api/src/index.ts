@@ -1,9 +1,16 @@
 import "dotenv/config";
 
+import { migrate } from "$lib/migrate";
 import { onShutdown, shutdown } from "$lib/shutdown";
+import { invite } from "$modules/auth/setup";
+import * as Connections from "$modules/connections/service";
 import { scheduleAiHousekeeping, stopAiReplies } from "$modules/crm/ai-reply";
 import { scheduleCampaigns, stopCampaigns } from "$modules/crm/broadcast.queue";
-import { syncChannelsFromEnv } from "$modules/crm/channel.service";
+import {
+  stopAll as endCalls,
+  tidy as tidyCalls,
+} from "$modules/crm/calls.service";
+import { syncChannels } from "$modules/crm/channel.service";
 import {
   scheduleKnowledgeIndexer,
   stopKnowledgeIndexer,
@@ -14,15 +21,28 @@ import {
 } from "$modules/crm/marketplace.service";
 import * as Realtime from "$modules/crm/realtime";
 import { syncAll as syncTemplates } from "$modules/crm/template.service";
+import * as Domain from "$modules/domain/service";
 import { ensureOwner } from "$modules/team/service";
 import { env } from "$pkg/config";
+import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
+import * as Mailbox from "$pkg/mailbox";
+import * as WhatsappWeb from "$pkg/whatsapp-web";
 import { createApp } from "./server";
+
+// While developing, `bun run db:migrate` is in charge of the database.
+if (process.env.NODE_ENV === "production") await migrate();
+// First of all: a message that comes in needs the keys pasted in the app.
+await Connections.load();
+await Domain.load();
+onShutdown("domain", Domain.stopWatching);
 
 const app = createApp();
 const server = Bun.serve({
   port: env.PORT,
   hostname: env.HOST,
+  // The largest file there is a kind for (CRM_UPLOAD_MEDIA), and some room.
+  maxRequestBodySize: 128 * 1024 * 1024,
   // The live inbox socket is authenticated by its single-use ticket, so its
   // upgrade is taken here and never reaches the HTTP app.
   fetch(req, server) {
@@ -38,11 +58,19 @@ onShutdown("http", () => {
   return server.stop();
 });
 
-ensureOwner().catch((error) =>
-  log.error("Could not create the first owner", { error })
-);
-// The WhatsApp number and Instagram account in the environment become channels.
-void syncChannelsFromEnv();
+// The owner from the environment, or else an invitation to make one.
+ensureOwner()
+  .then(invite)
+  .catch((error) => log.error("Could not create the first owner", { error }));
+// The connected accounts become channels, and mailboxes are read. Only then is it
+// known whether the engine answers calls; it runs with a number linked by its QR
+// code, and nobody else pays for it.
+void syncChannels().then(() => {
+  if (accountsOf("whatsapp-web").length > 0) {
+    WhatsappWeb.start().catch(() => undefined);
+  }
+});
+onShutdown("mailboxes", Mailbox.stopWatching);
 
 scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);
@@ -50,8 +78,14 @@ scheduleKnowledgeIndexer();
 onShutdown("knowledge indexer", stopKnowledgeIndexer);
 scheduleAiHousekeeping();
 onShutdown("AI replies", stopAiReplies);
+
+onShutdown("WhatsApp engine", WhatsappWeb.stop);
+onShutdown("calls", endCalls);
+tidyCalls().catch((error) => log.error("Old calls not tidied", { error }));
 scheduleMarketplaceJobs();
 onShutdown("marketplace jobs", stopMarketplaceJobs);
+Connections.scheduleRenewals();
+onShutdown("token renewals", Connections.stopRenewals);
 
 log.info("Palaloe API is listening", { port: server.port });
 

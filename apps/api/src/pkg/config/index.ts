@@ -4,6 +4,9 @@ import { z } from "zod";
  * The environment, checked once when the process starts. A missing or
  * malformed variable stops it with the variable's name, rather than failing
  * on the first request that needs it. Read `env`, never `process.env`.
+ *
+ * The keys of outside services can be pasted in the app instead, which is what
+ * most installs do: read those through $pkg/connections, not from here.
  */
 
 /** An unset variable and an empty one (`MAIL_HOST=`) mean the same. */
@@ -65,8 +68,13 @@ export const envSchema = z
     /** e.g. Palaloe <no-reply@example.com> */
     MAIL_FROM: optional,
 
-    // Attachments and template headers, in any S3-compatible bucket (MinIO,
-    // Cloudflare R2, AWS S3). Off until S3_ENDPOINT is set.
+    /**
+     * The folder attachments and template headers are kept in, unless there is
+     * a bucket for them.
+     */
+    FILES_DIR: optional,
+    // Any S3-compatible bucket instead (MinIO, Cloudflare R2, AWS S3), once
+    // S3_ENDPOINT is set.
     /** With its scheme, e.g. http://localhost:9000 */
     S3_ENDPOINT: optionalUrl,
     S3_REGION: optional.pipe(z.string().default("auto")),
@@ -93,10 +101,9 @@ export const envSchema = z
     STORE_API_KEY: optional,
 
     /**
-     * The inbox: WhatsApp Cloud API and Instagram API with Instagram Login.
-     * Off until configured; a channel is on once its ID and token are both
-     * set, and every channel then needs the webhook verify token and the
-     * secret Meta signs its webhooks with.
+     * The inbox: WhatsApp Cloud API and Instagram API with Instagram Login. A
+     * channel is on once its ID and token are both set, and needs the secret
+     * Meta signs its webhooks with.
      */
     META_GRAPH_API_VERSION: z
       .string()
@@ -105,7 +112,10 @@ export const envSchema = z
       .default("v27.0"),
     /** Meta app secret: signs WhatsApp webhooks (X-Hub-Signature-256). */
     META_APP_SECRET: optional,
-    /** Any string of your choosing, typed again into the App Dashboard. */
+    /**
+     * What Meta's webhook form repeats. Unset, it follows from the install's own
+     * key, and the app shows it.
+     */
     META_WEBHOOK_VERIFY_TOKEN: optional,
     WHATSAPP_PHONE_NUMBER_ID: optional,
     /** A system user access token with whatsapp_business_messaging. */
@@ -122,6 +132,8 @@ export const envSchema = z
      * needs a sample uploaded through the app before Meta reviews it.
      */
     META_APP_ID: optional,
+    /** The program behind numbers linked by QR code ($pkg/whatsapp-web). */
+    WHATSAPP_WEB_ENGINE: optional,
     /** The Instagram professional account ID (`entry.id` in its webhooks). */
     INSTAGRAM_ACCOUNT_ID: optional,
     /** An Instagram User access token with instagram_business_manage_messages. */
@@ -131,8 +143,8 @@ export const envSchema = z
     INSTAGRAM_APP_SECRET: optional,
 
     /**
-     * OpenAI API key for the AI: auto-replies, drafts and the knowledge base.
-     * Without it the AI stays off and knowledge entries wait unindexed.
+     * OpenAI for the AI, for those who keep keys on the server. Everyone else
+     * connects a provider in the app (AI settings), whose key wins over this.
      */
     OPENAI_API_KEY: optional,
     /** A gateway that speaks OpenAI's API and serves the same models. */
@@ -148,12 +160,10 @@ export const envSchema = z
     ),
 
     /**
-     * Marketplace buyer chat: Shopee and TikTok Shop (shown as
-     * "Tokopedia & Shop"). Off until the app credentials are set. Shops are
-     * then connected from the Accounts page (OAuth), and their per-shop tokens are kept
-     * in the database, encrypted with SECRETS_KEY.
+     * 32 random bytes, base64: `openssl rand -base64 32`. Encrypts the keys
+     * pasted in the app and the marketplaces' shop tokens; without it they are
+     * locked with a key made from the database password.
      */
-    /** 32 random bytes, base64: `openssl rand -base64 32`. */
     SECRETS_KEY: optional.pipe(
       z
         .string()
@@ -163,8 +173,17 @@ export const envSchema = z
         )
         .optional()
     ),
+    /**
+     * Our own proxy with ports 80 and 443 (compose.server.yaml), which gets the
+     * certificate for a domain set in the app. Unset, another one does that.
+     */
+    PROXY_HOST: optional,
     /** This API's public origin; webhook URLs (and Shopee's push signature) are built on it. */
     API_PUBLIC_URL: optionalUrl,
+    /**
+     * Marketplace buyer chat. These are the app's; the shops are connected from
+     * the Accounts page, by signing in as the seller.
+     */
     /** Shopee Open Platform app ("Seller In House System", with Chat API approved). */
     SHOPEE_PARTNER_ID: optional.pipe(
       z
@@ -208,56 +227,21 @@ export const envSchema = z
     ]);
 
     // Half a channel would answer "not configured" while its variables are
-    // visibly set, and a channel without the webhook secrets would accept
-    // unsigned messages or never be verified by Meta.
-    const channels = [
-      ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN"],
-      ["INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"],
-    ] as const;
-    for (const pair of channels) {
-      if (pair.some((key) => value[key])) {
-        for (const key of pair) {
-          require(key, `required once ${pair.join(" or ")} is set`);
-        }
-        require("META_WEBHOOK_VERIFY_TOKEN", "required once a WhatsApp or Instagram channel is configured");
-      }
-    }
+    // visibly set, and WhatsApp without the app's secret would never accept a
+    // message.
+    together(["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN"]);
+    together(["INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"]);
+    together(["SHOPEE_PARTNER_ID", "SHOPEE_PARTNER_KEY"]);
+    together([
+      "TIKTOK_SHOP_APP_KEY",
+      "TIKTOK_SHOP_APP_SECRET",
+      "TIKTOK_SHOP_SERVICE_ID",
+    ]);
     if (value.WHATSAPP_PHONE_NUMBER_ID) {
-      require("META_APP_SECRET", "required once WHATSAPP_PHONE_NUMBER_ID is set — webhooks are verified with it");
+      require("META_APP_SECRET", "required once WHATSAPP_PHONE_NUMBER_ID is set: webhooks are verified with it");
     }
-    if (
-      value.INSTAGRAM_ACCOUNT_ID &&
-      !value.META_APP_SECRET &&
-      !value.INSTAGRAM_APP_SECRET
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["INSTAGRAM_APP_SECRET"],
-        message:
-          "INSTAGRAM_APP_SECRET or META_APP_SECRET is required once INSTAGRAM_ACCOUNT_ID is set",
-      });
-    }
-
-    // A marketplace app without its pair, or without the key that encrypts
-    // shop tokens and the URLs the OAuth redirect and webhooks are built on,
-    // would show "connect" and then fail halfway through it.
-    const marketplaces = [
-      ["SHOPEE_PARTNER_ID", "SHOPEE_PARTNER_KEY"],
-      [
-        "TIKTOK_SHOP_APP_KEY",
-        "TIKTOK_SHOP_APP_SECRET",
-        "TIKTOK_SHOP_SERVICE_ID",
-      ],
-    ] as const;
-    for (const group of marketplaces) {
-      if (group.some((key) => value[key])) {
-        for (const key of group) {
-          require(key, `required once ${group.join(" or ")} is set`);
-        }
-        require("SECRETS_KEY", "required once a marketplace app is configured — shop tokens are encrypted with it");
-        require("WEB_URL", "required once a marketplace app is configured — sellers are sent back to it");
-        require("API_PUBLIC_URL", "required once a marketplace app is configured — webhook URLs are built on it");
-      }
+    if (value.INSTAGRAM_ACCOUNT_ID && !value.META_APP_SECRET) {
+      require("INSTAGRAM_APP_SECRET", "this or META_APP_SECRET is required once INSTAGRAM_ACCOUNT_ID is set");
     }
   });
 
@@ -275,39 +259,3 @@ function read(): Env {
 }
 
 export const env = read();
-
-export const isMailerConfigured = () => Boolean(env.MAIL_HOST);
-
-/** A reset email needs a mailer, and a web app to link to. */
-export const isPasswordResetConfigured = () =>
-  isMailerConfigured() && Boolean(env.WEB_URL);
-
-export const isStorageConfigured = () => Boolean(env.S3_ENDPOINT);
-
-/** Whether the shop's own products and orders can be looked up. */
-export const isStoreConfigured = () => Boolean(env.STORE_API_URL);
-
-export const isWhatsappConfigured = () =>
-  Boolean(env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_ACCESS_TOKEN);
-
-export const isInstagramConfigured = () =>
-  Boolean(env.INSTAGRAM_ACCOUNT_ID && env.INSTAGRAM_ACCESS_TOKEN);
-
-/** Whether the AI (auto-replies, drafts, knowledge base) can reach OpenAI. */
-export const isAiConfigured = () => Boolean(env.OPENAI_API_KEY);
-
-/** Whether WhatsApp templates can be submitted to and synced from Meta. */
-export const isWhatsappTemplatesConfigured = () =>
-  isWhatsappConfigured() && Boolean(env.WHATSAPP_BUSINESS_ACCOUNT_ID);
-
-/** Whether Shopee shops can be connected and their chats received. */
-export const isShopeeConfigured = () =>
-  Boolean(env.SHOPEE_PARTNER_ID && env.SHOPEE_PARTNER_KEY);
-
-/** Whether TikTok Shop (shown as "Tokopedia & Shop") shops can be connected. */
-export const isTiktokShopConfigured = () =>
-  Boolean(
-    env.TIKTOK_SHOP_APP_KEY &&
-      env.TIKTOK_SHOP_APP_SECRET &&
-      env.TIKTOK_SHOP_SERVICE_ID
-  );

@@ -1,9 +1,18 @@
-import type {
-  TCrmCreateContactRequest,
-  TCrmUpdateContactRequest,
+import {
+  type TCrmCreateContactRequest,
+  type TCrmUpdateContactRequest,
+  apiUrl,
 } from "@palaloe/contracts";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
-import { api, getParams, type TListParams } from "@/utils/api";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  type TApiError,
+  type TListParams,
+  api,
+  getParams,
+  request,
+} from "@/utils/api";
 import type { ContactRow } from "../_types/contact";
 
 export const useGetContacts = (params: TListParams) => {
@@ -55,9 +64,13 @@ export const useDeleteContact = () => {
   });
 };
 
-export const getContactsForExport = async (params: TListParams) => {
-  const { data } = await api.get(
-    `/crm/contacts?${getParams({ ...params, rows: 999999, page: 1 })}`,
-  );
-  return data?.content?.entries || [];
+/** Goes to their chat, which is opened first where one may write first. */
+export const useOpenChat = () => {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: (id: string) =>
+      request<{ id: string }>("post", apiUrl.crm.contactChat(id)),
+    onSuccess: ({ id }) => router.push(`/inbox?chat=${id}`),
+    onError: (error) => toast.error((error as unknown as TApiError).message),
+  });
 };

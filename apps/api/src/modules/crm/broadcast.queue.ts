@@ -1,8 +1,10 @@
 import { hostname } from "node:os";
 import { CRM_REPLY_WINDOW_MS } from "@palaloe/contracts";
 import { ulid } from "ulid";
+import { isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import * as Storage from "$pkg/storage";
 import type { TClaimedRecipient } from "./broadcast.repository";
 import * as BroadcastRepository from "./broadcast.repository";
 import * as ConversationRepository from "./conversation.repository";
@@ -191,6 +193,9 @@ async function recordInInbox(
   }
 }
 
+/** Meta fetches the header itself. */
+const fetchable = (url: string | null) => (url ? Storage.linkFor(url) : null);
+
 /** The outcome of one Meta call: its message ID, or what to do instead. */
 async function attempt(
   broadcastId: string,
@@ -255,7 +260,10 @@ async function sendWhatsapp(
     return "next";
   }
   const values = asValues(recipient.variables);
-  const built = sendComponents(template, values);
+  const built = sendComponents(
+    { ...template, headerMediaUrl: fetchable(template.headerMediaUrl) },
+    values
+  );
   if (built.missing !== null) {
     await skip(recipient, broadcast.id, `No value for {{${built.missing}}}`);
     return "next";
@@ -263,6 +271,7 @@ async function sendWhatsapp(
 
   const result = await attempt(broadcast.id, recipient, () =>
     Meta.whatsappSendTemplate(
+      broadcast.channel.externalChannelId,
       { phone: contact.noWhatsapp, userId: contact.waUserId },
       {
         name: template.name,
@@ -326,16 +335,17 @@ async function sendInstagram(
   if (kind) {
     const media = await attempt(broadcast.id, recipient, () =>
       Meta.instagramSendAttachment(
+        broadcast.channel.externalChannelId,
         igsid,
         kind,
-        template.headerMediaUrl as string
+        Storage.linkFor(template.headerMediaUrl as string)
       )
     );
     if ("outcome" in media) return media.outcome;
   }
   const text = instagramText(template, values);
   const result = await attempt(broadcast.id, recipient, () =>
-    Meta.instagramSendText(igsid, text)
+    Meta.instagramSendText(broadcast.channel.externalChannelId, igsid, text)
   );
   if ("outcome" in result) return result.outcome;
 
@@ -398,16 +408,16 @@ async function runBroadcast(broadcastId: string) {
         `The template is ${template.status.toLowerCase()} on Meta`
       );
     }
-    if (
-      whatsapp ? !Meta.isWhatsappConfigured() : !Meta.isInstagramConfigured()
-    ) {
-      return pause(broadcastId, "The channel is not configured on the server");
+    if (!isLive(broadcast.channel)) {
+      return pause(broadcastId, "The channel is not connected");
     }
 
     while (!stopping) {
       let pace = INSTAGRAM_PACE_MS;
       if (whatsapp) {
-        const rating = await Meta.whatsappQualityRating();
+        const rating = await Meta.whatsappQualityRating(
+          broadcast.channel.externalChannelId
+        );
         if (rating === "RED") {
           return pause(
             broadcastId,
