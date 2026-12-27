@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TCallSettings } from "./calls";
 
 /**
  * Who runs the AI's models. The owner connects a provider with a key of their
@@ -235,5 +236,6 @@ export type TAiProviders = {
     } | null;
     /** Voice messages can be written out. */
     canRead: boolean;
+    calls: TCallSettings;
   };
 };

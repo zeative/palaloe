@@ -340,7 +340,37 @@ describe("the AI on the phone", () => {
     (await import("$modules/crm/ai-providers.service")).forget();
   });
 
+  const write = (content: string) =>
+    prisma.crmKnowledgeDocument.create({
+      data: {
+        id: "hours",
+        type: "FAQ",
+        title: "Hours",
+        question: "Jam berapa buka?",
+        content,
+        charLength: content.length,
+      },
+    });
+
+  test("knows by heart what a small shop wrote down", async () => {
+    await write("Dari jam sembilan sampai jam sembilan malam.");
+    await setCalls("AI");
+    await rings();
+    await until(() => told.length > 0);
+    const { session } = told[0] as unknown as {
+      session: { instructions: string; tools: { name: string }[] };
+    };
+    expect(session.instructions).toContain("sampai jam sembilan malam");
+    expect(session.tools.map(({ name }) => name)).not.toContain(
+      "search_knowledge"
+    );
+    const [call] = await now();
+    await owner("POST", crm.callEnd(call?.id as string));
+  }, 20_000);
+
   test("picks up, speaks, looks things up, and gives way to a person", async () => {
+    // More than anyone knows by heart.
+    await write("Buka setiap hari. ".repeat(2000));
     expect(await setCalls("AI")).toBe(200);
     await rings();
     const [call] = await now();

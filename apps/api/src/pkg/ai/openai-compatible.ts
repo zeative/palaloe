@@ -93,9 +93,17 @@ type TManners = {
   /** How the answer is held to its shape: strictly, as any JSON, or by asking. */
   format: "schema" | "object" | "asked";
   temperature: boolean;
+  /** The least it can be told to think; null once it knows no such thing. */
+  effort: TEffort | null;
 };
+/** From not at all; each model knows some of these words. */
+const EFFORTS = ["none", "minimal", "low"] as const;
+type TEffort = (typeof EFFORTS)[number];
 
-const start = (provider: TProvider): TManners => ({
+const start = (
+  provider: TProvider,
+  thinking: TChatInput["thinking"]
+): TManners => ({
   tokens: ["openai", "groq", "xai"].includes(provider)
     ? "max_completion_tokens"
     : "max_tokens",
@@ -107,16 +115,26 @@ const start = (provider: TProvider): TManners => ({
       ? "asked"
       : "schema",
   temperature: true,
+  effort: !thinking ? null : thinking === "off" ? "none" : "low",
 });
 
 const learned = new Map<string, TManners>();
-const MAX_TRIES = 5;
+const MAX_TRIES = 8;
 
 /** What to change after a refusal, or null when nothing here would help. */
 function adjust(manners: TManners, error: AiError): TManners | null {
   if (error.status !== 400 && error.status !== 422) return null;
   if (error.keyRefused) return null;
   const said = error.message.toLowerCase();
+  // Before the others: "reasoning_effort … response_format" is about the first.
+  if (manners.effort && /reasoning|effort|thinking/.test(said)) {
+    const next = EFFORTS[EFFORTS.indexOf(manners.effort) + 1];
+    const isUnknown =
+      /unrecogni[sz]ed|unknown|unexpected|extra|permitted|unsupported param/.test(
+        said
+      );
+    return { ...manners, effort: isUnknown ? null : (next ?? null) };
+  }
   if (manners.temperature && said.includes("temperature")) {
     return { ...manners, temperature: false };
   }
@@ -163,7 +181,26 @@ function toWire(messages: TChatMessage[], ask: string | null): unknown[] {
   });
 }
 
-function bodyFor(input: TChatInput, manners: TManners, maxTokens: number) {
+/** Most call it as OpenAI does. */
+function thinkingOf(provider: TProvider, effort: TEffort): TJson {
+  switch (provider) {
+    case "openrouter":
+      return { reasoning: { effort } };
+    case "deepseek":
+      return effort === "low" ? {} : { thinking: { type: "disabled" } };
+    case "qwen":
+      return { enable_thinking: effort === "low" };
+    default:
+      return { reasoning_effort: effort };
+  }
+}
+
+function bodyFor(
+  to: TAiConnection,
+  input: TChatInput,
+  manners: TManners,
+  maxTokens: number
+) {
   const { responseSchema: shape } = input;
   const ask =
     shape && manners.format !== "schema"
@@ -185,6 +222,7 @@ function bodyFor(input: TChatInput, manners: TManners, maxTokens: number) {
     ...(shape && manners.format === "object"
       ? { response_format: { type: "json_object" } }
       : {}),
+    ...(manners.effort ? thinkingOf(to.provider, manners.effort) : {}),
     ...(manners.temperature && input.temperature !== undefined
       ? { temperature: input.temperature }
       : {}),
@@ -327,14 +365,14 @@ export async function chat(
   to: TAiConnection,
   input: TChatInput
 ): Promise<TChatResult> {
-  const who = `${to.provider} ${to.baseUrl} ${input.model}`;
-  let manners = learned.get(who) ?? start(to.provider);
+  const who = `${to.provider} ${to.baseUrl} ${input.model} ${input.thinking}`;
+  let manners = learned.get(who) ?? start(to.provider, input.thinking);
   let maxTokens = input.maxTokens;
   let gaveRoom = false;
   for (let left = MAX_TRIES; ; left--) {
     try {
       const { onText, signal, timeoutMs = CHAT_TIMEOUT_MS } = input;
-      const body = bodyFor(input, manners, maxTokens);
+      const body = bodyFor(to, input, manners, maxTokens);
       const init = { body, timeoutMs, signal };
       const result = read(
         onText

@@ -29,6 +29,8 @@ export function fakeVoices() {
   const said: { who: TWho; text: string; body: TJson; query: string }[] = [];
   const asked: TJson[] = [];
   const headers: Record<string, string | null> = {};
+  /** What each ear was asked for: its address, or its first message. */
+  const ears: Partial<Record<TWho, string>> = {};
   let sockets: TSocket[] = [];
   let frames = 0;
   let answers: (string | { tool: string; args: string; text?: string })[] = [];
@@ -92,10 +94,12 @@ export function fakeVoices() {
           { status: 401 }
         );
       }
-      const ear = (who: TWho) =>
-        self.upgrade(request, { data: { who } })
+      const ear = (who: TWho) => {
+        ears[who] = search;
+        return self.upgrade(request, { data: { who } })
           ? undefined
           : new Response("no", { status: 400 });
+      };
       const json = async () => (await request.json()) as TJson;
       const speak = (who: TWho, body: TJson, text: unknown) => {
         said.push({ who, text: String(text), body, query: search });
@@ -174,6 +178,19 @@ export function fakeVoices() {
           },
         });
       }
+      if (path === "/v1/models" && request.headers.has("xi-api-key")) {
+        const model = (model_id: string, name: string, speaks = true) => ({
+          model_id,
+          name,
+          can_do_text_to_speech: speaks,
+        });
+        return Response.json([
+          model("eleven_v4", "Eleven v4"),
+          model("eleven_sts", "Voice changer", false),
+          model("eleven_flash_v2_5", "Eleven Flash v2.5"),
+          model("eleven_v4_turbo", "Eleven v4 Turbo"),
+        ]);
+      }
       if (path === "/v1/models") {
         return Response.json({
           tts: [
@@ -247,6 +264,7 @@ export function fakeVoices() {
         } else if (typeof message !== "string") frames++;
         else if (socket.data.who === "inworld") {
           const { transcribeConfig, audioProtocol } = JSON.parse(message);
+          ears.inworld = JSON.stringify(transcribeConfig);
           if (transcribeConfig?.sampleRateHertz !== 16_000) socket.close(4000);
           if (audioProtocol !== "BINARY") socket.close(4001);
         }
@@ -281,7 +299,30 @@ export function fakeVoices() {
     }[who] as TJson;
   };
 
+  /** They seem done; they go on after all. Not everyone tells. */
+  const early = (who: TWho, text: string | null): TJson | null =>
+    ({
+      elevenlabs:
+        text === null
+          ? { message_type: "turn_resumed", text: "" }
+          : {
+              message_type: "eager_end_of_turn",
+              text,
+              turn_probability: 0.6,
+            },
+      cartesia:
+        text === null
+          ? { type: "turn.resume" }
+          : { type: "turn.eager_end", transcript: text },
+      deepgram:
+        text === null
+          ? { type: "TurnInfo", event: "TurnResumed", transcript: "" }
+          : { type: "TurnInfo", event: "EagerEndOfTurn", transcript: text },
+      inworld: null,
+    })[who];
+
   return {
+    ears,
     url: `http://127.0.0.1:${server.port}`,
     said,
     asked,
@@ -299,6 +340,13 @@ export function fakeVoices() {
     hear: (text: string | null) => {
       for (const socket of sockets) {
         socket.send(JSON.stringify(events(socket.data.who, text)));
+      }
+    },
+    /** They seem done: what they said so far. They go on: null. */
+    suppose: (text: string | null) => {
+      for (const socket of sockets) {
+        const event = early(socket.data.who, text);
+        if (event) socket.send(JSON.stringify(event));
       }
     },
     stop: () => server.stop(true),

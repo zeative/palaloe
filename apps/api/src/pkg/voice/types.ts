@@ -1,4 +1,10 @@
-import type { TCallLine } from "@palaloe/contracts";
+import type {
+  TCallLine,
+  TCallPause,
+  TCallSettings,
+  TCallTone,
+  TVoiceModel,
+} from "@palaloe/contracts";
 import type { TAiConnection, TTool } from "$pkg/ai";
 
 export type TVoice = {
@@ -9,12 +15,19 @@ export type TVoice = {
 
 export type TBrief = {
   instructions: string;
-  /** What to open with; the customer picked up, or was picked up. */
-  opening: string;
+  /** What to open with; null leaves the first word to them. */
+  opening: string | null;
+  /** Its first words as they are, instead of some it thinks of. */
+  greeting?: string;
   /** What it speaks unless they speak another: "id". */
   language: string;
+  /** What they may speak, the likeliest first; one is the only one. */
+  hears: string[];
   tools: TTool[];
 };
+
+/** The parts of an answer, in ms: until its first sentence, and its first sound. */
+export type TTiming = { think: number; speak: number };
 
 export type THandlers = {
   /** Sound to play, faster than it is spoken, at the rate of a call. */
@@ -29,6 +42,8 @@ export type THandlers = {
   run: (name: string, args: string) => Promise<string>;
   /** It is gone: nobody is talking to them any more. */
   lost: (reason: string) => void;
+  /** An answer began; left out by those that do it all in one. */
+  timed?: (parts: TTiming) => void;
 };
 
 /** Ends the call. Nothing is said after it. */
@@ -48,19 +63,53 @@ export type TListed = {
 export type THeard =
   /** They began to speak. */
   | { began: true }
+  /**
+   * They seem done, and this is what they said so far. When they go on after all,
+   * it is not told: some ears only write the same words down once more.
+   */
+  | { maybe: string }
   /** They are done, and this is what they said. */
   | { said: string; language?: string }
   | { failed: string }
   | null;
 
+export type TListening = {
+  model: string;
+  /** What to expect, the likeliest first. */
+  languages: string[];
+  pause: TCallPause;
+  /** Whether it is of use to know that they seem done. */
+  isEarly: boolean;
+};
+
+export type TLine = {
+  voice: string;
+  text: string;
+  /** Of the text, as far as is known. */
+  language: string;
+  /** It is that one for sure. */
+  isSure: boolean;
+  /** What was said right before, for the tone. */
+  before: string;
+  /** Null where the voice is the model. */
+  model: string | null;
+  speed: number;
+  /** Null for how the voice was made. */
+  tone: TCallTone | null;
+};
+
 /** One of the four who hear and speak, over what each has for it. */
 export type TService = {
   /** Those for `language` first. Fails when the key is refused. */
   voices: (to: TAiConnection, language: string) => Promise<TListed[]>;
+  /** What it speaks with, the usual one first; none where the voice is the model. */
+  speech: (to: TAiConnection) => Promise<TVoiceModel[]>;
+  /** What it hears with on a call, the usual one first. */
+  ears: readonly [TVoiceModel, ...TVoiceModel[]];
   /** A socket that writes out what it hears, one turn of theirs at a time. */
   ear: (
     to: TAiConnection,
-    language: string
+    how: TListening
   ) => {
     url: string;
     headers: Record<string, string>;
@@ -73,14 +122,7 @@ export type TService = {
   /** One sentence as sound: 16 bits, at the rate of a call, as it is made. */
   say: (
     to: TAiConnection,
-    line: {
-      voice: string;
-      text: string;
-      /** Of the text, as far as is known. */
-      language: string;
-      /** What was said right before, for the tone. */
-      before: string;
-    },
+    line: TLine,
     signal: AbortSignal
   ) => AsyncIterable<Uint8Array>;
   /** A recording as text; left out by those that cannot tell the language. */
@@ -91,3 +133,6 @@ export type TRecording = {
   bytes: Uint8Array<ArrayBuffer>;
   mimeType: string;
 };
+
+/** Of the settings of a call, what is about how it sounds. */
+export type TSound = Pick<TCallSettings, "speech" | "speed" | "tone">;

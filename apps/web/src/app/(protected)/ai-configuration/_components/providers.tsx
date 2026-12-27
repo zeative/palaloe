@@ -32,6 +32,7 @@ import {
 import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
+import { OnCalls } from "./on-calls";
 import { ProviderDialog } from "./provider-dialog";
 import { SpeaksWith } from "./speaks-with";
 
@@ -336,6 +337,9 @@ export function Providers() {
         {data ? <SpeaksWith data={data} /> : null}
         {tilesOf(VOICE_PROVIDERS)}
       </Section>
+      {data?.voice.now ? (
+        <OnCalls data={data} speaker={data.voice.now.speaker} />
+      ) : null}
       {data ? (
         <SearchedWith data={data} onConnect={readOnly ? undefined : setOpen} />
       ) : null}

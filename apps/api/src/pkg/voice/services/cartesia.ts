@@ -1,4 +1,4 @@
-import { CALL_RATE } from "@palaloe/contracts";
+import { CALL_RATE, type TCallPause } from "@palaloe/contracts";
 import { asString } from "$pkg/ai";
 import { bytesOf } from "../pcm";
 import type { TListed, TService } from "../types";
@@ -16,6 +16,12 @@ const GENDER: Record<string, string> = {
   feminine: "Female",
 };
 const PAGES = 4;
+/** How sure it is that they still speak when it takes the turn to be over. */
+const PAUSES: Record<TCallPause, [end: number, early: number, most: number]> = {
+  short: [0.45, 0.7, 3000],
+  normal: [0.3, 0.6, 5600],
+  long: [0.12, 0.45, 8000],
+};
 
 export const cartesia: TService = {
   async voices(to, language) {
@@ -55,15 +61,31 @@ export const cartesia: TService = {
     return [...found.values()];
   },
 
-  ear: (to, language) => {
+  speech: async () => [
+    { id: "sonic-3.6", name: "Sonic 3.6", isQuick: true },
+    { id: "sonic-3.5", name: "Sonic 3.5", isQuick: true },
+    { id: "sonic-3", name: "Sonic 3", isQuick: true },
+  ],
+
+  ears: [
+    // The other one hears five languages, and no Indonesian.
+    { id: "ink-preview", name: "Ink Preview", isQuick: true },
+    { id: "ink-2", name: "Ink 2", isQuick: true },
+  ],
+
+  ear: (to, { model, languages, pause }) => {
+    const [end, early, most] = PAUSES[pause];
     const query = new URLSearchParams({
-      model: "ink-preview",
+      model,
       encoding: "pcm_s16le",
       sample_rate: String(CALL_RATE),
       cartesia_version: VERSION,
+      turn_end_threshold: String(end),
+      turn_eager_end_threshold: String(early),
+      turn_end_timeout_ms: String(most),
     });
-    for (const hint of new Set([language, "en"])) {
-      query.append("language_hint", hint);
+    if (model !== "ink-2") {
+      for (const hint of languages) query.append("language_hint", hint);
     }
     return {
       url: `${to.baseUrl}/stt/turns/websocket?${query}`,
@@ -74,6 +96,8 @@ export const cartesia: TService = {
         switch (event.type) {
           case "turn.start":
             return { began: true };
+          case "turn.eager_end":
+            return { maybe: asString(event.transcript) ?? "" };
           case "turn.end":
             return {
               said: asString(event.transcript) ?? "",
@@ -87,16 +111,17 @@ export const cartesia: TService = {
     };
   },
 
-  async *say(to, { voice, text, language }, signal) {
+  async *say(to, { voice, text, language, model, speed }, signal) {
     yield* bytesIn(
       await send(to, "/tts/bytes", {
         method: "POST",
         headers: { ...headers(to.apiKey), "Content-Type": "application/json" },
         body: JSON.stringify({
-          model_id: "sonic-3.6",
+          model_id: model ?? "sonic-3.6",
           transcript: text,
           voice: { id: voice },
           locale: language,
+          ...(speed !== 1 ? { generation_config: { speed } } : {}),
           output_format: {
             container: "raw",
             encoding: "pcm_s16le",

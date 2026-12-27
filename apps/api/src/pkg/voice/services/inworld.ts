@@ -1,4 +1,4 @@
-import { CALL_RATE } from "@palaloe/contracts";
+import { CALL_RATE, type TCallPause } from "@palaloe/contracts";
 import { AiError, asString, isObject } from "$pkg/ai";
 import { bytesOf } from "../pcm";
 import type { TListed, TService } from "../types";
@@ -17,6 +17,15 @@ import {
 /** The key as it is copied there is in Base64 already. */
 const headers = (key: string | null) => ({ Authorization: `Basic ${key}` });
 const EAR = "inworld/inworld-stt-1.5";
+/** How sure it is that a turn is over. */
+const PAUSES: Record<TCallPause, number> = {
+  short: 0.25,
+  normal: 0.4,
+  long: 0.7,
+};
+/** It has three ways to say something, not a scale. */
+const deliveryOf = (stability: number) =>
+  stability > 0.66 ? "STABLE" : stability < 0.34 ? "CREATIVE" : "BALANCED";
 
 export const inworld: TService = {
   async voices(to) {
@@ -46,15 +55,27 @@ export const inworld: TService = {
     return found;
   },
 
-  ear: (to) => ({
+  speech: async () => [
+    { id: "inworld-tts-2", name: "TTS 2", isQuick: true },
+    { id: "inworld-tts-2-flash", name: "TTS 2 Flash", isQuick: true },
+  ],
+
+  ears: [
+    { id: EAR, name: "STT 1.5", isQuick: true },
+    { id: "inworld/inworld-stt-1", name: "STT 1" },
+  ],
+
+  ear: (to, { model, languages, pause }) => ({
     url: `${to.baseUrl}/stt/v1/transcribe:streamBidirectional`,
     headers: headers(to.apiKey),
     greeting: {
       transcribeConfig: {
-        modelId: EAR,
+        modelId: model,
         audioEncoding: "LINEAR16",
         sampleRateHertz: CALL_RATE,
         numberOfChannels: 1,
+        endOfTurnConfidenceThreshold: PAUSES[pause],
+        language: languages[0],
       },
       audioProtocol: "BINARY",
     },
@@ -71,15 +92,23 @@ export const inworld: TService = {
     },
   }),
 
-  async *say(to, { voice, text }, signal) {
+  async *say(to, { voice, text, before, model, speed, tone }, signal) {
     const response = await send(to, "/tts/v1/voice:stream", {
       method: "POST",
       headers: { ...headers(to.apiKey), "Content-Type": "application/json" },
       body: JSON.stringify({
         text,
         voiceId: voice,
-        modelId: "inworld-tts-2",
-        audioConfig: { audioEncoding: "PCM", sampleRateHertz: CALL_RATE },
+        modelId: model ?? "inworld-tts-2",
+        audioConfig: {
+          audioEncoding: "PCM",
+          sampleRateHertz: CALL_RATE,
+          ...(speed !== 1 ? { speakingRate: speed } : {}),
+        },
+        ...(tone ? { deliveryMode: deliveryOf(tone.stability) } : {}),
+        ...(before
+          ? { synthesisContext: { previousRequests: [{ text: before }] } }
+          : {}),
       }),
       signal,
     });

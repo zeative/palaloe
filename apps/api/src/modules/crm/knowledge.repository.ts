@@ -208,6 +208,30 @@ export async function requeueStale(embeddingModel: string) {
  * a document that is waiting to be read again: until then it is found as it
  * was, rather than not at all.
  */
+/**
+ * All that is switched on, when it is no more than `most` characters; null when
+ * it is.
+ */
+export async function allActive(most: number) {
+  const where = { isActive: true };
+  const { _sum } = await prisma.crmKnowledgeDocument.aggregate({
+    where,
+    _sum: { charLength: true },
+  });
+  if ((_sum.charLength ?? 0) > most) return null;
+  return prisma.crmKnowledgeDocument.findMany({
+    where,
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      type: true,
+      title: true,
+      question: true,
+      content: true,
+    },
+  });
+}
+
 export async function searchableChunks() {
   return prisma.crmKnowledgeChunk.findMany({
     where: { document: { isActive: true } },

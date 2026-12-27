@@ -129,6 +129,9 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   aiVoices: of("ai"),
   aiVoice: of("ai"),
   aiVoiceTry: of("ai"),
+  aiCalls: of("ai"),
+  aiCallModels: of("ai"),
+  aiCallTry: of("ai"),
 
   knowledge: of("knowledge"),
   knowledgeById: of("knowledge"),

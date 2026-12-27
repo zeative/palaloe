@@ -122,6 +122,27 @@ before you choose it.
 With "Automatic" the first of these that is connected speaks. A voice that grew up in your
 language sounds best in it; the list has those on top.
 
+### How long they wait
+
+Right under the voices is "On calls". **Time an answer** asks your AI something out loud, as a
+customer would, and says how long it took to hear, to think and to speak. Change one thing and
+press it again:
+
+| | What it does to the wait |
+|---|---|
+| **Answers with** | The most. A small, quick model is the one for calls; chats keep theirs |
+| **Thinks before it speaks** | "No" is the quickest. A model that cannot do without thinks as little as it can |
+| **Waits when they pause** | How long it is quiet before it answers. "Short" interrupts people who think out loud |
+| **Starts before they finish** | It thinks when they seem done and speaks once they are. An answer in vain costs its tokens. ElevenLabs, Cartesia and Deepgram |
+| **Speaks with**, **Hears with** | The ones marked "Fast" are made for this. Who hears need not be who speaks |
+| **First words** | Written by you, they are said at once, with no model in between |
+
+What a shop wrote down in documents and FAQs is known by heart on a call, up to about
+fifteen pages. Beyond that the AI looks things up while they wait, which takes another second.
+
+**Language** on "Automatic" goes by the agent and by where the number is from. When everyone
+who calls speaks the same one, choose it: an ear that need not guess hears better.
+
 ### Voice messages
 
 "Show as text" under a customer's voice message writes out what they say. In a chat the AI

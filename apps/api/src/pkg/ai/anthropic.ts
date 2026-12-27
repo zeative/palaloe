@@ -133,6 +133,59 @@ export function toTurns(messages: TChatMessage[]): {
   return { system: system.join("\n\n"), turns };
 }
 
+// --- Thinking ---------------------------------------------------------------
+
+type TThinking = Pick<
+  Anthropic.MessageCreateParamsNonStreaming,
+  "thinking" | "output_config"
+>;
+const LOW = { output_config: { effort: "low" as const } };
+const BETWEEN: TThinking = { thinking: { type: "between_tools" }, ...LOW };
+const DISABLED: TThinking = { thinking: { type: "disabled" }, ...LOW };
+
+/**
+ * Every generation is told not to think in a way of its own, and refuses those
+ * of the others. First the one its name suggests, as a refusal costs the caller
+ * half a second; the last is to say nothing.
+ */
+function waysToThinkLess(
+  model: string,
+  thinking: "off" | "little"
+): TThinking[] {
+  if (/haiku-4|sonnet-4-5/.test(model)) return [{}];
+  if (thinking === "little") return [LOW, {}];
+  if (/sonnet-5-[5-9]/.test(model)) return [BETWEEN, DISABLED, LOW, {}];
+  // These always think.
+  if (/opus-5-[5-9]|fable|mythos/.test(model)) return [LOW, {}];
+  return [DISABLED, BETWEEN, LOW, {}];
+}
+/** Which of them a model took. */
+const learned = new Map<string, number>();
+
+const refusesThinking = (error: unknown) =>
+  error instanceof Anthropic.APIError &&
+  error.status === 400 &&
+  /thinking|effort|output_config/i.test(error.message);
+
+/** Asks with the first way of thinking less that the model knows. */
+async function thinkingLess<T>(
+  { model, thinking }: TChatInput,
+  ask: (how: TThinking) => Promise<T>
+): Promise<T> {
+  if (!thinking) return ask({});
+  const ways = waysToThinkLess(model, thinking);
+  const key = `${model} ${thinking}`;
+  for (let at = learned.get(key) ?? 0; ; at++) {
+    try {
+      const answer = await ask(ways[at] ?? {});
+      learned.set(key, at);
+      return answer;
+    } catch (error) {
+      if (at + 1 >= ways.length || !refusesThinking(error)) throw error;
+    }
+  }
+}
+
 export async function chat(
   to: TAiConnection,
   input: TChatInput
@@ -154,21 +207,23 @@ export async function chat(
             })),
           }
         : {}),
-      ...(input.responseSchema
-        ? {
-            output_config: {
-              format: {
-                type: "json_schema" as const,
-                schema: input.responseSchema.schema,
-              },
-            },
-          }
-        : {}),
+      ...(input.goesOn ? { cache_control: { type: "ephemeral" } } : {}),
+    };
+    const format = input.responseSchema && {
+      type: "json_schema" as const,
+      schema: input.responseSchema.schema,
     };
     const { onText, signal } = input;
-    const answer = onText
-      ? await api.stream(request, { signal }).on("text", onText).finalMessage()
-      : await api.create(request, { signal });
+    const answer = await thinkingLess<Anthropic.Message>(input, async (how) => {
+      const asked = {
+        ...request,
+        ...how,
+        ...(format ? { output_config: { ...how.output_config, format } } : {}),
+      };
+      return onText
+        ? api.stream(asked, { signal }).on("text", onText).finalMessage()
+        : api.create(asked, { signal });
+    });
     if (answer.stop_reason === "refusal") {
       throw new AiError("It declined to answer this", 422, PROVIDER, "refusal");
     }
