@@ -92,7 +92,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "conversation",
         "How the AI talks",
-        "delay slow wait latency language first words greeting hears transcribe stt lama lambat bahasa sapaan jeda lemot",
+        "delay slow wait latency language first words greeting hears transcribe stt lama lambat bahasa sapaan jeda lemot interrupt stop cut off noise berhenti potong putus",
       ],
     ],
   },

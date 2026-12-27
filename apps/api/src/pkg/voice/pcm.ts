@@ -109,6 +109,8 @@ export class Mouth {
   private samples = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private due = 0;
+  /** Says nothing for now, and keeps what it has. */
+  isHeld = false;
 
   /** `most`: how far it may fall behind before it skips ahead, in ms. */
   constructor(
@@ -142,6 +144,7 @@ export class Mouth {
   clear() {
     this.queue = [];
     this.samples = 0;
+    this.isHeld = false;
   }
 
   /** How much is left to say, in ms. */
@@ -160,6 +163,7 @@ export class Mouth {
 
   private take(): Int16Array {
     const frame = new Int16Array(CALL_FRAME);
+    if (this.isHeld) return frame;
     let filled = 0;
     while (filled < CALL_FRAME) {
       const [first] = this.queue;

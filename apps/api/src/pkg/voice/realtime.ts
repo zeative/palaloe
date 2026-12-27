@@ -173,6 +173,7 @@ async function openAi(
             audio: {
               input: {
                 format,
+                noise_reduction: { type: "near_field" },
                 turn_detection: {
                   type: "semantic_vad",
                   eagerness: EAGERNESS[how.pause],

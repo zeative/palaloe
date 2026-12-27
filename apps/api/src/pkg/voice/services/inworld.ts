@@ -88,7 +88,7 @@ export const inworld: TService = {
       if (!isObject(result.transcription)) return null;
       const text = asString(result.transcription.transcript)?.trim();
       if (result.transcription.isFinal === true) return { said: text ?? "" };
-      return text ? { began: true } : null;
+      return text ? { hears: text } : null;
     },
   }),
 

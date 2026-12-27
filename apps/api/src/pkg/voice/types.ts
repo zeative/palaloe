@@ -37,6 +37,10 @@ export type THandlers = {
    * with how much that was, in ms.
    */
   interrupted: () => number;
+  /** How much of it is still to be played, in ms. */
+  left: () => number;
+  /** Silent for a moment, and on from there when it was nothing. */
+  hold: (isHeld: boolean) => void;
   said: (line: TCallLine) => void;
   /** A tool's answer, as JSON. */
   run: (name: string, args: string) => Promise<string>;
@@ -61,8 +65,8 @@ export type TListed = {
 
 /** What the ear makes of an event. */
 export type THeard =
-  /** They began to speak. */
-  | { began: true }
+  /** They speak, and these are the words so far. */
+  | { hears: string }
   /**
    * They seem done, and this is what they said so far. When they go on after all,
    * it is not told: some ears only write the same words down once more.

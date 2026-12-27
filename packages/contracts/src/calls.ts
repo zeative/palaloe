@@ -121,6 +121,9 @@ export const CALL_LANGUAGE_AUTO = "auto";
 /** How long it is quiet before it answers. */
 export const CALL_PAUSES = ["short", "normal", "long"] as const;
 export type TCallPause = (typeof CALL_PAUSES)[number];
+/** What it takes to stop it while it speaks. */
+export const CALL_INTERRUPTS = ["easily", "normal", "never"] as const;
+export type TCallInterrupt = (typeof CALL_INTERRUPTS)[number];
 /** How long a model thinks before its first word. */
 export const CALL_THINKING = ["off", "little", "normal"] as const;
 export type TCallThinking = (typeof CALL_THINKING)[number];
@@ -199,6 +202,11 @@ export const callSettingsSchema = z.strictObject({
     })
     .nullable(),
   pause: z.enum(CALL_PAUSES),
+  /**
+   * "normal": some words that mean something. An "iya", a cough and its own voice
+   * from a speaker never do.
+   */
+  interrupt: z.enum(CALL_INTERRUPTS),
   /** Begins to think when they seem done. An answer in vain costs its tokens. */
   isEarly: z.boolean(),
   /** Which of its models each one speaks with; left out for the quickest good one. */
@@ -223,6 +231,7 @@ export const DEFAULT_CALL_SETTINGS: TCallSettings = {
   thinking: "off",
   ear: null,
   pause: "normal",
+  interrupt: "normal",
   isEarly: true,
   speech: {},
   speed: 1,
