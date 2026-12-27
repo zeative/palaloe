@@ -176,7 +176,8 @@ public address, and deletes it again. Files from before stay where they are.
   `Content-Type` header from the web app's address. The page has it ready to copy.
 
 Files customers send are not kept: WhatsApp holds them, and they are fetched when someone
-looks. Customers' profile pictures are, small, in the database.
+opens them. Before that each is fetched once and [looked at](files.md), in memory. What
+comes with an email is kept in `files`. Customers' profile pictures are, small, in the database.
 
 ### The privacy policy
 

@@ -358,6 +358,20 @@ export async function whatsappDownloadMedia(
   };
 }
 
+/** Where Instagram keeps what was sent; its links are open for a while. */
+const INSTAGRAM_FILES = /(^|\.)(fbsbx\.com|fbcdn\.net|cdninstagram\.com)$/;
+
+export async function instagramFile(url: string): Promise<Response> {
+  if (!INSTAGRAM_FILES.test(new URL(url).hostname)) {
+    throw new Error("Not a file of Instagram's");
+  }
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    throw new MetaApiError(`The file answered HTTP ${res.status}`, res.status);
+  }
+  return res;
+}
+
 // ---------------------------------------------------------------------------
 // WhatsApp templates (WhatsApp Business Management API)
 // ---------------------------------------------------------------------------

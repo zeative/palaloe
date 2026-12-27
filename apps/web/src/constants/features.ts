@@ -24,7 +24,7 @@ export const FEATURE_META: Record<TFeature, { label: string; icon: string }> = {
   connections: { label: "Connections", icon: "solar:plug-circle-linear" },
   team: { label: "Team", icon: "solar:users-group-rounded-linear" },
   app: {
-    label: "Appearance, domain, updates",
+    label: "Appearance, domain, security, updates",
     icon: "solar:palette-round-linear",
   },
 };

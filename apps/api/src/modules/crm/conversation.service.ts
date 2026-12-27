@@ -643,13 +643,13 @@ export async function media(messageId: string): Promise<
         })
       : fail("This file is no longer on the server", 404);
   }
-  // A marketplace image or video kept as its link (TikTok Shop needs
-  // the shop's token to read it); a WhatsApp media id otherwise.
+  // A marketplace image or video, or a file from Instagram, kept as its link
+  // (TikTok Shop needs the shop's token to read it); a WhatsApp media id otherwise.
   if (
     message.mediaId.startsWith("https://") ||
     message.externalMessageId?.startsWith("tiktok:")
   ) {
-    return marketplaceMedia(message);
+    return linkedMedia(message);
   }
   const conversation = await ConversationRepository.findForSending(
     message.conversationId
@@ -687,7 +687,7 @@ export async function original(messageId: string): Promise<Result<string>> {
   return html === null ? fail("Message not found", 404) : ok(html);
 }
 
-async function marketplaceMedia(
+async function linkedMedia(
   message: NonNullable<
     Awaited<ReturnType<typeof ConversationRepository.findMessage>>
   >
@@ -696,11 +696,17 @@ async function marketplaceMedia(
     message.conversationId
   );
   if (!conversation) return fail("Media not found", 404);
-  const { channelId, externalId } = conversation;
+  const { channelId, externalId, platform } = conversation;
   try {
-    const res = message.mediaId?.startsWith("https://")
-      ? await MarketplaceService.downloadMedia(channelId, message.mediaId)
-      : await TiktokService.download(channelId, message, externalId);
+    const url = message.mediaId?.startsWith("https://")
+      ? message.mediaId
+      : null;
+    const res =
+      url && platform === "INSTAGRAM"
+        ? await Meta.instagramFile(url)
+        : url
+          ? await MarketplaceService.downloadMedia(channelId, url)
+          : await TiktokService.download(channelId, message, externalId);
     const size = Number(res.headers.get("content-length"));
     return ok({
       body: res.body,
@@ -711,12 +717,12 @@ async function marketplaceMedia(
       filename: message.mediaFilename,
     });
   } catch (error) {
-    log.error("Marketplace media download failed", {
+    log.error("Media download failed", {
       messageId: message.id,
       reason: MarketplaceService.sendFailure(error),
     });
     return fail(
-      "This attachment is no longer available from the marketplace",
+      `This attachment is no longer available from ${CRM_PLATFORM_LABELS[platform]}`,
       404
     );
   }

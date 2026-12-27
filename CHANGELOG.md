@@ -2,6 +2,25 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.3.0 - 2026-12-27
+
+### New
+
+- **Malware detection.** Files from customers are looked at before they open. A program, an
+  app or a disk image is marked and blocked, under whatever name it comes and inside a zip
+  too. What is only odd, such as macros or a password, asks first. Nothing leaves your
+  server for it. Settings, Security turns it off.
+
+### Better
+
+- An account that is not connected is faded on the side, and its inbox says so, with the
+  button that connects it again.
+- A number without a name is tagged with its last two digits.
+
+### Fixed
+
+- The AI configuration page scrolled on into an empty strip.
+
 ## 0.2.0 - 2026-12-27
 
 ### New

@@ -323,6 +323,19 @@ describe("the reply prompt", () => {
     ]);
   });
 
+  test("a blocked file is said to be one", () => {
+    const [turn] = historyMessages([
+      {
+        sender: "USER",
+        content: "",
+        mediaType: "document",
+        scan: { verdict: "dangerous", reason: "program" },
+        isDeleted: false,
+      },
+    ]);
+    expect(turn?.content).toContain("blocked");
+  });
+
   test("a reply is read from its JSON, never sent as JSON", () => {
     expect(
       readReply('{"verdict":"no_knowledge","reply":" Not sure ","excerpts":[]}')

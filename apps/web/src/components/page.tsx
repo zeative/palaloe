@@ -330,3 +330,26 @@ export function RefreshFailed({
     </Notice>
   );
 }
+
+/** A setting that applies at once: what it is, and its switch. */
+export function SettingRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-6 border-b py-2 text-sm first:pt-0 last:border-b-0 last:pb-0">
+      <span className="flex min-w-0 flex-col">
+        {label}
+        {hint ? (
+          <span className="text-subtle-foreground text-xs">{hint}</span>
+        ) : null}
+      </span>
+      {children}
+    </div>
+  );
+}

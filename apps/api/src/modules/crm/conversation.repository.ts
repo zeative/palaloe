@@ -45,6 +45,7 @@ export const MESSAGE_SELECT = {
   aiSources: true,
   correctedFaqId: true,
   transcript: true,
+  scan: true,
   createdAt: true,
 } satisfies Prisma.CrmMessageSelect;
 
@@ -301,6 +302,7 @@ export async function recentMessages(conversationId: string, take: number) {
       native: true,
       mediaType: true,
       transcript: true,
+      scan: true,
       isDeleted: true,
       createdAt: true,
     },

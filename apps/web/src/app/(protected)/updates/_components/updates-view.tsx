@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { CopyBlock } from "@/components/copy";
 import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
-import { Notice, Page, Section } from "@/components/page";
+import { Notice, Page, Section, SettingRow } from "@/components/page";
 import { StatusGlyph } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ export function UpdatesView() {
             </Section>
           ) : null}
           <Section title="New versions" className="border-t">
-            <Row label="Look for them">
+            <SettingRow label="Look for them">
               <Switch
                 checked={data.isWatched}
                 aria-label="Look for new versions"
@@ -88,8 +88,8 @@ export function UpdatesView() {
                   })
                 }
               />
-            </Row>
-            <Row
+            </SettingRow>
+            <SettingRow
               label="Update by itself, at night"
               hint={
                 data.canUpdate || data.isAutomatic
@@ -110,7 +110,7 @@ export function UpdatesView() {
                   })
                 }
               />
-            </Row>
+            </SettingRow>
           </Section>
           {data.releases.map((release) => (
             <Release
@@ -209,28 +209,6 @@ function Now({
           </Button>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-6 border-b py-2 text-sm first:pt-0 last:border-b-0 last:pb-0">
-      <span className="flex min-w-0 flex-col">
-        {label}
-        {hint ? (
-          <span className="text-subtle-foreground text-xs">{hint}</span>
-        ) : null}
-      </span>
-      {children}
     </div>
   );
 }
