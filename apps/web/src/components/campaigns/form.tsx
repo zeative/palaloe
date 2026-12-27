@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffered } from "@/services/channels";
 import {
   type TCrmCreateBroadcastRequest,
   isViaPhone,
@@ -51,6 +52,7 @@ type Channel = {
   type: string;
   externalChannelId: string;
   sample: boolean;
+  canSend: boolean;
 };
 type FilterPreview = {
   count: number;
@@ -154,7 +156,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
   const channels = (
     unwrap<{ entries?: Channel[] }>(channelsQuery.data)?.entries ?? []
   ).filter(
-    (c) => c.type === SENDING[channel].type && !c.sample && !isViaPhone(c),
+    (c) => c.type === SENDING[channel].type && isOffered(c) && !isViaPhone(c),
   );
   // With one account there is nothing to choose.
   const channelId =

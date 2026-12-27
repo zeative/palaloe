@@ -29,6 +29,15 @@ export const useChannels = ({
   });
 
 /**
+ * Whether an account is offered where one is chosen: nothing goes through one that is
+ * not connected. One that was chosen before stays, to be seen and taken out.
+ */
+export const isOffered = (
+  { sample, canSend }: Pick<TCrmChannel, "sample" | "canSend">,
+  isChosen = false,
+) => !sample && (canSend || isChosen);
+
+/**
  * WhatsApp and Instagram, for what can be kept to one of them. Empty until
  * both are added: with one there is nothing to choose.
  */

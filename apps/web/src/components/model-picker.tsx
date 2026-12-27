@@ -54,6 +54,7 @@ export function ModelPicker({
   of = "models",
   emptyLabel,
   others = [],
+  onConnect,
   trigger,
   className,
   id,
@@ -66,6 +67,8 @@ export function ModelPicker({
   of?: TOf;
   /** Choices that are no model. */
   others?: readonly { value: string; label: string }[];
+  /** Offers the providers that have one and are not connected yet. */
+  onConnect?: (provider: TAiProvider) => void;
   /** Instead of the field, where the model is named beside it. */
   trigger?: React.ReactElement;
   className?: string;
@@ -94,6 +97,10 @@ export function ModelPicker({
       return { connection, shown, hidden: all.length - shown.length };
     });
   }, [data, query, of]);
+  const missing =
+    of === "embeddings" && onConnect && data && !query
+      ? CAN_EMBED.filter((id) => !data.connections.some((one) => one.id === id))
+      : [];
   const found = groups.some(({ shown }) => shown.length > 0);
 
   const pick = (next: string | null) => {
@@ -223,7 +230,31 @@ export function ModelPicker({
               ) : null}
             </div>
           ))}
-          {data && groups.length === 0 ? (
+          {missing.length > 0 ? (
+            <p className="text-subtle-foreground px-2 pt-2.5 pb-1 text-xs">
+              Connect another
+            </p>
+          ) : null}
+          {missing.map((provider) => (
+            <button
+              key={provider}
+              type="button"
+              className={row}
+              onClick={() => {
+                setOpen(false);
+                onConnect?.(provider);
+              }}
+            >
+              <ProviderLogo provider={provider} className="size-4" />
+              <span className="flex-1">{AI_PROVIDER_INFO[provider].name}</span>
+              <Icon
+                icon="solar:add-linear"
+                className="text-subtle-foreground size-4"
+                aria-hidden
+              />
+            </button>
+          ))}
+          {data && groups.length === 0 && missing.length === 0 ? (
             <p className="text-muted-foreground px-2 py-6 text-center text-sm">
               {of === "models"
                 ? "No provider connected yet"
