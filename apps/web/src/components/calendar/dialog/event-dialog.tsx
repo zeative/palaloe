@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,7 +95,7 @@ function EventContext({ event }: { event: CalendarEvent }) {
       {event.hasContact ? (
         <p className="flex items-start gap-2">
           <Icon
-            icon="lucide:user-round"
+            icon="solar:user-rounded-linear"
             className="mt-px size-4 shrink-0"
             aria-hidden
           />
@@ -237,7 +237,9 @@ function EventDialogBody({
                 >
                   <Icon
                     icon={
-                      completing ? "lucide:loader-2" : "lucide:circle-check"
+                      completing
+                        ? "solar:loader-linear"
+                        : "solar:check-circle-linear"
                     }
                     className={completing ? "size-4 animate-spin" : "size-4"}
                     aria-hidden
@@ -253,7 +255,11 @@ function EventDialogBody({
                   onClick={() => setConfirm("cancel")}
                   disabled={busy}
                 >
-                  <Icon icon="lucide:circle-x" className="size-4" aria-hidden />
+                  <Icon
+                    icon="solar:close-circle-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
                   Cancel meeting
                 </Button>
               ) : null}
@@ -268,7 +274,11 @@ function EventDialogBody({
               onClick={() => setConfirm("delete")}
               disabled={busy}
             >
-              <Icon icon="lucide:trash-2" className="size-4" aria-hidden />
+              <Icon
+                icon="solar:trash-bin-minimalistic-linear"
+                className="size-4"
+                aria-hidden
+              />
               Delete
             </Button>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -283,7 +293,7 @@ function EventDialogBody({
               <Button type="submit" disabled={busy || !form.formState.isDirty}>
                 {update.isPending ? (
                   <Icon
-                    icon="lucide:loader-2"
+                    icon="solar:loader-linear"
                     className="size-4 animate-spin"
                     aria-hidden
                   />
@@ -320,7 +330,7 @@ function EventDialogBody({
             >
               {confirmPending ? (
                 <Icon
-                  icon="lucide:loader-2"
+                  icon="solar:loader-linear"
                   className="size-4 animate-spin"
                   aria-hidden
                 />

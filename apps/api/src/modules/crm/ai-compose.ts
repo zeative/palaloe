@@ -1,6 +1,6 @@
 import type { TCrmMessageSource } from "@palaloe/contracts";
+import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
-import * as OpenAi from "$pkg/openai";
 import {
   buildSystemPrompt,
   DEFAULT_PERSONA,
@@ -11,6 +11,7 @@ import {
   type TPersona,
   type TReplyVerdict,
 } from "./ai-prompt";
+import * as Providers from "./ai-providers.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import {
   customerTools,
@@ -21,6 +22,7 @@ import {
 import type * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
+import { isSample } from "./sample-id";
 
 /**
  * Writes one answer to a chat: reads the thread, looks up the knowledge base,
@@ -36,14 +38,15 @@ export type TAiSettings = {
   welcomeMessage: string | null;
   fallbackMessage: string | null;
   escalationMessage: string | null;
-  model: string;
+  /** Null when no provider is connected. */
+  model: Providers.TModel | null;
   temperature: number;
   maxTokens: number;
   rag: boolean;
   ragTopK: number;
   ragMinScore: number;
   historySize: number;
-  tools: OpenAi.TTool[];
+  tools: Ai.TTool[];
 };
 
 /** The channel's agent over the AI defaults. */
@@ -61,7 +64,7 @@ export async function settingsFor(
     welcomeMessage: agent?.welcomeMessage ?? null,
     fallbackMessage: agent?.fallbackMessage ?? null,
     escalationMessage: agent?.escalationMessage ?? null,
-    model: agent?.modelOverride ?? config.defaultModel,
+    model: await Providers.resolve(agent?.modelOverride ?? null),
     temperature: agent?.temperatureOverride ?? config.defaultTemperature,
     maxTokens: agent?.maxTokensOverride ?? config.defaultMaxTokens,
     rag: agent?.ragEnabledOverride ?? config.ragEnabled,
@@ -88,18 +91,23 @@ export type TComposed = {
   searchFailed: boolean;
 };
 
-async function searchKnowledge(question: string, settings: TAiSettings) {
+async function searchKnowledge(
+  question: string,
+  settings: TAiSettings,
+  withSample: boolean
+) {
   const nothing = { hits: [], topScore: null, failed: false };
   if (!settings.rag || !question) return nothing;
   try {
     const found = await KnowledgeIndexer.search(question, {
       topK: settings.ragTopK,
       minScore: settings.ragMinScore,
+      withSample,
     });
     return { ...found, failed: false };
   } catch (error) {
     log.warn("The knowledge base could not be searched", {
-      reason: OpenAi.describeError(error),
+      reason: Ai.describeError(error),
     });
     return { ...nothing, failed: true };
   }
@@ -144,7 +152,13 @@ export async function compose(input: {
   const { conversation, platform, settings, history, question } = input;
   const isDraft = input.draft !== undefined;
   const { contact } = conversation;
-  const knowledge = await searchKnowledge(question, settings);
+  const { model } = settings;
+  if (!model) throw new Error(Providers.NOT_READY);
+  const knowledge = await searchKnowledge(
+    question,
+    settings,
+    isSample(conversation.id)
+  );
   // Whoever asked for the draft is the person it would be handed to.
   const tools = isDraft
     ? settings.tools.filter(
@@ -158,13 +172,14 @@ export async function compose(input: {
     escalation: null,
     used: new Set(),
   };
-  const messages: OpenAi.TChatMessage[] = [
+  const messages: Ai.TChatMessage[] = [
     {
       role: "system",
       content: buildSystemPrompt({
         persona: settings.persona,
         platform,
-        customerName: contact.name || null,
+        customerName: contact.isGroup ? null : contact.name || null,
+        groupName: contact.isGroup ? contact.name : null,
         passages: knowledge.hits,
         toolNames: tools.map((tool) => tool.function.name),
         draft: input.draft,
@@ -177,8 +192,8 @@ export async function compose(input: {
   let answer = "";
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const lastRound = round === MAX_TOOL_ROUNDS;
-    const result = await OpenAi.chat({
-      model: settings.model,
+    const result = await Ai.chat(model.to, {
+      model: model.model,
       messages,
       tools: lastRound ? undefined : tools,
       temperature: settings.temperature,
@@ -193,6 +208,7 @@ export async function compose(input: {
       role: "assistant",
       content: result.content,
       tool_calls: result.toolCalls,
+      raw: result.raw,
     });
     for (const call of result.toolCalls) {
       messages.push({

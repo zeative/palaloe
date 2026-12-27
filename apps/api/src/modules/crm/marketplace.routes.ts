@@ -4,7 +4,7 @@ import {
   crmMarketplaceConnectSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
-import { callerOf } from "$lib/access";
+import { callerOf, only } from "$lib/access";
 import { bodyOf, send, withBody } from "$lib/http";
 import * as Marketplace from "./marketplace.service";
 
@@ -18,6 +18,7 @@ const channelId = (c: Context) => c.req.param("channelId") as string;
 router.get(paths.marketplaceStatus, (c) => send(c, Marketplace.status()));
 router.post(
   paths.marketplaceAuthorizeUrl,
+  only("OWNER"),
   withBody(crmMarketplaceAuthorizeSchema),
   (c) => {
     const { platform } = bodyOf(c, crmMarketplaceAuthorizeSchema);
@@ -28,6 +29,7 @@ router.post(
 );
 router.post(
   paths.marketplaceConnect,
+  only("OWNER"),
   withBody(crmMarketplaceConnectSchema),
   async (c) =>
     send(
@@ -42,7 +44,7 @@ router.post(
 router.post(paths.marketplaceShopSync, async (c) =>
   send(c, await Marketplace.sync(channelId(c)), "Shop chats synced")
 );
-router.delete(paths.marketplaceShop, async (c) =>
+router.delete(paths.marketplaceShop, only("OWNER"), async (c) =>
   send(c, await Marketplace.disconnect(channelId(c)), "Shop disconnected")
 );
 

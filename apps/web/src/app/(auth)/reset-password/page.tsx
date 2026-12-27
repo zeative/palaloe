@@ -17,10 +17,7 @@ export default async function Page({
   const { token } = await searchParams;
   if (typeof token !== "string" || !token) redirect("/forgot-password");
   return (
-    <AuthCard
-      title="Choose a new password"
-      description="At least 8 characters."
-    >
+    <AuthCard title="Choose a new password" description="8 characters or more">
       <ResetPasswordForm token={token} />
     </AuthCard>
   );

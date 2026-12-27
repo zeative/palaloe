@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { SectionCard } from "@/components/analytics/section-card";
@@ -18,14 +18,8 @@ import {
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import type { TResponse } from "@palaloe/contracts";
-import {
-  formatDate,
-  relativeTime,
-} from "../../accounts/_components/account-shared";
-import {
-  SettingList,
-  SettingRow,
-} from "../../ai-configuration/_components/setting-row";
+import { formatAgo, formatDate } from "@/utils/format";
+import { SettingList, SettingRow } from "./setting-row";
 import {
   MCP_KEYS_KEY,
   useUpdateMcpKey,
@@ -100,7 +94,7 @@ export function useKeySettingMutation() {
 function PendingIcon({ show }: { show: boolean }) {
   return (
     <Icon
-      icon="lucide:loader-2"
+      icon="solar:loader-linear"
       className={cn(
         "text-muted-foreground size-3.5 animate-spin",
         !show && "invisible",
@@ -141,7 +135,7 @@ function UsageLine({ apiKey, now }: { apiKey: McpKey; now: number }) {
         <>
           Last used{" "}
           <time dateTime={apiKey.lastUsedAt} title={apiKey.lastUsedAt}>
-            {relativeTime(apiKey.lastUsedAt, now)}
+            {formatAgo(apiKey.lastUsedAt, now)}
           </time>
         </>
       ) : (
@@ -259,7 +253,7 @@ export function KeyCard({
             size="sm"
             onClick={() => onAction("logs", apiKey, null)}
           >
-            <Icon icon="lucide:list" className="size-4" aria-hidden />
+            <Icon icon="solar:list-linear" className="size-4" aria-hidden />
             Usage log
           </Button>
           {apiKey.status !== "REVOKED" ? (
@@ -272,7 +266,7 @@ export function KeyCard({
                   aria-label={`More actions for ${apiKey.name}`}
                 >
                   <Icon
-                    icon="lucide:more-horizontal"
+                    icon="solar:menu-dots-bold"
                     className="size-4"
                     aria-hidden
                   />
@@ -282,7 +276,11 @@ export function KeyCard({
                 <DropdownMenuItem
                   onSelect={() => onAction("rename", apiKey, menuRef.current)}
                 >
-                  <Icon icon="lucide:pencil" className="size-4" aria-hidden />
+                  <Icon
+                    icon="solar:pen-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
                   Rename
                 </DropdownMenuItem>
                 {editable ? (
@@ -292,7 +290,7 @@ export function KeyCard({
                     }
                   >
                     <Icon
-                      icon="lucide:refresh-cw"
+                      icon="solar:refresh-linear"
                       className="size-4"
                       aria-hidden
                     />
@@ -304,7 +302,11 @@ export function KeyCard({
                   onSelect={() => onAction("revoke", apiKey, menuRef.current)}
                   className="text-destructive focus:text-destructive"
                 >
-                  <Icon icon="lucide:ban" className="size-4" aria-hidden />
+                  <Icon
+                    icon="solar:forbidden-circle-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
                   Revoke key
                 </DropdownMenuItem>
               </DropdownMenuContent>

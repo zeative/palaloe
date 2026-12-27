@@ -42,7 +42,6 @@ export const useUpdateChannelAutomationToggles = () => {
     }: {
       id: string;
       chatbotEnabled?: boolean;
-      commentAutomationEnabled?: boolean;
       replyGuardMode?: ReplyGuardMode;
     }) => {
       const { data } = await api.patch(
@@ -103,7 +102,7 @@ export const useGetAiAgentConfigs = (params: TListParams = {}) => {
   });
 };
 
-// --- Marketplaces (Shopee, Tokopedia & Shop) -------------------------------
+// --- Marketplaces (Shopee, TikTok Shop) -------------------------------
 
 export type MarketplacePlatform = "SHOPEE" | "TIKTOK_SHOP";
 

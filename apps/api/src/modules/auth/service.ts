@@ -9,9 +9,9 @@ import type {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
-import { env, isPasswordResetConfigured } from "$pkg/config";
+import { webAddress } from "$pkg/address";
 import { log } from "$pkg/logger";
-import { sendMail } from "$pkg/mailer";
+import { isPasswordResetConfigured, sendMail } from "$pkg/mailer";
 import { prisma } from "$pkg/prisma";
 import * as Sessions from "./sessions";
 
@@ -59,6 +59,10 @@ export const EMAIL_TAKEN = () =>
     { field: "email", message: "Someone on the team already uses this email" },
   ]);
 
+/** Links already mailed: they were for the password, or the address, before. */
+export const dropResetLinks = (userId: string) =>
+  prisma.passwordReset.deleteMany({ where: { userId } });
+
 export async function updateProfile(
   caller: Sessions.Caller,
   data: z.output<typeof updateProfileSchema>
@@ -67,6 +71,7 @@ export async function updateProfile(
     return EMAIL_TAKEN();
   }
   const user = await prisma.user.update({ where: { id: caller.id }, data });
+  if (data.email) await dropResetLinks(caller.id);
   return ok(Sessions.userView(user));
 }
 
@@ -86,6 +91,7 @@ export async function changePassword(
     where: { id: user.id },
     data: { password: await hashPassword(newPassword) },
   });
+  await dropResetLinks(user.id);
   await Sessions.endAll(user.id, caller.sessionId);
   return ok(null);
 }
@@ -96,9 +102,7 @@ export async function changePassword(
  */
 export async function requestReset(email: string): Promise<void> {
   if (!isPasswordResetConfigured()) {
-    log.warn("A password reset was asked for, but mail is not set up", {
-      need: "MAIL_HOST, MAIL_FROM and WEB_URL",
-    });
+    log.warn("A password reset was asked for, but email is not connected");
     return;
   }
   const user = await prisma.user.findUnique({ where: { email } });
@@ -118,7 +122,7 @@ export async function requestReset(email: string): Promise<void> {
     }),
   ]);
 
-  const link = new URL("/reset-password", env.WEB_URL);
+  const link = new URL("/reset-password", webAddress() ?? undefined);
   link.searchParams.set("token", token);
   await sendMail({
     to: user.email,

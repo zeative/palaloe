@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { cn } from "@/utils/classname";
 import {
@@ -27,6 +27,11 @@ export type MessageMenuActions = {
   copyText?: string;
   onReply: () => void;
   onReact: (emoji: string) => void;
+  /** For the AI's replies: opens the form to write a better answer. */
+  onCorrect?: () => void;
+  /** For ours, while WhatsApp still lets them be changed, or taken back. */
+  onEdit?: () => void;
+  onDelete?: () => void;
 };
 
 const MENU_CONTENT_CLASS = "min-w-52";
@@ -69,22 +74,50 @@ function MenuBody({
               </Item>
             ))}
           </div>
-          {(actions.canReply || !!actions.copyText) && (
+          {(actions.canReply || actions.onCorrect || !!actions.copyText) && (
             <Separator className="my-1" />
           )}
         </>
       )}
       {actions.canReply && (
         <Item onSelect={actions.onReply}>
-          <Icon icon="lucide:reply" className="size-4" aria-hidden />
+          <Icon icon="solar:reply-linear" className="size-4" aria-hidden />
           Reply
+        </Item>
+      )}
+      {actions.onCorrect && (
+        <Item onSelect={actions.onCorrect}>
+          <Icon icon="solar:pen-2-linear" className="size-4" aria-hidden />
+          Correct answer
         </Item>
       )}
       {!!actions.copyText && (
         <Item onSelect={handleCopy}>
-          <Icon icon="lucide:copy" className="size-4" aria-hidden />
+          <Icon icon="solar:copy-linear" className="size-4" aria-hidden />
           Copy
         </Item>
+      )}
+      {actions.onEdit && (
+        <Item onSelect={actions.onEdit}>
+          <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
+          Edit
+        </Item>
+      )}
+      {actions.onDelete && (
+        <>
+          <Separator className="my-1" />
+          <Item
+            onSelect={actions.onDelete}
+            className="text-destructive focus:text-destructive"
+          >
+            <Icon
+              icon="solar:trash-bin-minimalistic-linear"
+              className="size-4"
+              aria-hidden
+            />
+            Delete for everyone
+          </Item>
+        </>
       )}
     </>
   );
@@ -137,7 +170,7 @@ export function MessageMoreDropdown({
           aria-label="More"
           className={className}
         >
-          <Icon icon="lucide:ellipsis" className="size-4" />
+          <Icon icon="solar:menu-dots-bold" className="size-4" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

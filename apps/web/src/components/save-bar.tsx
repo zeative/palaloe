@@ -1,0 +1,43 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/classname";
+
+/** Comes up over the foot of a form with something to lose; its last child. */
+export function SaveBar({
+  show,
+  saving,
+  onDiscard,
+}: {
+  show: boolean;
+  saving: boolean;
+  onDiscard: () => void;
+}) {
+  const visible = show || saving;
+  return (
+    <div
+      inert={!visible}
+      className={cn(
+        "pointer-events-none sticky bottom-4 z-20 mt-6 flex justify-center transition-[opacity,translate] duration-(--duration-base) ease-(--ease-out)",
+        !visible && "translate-y-2 opacity-0",
+      )}
+    >
+      <div className="bg-foreground text-background shadow-elevated pointer-events-auto flex items-center gap-1 rounded-xl py-1.5 pr-1.5 pl-4 text-sm">
+        <span className="mr-2">Unsaved</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="hover:bg-background/12 hover:text-background active:bg-background/16"
+          disabled={saving}
+          onClick={onDiscard}
+        >
+          Discard
+        </Button>
+        <Button type="submit" variant="secondary" size="xs" isLoading={saving}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}

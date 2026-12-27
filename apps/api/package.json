@@ -13,18 +13,24 @@
     "generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
-    "demo": "bun run src/cli/demo.ts"
+    "demo": "bun run src/cli/demo.ts",
+    "whatsapp:install": "bun run scripts/install-engine.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@evan/opus": "1.0.3",
     "@palaloe/contracts": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
     "hono": "^4.13.19",
+    "imapflow": "2.15.1",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
+    "postal-mime": "4.2.1",
     "prisma": "^7.10.1",
     "ulid": "^3.0.2",
+    "werift": "0.29.3",
     "zod": "catalog:"
   },
   "devDependencies": {

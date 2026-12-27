@@ -1,23 +1,31 @@
 "use client";
 
-import { AppIcon } from "@/components/brand";
+import { AppMark } from "@/components/app-mark";
 import { Button } from "@/components/ui/button";
 
 /** Shown instead of a page that could not be drawn, most often without the API. */
 export default function ErrorPage() {
   return (
-    <main className="bg-canvas flex min-h-dvh flex-col items-center justify-center gap-5 px-4 text-center">
-      <AppIcon size={48} />
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-h1 font-bold">
-          This page didn&apos;t load
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          The server may be restarting. Wait a moment and try again.
-        </p>
-      </div>
+    <main className="bg-rail relative isolate flex min-h-dvh flex-col items-center justify-center px-4 text-center">
+      <div
+        aria-hidden
+        className="texture-dots absolute inset-0 -z-10 [mask-image:radial-gradient(26rem_20rem_at_center,black,transparent)]"
+      />
+      <AppMark size={44} />
+      <h1 className="font-display mt-5 text-xl font-bold tracking-[-0.02em]">
+        This page didn&apos;t load
+      </h1>
+      <p className="text-muted-foreground mt-0.5 text-sm">
+        The server may be restarting.
+      </p>
       {/* What failed ran on the server, so only a new request runs it again. */}
-      <Button onClick={() => window.location.reload()}>Try again</Button>
+      <Button
+        size="sm"
+        className="mt-4"
+        onClick={() => window.location.reload()}
+      >
+        Try again
+      </Button>
     </main>
   );
 }

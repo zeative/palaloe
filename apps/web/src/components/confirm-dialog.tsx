@@ -17,7 +17,8 @@ type ConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: React.ReactNode;
+  /** What happens then, when the title does not say it. */
+  description?: React.ReactNode;
   cascadeItems?: string[];
   confirmLabel?: string;
   cancelLabel?: string;
@@ -52,12 +53,17 @@ function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        {...(description ? {} : { "aria-describedby": undefined })}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="text-muted-foreground text-sm">{description}</div>
-          </AlertDialogDescription>
+          {description ? (
+            <AlertDialogDescription asChild>
+              <div className="text-muted-foreground text-sm">{description}</div>
+            </AlertDialogDescription>
+          ) : null}
         </AlertDialogHeader>
         {cascadeItems && cascadeItems.length > 0 ? (
           <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
@@ -72,6 +78,7 @@ function ConfirmDialog({
           </AlertDialogCancel>
           <Button
             type="button"
+            size="sm"
             variant={confirmVariant}
             onClick={handleConfirm}
             disabled={isConfirming}

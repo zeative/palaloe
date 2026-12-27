@@ -1,8 +1,9 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import type { TSnippetAttachment } from "@/services/snippet/types";
 import { cn } from "@/utils/classname";
+import { mediaSrc } from "@/utils/media-url";
 import { formatBytes } from "./channel-meta";
 
 // Thumbnails for images, a file tile for documents; `onRemove` turns on the × button.
@@ -18,46 +19,38 @@ export function SnippetAttachments({
   className?: string;
 }) {
   if (attachments.length === 0) return null;
-  const box = size === "sm" ? "h-16 w-16" : "h-24 w-24";
+  const box = size === "sm" ? "size-14" : "size-20";
 
   return (
     <ul className={cn("flex flex-wrap gap-2", className)}>
       {attachments.map((a, i) => (
         <li
           key={`${a.url}-${i}`}
-          className={cn(
-            "border-border bg-card relative shrink-0 rounded-xl border shadow-sm",
-            box,
-          )}
+          className={cn("bg-card relative shrink-0 rounded-lg border", box)}
           title={`${a.name} · ${formatBytes(a.size)}`}
         >
           <a
-            href={a.url}
+            href={mediaSrc(a.url) ?? undefined}
             target="_blank"
             rel="noreferrer"
-            className="block h-full w-full overflow-hidden rounded-xl"
+            className="block h-full w-full overflow-hidden rounded-[7px]"
           >
             {a.type === "image" ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={a.url}
+                src={mediaSrc(a.url) ?? undefined}
                 alt={a.name}
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="bg-primary/5 flex h-full w-full flex-col items-center justify-center p-1.5">
-                <span className="bg-primary/10 text-primary mb-1 flex size-7 items-center justify-center rounded-lg">
-                  <Icon
-                    icon="lucide:file-text"
-                    className="size-4"
-                    aria-hidden
-                  />
-                </span>
-                <span className="text-foreground w-full truncate px-0.5 text-center text-[9px] leading-tight font-semibold">
+              <span className="bg-sidebar flex size-full flex-col items-center justify-center gap-1 p-1.5">
+                <Icon
+                  icon="solar:document-text-linear"
+                  className="text-muted-foreground size-5"
+                  aria-hidden
+                />
+                <span className="text-muted-foreground w-full truncate text-center text-[10px] leading-tight">
                   {a.name}
-                </span>
-                <span className="text-muted-foreground mt-0.5 text-[8px] font-bold uppercase">
-                  {a.name.split(".").pop() || "FILE"}
                 </span>
               </span>
             )}
@@ -66,10 +59,10 @@ export function SnippetAttachments({
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="border-border bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border shadow-sm transition-colors"
+              className="bg-background text-muted-foreground hover:text-destructive shadow-elevated absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full transition-colors"
               aria-label={`Remove ${a.name}`}
             >
-              <Icon icon="lucide:x" className="size-3.5" aria-hidden />
+              <Icon icon="solar:close-linear" className="size-3" aria-hidden />
             </button>
           ) : null}
         </li>

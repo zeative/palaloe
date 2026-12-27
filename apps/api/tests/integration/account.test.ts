@@ -106,6 +106,32 @@ describe("passwords", () => {
     );
   });
 
+  test("a reset link ends with the password or address it was for", async () => {
+    const user = await addPerson("ADMIN", "budi@shop.test");
+    const { call } = await signIn("budi@shop.test");
+    const mailed = () =>
+      prisma.passwordReset.create({
+        data: {
+          id: "reset",
+          tokenHash: Sessions.hashToken(Sessions.newToken()),
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+    await mailed();
+    await call("PUT", apiUrl.auth.password, {
+      oldPassword: PASSWORD,
+      newPassword: "a whole new one",
+    });
+    expect(await prisma.passwordReset.count()).toBe(0);
+    await mailed();
+    const moved = await call("PATCH", apiUrl.auth.me, {
+      email: "new@shop.test",
+    });
+    expect(moved.status).toBe(200);
+    expect(await prisma.passwordReset.count()).toBe(0);
+  });
+
   test("an expired reset link changes nothing", async () => {
     const user = await addPerson("ADMIN", "budi@shop.test");
     const token = Sessions.newToken();

@@ -5,6 +5,7 @@ import {
   apiUrl,
 } from "@palaloe/contracts";
 import { type TApiError, request } from "@/utils/api";
+import { mediaSrc } from "@/utils/media-url";
 
 /** For a file input's `accept`. */
 export const UPLOAD_TYPES = Object.keys(
@@ -14,8 +15,8 @@ export const UPLOAD_TYPES = Object.keys(
 const failed = (message: string): TApiError => ({ message, errors: [] });
 
 /**
- * Puts a file in storage and answers where it is. The API only hands out the
- * address: the bytes go from the browser straight to the bucket.
+ * Puts a file in storage and answers what to call it by. The API says where it
+ * goes: through this app's server to a folder there, or straight to a bucket.
  */
 export async function uploadFile(file: File): Promise<TCrmUpload> {
   if (!UPLOAD_TYPES.includes(file.type as TCrmUploadMediaType)) {
@@ -31,7 +32,7 @@ export async function uploadFile(file: File): Promise<TCrmUpload> {
     contentType: file.type,
     size: file.size,
   });
-  const stored = await fetch(upload.uploadUrl, {
+  const stored = await fetch(mediaSrc(upload.uploadUrl) as string, {
     method: "PUT",
     body: file,
     headers: { "Content-Type": file.type },

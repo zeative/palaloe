@@ -7,17 +7,19 @@ read-only endpoints, then:
 - the AI tells a customer on WhatsApp where their order is;
 - the inbox shows a customer's orders beside the chat.
 
-```sh
-STORE_API_URL=https://shop.example.com/api/palaloe
-STORE_API_KEY=            # a long random value you make up
-```
+Then the owner opens Settings, Connections, "Your store", and pastes:
 
-Every request carries `Authorization: Bearer <STORE_API_KEY>`: refuse it
-without. Answer within 8 seconds, as JSON, without redirects. An answer that
+- **Address:** where the two endpoints are, such as
+  `https://shop.example.com/api/palaloe`. Below, that is `{address}`.
+- **Key:** a long random value you make up.
+
+Palaloe asks for one product to see that it works.
+
+Every request carries `Authorization: Bearer <key>`: refuse it without. Answer within 8 seconds, as JSON, without redirects. An answer that
 does not fit the shapes below is treated as no answer, and the API's log names
 the field.
 
-## `GET {STORE_API_URL}/products?query=linen%20shirt&limit=5`
+## `GET {address}/products?query=linen%20shirt&limit=5`
 
 The best matches for what a customer is looking for.
 
@@ -42,7 +44,7 @@ The best matches for what a customer is looking for.
 - `price` is in whole units: `289000` is Rp289,000 and `12.5` is $12.50.
 - `options` are what can be bought now, not everything that exists.
 
-## `GET {STORE_API_URL}/customer?phone=6281234567890&email=sari@example.com`
+## `GET {address}/customer?phone=6281234567890&email=sari@example.com`
 
 One customer and their orders. Either parameter may be missing; `phone` is in
 international digits.

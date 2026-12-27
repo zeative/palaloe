@@ -10,6 +10,7 @@ import type { TChat, TChatMessage } from "./types";
 export const inboxKeys = {
   all: ["inbox"] as const,
   lists: ["inbox", "list"] as const,
+  chats: ["inbox", "chat"] as const,
   chat: (id: string) => ["inbox", "chat", id] as const,
   counts: ["inbox", "counts"] as const,
 };
@@ -47,6 +48,37 @@ export function patchChat(
   client.setQueryData<TChat>(inboxKeys.chat(id), (chat) =>
     chat ? { ...chat, ...changes } : chat,
   );
+}
+
+/** Changes whom a chat is with, wherever it is on screen. */
+export function patchContact(
+  client: QueryClient,
+  id: string,
+  changes: Partial<TChat["contact"] & {}>,
+) {
+  const change = (chat: TChat): TChat =>
+    chat.contactId === id && chat.contact
+      ? { ...chat, contact: { ...chat.contact, ...changes } }
+      : chat;
+  patchLists(client, (list) => mapEntries(list, (chats) => chats.map(change)));
+  client.setQueriesData<TChat>({ queryKey: inboxKeys.chats }, (chat) =>
+    chat ? change(chat) : chat,
+  );
+}
+
+/** The picture of someone who writes in groups has come in, or is gone. */
+export function patchAuthor(
+  client: QueryClient,
+  authorId: string,
+  url: string | null,
+) {
+  client.setQueriesData<TChat>({ queryKey: inboxKeys.chats }, (chat) => {
+    if (!chat?.authorPictures) return chat;
+    const authorPictures = { ...chat.authorPictures };
+    if (url) authorPictures[authorId] = url;
+    else delete authorPictures[authorId];
+    return { ...chat, authorPictures };
+  });
 }
 
 /** Changes one message of an open thread. */
@@ -125,16 +157,21 @@ export function removeMessage(
   );
 }
 
-let pending: ReturnType<typeof setTimeout> | null = null;
+let pending: { timer: ReturnType<typeof setTimeout>; at: number } | null = null;
 
 /**
  * Asks the API again which chats are in which list, and how many. A burst of
- * events asks once.
+ * events asks once, and `calmly` waits for more of them: what is on screen is
+ * up to date already.
  */
-export function refreshLists(client: QueryClient) {
-  pending ??= setTimeout(() => {
+export function refreshLists(client: QueryClient, calmly = false) {
+  const at = Date.now() + (calmly ? 3_000 : 400);
+  if (pending && pending.at <= at) return;
+  if (pending) clearTimeout(pending.timer);
+  const timer = setTimeout(() => {
     pending = null;
     void client.invalidateQueries({ queryKey: inboxKeys.lists });
     void client.invalidateQueries({ queryKey: inboxKeys.counts });
-  }, 400);
+  }, at - Date.now());
+  pending = { timer, at };
 }

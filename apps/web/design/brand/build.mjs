@@ -58,7 +58,9 @@ const write = (path, data) => {
   say(path);
 };
 const raster = async (svg, path) => {
-  await sharp(Buffer.from(svg), { density: 300 }).png({ compressionLevel: 9 }).toFile(path);
+  await sharp(Buffer.from(svg), { density: 300 })
+    .png({ compressionLevel: 9 })
+    .toFile(path);
   say(path);
 };
 const light = { bg: COLOR.saffron, fg: COLOR.ink };
@@ -67,17 +69,33 @@ const light = { bg: COLOR.saffron, fg: COLOR.ink };
 write(`${PUB}/palaloe-mark.svg`, markSvg(COLOR.ink));
 write(`${PUB}/palaloe-mark-saffron.svg`, markSvg(COLOR.saffron));
 write(`${PUB}/palaloe-app-icon.svg`, tileSvg({ size: 512, ...light }));
-write(`${PUB}/palaloe-app-icon-dark.svg`, tileSvg({ size: 512, bg: COLOR.night, fg: COLOR.saffron }));
+write(
+  `${PUB}/palaloe-app-icon-dark.svg`,
+  tileSvg({ size: 512, bg: COLOR.night, fg: COLOR.saffron }),
+);
 
 // Favicons: SVG for current browsers, ICO (16, 32, 48) for the rest. The
 // mark grows at 16px so the bowl's counter stays open.
-write(`${APP}/icon.svg`, tileSvg({ size: 32, ...light, radius: 0.22, markSize: 0.8 }));
+write(
+  `${PUB}/icon.svg`,
+  tileSvg({ size: 32, ...light, radius: 0.22, markSize: 0.8 }),
+);
 const icoSizes = [16, 32, 48];
 const icoPngs = await Promise.all(
   icoSizes.map((size) =>
-    sharp(Buffer.from(tileSvg({ size, ...light, radius: 0.2, markSize: size === 16 ? 0.86 : 0.8 })), {
-      density: 300,
-    })
+    sharp(
+      Buffer.from(
+        tileSvg({
+          size,
+          ...light,
+          radius: 0.2,
+          markSize: size === 16 ? 0.86 : 0.8,
+        }),
+      ),
+      {
+        density: 300,
+      },
+    )
       .resize(size, size)
       .png()
       .toBuffer(),
@@ -98,13 +116,19 @@ icoSizes.forEach((size, i) => {
   header.writeUInt32LE(offset, entry + 12);
   offset += icoPngs[i].length;
 });
-write(`${APP}/favicon.ico`, Buffer.concat([header, ...icoPngs]));
+write(`${ROOT}public/favicon.ico`, Buffer.concat([header, ...icoPngs]));
 
 // Home-screen and install icons. Maskable: full bleed, mark inside the safe circle.
-await raster(tileSvg({ size: 180, ...light, radius: 0, markSize: 0.58 }), `${APP}/apple-icon.png`);
+await raster(
+  tileSvg({ size: 180, ...light, radius: 0, markSize: 0.58 }),
+  `${PUB}/apple-icon.png`,
+);
 await raster(tileSvg({ size: 192, ...light }), `${PUB}/icon-192.png`);
 await raster(tileSvg({ size: 512, ...light }), `${PUB}/icon-512.png`);
-await raster(tileSvg({ size: 512, ...light, radius: 0, markSize: 0.5 }), `${PUB}/icon-maskable-512.png`);
+await raster(
+  tileSvg({ size: 512, ...light, radius: 0, markSize: 0.5 }),
+  `${PUB}/icon-maskable-512.png`,
+);
 
 // Link previews.
 const og = readFileSync(new URL("og-image.svg", import.meta.url));

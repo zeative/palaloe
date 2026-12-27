@@ -1,12 +1,46 @@
-# The whole app on one machine:
-#   cp .env.example .env     and fill in the first four values
+# The whole app, with one way in: the service "proxy", port 80.
+#
+# On Dokploy, Coolify and the like, deploy this file and give "proxy" a domain
+# there. On a server of its own .env.example adds compose.server.yaml, which opens
+# ports 80 and 443:
+#   cp .env.example .env     and fill in POSTGRES_PASSWORD
 #   docker compose up -d --build
-# Then open WEB_URL and sign in with OWNER_EMAIL.
+#   docker compose logs api  for the link to create the owner's account
 name: palaloe
 
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+# What a break-in would have to work with: nothing but the app itself.
+x-locked: &locked
+  logging: *logs
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
 services:
+  # The web app and the API behind one address (Caddyfile).
+  proxy:
+    <<: *locked
+    build:
+      context: .
+      target: proxy
+    mem_limit: 128m
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      # Whatever is in front reaches it from inside this machine.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
+    volumes:
+      - certificates:/data
+    expose: ["80"]
+    depends_on:
+      web:
+        condition: service_healthy
+
   db:
     image: postgres:17-alpine
+    logging: *logs
     environment:
       POSTGRES_USER: palaloe
       POSTGRES_DB: palaloe
@@ -15,44 +49,61 @@ services:
       - db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "palaloe"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
     restart: unless-stopped
 
   api:
+    <<: *locked
+    # Six times what it takes at rest, so one busy moment is not the server's.
+    mem_limit: 768m
     build:
       context: .
       target: api
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://palaloe:${POSTGRES_PASSWORD}@db:5432/palaloe
       HOST: 0.0.0.0
       PORT: 8000
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    volumes:
+      # Photos and files. Back it up along with the database.
+      - files:/data
+    # Names of their own: a panel puts the proxy on a network it shares with other
+    # apps, where someone else's may be called "api".
+    networks:
+      default:
+        aliases: [palaloe-api]
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "${API_BIND:-127.0.0.1:8000}:8000"
-    restart: unless-stopped
 
   web:
+    <<: *locked
+    mem_limit: 512m
     build:
       context: .
       target: web
     environment:
-      API_URL: http://api:8000
-      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:8000}
-      WEB_URL: ${WEB_URL:-http://localhost:3002}
+      API_URL: http://palaloe-api:8000
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
       OPERATOR_NAME: ${OPERATOR_NAME:-}
       OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
-      INSECURE_COOKIES: ${INSECURE_COOKIES:-}
+      # Until it has a domain it is opened over plain HTTP. Over HTTPS the
+      # cookie is a secure one, whatever this says.
+      INSECURE_COOKIES: "true"
+    networks:
+      default:
+        aliases: [palaloe-web]
     depends_on:
       api:
         condition: service_healthy
-    ports:
-      - "${WEB_BIND:-127.0.0.1:3002}:3002"
-    restart: unless-stopped
 
 volumes:
+  certificates:
+  files:
   db:

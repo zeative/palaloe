@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@iconify/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -18,53 +17,29 @@ import {
   type ChatAlerts,
 } from "./notification-prefs";
 
-const CHAT_OPTIONS: { value: ChatAlerts; label: string; hint: string }[] = [
-  {
-    value: "escalated",
-    label: "Escalated chats only",
-    hint: "When the AI hands a chat to the team, and new messages in those chats",
-  },
-  { value: "all", label: "Every new chat message", hint: "On every channel" },
-  {
-    value: "off",
-    label: "Off",
-    hint: "No chat notifications or escalation sound",
-  },
+const CHAT_OPTIONS: { value: ChatAlerts; label: string }[] = [
+  { value: "escalated", label: "Handed over by the AI" },
+  { value: "all", label: "Every message" },
+  { value: "off", label: "None" },
 ];
 
 function PermissionStatus() {
   const permission = useNotificationPermission();
 
-  if (permission === "granted") {
+  if (permission === "granted") return null;
+  if (permission === "denied" || permission === "unsupported")
     return (
-      <p className="text-success flex items-center gap-2 text-sm">
-        <Icon icon="lucide:check-circle-2" className="h-4 w-4" aria-hidden />
-        Browser notifications are on
+      <p className="text-muted-foreground text-xs">
+        {permission === "denied"
+          ? "Your browser blocks them. Allow them beside the address bar."
+          : "This browser can't show them."}
       </p>
     );
-  }
-  if (permission === "denied") {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Blocked by the browser. Allow notifications for this site from the icon
-        next to the address bar.
-      </p>
-    );
-  }
-  if (permission === "unsupported") {
-    return (
-      <p className="text-muted-foreground text-sm">
-        This browser doesn&apos;t support notifications.
-      </p>
-    );
-  }
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-muted-foreground text-sm">
-        Browser notifications are off
-      </p>
+      <p className="text-muted-foreground text-sm">Off in this browser</p>
       <Button
-        size="sm"
+        size="xs"
         onClick={() => {
           unlockAudio();
           void requestNotificationPermission();
@@ -87,62 +62,38 @@ export function NotificationSettings({
   return (
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent side="right" align="end" className="w-80 space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold">Notifications</h3>
-          <p className="text-muted-foreground text-xs">
-            Saved for you, in this browser only.
-          </p>
-        </div>
-
+      <PopoverContent
+        side="right"
+        align="end"
+        className="flex w-64 flex-col gap-3 p-3.5"
+      >
+        <h3 className="text-sm font-semibold">Notifications</h3>
         <PermissionStatus />
-
-        <div className="space-y-2">
-          <p className="text-muted-foreground text-xs font-medium">Chats</p>
-          <RadioGroup
-            value={prefs.chats}
-            onValueChange={(value) => update({ chats: value as ChatAlerts })}
-          >
-            {CHAT_OPTIONS.map((option) => (
-              <div key={option.value} className="flex items-start gap-2.5">
-                <RadioGroupItem
-                  value={option.value}
-                  id={`chat-alerts-${option.value}`}
-                  className="mt-0.5"
-                />
-                <Label
-                  htmlFor={`chat-alerts-${option.value}`}
-                  className="flex flex-col items-start gap-0.5 font-normal"
-                >
-                  <span className="text-sm">{option.label}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {option.hint}
-                  </span>
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <Label
-            htmlFor="sound-effects"
-            className="flex flex-col items-start gap-0.5 font-normal"
-          >
-            <span className="text-sm">Sound effects</span>
-            <span className="text-muted-foreground text-xs">
-              Escalations, sent and delivered messages
-            </span>
-          </Label>
+        <RadioGroup
+          value={prefs.chats}
+          onValueChange={(value) => update({ chats: value as ChatAlerts })}
+          className="gap-0.5"
+        >
+          {CHAT_OPTIONS.map((option) => (
+            <Label
+              key={option.value}
+              className="hover:bg-accent/60 -mx-1.5 flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-1.5 font-normal transition-colors"
+            >
+              <RadioGroupItem value={option.value} />
+              {option.label}
+            </Label>
+          ))}
+        </RadioGroup>
+        <Label className="flex items-center justify-between border-t pt-3 font-normal">
+          Sounds
           <Switch
-            id="sound-effects"
             checked={prefs.sounds}
             onCheckedChange={(sounds) => {
               unlockAudio();
               update({ sounds });
             }}
           />
-        </div>
+        </Label>
       </PopoverContent>
     </Popover>
   );

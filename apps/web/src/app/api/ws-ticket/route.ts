@@ -23,10 +23,13 @@ export async function GET(request: NextRequest) {
     if (!content) return unreachable();
 
     const { API_PUBLIC_URL, API_URL } = serverEnv();
-    const url = new URL(apiUrl.site.realtime, API_PUBLIC_URL ?? API_URL);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("ticket", content.ticket);
-    return answer(200, "OK", { url: url.href });
+    // Our own proxy has both behind one address, the one the page is at.
+    const base =
+      API_PUBLIC_URL ?? (process.env.NODE_ENV === "production" ? "" : API_URL);
+    const ticket = new URLSearchParams({ ticket: content.ticket });
+    return answer(200, "OK", {
+      url: `${base}${apiUrl.site.realtime}?${ticket}`,
+    });
   } catch {
     return unreachable();
   }

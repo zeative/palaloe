@@ -1,0 +1,509 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { EmptyState } from "@/components/empty-state";
+import { ErrorState } from "@/components/error-state";
+import { Icon } from "@/components/icon";
+import { RowMenu } from "@/components/list";
+import { useAiOff } from "@/components/onboarding/ai-off-notice";
+import { Page } from "@/components/page";
+import { SaveBar } from "@/components/save-bar";
+import { Time } from "@/components/time";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import {
+  createKnowledgeDocument,
+  updateKnowledgeDocument,
+} from "@/services/knowledge-document";
+import { cn } from "@/utils/classname";
+import { nf } from "@/utils/format";
+import { useKnowledgeActions } from "../../_components/actions";
+import {
+  KB_KEY,
+  errorMessage,
+  fieldErrors,
+  useKnowledgeEntry,
+  type KnowledgeEntry,
+} from "../../_components/api";
+import {
+  ACCEPTED_EXTENSIONS,
+  FILE_TYPE_META,
+  extensionOf,
+  extractText,
+  type AcceptedExtension,
+  type ExtractProgress,
+} from "../../_components/extract-text";
+import { EntryStatus } from "../../_components/parts";
+
+const schema = z.object({
+  title: z.string().trim().min(1, "Give the document a title."),
+  content: z.string().trim().min(1, "Add the text the AI should learn from."),
+  isActive: z.boolean(),
+});
+type Values = z.infer<typeof schema>;
+
+type FileState =
+  | { stage: "idle" }
+  | {
+      stage: "reading";
+      name: string;
+      size: number;
+      ext: AcceptedExtension;
+      progress: ExtractProgress | null;
+    }
+  | {
+      stage: "done";
+      name: string;
+      size: number;
+      ext: AcceptedExtension;
+      chars: number;
+      pages: number | null;
+    }
+  | { stage: "error"; name: string; message: string };
+
+const ACCEPT = ACCEPTED_EXTENSIONS.map((e) => `.${e}`).join(",");
+
+const BACK = { href: "/knowledgebase/documents", label: "Documents" };
+const DOCUMENT_MAX = 100_000;
+
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-4 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="flex items-center text-right">{children}</span>
+    </div>
+  );
+}
+
+/** One document, open to be read and written like a page. */
+function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const isEdit = entry !== null;
+  const aiOff = useAiOff();
+  const actions = useKnowledgeActions("document", {
+    onDeleted: () => router.push(BACK.href),
+  });
+  const [file, setFile] = useState<FileState>({ stage: "idle" });
+  const [dragging, setDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Ignores an extraction that finishes after another file was picked.
+  const extractToken = useRef(0);
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    mode: "onTouched",
+    defaultValues: entry
+      ? { title: entry.title, content: entry.content, isActive: entry.isActive }
+      : { title: "", content: "", isActive: true },
+  });
+  const reading = file.stage === "reading";
+  const { dirtyFields, isDirty } = form.formState;
+  const [content, isActive] = useWatch({
+    control: form.control,
+    name: ["content", "isActive"],
+  });
+
+  useEffect(() => {
+    if (!isDirty || saving) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, saving]);
+
+  const handleFile = async (picked: File) => {
+    const ext = extensionOf(picked.name);
+    if (!ext) {
+      setFile({
+        stage: "error",
+        name: picked.name,
+        message: "Unsupported file type. Use PDF, TXT, MD, CSV or JSON.",
+      });
+      return;
+    }
+    const token = ++extractToken.current;
+    setFile({
+      stage: "reading",
+      name: picked.name,
+      size: picked.size,
+      ext,
+      progress: null,
+    });
+    try {
+      const { text, pages } = await extractText(picked, (progress) => {
+        if (token === extractToken.current) {
+          setFile({
+            stage: "reading",
+            name: picked.name,
+            size: picked.size,
+            ext,
+            progress,
+          });
+        }
+      });
+      if (token !== extractToken.current) return;
+      if (!form.getValues("title").trim()) {
+        form.setValue("title", picked.name.replace(/\.[^.]+$/, ""), {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+      form.setValue("content", text, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setFile({
+        stage: "done",
+        name: picked.name,
+        size: picked.size,
+        ext,
+        chars: text.length,
+        pages,
+      });
+    } catch (e) {
+      if (token !== extractToken.current) return;
+      setFile({
+        stage: "error",
+        name: picked.name,
+        message: errorMessage(e, "Couldn't read this file."),
+      });
+    }
+  };
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setSaving(true);
+    try {
+      if (!entry) {
+        const res = await createKnowledgeDocument({
+          title: values.title.trim(),
+          content: values.content,
+          type: "DOCUMENT",
+          isActive: values.isActive,
+        });
+        form.reset(values);
+        await queryClient.invalidateQueries({ queryKey: KB_KEY });
+        router.replace(
+          res.content?.id ? `${BACK.href}/${res.content.id}` : BACK.href,
+        );
+        return;
+      }
+      // Only what changed: new words make the server read all of it again.
+      const patch: { title?: string; content?: string } = {};
+      if (dirtyFields.title) patch.title = values.title.trim();
+      if (dirtyFields.content) patch.content = values.content;
+      await updateKnowledgeDocument(entry.id, patch);
+      form.reset(values);
+      await queryClient.invalidateQueries({ queryKey: KB_KEY });
+      toast.success("Saved");
+    } catch (e) {
+      for (const err of fieldErrors(e)) {
+        if (err.field === "title" || err.field === "content")
+          form.setError(err.field, { message: err.message });
+      }
+      toast.error(errorMessage(e, "Couldn't save the document."));
+    } finally {
+      setSaving(false);
+    }
+  });
+
+  /** Said at once, not saved with the words. */
+  const toggle = async (next: boolean) => {
+    form.setValue("isActive", next, { shouldDirty: !isEdit });
+    if (!entry) return;
+    try {
+      await updateKnowledgeDocument(entry.id, { isActive: next });
+      form.resetField("isActive", { defaultValue: next });
+      await queryClient.invalidateQueries({ queryKey: KB_KEY });
+    } catch (e) {
+      form.setValue("isActive", !next);
+      toast.error(errorMessage(e, "Couldn't change the document."));
+    }
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={onSubmit} noValidate className="contents">
+        <Page
+          back={BACK}
+          title={entry?.title ?? "New document"}
+          actions={
+            entry ? (
+              <RowMenu label="More actions">
+                {entry.vectorStatus !== "PENDING" && !aiOff ? (
+                  <>
+                    <DropdownMenuItem
+                      onSelect={() => actions.reindex(entry)}
+                      disabled={actions.isReindexing(entry.id)}
+                    >
+                      <Icon
+                        icon="solar:refresh-linear"
+                        className="size-4"
+                        aria-hidden
+                      />
+                      Read again
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => actions.askDelete(entry)}
+                >
+                  <Icon
+                    icon="solar:trash-bin-minimalistic-linear"
+                    className="size-4"
+                    aria-hidden
+                  />
+                  Delete
+                </DropdownMenuItem>
+              </RowMenu>
+            ) : (
+              <Button
+                type="submit"
+                size="sm"
+                isLoading={saving}
+                disabled={reading}
+              >
+                Add
+              </Button>
+            )
+          }
+          asideClassName="px-(--gutter) lg:px-6"
+          aside={
+            <div className="flex flex-col py-6 lg:sticky lg:top-14 lg:py-9">
+              <Fact label="The AI uses it">
+                <Switch
+                  checked={isActive}
+                  onCheckedChange={(next) => void toggle(next)}
+                  aria-label="The AI uses this document"
+                />
+              </Fact>
+              {entry ? (
+                <Fact label="Status">
+                  <EntryStatus status={entry.vectorStatus} />
+                </Fact>
+              ) : null}
+              <Fact label="Length">
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    content.length > DOCUMENT_MAX && "text-destructive",
+                  )}
+                >
+                  {nf.format(content.length)} characters
+                </span>
+              </Fact>
+              {entry ? (
+                <Fact label="Changed">
+                  <Time value={entry.updatedAt} />
+                </Fact>
+              ) : null}
+            </div>
+          }
+        >
+          <div className="mx-auto flex w-full max-w-[44rem] flex-1 flex-col gap-5 px-(--gutter) pt-6 pb-20 sm:px-10 lg:pt-9">
+            {isEdit ? null : (
+              <div className="flex flex-col gap-3">
+                <button
+                  type="button"
+                  disabled={saving || reading}
+                  onClick={() => inputRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!reading) setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    const dropped = e.dataTransfer.files?.[0];
+                    if (dropped && !reading) void handleFile(dropped);
+                  }}
+                  className={cn(
+                    "focus-visible:ring-ring/50 flex h-20 items-center justify-center gap-2 rounded-xl border border-dashed text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                    dragging
+                      ? "border-foreground bg-accent"
+                      : "texture-dots border-input text-muted-foreground hover:border-subtle-foreground/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    icon="solar:file-send-linear"
+                    className="size-[1.125rem]"
+                    aria-hidden
+                  />
+                  {dragging
+                    ? "Drop it"
+                    : "Drop a PDF, TXT, MD or CSV, or write below"}
+                </button>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept={ACCEPT}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0];
+                    e.target.value = "";
+                    if (picked) void handleFile(picked);
+                  }}
+                />
+                <FileStatus file={file} />
+              </div>
+            )}
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem className="gap-0">
+                  <FormLabel className="sr-only">Title</FormLabel>
+                  <FormControl>
+                    <input
+                      {...field}
+                      placeholder="Title"
+                      autoComplete="off"
+                      disabled={saving}
+                      className="font-display placeholder:text-subtle-foreground/60 w-full bg-transparent text-[1.75rem] leading-10 font-bold tracking-[-0.03em] outline-none"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="content"
+              render={({ field }) => (
+                <FormItem className="gap-1">
+                  <FormLabel className="sr-only">Content</FormLabel>
+                  <FormControl>
+                    <textarea
+                      {...field}
+                      placeholder="What the AI should know"
+                      readOnly={reading}
+                      disabled={saving}
+                      className="placeholder:text-subtle-foreground/70 field-sizing-content min-h-64 w-full resize-none bg-transparent text-[0.9375rem] leading-7 outline-none"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {isEdit ? (
+              <SaveBar
+                show={isDirty}
+                saving={saving}
+                onDiscard={() => form.reset()}
+              />
+            ) : null}
+          </div>
+        </Page>
+      </form>
+      {actions.dialogs}
+    </Form>
+  );
+}
+
+export function EditDocument({ id }: { id: string }) {
+  const { data, isLoading, isError, error, refetch } = useKnowledgeEntry(id);
+  if (isLoading)
+    return (
+      <Page back={BACK} title="Document">
+        <div
+          className="mx-auto flex w-full max-w-[44rem] flex-col gap-4 px-10 pt-9"
+          aria-busy="true"
+        >
+          <Skeleton className="mb-2 h-8 w-64" />
+          {["w-full", "w-11/12", "w-full", "w-2/3"].map((width, i) => (
+            <Skeleton key={i} className={cn("h-4", width)} />
+          ))}
+        </div>
+      </Page>
+    );
+  if (!data || data.type !== "DOCUMENT") {
+    const gone = (error as { status?: number } | null)?.status === 404;
+    return (
+      <Page back={BACK} title="Document">
+        {isError && !gone ? (
+          <ErrorState
+            title="Couldn't load this document"
+            onRetry={() => void refetch()}
+          />
+        ) : (
+          <EmptyState
+            icon={<Icon icon="solar:file-x-bold-duotone" aria-hidden />}
+            title="This document is gone"
+            action={{ label: "All documents", href: BACK.href }}
+          />
+        )}
+      </Page>
+    );
+  }
+  return <DocumentEditor key={data.id} entry={data} />;
+}
+
+export const NewDocument = () => <DocumentEditor entry={null} />;
+
+function FileStatus({ file }: { file: FileState }) {
+  if (file.stage === "idle") return null;
+  if (file.stage === "error")
+    return (
+      <p role="alert" className="text-destructive text-xs">
+        {file.name}: {file.message}
+      </p>
+    );
+  const { progress } = file.stage === "reading" ? file : {};
+  return (
+    <div aria-live="polite" className="flex flex-col gap-1.5">
+      <p className="flex items-center gap-2 text-xs">
+        <Icon
+          icon={FILE_TYPE_META[file.ext].icon}
+          className="text-muted-foreground size-3.5 shrink-0"
+          aria-hidden
+        />
+        <span className="min-w-0 truncate font-medium">{file.name}</span>
+        <span className="text-subtle-foreground ml-auto shrink-0 tabular-nums">
+          {file.stage === "done"
+            ? `${nf.format(file.chars)} characters`
+            : progress
+              ? `Page ${progress.page} of ${progress.totalPages}`
+              : "Reading…"}
+        </span>
+      </p>
+      {progress ? (
+        <Progress
+          value={Math.round((progress.page / progress.totalPages) * 100)}
+          className="h-1"
+          aria-label="Reading"
+        />
+      ) : null}
+    </div>
+  );
+}

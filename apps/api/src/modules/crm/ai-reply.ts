@@ -1,8 +1,6 @@
 import type { TCrmMessageSource } from "@palaloe/contracts";
-import { isAiConfigured } from "$pkg/config";
+import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
-import * as Meta from "$pkg/meta";
-import * as OpenAi from "$pkg/openai";
 import { compose, settingsFor } from "./ai-compose";
 import {
   splitForPlatform,
@@ -15,8 +13,11 @@ import {
   replyBlocker,
   type TConversationForSending,
 } from "./conversation.service";
+import * as Email from "./email.service";
 import * as MarketplaceService from "./marketplace.service";
+import * as Outbound from "./outbound";
 import * as Realtime from "./realtime";
+import { isSample } from "./sample-id";
 
 /**
  * The AI's replies in the inbox.
@@ -50,7 +51,7 @@ let stopping = false;
 
 /** Answers the thread in a few seconds, unless more messages come first. */
 export function schedule(conversationId: string) {
-  if (stopping || !isAiConfigured()) return;
+  if (stopping) return;
   const existing = timers.get(conversationId);
   if (existing) clearTimeout(existing);
   const timer = setTimeout(() => {
@@ -71,7 +72,7 @@ function fire(conversationId: string) {
     .catch((error) =>
       log.error("AI reply failed", {
         conversationId,
-        reason: OpenAi.describeError(error),
+        reason: Ai.describeError(error),
       })
     )
     .finally(() => {
@@ -162,7 +163,7 @@ export async function replyNow(conversationId: string): Promise<void> {
   if (platform === "WHATSAPP") {
     const lastInbound =
       await ConversationRepository.latestInboundExternalId(conversationId);
-    if (lastInbound) Meta.whatsappMarkRead(lastInbound).catch(() => undefined);
+    if (lastInbound) Outbound.markRead(conversation, lastInbound);
   }
 
   try {
@@ -239,7 +240,7 @@ export async function replyNow(conversationId: string): Promise<void> {
     }
   } catch (error) {
     // No answer must not mean no reply: the team takes the thread.
-    const reason = OpenAi.describeError(error);
+    const reason = Ai.describeError(error);
     log.error("AI reply failed", { conversationId, reason });
     const current = await stillOurs(conversationId, lastSeen.id);
     if (current) await escalate(current, `The AI could not answer: ${reason}`);
@@ -249,7 +250,7 @@ export async function replyNow(conversationId: string): Promise<void> {
 }
 
 /**
- * Sends the answer through Meta, one stored message per part. False when a
+ * Sends the answer to the platform, one stored message per part. False when a
  * part did not go out: the thread is then escalated.
  */
 async function send(
@@ -262,10 +263,13 @@ async function send(
   const parts = splitForPlatform(text, platform);
   for (const [i, part] of parts.entries()) {
     const now = new Date();
+    const email =
+      platform === "EMAIL" ? await Email.envelope(conversation, {}) : null;
     const message = await ConversationRepository.createMessage({
       conversationId: conversation.id,
       sender: "AI",
       content: part,
+      ...(email ? { email } : {}),
       // One answer, however many messages: its sources close the last one.
       ...(sources.length > 0 && i === parts.length - 1
         ? { aiSources: sources }
@@ -274,7 +278,10 @@ async function send(
       createdAt: now,
     });
     try {
-      const externalId = await deliverPart(conversation, platform, part);
+      const externalId =
+        email && !isSample(conversation.id)
+          ? await Email.deliver(conversation, email, part, {}, true)
+          : await deliverPart(conversation, platform, part);
       const sent = await ConversationRepository.updateMessage(message.id, {
         externalMessageId: externalId,
         deliveryStatus: "SENT",
@@ -287,14 +294,11 @@ async function send(
       const reason =
         platform === "TIKTOK_SHOP"
           ? MarketplaceService.sendFailure(error)
-          : error instanceof Meta.MetaApiError
-            ? error.message
-            : "Could not reach Meta";
+          : Outbound.failure(error);
       log.error("AI reply not delivered", {
         conversationId: conversation.id,
         platform,
-        status: error instanceof Meta.MetaApiError ? error.status : undefined,
-        code: error instanceof Meta.MetaApiError ? error.code : undefined,
+        ...Outbound.failureFields(error),
       });
       const failed = await ConversationRepository.updateMessage(message.id, {
         deliveryStatus: "FAILED",
@@ -321,7 +325,8 @@ function isAiPlatform(platform: string): platform is TAiPlatform {
   return (
     platform === "WHATSAPP" ||
     platform === "INSTAGRAM" ||
-    platform === "TIKTOK_SHOP"
+    platform === "TIKTOK_SHOP" ||
+    platform === "EMAIL"
   );
 }
 
@@ -331,16 +336,8 @@ function deliverPart(
   platform: TAiPlatform,
   part: string
 ): Promise<string | null> {
-  const { contact } = conversation;
-  if (platform === "WHATSAPP") {
-    return Meta.whatsappSendText(
-      { phone: contact.noWhatsapp, userId: contact.waUserId },
-      part
-    );
-  }
-  if (platform === "INSTAGRAM") {
-    return Meta.instagramSendText(contact.instagramId as string, part);
-  }
+  if (isSample(conversation.id)) return Promise.resolve(null);
+  if (platform !== "TIKTOK_SHOP") return Outbound.sendText(conversation, part);
   // Labelled as a bot reply on the marketplace.
   return MarketplaceService.send({
     platform,
@@ -352,7 +349,10 @@ function deliverPart(
 }
 
 /** Hands the thread to the team, with the reason shown in the inbox. */
-async function escalate(conversation: TConversationForSending, reason: string) {
+export async function escalate(
+  conversation: TConversationForSending,
+  reason: string
+) {
   const [last] = await ConversationRepository.recentMessages(
     conversation.id,
     1

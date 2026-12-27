@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/classname";
-import { formatDate } from "../../accounts/_components/account-shared";
+import { formatDate } from "@/utils/format";
 import type { McpKey } from "../_api";
 
 export const MCP_SERVER_NAME = "palaloe";
@@ -114,10 +114,10 @@ export function CopyButton({
       <Icon
         icon={
           state === "copied"
-            ? "lucide:check"
+            ? "solar:check-linear"
             : state === "failed"
-              ? "lucide:x"
-              : "lucide:copy"
+              ? "solar:close-linear"
+              : "solar:copy-linear"
         }
         className="size-4"
         aria-hidden
@@ -164,12 +164,20 @@ export function statusOf(
   now: number,
 ): { tone: keyof typeof STATUS_TONE; label: string; icon: string } {
   if (key.status === "REVOKED")
-    return { tone: "neutral", label: "Revoked", icon: "lucide:ban" };
+    return {
+      tone: "neutral",
+      label: "Revoked",
+      icon: "solar:forbidden-circle-linear",
+    };
   if (
     key.status === "EXPIRED" ||
     (key.expiresAt && new Date(key.expiresAt).getTime() <= now)
   ) {
-    return { tone: "failed", label: "Expired", icon: "lucide:alert-circle" };
+    return {
+      tone: "failed",
+      label: "Expired",
+      icon: "solar:danger-circle-linear",
+    };
   }
   if (key.expiresAt) {
     const days = Math.ceil((new Date(key.expiresAt).getTime() - now) / DAY);
@@ -177,15 +185,15 @@ export function statusOf(
       return {
         tone: "attention",
         label: `Expires in ${days} ${days === 1 ? "day" : "days"}`,
-        icon: "lucide:clock",
+        icon: "solar:clock-circle-linear",
       };
     return {
       tone: "ok",
       label: `Active until ${formatDate(key.expiresAt)}`,
-      icon: "lucide:check-circle-2",
+      icon: "solar:check-circle-linear",
     };
   }
-  return { tone: "ok", label: "Active", icon: "lucide:check-circle-2" };
+  return { tone: "ok", label: "Active", icon: "solar:check-circle-linear" };
 }
 
 export function StatusPill({
@@ -216,7 +224,7 @@ export function InlineError({ message }: { message: string }) {
       role="alert"
     >
       <Icon
-        icon="lucide:alert-circle"
+        icon="solar:danger-circle-linear"
         className="text-destructive mt-0.5 size-4 shrink-0"
         aria-hidden
       />

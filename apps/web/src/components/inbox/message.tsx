@@ -1,8 +1,8 @@
 "use client";
 
-import { Icon } from "@iconify/react";
-import { useState } from "react";
-import { AppIcon } from "@/components/brand";
+import { CRM_TEAM_REACTION_SENDER, nativeText } from "@palaloe/contracts";
+import { Icon } from "@/components/icon";
+import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -16,12 +16,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { APP_NAME } from "@/constants/brand";
-import type { TChatMessage } from "@/services/inbox";
+import { useSite } from "@/stores/site";
+import type { TChat, TChatMessage } from "@/services/inbox";
 import { cn } from "@/utils/classname";
 import { parseTemplateContent } from "@/utils/parse-template-content";
 import { AiSources } from "./ai-sources";
-import { ContactAvatar } from "./contact-avatar";
+import { ContactAvatar, hueOf } from "./contact-avatar";
 import { formatTime } from "./format";
 import {
   MessageContextMenu,
@@ -29,11 +29,15 @@ import {
   QUICK_REACTIONS,
   type MessageMenuActions,
 } from "./message-action-menu";
+import { EmailFoot, useFolded } from "./email";
+import { NativeCard } from "./native-card";
+import { VoiceNote } from "./voice-note";
 
 /** How the channel writes bold and friends, and whether it sends templates. */
 export type TMarkup = "whatsapp" | "basic";
 
-export const AI_NAME = `${APP_NAME} AI`;
+/** The AI signs with the install's own name. */
+export const useAiName = () => `${useSite().name} AI`;
 
 /** A message in a few words, for the list and quotes. */
 export function summaryOf(msg: TChatMessage) {
@@ -41,7 +45,9 @@ export function summaryOf(msg: TChatMessage) {
   if (msg.mediaType === "location") return "Location";
   if (msg.mediaType === "contacts") return "Contact card";
   const text = parseTemplateContent(msg.content || "").bodyText.trim();
-  if (text) return text;
+  // The stars and dashes around *bold* and _italic_ are not for reading.
+  if (text) return text.replace(/([*_~])(?=\S)([^\n]*?\S)\1/g, "$2");
+  if (msg.native) return nativeText(msg.native);
   switch (msg.mediaType) {
     case "image":
       return "Photo";
@@ -62,19 +68,41 @@ export function summaryOf(msg: TChatMessage) {
 export type TAgentName = (userId: string | null) => string;
 const youWrote: TAgentName = () => "You";
 
-/** A quote only says which side wrote it. */
+/** Which side wrote something. In a group, its own author is the other side. */
 export function sideName(
   sender: string | null | undefined,
   customerName: string,
+  aiName: string,
 ) {
   if (sender === "USER") return customerName;
-  return sender === "AI" ? AI_NAME : "The team";
+  return sender === "AI" ? aiName : "The team";
 }
 
 const MARKUP: Record<TMarkup, RegExp> = {
   whatsapp: /(```[^`\n]+```|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g,
   basic: /(\*[^*\n]+\*|_[^_\n]+_)/g,
 };
+
+const LINK = /(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]*_~])/g;
+
+/** The text with its links, and with what the channel marks up. */
+function renderText(text: string, markup: TMarkup) {
+  return text.split(LINK).map((part, i) =>
+    i % 2 === 0 ? (
+      <Fragment key={i}>{renderMarkup(part, markup)}</Fragment>
+    ) : (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline decoration-current/35 underline-offset-2 hover:decoration-current"
+      >
+        {part}
+      </a>
+    ),
+  );
+}
 
 /** `*bold*`, `_italic_` and, on WhatsApp, `~strike~` and ```` ```code``` ````. */
 function renderMarkup(text: string, markup: TMarkup) {
@@ -142,7 +170,7 @@ function Lightbox({
           aria-label="Close"
           className="absolute top-5 right-5 z-50 grid size-9 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
         >
-          <Icon icon="lucide:x" className="size-5" />
+          <Icon icon="solar:close-linear" className="size-5" />
         </DialogClose>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -171,8 +199,8 @@ function AttachmentCard({
 }) {
   const body = (
     <>
-      <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-md">
-        <Icon icon={icon} className="size-4" aria-hidden />
+      <span className="bg-foreground/[0.06] text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+        <Icon icon={icon} className="size-4.5" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{title}</span>
@@ -195,7 +223,7 @@ function AttachmentCard({
     </>
   );
   const className =
-    "bg-card flex w-full max-w-xs items-center gap-2.5 rounded-lg border p-2 pr-3";
+    "bg-background/70 dark:bg-background/40 flex w-64 max-w-full items-center gap-2.5 rounded-xl p-2 pr-3";
 
   return href ? (
     <a
@@ -204,7 +232,7 @@ function AttachmentCard({
       rel="noopener noreferrer"
       className={cn(
         className,
-        "hover:bg-accent no-underline transition-colors",
+        "hover:bg-background no-underline transition-colors",
       )}
     >
       {body}
@@ -224,8 +252,8 @@ function MissingMedia({ icon, children }: { icon: string; children: string }) {
 }
 
 const HEADER_ICON: Record<string, string> = {
-  VIDEO: "lucide:video",
-  DOCUMENT: "lucide:file-text",
+  VIDEO: "solar:videocamera-linear",
+  DOCUMENT: "solar:document-text-linear",
 };
 
 function Media({
@@ -244,11 +272,11 @@ function Media({
     const { lat, lng, name, address } = structured;
     return (
       <AttachmentCard
-        icon="lucide:map-pin"
+        icon="solar:map-point-linear"
         title={name || "Location"}
         details={[address || `${lat}, ${lng}`]}
         href={`https://www.google.com/maps?q=${lat},${lng}`}
-        trailingIcon="lucide:external-link"
+        trailingIcon="solar:square-share-line-linear"
       />
     );
   }
@@ -260,7 +288,7 @@ function Media({
         : [];
     return (
       <AttachmentCard
-        icon="lucide:user-round"
+        icon="solar:user-rounded-linear"
         title={structured.name || "Contact"}
         details={phones}
       />
@@ -271,13 +299,13 @@ function Media({
   if (!url) {
     if (headerType)
       return (
-        <MissingMedia icon={HEADER_ICON[headerType] ?? "lucide:image"}>
+        <MissingMedia icon={HEADER_ICON[headerType] ?? "solar:gallery-linear"}>
           {`${headerType.charAt(0)}${headerType.slice(1).toLowerCase()} from the template`}
         </MissingMedia>
       );
     if (!type) return null;
     return (
-      <MissingMedia icon="lucide:file-warning">
+      <MissingMedia icon="solar:file-warning-linear">
         {type === "unsupported" || type === "unknown"
           ? "This message type isn't supported here"
           : `Couldn't load the ${type}`}
@@ -305,7 +333,7 @@ function Media({
       <Lightbox src={url} alt="Photo">
         <button
           type="button"
-          className="block w-fit max-w-full overflow-hidden rounded-lg border transition-opacity hover:opacity-90"
+          className="block w-fit max-w-full overflow-hidden rounded-[0.875rem]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -314,7 +342,7 @@ function Media({
             loading="lazy"
             className={cn(
               "max-w-full object-cover",
-              compact ? "max-h-32" : "max-h-72 sm:max-w-xs",
+              compact ? "max-h-32" : "max-h-64 min-w-32 sm:max-w-[19rem]",
             )}
           />
         </button>
@@ -328,50 +356,46 @@ function Media({
         controls
         preload="metadata"
         className={cn(
-          "max-w-full rounded-lg border",
-          compact ? "max-h-32" : "max-h-72 sm:max-w-sm",
+          "max-w-full rounded-[0.875rem]",
+          compact ? "max-h-32" : "max-h-80 sm:max-w-[19rem]",
         )}
       />
     );
   }
   if (type === "audio") {
-    return (
-      <audio
-        src={url}
-        controls
-        controlsList="nodownload"
-        className="h-10 w-full max-w-72"
-      />
-    );
+    return <VoiceNote src={url} />;
   }
   return (
     <AttachmentCard
-      icon="lucide:file-text"
+      icon="solar:document-text-linear"
       title={msg.mediaFilename || "Document"}
       details={["Open file"]}
       href={url}
-      trailingIcon="lucide:arrow-down-to-line"
+      trailingIcon="solar:arrow-down-to-line-linear"
     />
   );
 }
 
-function Delivery({ msg }: { msg: TChatMessage }) {
-  // A failure gets its own line in words, under the message.
+/** How far ours got. A failure is said in words, under the message. */
+export function Delivery({
+  msg,
+  className,
+}: {
+  msg: TChatMessage;
+  className?: string;
+}) {
   if (msg.sender === "USER" || msg.deliveryStatus === "FAILED") return null;
-  const [icon, label, className] =
+  const [icon, label, tone] =
     msg.isOptimistic || msg.deliveryStatus === "PENDING"
-      ? ["lucide:clock", "Sending", "size-3"]
+      ? ["solar:clock-circle-linear", "Sending", "size-3"]
       : msg.deliveryStatus === "READ"
-        ? ["lucide:check-check", "Read", "size-3.5 text-info"]
+        ? ["solar:check-read-linear", "Read", "size-3.5 text-info"]
         : msg.deliveryStatus === "DELIVERED"
-          ? ["lucide:check-check", "Delivered", "size-3.5"]
-          : ["lucide:check", "Sent", "size-3.5"];
+          ? ["solar:check-read-linear", "Delivered", "size-3.5"]
+          : ["solar:check-linear", "Sent", "size-3.5"];
   return (
-    <span
-      title={label}
-      className="text-subtle-foreground ml-1.5 inline-flex align-[-2px]"
-    >
-      <Icon icon={icon} className={className} aria-hidden />
+    <span title={label} className={cn("inline-flex shrink-0", className)}>
+      <Icon icon={icon} className={tone} aria-hidden />
       <span className="sr-only">{label}</span>
     </span>
   );
@@ -385,12 +409,14 @@ function Reactions({ msg }: { msg: TChatMessage }) {
   }
   if (counts.size === 0) return null;
   return (
-    <div className="mt-1 flex flex-wrap gap-1">
+    <div className="relative -mt-1.5 flex flex-wrap gap-1 px-2">
       {[...counts].map(([emoji, names]) => (
         <span
           key={emoji}
-          title={names.join(", ")}
-          className="bg-muted inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs"
+          title={names
+            .map((name) => (name === CRM_TEAM_REACTION_SENDER ? "You" : name))
+            .join(", ")}
+          className="bg-background ring-border inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[0.8125rem] ring-1"
         >
           {emoji}
           {names.length > 1 ? (
@@ -404,7 +430,7 @@ function Reactions({ msg }: { msg: TChatMessage }) {
   );
 }
 
-/** What an AI reply was based on, and the way to teach it a better one. */
+/** What an AI reply was based on, and whether someone has corrected it since. */
 function AiFooter({
   msg,
   onCorrect,
@@ -413,32 +439,24 @@ function AiFooter({
   onCorrect?: () => void;
 }) {
   const sources = msg.aiSources ?? [];
-  if (sources.length === 0 && !onCorrect) return null;
+  const corrected = !!msg.correctedFaqId && !!onCorrect;
+  if (sources.length === 0 && !corrected) return null;
   return (
-    <div className="mt-1 flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 px-1 text-xs">
       {sources.length > 0 ? (
         <>
           <span className="text-subtle-foreground">Based on</span>
           <AiSources sources={sources} />
         </>
       ) : null}
-      {onCorrect ? (
+      {corrected ? (
         <button
           type="button"
           onClick={onCorrect}
-          className={cn(
-            "focus-visible:ring-ring/70 flex items-center gap-1.5 rounded-sm font-medium transition-[color,opacity] focus-visible:ring-2 focus-visible:outline-none",
-            msg.correctedFaqId
-              ? "text-success"
-              : "text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover/msg:opacity-100 md:focus-visible:opacity-100",
-          )}
+          className="text-success focus-visible:ring-ring/50 flex items-center gap-1 rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
-          <Icon
-            icon={msg.correctedFaqId ? "lucide:check" : "lucide:pencil-line"}
-            className="size-3.5"
-            aria-hidden
-          />
-          {msg.correctedFaqId ? "Corrected" : "Correct answer"}
+          <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
+          Corrected
         </button>
       ) : null}
     </div>
@@ -446,7 +464,7 @@ function AiFooter({
 }
 
 const TOOL_CLASS =
-  "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/70 grid size-7 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none";
+  "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 grid size-7 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 function ReactButton({ actions }: { actions: MessageMenuActions }) {
   const [open, setOpen] = useState(false);
@@ -459,7 +477,7 @@ function ReactButton({ actions }: { actions: MessageMenuActions }) {
           aria-label="React"
           className={TOOL_CLASS}
         >
-          <Icon icon="lucide:smile-plus" className="size-4" />
+          <Icon icon="solar:sticker-smile-circle-2-linear" className="size-4" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -486,10 +504,21 @@ function ReactButton({ actions }: { actions: MessageMenuActions }) {
   );
 }
 
-/** Reply, react and more, floating over the row while it is hovered or focused. */
-function Toolbar({ actions }: { actions: MessageMenuActions }) {
+/** What can be done with it: beside the bubble, while the pointer is near. */
+function Toolbar({
+  actions,
+  isOurs,
+}: {
+  actions: MessageMenuActions;
+  isOurs: boolean;
+}) {
   return (
-    <div className="bg-popover shadow-elevated pointer-events-none absolute -top-3.5 right-4 z-10 flex rounded-lg p-0.5 opacity-0 transition-opacity duration-(--duration-fast) group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100">
+    <div
+      className={cn(
+        "pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 opacity-0 transition-opacity duration-(--duration-fast) group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100 pointer-coarse:hidden",
+        isOurs ? "right-full mr-1.5 flex-row-reverse" : "left-full ml-1.5",
+      )}
+    >
       {actions.canReply ? (
         <button
           type="button"
@@ -498,25 +527,53 @@ function Toolbar({ actions }: { actions: MessageMenuActions }) {
           className={TOOL_CLASS}
           onClick={actions.onReply}
         >
-          <Icon icon="lucide:reply" className="size-4" />
+          <Icon icon="solar:reply-linear" className="size-4" />
         </button>
       ) : null}
       {actions.canReact ? <ReactButton actions={actions} /> : null}
+      {actions.onCorrect ? (
+        <button
+          type="button"
+          title="Correct answer"
+          aria-label="Correct answer"
+          className={TOOL_CLASS}
+          onClick={actions.onCorrect}
+        >
+          <Icon icon="solar:pen-2-linear" className="size-4" />
+        </button>
+      ) : null}
       <MessageMoreDropdown actions={actions} className={TOOL_CLASS} />
     </div>
   );
 }
 
+/** The same person's name has the same colour as their avatar. */
+const nameColour = (name: string) => ({
+  color: `light-dark(hsl(${hueOf(name)} 45% 34%), hsl(${hueOf(name)} 55% 74%))`,
+});
+
+/** A panel reaches to the edges of its bubble. */
+const NATIVE_FIT = "-mx-1.5 -mt-0.5 has-[ul+p]:mx-0 has-[ul+p]:mt-0";
+
+/** Outer corners round, the ones between two messages of one person nearly square. */
+function corners(isOurs: boolean, isFirst: boolean, isLast: boolean) {
+  if (isOurs)
+    return cn(!isFirst && "rounded-tr-md", !isLast && "rounded-br-md");
+  return cn(!isFirst && "rounded-tl-md", !isLast && "rounded-bl-md");
+}
+
 /**
- * One message, flat: avatar, name and time, then the text. No bubbles. A
- * message that follows another from the same sender drops the avatar and name.
+ * One message: customers on the left, the shop on the right on a wash of its
+ * own colour. Messages in a row from one person hang together, and the last
+ * one says when.
  */
 export function Message({
   msg,
   customerName,
-  avatarUrl,
   markup,
   continued = false,
+  continues = false,
+  inGroup = false,
   compact = false,
   highlighted = false,
   agentName = youWrote,
@@ -526,10 +583,14 @@ export function Message({
 }: {
   msg: TChatMessage;
   customerName: string;
-  avatarUrl?: string | null;
   markup: TMarkup;
+  /** It carries on from the one above. */
   continued?: boolean;
-  /** Smaller avatar and media, for the grid of live cards. */
+  /** The one below carries on from it. */
+  continues?: boolean;
+  /** Several people write here, so each has a name. `Run` adds the face. */
+  inGroup?: boolean;
+  /** Smaller type and media, for the grid of live cards. */
   compact?: boolean;
   highlighted?: boolean;
   agentName?: TAgentName;
@@ -539,219 +600,342 @@ export function Message({
   /** Left out where messages are read-only. */
   actions?: MessageMenuActions;
 }) {
+  const aiName = useAiName();
+  const isOurs = msg.sender !== "USER";
   const content = msg.content || "";
   const template = markup === "whatsapp" ? parseTemplateContent(content) : null;
   const structured = parseStructured(msg);
   const text = structured ? "" : (template?.bodyText ?? content);
+  const { isFolded, unfold } = useFolded(text, !!msg.email);
   const headerType = template?.mediaHeaderType ?? null;
   const hasMedia =
-    !!structured || !!msg.mediaUrl || !!msg.mediaType || !!headerType;
-  const time = msg.isOptimistic ? "" : formatTime(msg.createdAt);
-  const avatarSize = compact ? 24 : 32;
+    !msg.isDeleted &&
+    (!!structured || !!msg.mediaUrl || !!msg.mediaType || !!headerType);
+  // These lie on the page as they are: a bubble around them is one frame too many.
+  const isBare = msg.mediaType === "sticker" && !!msg.mediaUrl && !text;
+  const isPicture =
+    !!msg.mediaUrl && (msg.mediaType === "image" || msg.mediaType === "video");
+  const isFailed = isOurs && msg.deliveryStatus === "FAILED";
+  const menu = actions && {
+    ...actions,
+    onCorrect: msg.correctedFaqId ? undefined : onCorrect,
+  };
   const hasMenu =
-    !!actions && (actions.canReply || actions.canReact || !!actions.copyText);
+    !!menu &&
+    (menu.canReply ||
+      menu.canReact ||
+      !!menu.copyText ||
+      !!menu.onCorrect ||
+      !!menu.onDelete);
 
-  const trailing = (
-    <>
-      {msg.editedAt ? (
-        <span className="text-subtle-foreground text-2xs ml-1.5">(edited)</span>
-      ) : null}
+  // Yours need no name: they are the ones on the right.
+  const written = agentName(msg.senderUserId);
+  const by =
+    msg.sender === "AI"
+      ? aiName
+      : isOurs
+        ? written === "You"
+          ? null
+          : written
+        : inGroup
+          ? (msg.authorName ?? customerName)
+          : null;
+
+  const showsMeta = !continues || msg.isOptimistic || !!msg.editedAt;
+  const meta = showsMeta ? (
+    <span
+      className={cn(
+        "text-2xs flex items-center gap-1 leading-none tabular-nums",
+        isPicture && !text
+          ? "absolute right-2.5 bottom-2.5 rounded-full bg-black/50 px-1.5 py-1 text-white [&_svg]:text-white!"
+          : "text-subtle-foreground float-right mt-[0.4375rem] -mr-0.5 ml-2.5",
+      )}
+    >
+      {msg.editedAt ? "edited" : null}
+      <time dateTime={msg.createdAt}>{formatTime(msg.createdAt)}</time>
       <Delivery msg={msg} />
-    </>
+    </span>
+  ) : null;
+
+  const bubble = (
+    <div
+      className={cn(
+        "relative max-w-full min-w-0 rounded-2xl",
+        compact
+          ? "text-sm"
+          : "text-[0.9375rem] leading-[1.4] sm:text-[0.875rem]",
+        isBare
+          ? "py-0.5"
+          : cn(
+              isOurs ? "bg-brand-soft" : "bg-muted",
+              corners(isOurs, !continued, !continues),
+              isPicture ? "p-1" : "px-3 py-2",
+            ),
+        msg.isOptimistic && "opacity-70",
+        highlighted && "msg-highlight",
+      )}
+    >
+      {by && !continued ? (
+        <div
+          className={cn(
+            "mb-0.5 flex min-w-0 items-center gap-1 text-xs leading-4 font-semibold",
+            isPicture && "px-2 pt-1 pb-1",
+            isOurs && "text-brand-text",
+          )}
+          style={isOurs ? undefined : nameColour(by)}
+        >
+          {msg.sender === "AI" ? (
+            <Icon
+              icon="solar:sparkles-bold"
+              className="size-3 shrink-0"
+              aria-hidden
+            />
+          ) : null}
+          <span className="truncate">{by}</span>
+        </div>
+      ) : null}
+
+      {template?.broadcastType ? (
+        <Badge
+          variant="secondary"
+          className="text-2xs bg-background/70 mb-1 h-4.5 gap-1 rounded-md px-1.5"
+        >
+          <Icon
+            icon="solar:megaphone-linear"
+            className="size-2.5!"
+            aria-hidden
+          />
+          Broadcast
+          {template.broadcastType !== "true"
+            ? ` · ${template.broadcastType}`
+            : null}
+        </Badge>
+      ) : null}
+
+      {msg.isDeleted ? (
+        <p className="text-subtle-foreground flex items-center gap-1.5 italic">
+          <Icon
+            icon="solar:forbidden-circle-linear"
+            className="size-3.5 shrink-0"
+            aria-hidden
+          />
+          This message was deleted
+        </p>
+      ) : (
+        <>
+          {msg.quotedContent ? (
+            <button
+              type="button"
+              disabled={!onQuotedClick}
+              onClick={onQuotedClick}
+              className={cn(
+                "bg-foreground/[0.045] enabled:hover:bg-foreground/[0.08] relative mb-1.5 flex w-full min-w-0 flex-col overflow-hidden rounded-lg py-1.5 pr-2.5 pl-3 text-left text-xs transition-colors before:absolute before:inset-y-0 before:left-0 before:w-[3px] disabled:cursor-default",
+                isOurs ? "before:bg-brand" : "before:bg-foreground/25",
+              )}
+            >
+              <span className="truncate font-semibold">
+                {sideName(
+                  msg.quotedSender,
+                  msg.quotedAuthor ?? customerName,
+                  aiName,
+                )}
+              </span>
+              <span className="text-muted-foreground line-clamp-2">
+                {msg.quotedContent}
+              </span>
+            </button>
+          ) : null}
+
+          {hasMedia ? (
+            <Media
+              msg={msg}
+              structured={structured}
+              headerType={headerType}
+              compact={compact}
+            />
+          ) : null}
+
+          {msg.native && msg.native.type !== "buttons" ? (
+            <div
+              className={cn(
+                text && "mb-1.5",
+                !["call", "may-call"].includes(msg.native.type) && NATIVE_FIT,
+              )}
+            >
+              <NativeCard native={msg.native} customer={customerName} />
+            </div>
+          ) : null}
+
+          {text ? (
+            <p
+              className={cn(
+                "break-words whitespace-pre-wrap",
+                // As wide as the picture, whatever is written under it.
+                isPicture
+                  ? "w-0 min-w-full px-2 pt-1.5 pb-1"
+                  : hasMedia && "mt-1.5",
+                isFolded &&
+                  "max-h-72 overflow-hidden mask-b-from-80% mask-b-to-100%",
+              )}
+            >
+              {renderText(text, markup)}
+              {isFolded ? null : meta}
+            </p>
+          ) : null}
+
+          {isFolded ? meta : null}
+          {msg.email && !compact ? (
+            <EmailFoot
+              id={msg.id}
+              email={msg.email}
+              onUnfold={isFolded ? unfold : undefined}
+            />
+          ) : null}
+
+          {msg.native?.type === "buttons" ? (
+            <div className="clear-both">
+              <NativeCard native={msg.native} />
+            </div>
+          ) : null}
+
+          {!text && !hasMedia && !msg.native ? (
+            <p className="text-subtle-foreground italic">Empty message</p>
+          ) : null}
+
+          {template?.footerText ? (
+            <p className="text-subtle-foreground clear-both text-xs">
+              {template.footerText}
+            </p>
+          ) : null}
+
+          {template && template.buttons.length > 0 ? (
+            <div className="clear-both mt-1.5 flex flex-wrap gap-1.5">
+              {template.buttons.map((button, i) => (
+                <span
+                  key={i}
+                  className="bg-background/70 text-muted-foreground inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+                >
+                  <Icon
+                    icon={
+                      button.type === "URL"
+                        ? "solar:square-share-line-linear"
+                        : button.type === "PHONE_NUMBER"
+                          ? "solar:phone-rounded-linear"
+                          : "solar:reply-linear"
+                    }
+                    className="size-3.5"
+                    aria-hidden
+                  />
+                  {button.text}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </>
+      )}
+      {text && !msg.isDeleted ? null : isBare ? null : meta}
+      {/* The time floats: the bubble has to reach around it. */}
+      <span className="clear-both block" />
+      {hasMenu && menu ? <Toolbar actions={menu} isOurs={isOurs} /> : null}
+    </div>
   );
 
   const row = (
     <div
       id={compact ? undefined : `msg-${msg.id}`}
       className={cn(
-        "group/msg relative grid gap-x-2.5",
-        compact
-          ? "grid-cols-[1.5rem_minmax(0,1fr)] px-3"
-          : "hover:bg-foreground/[0.025] grid-cols-[2rem_minmax(0,1fr)] px-4 transition-colors duration-(--duration-fast)",
-        continued ? "py-0.5" : "pt-2 pb-0.5",
-        msg.isOptimistic && "opacity-60",
-        highlighted && "msg-highlight rounded-md",
+        "group/msg flex gap-2",
+        isOurs ? "justify-end" : "justify-start",
+        continued ? "pt-0.5" : compact ? "pt-2.5" : "pt-3.5",
       )}
     >
-      {continued ? (
-        <span className="text-subtle-foreground pt-0.5 text-right text-[10px] leading-4 tabular-nums opacity-0 transition-opacity group-hover/msg:opacity-100">
-          {compact ? null : time}
-        </span>
-      ) : msg.sender === "USER" ? (
-        <ContactAvatar name={customerName} src={avatarUrl} size={avatarSize} />
-      ) : msg.sender === "AI" ? (
-        <AppIcon size={avatarSize} />
-      ) : (
-        <span
-          aria-hidden
-          className="bg-info-soft text-info grid place-items-center rounded-full"
-          style={{ width: avatarSize, height: avatarSize }}
-        >
-          <Icon icon="lucide:store" className="size-1/2" />
-        </span>
-      )}
-
-      <div className="flex min-w-0 flex-col items-start">
-        {continued ? null : (
-          <div className="flex max-w-full items-center gap-1.5 leading-4">
-            <span className="truncate text-sm leading-4 font-semibold">
-              {msg.sender === "AGENT"
-                ? agentName(msg.senderUserId)
-                : sideName(msg.sender, customerName)}
-            </span>
-            {msg.sender === "AI" ? (
-              <Badge
-                variant="brand"
-                className="text-2xs h-4 gap-0.5 rounded-sm px-1"
-              >
-                <Icon
-                  icon="lucide:sparkles"
-                  className="size-2.5!"
-                  aria-hidden
-                />
-                AI
-              </Badge>
-            ) : null}
-            {template?.broadcastType ? (
-              <Badge
-                variant="secondary"
-                className="text-2xs h-4 gap-0.5 rounded-sm px-1"
-              >
-                <Icon
-                  icon="lucide:megaphone"
-                  className="size-2.5!"
-                  aria-hidden
-                />
-                Broadcast
-                {template.broadcastType !== "true"
-                  ? ` · ${template.broadcastType}`
-                  : null}
-              </Badge>
-            ) : null}
-            <time
-              dateTime={msg.createdAt}
-              className="text-2xs text-subtle-foreground shrink-0 leading-4 tabular-nums"
-            >
-              {time}
-            </time>
-          </div>
+      <div
+        className={cn(
+          "flex min-w-0 flex-col",
+          isOurs ? "items-end" : "items-start",
+          compact ? "max-w-[88%]" : "max-w-[88%] sm:max-w-[min(32rem,76%)]",
         )}
-
-        {msg.isDeleted ? (
-          <span className="text-subtle-foreground mt-0.5 flex items-center gap-1.5 text-sm italic">
-            <Icon icon="lucide:ban" className="size-3.5 shrink-0" aria-hidden />
-            This message was deleted
-          </span>
-        ) : (
-          <div
-            className={cn(
-              "flex w-full min-w-0 flex-col items-start gap-1.5",
-              !continued && (text ? "mt-0.5" : "mt-1.5"),
-              !compact && "max-w-[42rem]",
-            )}
-          >
-            {msg.quotedContent ? (
-              <button
-                type="button"
-                disabled={!onQuotedClick}
-                onClick={onQuotedClick}
-                className="border-input text-muted-foreground enabled:hover:text-foreground flex max-w-full min-w-0 gap-1.5 border-l-2 pl-2 text-left text-xs transition-colors disabled:cursor-default"
-              >
-                <span className="shrink-0 font-medium">
-                  {sideName(msg.quotedSender, customerName)}
-                </span>
-                <span className="truncate">{msg.quotedContent}</span>
-              </button>
-            ) : null}
-
-            {hasMedia ? (
-              <Media
-                msg={msg}
-                structured={structured}
-                headerType={headerType}
-                compact={compact}
-              />
-            ) : null}
-
-            {text ? (
-              <p className="max-w-full text-sm break-words whitespace-pre-wrap">
-                {renderMarkup(text, markup)}
-                {trailing}
-              </p>
-            ) : null}
-
-            {!text && !hasMedia ? (
-              <span className="text-subtle-foreground text-sm italic">
-                Empty message
-              </span>
-            ) : null}
-
-            {template?.footerText ? (
-              <span className="text-subtle-foreground text-xs">
-                {template.footerText}
-              </span>
-            ) : null}
-
-            {template && template.buttons.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {template.buttons.map((button, i) => (
-                  <span
-                    key={i}
-                    className="text-muted-foreground inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium"
-                  >
-                    <Icon
-                      icon={
-                        button.type === "URL"
-                          ? "lucide:external-link"
-                          : button.type === "PHONE_NUMBER"
-                            ? "lucide:phone"
-                            : "lucide:reply"
-                      }
-                      className="size-3.5"
-                      aria-hidden
-                    />
-                    {button.text}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {/* Without text there is no last line for the ticks to sit on. */}
-            {!text && msg.sender !== "USER" ? (
-              <span className="-mt-1 -ml-1.5 leading-4">{trailing}</span>
-            ) : null}
-
-            {msg.sender !== "USER" && msg.deliveryStatus === "FAILED" ? (
-              <span className="text-destructive flex items-start gap-1.5 text-xs">
-                <Icon
-                  icon="lucide:circle-alert"
-                  className="mt-px size-3.5 shrink-0"
-                  aria-hidden
-                />
-                {msg.deliveryError
-                  ? `Not delivered: ${msg.deliveryError}`
-                  : "Not delivered"}
-              </span>
-            ) : null}
-          </div>
-        )}
-
+      >
+        {bubble}
         {msg.isDeleted ? null : <Reactions msg={msg} />}
+        {isFailed ? (
+          <p className="text-destructive mt-1 flex items-start gap-1.5 px-1 text-xs">
+            <Icon
+              icon="solar:danger-circle-linear"
+              className="mt-px size-3.5 shrink-0"
+              aria-hidden
+            />
+            {msg.deliveryError
+              ? `Not delivered: ${msg.deliveryError}`
+              : "Not delivered"}
+          </p>
+        ) : null}
         {msg.sender === "AI" && !compact ? (
           <AiFooter msg={msg} onCorrect={onCorrect} />
         ) : null}
       </div>
-
-      {hasMenu ? <Toolbar actions={actions} /> : null}
     </div>
   );
 
   // Right-click (or a long press) opens the same menu as the three-dot button.
-  return hasMenu ? (
-    <MessageContextMenu actions={actions}>{row}</MessageContextMenu>
+  return hasMenu && menu ? (
+    <MessageContextMenu actions={menu}>{row}</MessageContextMenu>
   ) : (
     row
   );
+}
+
+/**
+ * What one person wrote in a row. In a group their face goes along with it, and
+ * stays in sight for as long as any of it is.
+ */
+export function Run({
+  chat,
+  first,
+  compact = false,
+  children,
+}: {
+  chat: Pick<TChat, "authorPictures" | "contact">;
+  first: TChatMessage;
+  compact?: boolean;
+  children: React.ReactNode;
+}) {
+  const { contact, authorPictures = {} } = chat;
+  if (!contact?.isGroup || first.sender !== "USER") return <>{children}</>;
+  return (
+    <div className="flex items-start gap-2">
+      <ContactAvatar
+        name={first.authorName ?? contact.name}
+        src={first.authorId ? authorPictures[first.authorId] : null}
+        size={compact ? 24 : 32}
+        className={cn("sticky", compact ? "top-2 mt-2.5" : "top-17 mt-3.5")}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Messages in stretches of one person each. `breaksAfter` says what else parts
+ * two of them.
+ */
+export function runsOf(
+  messages: TChatMessage[],
+  breaksAfter: (message: TChatMessage, next: TChatMessage) => boolean = () =>
+    false,
+) {
+  const runs: TChatMessage[][] = [];
+  for (const message of messages) {
+    const before = runs.at(-1)?.at(-1);
+    if (
+      before &&
+      isContinuation(before, message) &&
+      !breaksAfter(before, message)
+    )
+      runs.at(-1)!.push(message);
+    else runs.push([message]);
+  }
+  return runs;
 }
 
 const CONTINUES_WITHIN = 5 * 60_000;
@@ -763,6 +947,7 @@ export function isContinuation(
 ) {
   if (!previous || previous.sender !== msg.sender) return false;
   if (previous.senderUserId !== msg.senderUserId) return false;
+  if (previous.authorId !== msg.authorId) return false;
   if (/\[(?:📢\s*)?BROADCAST:/i.test(msg.content || "")) return false;
   const [a, b] = [new Date(previous.createdAt), new Date(msg.createdAt)];
   return (
@@ -773,22 +958,23 @@ export function isContinuation(
 
 /** The AI writing its reply. */
 export function TypingRow({ compact = false }: { compact?: boolean }) {
+  const aiName = useAiName();
   return (
     <div
       role="status"
       className={cn(
-        "animate-in fade-in flex items-center gap-2.5 pt-2",
-        compact ? "px-3" : "px-4",
+        "animate-in fade-in slide-in-from-bottom-1 flex justify-end",
+        compact ? "pt-2.5" : "pt-3.5",
       )}
     >
-      <AppIcon size={compact ? 24 : 32} />
-      <span className="text-muted-foreground flex items-center gap-2 text-sm">
-        {AI_NAME} is typing
-        <span className="flex gap-0.5" aria-hidden>
+      <span className="bg-brand-soft text-brand-text flex h-9 items-center gap-2 rounded-2xl px-3 text-xs font-semibold">
+        <Icon icon="solar:sparkles-bold" className="size-3" aria-hidden />
+        {aiName}
+        <span className="flex gap-1" aria-label="is typing">
           {[0, 150, 300].map((delay) => (
             <span
               key={delay}
-              className="bg-brand size-1 animate-pulse rounded-full"
+              className="bg-brand size-1.5 animate-pulse rounded-full"
               style={{ animationDelay: `${delay}ms` }}
             />
           ))}

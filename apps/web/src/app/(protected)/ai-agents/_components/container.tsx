@@ -1,52 +1,35 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Icon } from "@iconify/react";
-import { toast } from "sonner";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import type { TPage, TResponse } from "@palaloe/contracts";
 import { useGetChannels } from "@/app/(protected)/accounts/_api";
+import { AgentFace } from "@/components/agent-face";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { PageHeader } from "@/components/page-header";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Icon } from "@/components/icon";
+import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
+import { Page, RefreshFailed } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  deleteAiAgentConfig,
-  updateAiAgentConfig,
-} from "@/services/ai-agent-config";
-import type { TPage, TResponse } from "@palaloe/contracts";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { logoOf } from "@/constants/platforms";
+import { updateAiAgentConfig } from "@/services/ai-agent-config";
 import { cn } from "@/utils/classname";
-import { AgentCard, AgentCardSkeleton, type ChannelsState } from "./agent-card";
 import {
   AGENTS_KEY,
   agentKey,
   errorMessage,
+  languageLabel,
   useAgents,
   type Agent,
   type AgentChannel,
 } from "./agent-parts";
-import { AgentSheet, type SheetTarget } from "./agent-sheet";
 
 type AgentsResponse = TResponse<TPage<Agent>>;
 
-const GRID = "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3";
 const CHANNEL_PARAMS = { rows: 100 };
 
 function patchAgent(
@@ -82,17 +65,13 @@ function useToggleActive() {
     );
     try {
       await updateAiAgentConfig(agent.id, { isActive: next });
-      toast.success(`${agent.name} is now ${next ? "active" : "inactive"}`);
     } catch (err) {
       queryClient.setQueryData<AgentsResponse>(AGENTS_KEY, (old) =>
         patchAgent(old, agent.id, { isActive: !next }),
       );
-      toast.error(
-        `Couldn't ${next ? "activate" : "deactivate"} ${agent.name}. It's still ${next ? "inactive" : "active"}.`,
-        {
-          description: errorMessage(err),
-        },
-      );
+      toast.error(`Couldn't turn ${agent.name} ${next ? "on" : "off"}`, {
+        description: errorMessage(err),
+      });
     } finally {
       setPending((s) => {
         const copy = new Set(s);
@@ -107,296 +86,153 @@ function useToggleActive() {
   return { toggle, isPending: (id: string) => pending.has(id) };
 }
 
+/** One of the cast: its face, how it greets, where it works. */
+function AgentCard({
+  agent,
+  channels,
+  toggling,
+  onToggle,
+}: {
+  agent: Agent;
+  channels: AgentChannel[];
+  toggling: boolean;
+  onToggle: (next: boolean) => void;
+}) {
+  const says = agent.welcomeMessage?.trim();
+  return (
+    <li className="group/agent relative flex flex-col">
+      <div className="flex items-start justify-between">
+        <AgentFace seed={agent.id} on={agent.isActive} size={76} />
+        <Switch
+          checked={agent.isActive}
+          disabled={toggling}
+          onCheckedChange={onToggle}
+          aria-label={`${agent.name} answers customers`}
+          className="relative z-10"
+        />
+      </div>
+      <h2 className="font-display mt-4 text-lg leading-6 font-bold tracking-[-0.02em]">
+        {/* The whole of it opens the agent; the switch lies above. */}
+        <Link
+          href={`/ai-agents/${agent.id}`}
+          className="group-hover/agent:decoration-input underline decoration-transparent decoration-2 underline-offset-4 transition-colors after:absolute after:-inset-3 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--ring)_50%,transparent)]"
+        >
+          {agent.name}
+        </Link>
+      </h2>
+      <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm">
+        {agent.description?.trim() || agent.systemPrompt}
+      </p>
+      {says ? (
+        <p
+          className={cn(
+            "mt-3.5 line-clamp-3 w-fit max-w-full rounded-2xl rounded-tl-md px-3.5 py-2 text-sm",
+            agent.isActive ? "bg-brand-soft" : "bg-muted",
+          )}
+        >
+          {says}
+        </p>
+      ) : null}
+      <p className="text-subtle-foreground mt-3.5 flex h-5 items-center gap-2 text-xs">
+        {channels.length > 0
+          ? channels.map((channel) => (
+              <Icon
+                key={channel.id}
+                icon={logoOf(channel)}
+                className="size-4"
+                aria-label={channel.name}
+              />
+            ))
+          : "On no channel"}
+        <span className="ml-auto">
+          {languageLabel(agent.language)},{" "}
+          {agent.isFormal ? "formal" : "casual"}
+        </span>
+      </p>
+    </li>
+  );
+}
+
+const GRID =
+  "grid gap-x-16 gap-y-14 px-(--gutter) pt-8 pb-14 sm:grid-cols-2 2xl:grid-cols-4 xl:grid-cols-3";
+
+/** Everyone who answers for the shop. */
 export default function Container() {
-  const queryClient = useQueryClient();
   const { data, isLoading, isError, isFetching, refetch } = useAgents();
   const channelsQuery = useGetChannels(CHANNEL_PARAMS);
-  const toggle = useToggleActive();
-
-  const [sheet, setSheet] = useState<SheetTarget | null>(null);
-  const [toDelete, setToDelete] = useState<Agent | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
-
+  const { toggle, isPending } = useToggleActive();
   const agents = useMemo(
     () =>
-      [...(data?.content?.entries ?? [])].sort((a, b) =>
-        a.name.localeCompare(b.name),
+      [...(data?.content?.entries ?? [])].sort(
+        (a, b) =>
+          Number(b.isActive) - Number(a.isActive) ||
+          a.name.localeCompare(b.name),
       ),
     [data],
   );
-  const total = data?.content?.totalData ?? agents.length;
-  const activeCount = agents.filter((a) => a.isActive).length;
-
-  const channelsByAgent = useMemo(() => {
-    const map = new Map<string, AgentChannel[]>();
-    const list: AgentChannel[] = channelsQuery.data?.content?.entries ?? [];
-    for (const c of list) {
-      if (!c.agentConfigId) continue;
-      map.set(c.agentConfigId, [...(map.get(c.agentConfigId) ?? []), c]);
-    }
-    return map;
-  }, [channelsQuery.data]);
-
-  const channelsFor = (id: string): ChannelsState => ({
-    status: channelsQuery.isLoading
-      ? "loading"
-      : channelsQuery.isError && !channelsQuery.data
-        ? "error"
-        : "ready",
-    list: channelsByAgent.get(id) ?? [],
-  });
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return agents.filter(
-      (a) =>
-        (status === "ALL" || (status === "ACTIVE") === a.isActive) &&
-        (!q ||
-          [a.name, a.description].some((v) => v?.toLowerCase().includes(q))),
-    );
-  }, [agents, search, status]);
-
-  const filtered = status !== "ALL" || !!search.trim();
-  const clearFilters = () => {
-    setSearch("");
-    setStatus("ALL");
-  };
-  const openCreate = () => setSheet({ mode: "create" });
-
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    const agent = toDelete;
-    setDeleting(true);
-    try {
-      await deleteAiAgentConfig(agent.id);
-      queryClient.setQueryData<AgentsResponse>(AGENTS_KEY, (old) =>
-        old?.content
-          ? {
-              ...old,
-              content: {
-                ...old.content,
-                entries: old.content.entries.filter((a) => a.id !== agent.id),
-                totalData: Math.max(0, old.content.totalData - 1),
-              },
-            }
-          : old,
-      );
-      toast.success(`Deleted ${agent.name}`);
-      setToDelete(null);
-    } catch (err) {
-      toast.error(`Couldn't delete ${agent.name}. It's still here.`, {
-        description: errorMessage(err),
-      });
-    } finally {
-      setDeleting(false);
-      queryClient.invalidateQueries({ queryKey: ["ai-agent-configs"] });
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
-    }
-  };
-
-  const deleteChannels = toDelete
-    ? (channelsByAgent.get(toDelete.id) ?? [])
-    : [];
+  const channels = (channelsQuery.data?.content?.entries ??
+    []) as AgentChannel[];
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="AI Agents"
-        description="Personas the AI replies as. Pick one per channel in AI Configuration."
-        actions={
-          <Button onClick={openCreate}>
-            <Icon icon="lucide:plus" className="size-4" aria-hidden />
-            New agent
+    <Page
+      busy={isFetching && !isLoading}
+      actions={
+        agents.length > 0 ? (
+          <Button asChild size="sm">
+            <Link href="/ai-agents/new">
+              <Icon icon="solar:add-linear" aria-hidden />
+              New agent
+            </Link>
           </Button>
-        }
-        className="pb-0"
-      />
-
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative md:w-72">
-          <Icon
-            icon="lucide:search"
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-            aria-hidden
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or description…"
-            aria-label="Search agents"
-            className="h-9 pl-9"
-          />
-        </div>
-        <Select
-          value={status}
-          onValueChange={(v) => setStatus(v as typeof status)}
-        >
-          <SelectTrigger className="h-9 md:w-44" aria-label="Status">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All statuses ({agents.length})</SelectItem>
-            <SelectItem value="ACTIVE">Active ({activeCount})</SelectItem>
-            <SelectItem value="INACTIVE">
-              Inactive ({agents.length - activeCount})
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <div className="flex items-center gap-3 md:ml-auto">
-          {isFetching && !isLoading ? (
-            <span
-              className="text-muted-foreground inline-flex items-center gap-1.5 text-xs"
-              role="status"
-            >
-              <Icon
-                icon="lucide:loader-2"
-                className="size-3.5 animate-spin"
-                aria-hidden
-              />
-              Updating…
-            </span>
-          ) : null}
-          {!isLoading && agents.length > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {filtered
-                ? `${visible.length} of ${agents.length}`
-                : agents.length}{" "}
-              {agents.length === 1 ? "agent" : "agents"}
-              {total > agents.length
-                ? ` · first ${agents.length} of ${total} loaded`
-                : ""}
-            </span>
-          ) : null}
-        </div>
-      </div>
-
+        ) : null
+      }
+    >
+      <AiOffNotice />
       {isError && data ? (
-        <div
-          className="border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-          role="alert"
-        >
-          <span className="flex items-center gap-2">
-            <Icon
-              icon="lucide:alert-circle"
-              className="text-destructive size-4"
-              aria-hidden
-            />
-            Couldn&apos;t refresh agents. Showing the last loaded list.
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          >
-            {isFetching ? "Retrying…" : "Retry"}
-          </Button>
-        </div>
+        <RefreshFailed
+          what="the agents"
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+        />
       ) : null}
-
-      {isLoading ? (
-        <div className={GRID} aria-busy="true">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <AgentCardSkeleton key={i} />
+      {isError && !data ? (
+        <ErrorState
+          title="Couldn't load agents"
+          onRetry={() => void refetch()}
+        />
+      ) : isLoading ? (
+        <ul className={GRID} aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex flex-col gap-3">
+              <Skeleton className="size-19 rounded-full rounded-bl-xl" />
+              <Skeleton className="mt-2 h-5 w-40" />
+              <Skeleton className="h-3.5 w-52" />
+              <Skeleton className="mt-1 h-9 w-56 rounded-2xl" />
+            </li>
           ))}
-        </div>
-      ) : isError && !data ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <ErrorState
-            title="Couldn't load agents"
-            description="The agent list didn't load. Check your connection and try again."
-            onRetry={() => refetch()}
-          />
-        </div>
+        </ul>
       ) : agents.length === 0 ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <EmptyState
-            icon={<Icon icon="lucide:bot" className="size-10" aria-hidden />}
-            title="No agents yet"
-            description="Without an agent, every channel replies with the default settings. Create one to give the AI its own instructions and voice."
-            action={{ label: "New agent", onClick: openCreate }}
-          />
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <EmptyState
-            icon={
-              <Icon icon="lucide:search-x" className="size-10" aria-hidden />
-            }
-            title="No agents match"
-            description="Nothing matches this search and status. Clear the filters to see every agent."
-            action={{ label: "Clear filters", onClick: clearFilters }}
-          />
-        </div>
+        <EmptyState
+          icon={<AgentFace seed="first" size={48} className="size-12!" />}
+          title="No agents yet"
+          description="Give the AI a voice and its own instructions."
+          action={{ label: "New agent", href: "/ai-agents/new" }}
+        />
       ) : (
-        <div
-          className={cn(
-            GRID,
-            "transition-opacity",
-            isFetching && !isLoading && "opacity-70",
-          )}
-          aria-busy={isFetching}
-        >
-          {visible.map((agent) => (
+        <ul className={GRID}>
+          {agents.map((agent) => (
             <AgentCard
               key={agent.id}
               agent={agent}
-              channels={channelsFor(agent.id)}
-              toggling={toggle.isPending(agent.id)}
-              onEdit={() =>
-                setSheet({ mode: "edit", id: agent.id, name: agent.name })
-              }
-              onDelete={() => setToDelete(agent)}
-              onToggle={(next) => toggle.toggle(agent, next)}
+              channels={channels.filter(
+                ({ agentConfigId }) => agentConfigId === agent.id,
+              )}
+              toggling={isPending(agent.id)}
+              onToggle={(next) => void toggle(agent, next)}
             />
           ))}
-        </div>
+        </ul>
       )}
-
-      <AgentSheet target={sheet} onTargetChange={setSheet} />
-
-      <AlertDialog
-        open={!!toDelete}
-        onOpenChange={(open) => !open && !deleting && setToDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {toDelete?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteChannels.length > 0
-                ? `${deleteChannels.map((c) => c.name).join(", ")} ${deleteChannels.length === 1 ? "uses" : "use"} this agent and will switch to the default settings. `
-                : ""}
-              This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleting}
-              onClick={(e) => {
-                e.preventDefault();
-                confirmDelete();
-              }}
-            >
-              {deleting ? (
-                <>
-                  <Icon
-                    icon="lucide:loader-2"
-                    className="size-4 animate-spin"
-                    aria-hidden
-                  />
-                  Deleting…
-                </>
-              ) : (
-                "Delete agent"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+    </Page>
   );
 }

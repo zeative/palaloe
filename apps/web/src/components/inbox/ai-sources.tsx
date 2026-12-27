@@ -1,7 +1,7 @@
 "use client";
 
 import type { TCrmMessageSource } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import Link from "next/link";
 
 const TOOL_LABEL = {
@@ -17,10 +17,10 @@ export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
       {sources.map((source) => {
         const isKnowledge = source.type === "knowledge";
         const icon = !isKnowledge
-          ? "lucide:store"
+          ? "solar:shop-2-linear"
           : source.kind === "FAQ"
-            ? "lucide:circle-help"
-            : "lucide:book-open";
+            ? "solar:question-circle-linear"
+            : "solar:book-2-linear";
         const label = isKnowledge ? source.title : TOOL_LABEL[source.name];
         const body = (
           <>

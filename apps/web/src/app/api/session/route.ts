@@ -1,4 +1,4 @@
-import { answer, foreign, unreachable } from "@/server/answers";
+import { answer, foreign, tooLarge, unreachable } from "@/server/answers";
 import {
   callApi,
   dropSession,
@@ -19,6 +19,8 @@ export const dynamic = "force-dynamic";
 /** Signs in: the token goes into the cookie, the person back to the page. */
 export async function POST(request: NextRequest) {
   if (isForeign(request)) return foreign();
+  const refused = tooLarge(request);
+  if (refused) return refused;
   let response: Response;
   let body: TResponse<TSession>;
   try {
@@ -41,7 +43,7 @@ export async function POST(request: NextRequest) {
   }
   const { user, token } = body.content;
   const signedIn = answer<{ user: TUser }>(200, body.message, { user });
-  keepSession(signedIn, token);
+  keepSession(request, signedIn, token);
   return signedIn;
 }
 
@@ -66,7 +68,7 @@ export async function GET(request: NextRequest) {
   if (status !== 200) return unreachable();
   const alive = answer(200, "Signed in");
   // A session in use is extended, and the cookie with it.
-  keepSession(alive, token);
+  keepSession(request, alive, token);
   return alive;
 }
 

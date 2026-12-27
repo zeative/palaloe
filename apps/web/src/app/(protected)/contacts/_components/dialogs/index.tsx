@@ -2,6 +2,8 @@
 
 import { forwardRef, useImperativeHandle, useState } from "react";
 import type { ContactRow } from "@/app/(protected)/contacts/_types/contact";
+import { PLATFORM_META } from "@/constants/platforms";
+import { useAddedChannels } from "@/services/channels";
 import type { ContactChannel } from "../contact-shared";
 import DialogAdd from "./add";
 import DialogEdit from "./edit";
@@ -45,17 +47,29 @@ const DialogContacts = forwardRef<
   const toggle = (which: Exclude<Open, null>) => (next: boolean) =>
     setOpen(next ? which : null);
 
+  // The channel of the page, or the only one of the two that was added.
+  const added = useAddedChannels().filter(
+    (c) => c === "whatsapp" || c === "instagram",
+  );
+  const only = channel
+    ? PLATFORM_META[channel].channel
+    : added.length === 1
+      ? added[0]
+      : undefined;
+
   return (
     <>
       <DialogAdd
         open={open === "add"}
         onOpenChange={toggle("add")}
         lockedCategory={
-          channel === "INSTAGRAM"
+          only === "instagram"
             ? "Instagram"
-            : channel === "WHATSAPP"
+            : only === "whatsapp"
               ? "WhatsApp"
-              : undefined
+              : only === "email"
+                ? "Email"
+                : undefined
         }
         onCreated={(id) => id && onSaved?.(id)}
       />

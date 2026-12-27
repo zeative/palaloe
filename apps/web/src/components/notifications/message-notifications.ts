@@ -70,8 +70,10 @@ export function alertAbout({ platform, kind, data }: TLiveEvent) {
       platform,
       conversation.id,
       conversation.contact?.name ?? "Customer",
-      message.content.trim() ||
-        (MEDIA_LABEL[message.mediaType ?? ""] ?? "New message"),
+      `${message.authorName ? `${message.authorName}: ` : ""}${
+        message.content.trim() ||
+        (MEDIA_LABEL[message.mediaType ?? ""] ?? "New message")
+      }`,
     );
   }
 }

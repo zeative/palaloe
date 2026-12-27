@@ -1,5 +1,4 @@
-import { Icon } from "@iconify/react";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/utils/classname";
 
 export type ContactLabel =
   | "NEW_LEAD"
@@ -10,37 +9,15 @@ export type ContactLabel =
   | "WON"
   | "LOST";
 
-const LABELS: Record<
-  ContactLabel,
-  {
-    label: string;
-    icon: string;
-    variant: React.ComponentProps<typeof Badge>["variant"];
-  }
-> = {
-  NEW_LEAD: { label: "New lead", icon: "lucide:user-plus", variant: "info" },
-  IN_CONTACT: {
-    label: "In contact",
-    icon: "lucide:message-square",
-    variant: "warning",
-  },
-  CALL_BOOKED: {
-    label: "Call booked",
-    icon: "lucide:calendar",
-    variant: "info",
-  },
-  CALL_FINISHED: {
-    label: "Call finished",
-    icon: "lucide:phone",
-    variant: "success",
-  },
-  CALL_CANCELED: {
-    label: "Call canceled",
-    icon: "lucide:phone-off",
-    variant: "secondary",
-  },
-  WON: { label: "Won", icon: "lucide:trophy", variant: "success" },
-  LOST: { label: "Lost", icon: "lucide:user-minus", variant: "danger" },
+/** Blue is new, amber is under way, green went well, and red did not. */
+const LABELS: Record<ContactLabel, { label: string; dot: string }> = {
+  NEW_LEAD: { label: "New lead", dot: "bg-info" },
+  IN_CONTACT: { label: "In contact", dot: "bg-warning" },
+  CALL_BOOKED: { label: "Call booked", dot: "bg-warning" },
+  CALL_FINISHED: { label: "Call finished", dot: "bg-warning" },
+  CALL_CANCELED: { label: "Call canceled", dot: "bg-subtle-foreground" },
+  WON: { label: "Won", dot: "bg-success" },
+  LOST: { label: "Lost", dot: "bg-destructive" },
 };
 
 const isKnown = (label: string): label is ContactLabel => label in LABELS;
@@ -57,11 +34,16 @@ export function ContactLabelBadge({
   label: ContactLabel | string;
   className?: string;
 }) {
-  const known = isKnown(label) ? LABELS[label] : null;
   return (
-    <Badge variant={known?.variant ?? "secondary"} className={className}>
-      <Icon icon={known?.icon ?? "lucide:tag"} aria-hidden />
+    <span className={cn("flex w-fit items-center gap-2 text-sm", className)}>
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          isKnown(label) ? LABELS[label].dot : "bg-subtle-foreground",
+        )}
+      />
       {contactLabelName(label)}
-    </Badge>
+    </span>
   );
 }

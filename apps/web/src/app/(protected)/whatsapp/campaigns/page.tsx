@@ -1,10 +1,7 @@
-import BroadcastsContainer from "./_components/container";
+import { CampaignList } from "@/components/campaigns/list";
 
-export const metadata = {
-  title: "Campaigns | Palaloe",
-  description: "Manage and monitor your WhatsApp broadcast campaigns",
-};
+export const metadata = { title: "Campaigns" };
 
-export default function BroadcastsPage() {
-  return <BroadcastsContainer />;
+export default function Page() {
+  return <CampaignList channel="whatsapp" />;
 }

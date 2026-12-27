@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -9,14 +8,12 @@ import { toast } from "sonner";
 import { z } from "zod";
 import {
   SNIPPET_CHANNEL_META,
-  SNIPPET_CHANNELS,
   SNIPPET_KEY,
 } from "@/components/snippets/channel-meta";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -24,27 +21,17 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { useMetaChoice } from "@/services/channels";
 import { createSnippet, updateSnippet } from "@/services/snippet";
-import type {
-  TSnippet,
-  TSnippetAttachment,
-  TSnippetChannel,
-} from "@/services/snippet/types";
+import type { TSnippet, TSnippetAttachment } from "@/services/snippet/types";
 import { AttachmentField } from "./attachment-field";
 
 const schema = z
@@ -84,17 +71,23 @@ function errorMessage(e: unknown, fallback: string) {
   return msg && msg !== "Something went wrong" ? msg : fallback;
 }
 
+/** What a new snippet can start with. */
+export type TSnippetStart = Pick<TSnippet, "title" | "shortcut" | "content">;
+
 export function SnippetDialog({
   open,
   snippet,
+  start,
   onOpenChange,
 }: {
   open: boolean;
   snippet: TSnippet | null;
+  start?: TSnippetStart;
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const isEdit = !!snippet;
+  const channels = useMetaChoice();
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const busy = saving || uploading;
@@ -111,9 +104,9 @@ export function SnippetDialog({
           channel: snippet.channel,
         }
       : {
-          title: "",
-          shortcut: "",
-          content: "",
+          title: start?.title ?? "",
+          shortcut: start?.shortcut ?? "",
+          content: start?.content ?? "",
           attachments: [],
           channel: "ALL",
         },
@@ -125,11 +118,8 @@ export function SnippetDialog({
       const body = { ...values, title: values.title.trim() };
       if (snippet) await updateSnippet(snippet.id, body);
       else await createSnippet(body);
-      toast.success(
-        snippet
-          ? "Snippet saved."
-          : `Snippet added. Type /${values.shortcut} in a chat to use it.`,
-      );
+      if (!snippet)
+        toast.success(`Type /${values.shortcut} in a chat to use it`);
       await queryClient.invalidateQueries({ queryKey: SNIPPET_KEY });
       onOpenChange(false);
     } catch (e) {
@@ -158,20 +148,17 @@ export function SnippetDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
-        className="max-h-[92vh] max-w-2xl overflow-y-auto"
+        className="max-w-lg"
+        aria-describedby={undefined}
         onInteractOutside={(e) => busy && e.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit snippet" : "New snippet"}</DialogTitle>
-          <DialogDescription>
-            A ready reply for chats. Type / and the shortcut in the reply box to
-            drop it in, then edit before sending.
-          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
-            <div className="grid gap-5 sm:grid-cols-2">
+          <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+            <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="title"
@@ -180,7 +167,7 @@ export function SnippetDialog({
                     <FormLabel>Name</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="e.g. Opening greeting"
+                        placeholder="Greeting"
                         disabled={saving}
                         {...field}
                       />
@@ -201,7 +188,7 @@ export function SnippetDialog({
                           /
                         </span>
                         <Input
-                          placeholder="greeting"
+                          placeholder="hello"
                           className="pl-6"
                           autoCapitalize="none"
                           autoCorrect="off"
@@ -222,65 +209,46 @@ export function SnippetDialog({
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="channel"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Channel</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={(v) => field.onChange(v as TSnippetChannel)}
-                    disabled={saving}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full sm:w-60">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {SNIPPET_CHANNELS.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          <Icon
-                            icon={SNIPPET_CHANNEL_META[c].icon}
-                            className="size-4"
-                            aria-hidden
-                          />
-                          {SNIPPET_CHANNEL_META[c].label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription className="text-xs">
-                    Where this snippet shows up when you type /.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {channels.length > 0 ? (
+              <FormField
+                control={form.control}
+                name="channel"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Channel</FormLabel>
+                    <Segmented
+                      label="Channel"
+                      value={field.value ?? "ALL"}
+                      onChange={field.onChange}
+                      disabled={saving}
+                      options={(["ALL", ...channels] as const).map((value) => ({
+                        value,
+                        label:
+                          value === "ALL"
+                            ? "All"
+                            : SNIPPET_CHANNEL_META[value].label,
+                      }))}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
 
             <FormField
               control={form.control}
               name="content"
               render={({ field }) => (
                 <FormItem>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <FormLabel>Message</FormLabel>
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {field.value.length.toLocaleString("en-US")}/4,096
-                    </span>
-                  </div>
+                  <FormLabel>Message</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Hi! Thanks for reaching out…"
-                      className="max-h-[40vh] min-h-[160px] leading-relaxed"
+                      placeholder="Hi! How can we help?"
+                      className="max-h-[40vh] min-h-28"
                       disabled={saving}
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription className="text-xs">
-                    WhatsApp formatting works: *bold*, _italic_, ~strike~.
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -306,30 +274,18 @@ export function SnippetDialog({
               )}
             />
 
-            <DialogFooter className="border-t pt-4">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => onOpenChange(false)}
                 disabled={busy}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy}>
-                {saving ? (
-                  <Icon
-                    icon="lucide:loader-2"
-                    className="size-4 animate-spin"
-                    aria-hidden
-                  />
-                ) : null}
-                {saving
-                  ? "Saving…"
-                  : uploading
-                    ? "Uploading files…"
-                    : isEdit
-                      ? "Save changes"
-                      : "Add snippet"}
+              <Button type="submit" size="sm" disabled={busy} isLoading={busy}>
+                {isEdit ? "Save" : "Add"}
               </Button>
             </DialogFooter>
           </form>

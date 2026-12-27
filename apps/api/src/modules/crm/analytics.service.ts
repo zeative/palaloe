@@ -1,10 +1,27 @@
-import type { TCrmAnalyticsRange } from "@palaloe/contracts";
+import type {
+  TCrmAnalyticsRange,
+  TCrmOverview,
+  TCrmVolumePoint,
+} from "@palaloe/contracts";
 import { ok, type Result } from "$lib/result";
 import * as ConversationRepository from "./conversation.repository";
 
 /** The store works on Jakarta time (UTC+7, no daylight saving). */
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** How finely each range is drawn: enough strokes to see a day's rhythm. */
+const STEPS: Record<TCrmAnalyticsRange, TCrmOverview["step"]> = {
+  today: "hour",
+  "7": "hour",
+  "30": "quarter",
+  month: "quarter",
+  "90": "day",
+};
+const STEP_MS = { hour: HOUR_MS, quarter: 6 * HOUR_MS, day: DAY_MS } as const;
+/** The busy hours need a few of each weekday to say anything. */
+const HOURS_WINDOW_MS = 28 * DAY_MS;
 
 /** Midnight in Jakarta, as an instant, of the day `at` falls on there. */
 function jakartaMidnight(at: Date): Date {
@@ -22,10 +39,6 @@ export function rangeStart(range: TCrmAnalyticsRange, now = new Date()): Date {
     return new Date(local.getTime() - JAKARTA_OFFSET_MS);
   }
   return new Date(today.getTime() - (Number(range) - 1) * DAY_MS);
-}
-
-function jakartaDay(at: Date): string {
-  return new Date(at.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 const percent = (part: number, whole: number) =>
@@ -46,51 +59,73 @@ function customerName(
   );
 }
 
-/** Everything Palaloe dashboard shows, in one response. */
+/** Everything the dashboard shows, in one response. */
 export async function overview(
   range: TCrmAnalyticsRange
-): Promise<Result<unknown>> {
+): Promise<Result<TCrmOverview>> {
   const now = new Date();
   const since = rangeStart(range, now);
+  const step = STEPS[range];
+  const stepMs = STEP_MS[step];
+  const before = new Date(since.getTime() - (now.getTime() - since.getTime()));
+  const hoursSince = new Date(
+    Math.min(
+      since.getTime(),
+      jakartaMidnight(now).getTime() - HOURS_WINDOW_MS + DAY_MS
+    )
+  );
 
   const [
     bySender,
+    incomingBefore,
     active,
     openEscalations,
     byPlatform,
-    daily,
+    byStep,
+    byHour,
     escalated,
-    recent,
+    hasChats,
   ] = await Promise.all([
     ConversationRepository.countMessagesBySender(since),
+    ConversationRepository.countIncoming(before, since),
     ConversationRepository.countActiveConversations(since),
     ConversationRepository.countByStatus("ESCALATED"),
     ConversationRepository.countActiveByPlatform(since),
-    ConversationRepository.dailyMessageCounts(since),
+    ConversationRepository.messageCountsByStep(since, stepMs / 1000),
+    ConversationRepository.incomingByHour(hoursSince),
     ConversationRepository.listByStatus("ESCALATED", 5),
-    ConversationRepository.listRecent(8),
+    ConversationRepository.any(),
   ]);
 
   const aiReplies = bySender.AI ?? 0;
   const agentReplies = bySender.AGENT ?? 0;
   const replies = aiReplies + agentReplies;
 
-  // One point per Jakarta day in the range, zeros included.
-  const trend = new Map<
-    string,
-    { date: string; incoming: number; ai: number; agent: number }
-  >();
-  for (let at = since.getTime(); at <= now.getTime(); at += DAY_MS) {
-    const date = jakartaDay(new Date(at));
-    trend.set(date, { date, incoming: 0, ai: 0, agent: 0 });
+  // One point per step to the end of today, zeros included, so the drawing is
+  // as wide in the morning as in the evening.
+  const end = jakartaMidnight(now).getTime() + DAY_MS;
+  const trend: TCrmVolumePoint[] = [];
+  for (let at = since.getTime(); at < end; at += stepMs) {
+    trend.push({
+      at: new Date(at).toISOString(),
+      incoming: 0,
+      ai: 0,
+      agent: 0,
+    });
   }
-  for (const row of daily) {
-    const point = trend.get(row.day);
+  for (const row of byStep) {
+    const point = trend[row.step];
     if (!point) continue;
     const count = Number(row.count);
     if (row.sender === "USER") point.incoming += count;
     else if (row.sender === "AI") point.ai += count;
     else if (row.sender === "AGENT") point.agent += count;
+  }
+
+  const hours = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const row of byHour) {
+    const day = hours[row.day - 1];
+    if (day) day[row.hour] = Number(row.count);
   }
 
   const platformTotal = byPlatform.reduce(
@@ -104,6 +139,7 @@ export async function overview(
     generatedAt: now.toISOString(),
     kpis: {
       incomingMessages: bySender.USER ?? 0,
+      incomingBefore,
       activeConversations: active,
       aiReplies,
       agentReplies,
@@ -111,7 +147,9 @@ export async function overview(
       agentReplyShare: percent(agentReplies, replies),
       openEscalations,
     },
-    trend: [...trend.values()],
+    step,
+    trend,
+    hours,
     platforms: byPlatform
       .map((row) => ({
         platform: row.platform,
@@ -126,18 +164,6 @@ export async function overview(
       reason: conversation.escalationReason,
       at: conversation.lastMessageAt.toISOString(),
     })),
-    recent: recent.map((conversation) => {
-      const last = conversation.messages[0];
-      return {
-        conversationId: conversation.id,
-        platform: conversation.platform,
-        status: conversation.status,
-        customerName: customerName(conversation.contact),
-        lastMessage:
-          last?.content || (last?.mediaType ? `[${last.mediaType}]` : ""),
-        lastSender: last?.sender ?? null,
-        at: (last?.createdAt ?? conversation.lastMessageAt).toISOString(),
-      };
-    }),
+    hasChats,
   });
 }

@@ -1,16 +1,17 @@
 "use client";
 
 import type { TCrmConversationQueue } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AccountTag } from "@/components/account-tag";
+import { Icon } from "@/components/icon";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { CHANNEL_AREAS } from "@/app/(protected)/_constants/nav";
+import { ACCOUNTS_ITEM, CHANNEL_AREAS } from "@/app/(protected)/_constants/nav";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -25,7 +26,7 @@ import {
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { PLATFORM_META, logoOf, type TPlatform } from "@/constants/platforms";
 import {
   type TChat,
   type TChatFilters,
@@ -34,7 +35,8 @@ import {
   useChats,
   useMarkRead,
 } from "@/services/inbox";
-import { useChannels } from "@/services/channels";
+import { useAddedChannels, useChannels } from "@/services/channels";
+import { useSettled } from "@/hooks/use-settled";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
 import { ConversationRow } from "./conversation-row";
@@ -46,8 +48,9 @@ import {
   applyConversationFilters,
   countActiveFilters,
 } from "./filter-sheet";
-import { compactCount } from "./format";
+import { compactCount, formatPeriod } from "./format";
 import { useAgentName } from "./handler";
+import { InboxWelcome } from "./inbox-welcome";
 import { Thread } from "./thread";
 
 const TABS: { value: "all" | TCrmConversationQueue; label: string }[] = [
@@ -60,13 +63,7 @@ const TABS: { value: "all" | TCrmConversationQueue; label: string }[] = [
 // The grid shows the latest chats, in the same order and filters as the list.
 const GRID_SIZE = 6;
 const ICON_BUTTON_CLASS =
-  "text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-foreground hover:bg-sidebar-accent relative size-7";
-
-const LIST_MOTION = {
-  initial: { opacity: 0, y: -8 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
-} as const;
+  "text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-foreground hover:bg-sidebar-accent relative size-7 [&_svg]:size-[1.125rem]";
 
 /** Kept in this browser. */
 const useGrid = create<{ grid: boolean; setGrid: (grid: boolean) => void }>()(
@@ -81,7 +78,6 @@ const useGrid = create<{ grid: boolean; setGrid: (grid: boolean) => void }>()(
  * place.
  */
 function useInboxUrl() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const queue = params.get("queue");
@@ -98,7 +94,8 @@ function useInboxUrl() {
         if (value === null) next.delete(key);
         else next.set(key, value);
       }
-      router.replace(`${pathname}?${next}`, { scroll: false });
+      // The server has no part in it, so it is not asked.
+      window.history.replaceState(null, "", `${pathname}?${next}`);
     },
   };
 }
@@ -108,6 +105,8 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   const url = useInboxUrl();
   const { grid, setGrid } = useGrid();
   const agentName = useAgentName();
+  const { data: accounts = [] } = useChannels();
+  const mixed = new Set(accounts.map(({ type }) => type)).size > 1;
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ConversationFilters>(EMPTY_FILTERS);
 
@@ -116,8 +115,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     channelId: url.accountId,
     queue: url.queue === "all" ? undefined : url.queue,
     unread: url.unread || undefined,
-    // Typing does not ask for every letter.
-    search: useDeferredValue(search.trim()) || undefined,
+    search: useSettled(search.trim()) || undefined,
   };
   const list = useChats(query);
   const loaded = useMemo(
@@ -129,6 +127,16 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     [loaded, filters],
   );
 
+  // Not one chat, rather than none that fit what was asked for.
+  const isEmpty =
+    url.queue === "all" &&
+    !url.unread &&
+    !url.accountId &&
+    !query.search &&
+    list.isSuccess &&
+    !list.isPlaceholderData &&
+    loaded.length === 0;
+
   const open = useOpenChat(url.chatId, loaded);
   const showChat = !!url.chatId && !grid;
 
@@ -138,11 +146,11 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   };
 
   return (
-    <div className="bg-background absolute inset-0 flex overflow-hidden">
+    <div className="absolute inset-0 flex">
       <section
         aria-label="Conversations"
         className={cn(
-          "bg-sidebar w-full shrink-0 flex-col border-r lg:flex lg:w-[18.5rem]",
+          "w-full shrink-0 flex-col md:pt-2 lg:flex lg:w-[20.5rem]",
           showChat ? "hidden" : "flex",
         )}
       >
@@ -155,10 +163,12 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           onSearchChange={setSearch}
           filters={filters}
           onFiltersChange={setFilters}
+          unread={url.unread}
+          onUnreadChange={(on) => url.set({ unread: on ? "true" : null })}
           grid={grid}
           onGridChange={setGrid}
         />
-        <div className="flex shrink-0 flex-col gap-1.5 px-2.5 pb-1.5">
+        <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2">
           <Queues
             platform={platform}
             value={url.queue}
@@ -166,51 +176,45 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
               url.set({ queue: queue === "all" ? null : queue })
             }
           />
-          <div className="text-muted-foreground flex h-6 items-center justify-between pl-1 text-xs">
-            <span className="tabular-nums">
-              {list.isLoading
-                ? null
-                : countActiveFilters(filters) > 0
-                  ? `${chats.length} of ${compactCount(loaded.length)} loaded`
-                  : countLabel(list.data?.pages[0]?.totalData ?? 0)}
-            </span>
-            <button
-              type="button"
-              aria-pressed={url.unread}
-              onClick={() => url.set({ unread: url.unread ? null : "true" })}
-              className="hover:text-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-foreground focus-visible:ring-sidebar-ring/70 flex h-6 items-center gap-1.5 rounded-md px-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Icon
-                icon={
-                  url.unread ? "lucide:check" : "lucide:message-circle-more"
-                }
-                className="size-3.5"
-                aria-hidden
-              />
-              Unread
-            </button>
-          </div>
           <ActiveFilterChips value={filters} onChange={setFilters} />
+          {countActiveFilters(filters) > 0 && list.isSuccess ? (
+            <p className="text-subtle-foreground px-1 text-xs tabular-nums">
+              {chats.length} of {compactCount(loaded.length)} loaded
+            </p>
+          ) : null}
         </div>
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[7px] pb-2">
           <ListBody
             list={list}
             chats={chats}
             loadedCount={loaded.length}
-            emptyText={
-              search
-                ? "Try a different name or number."
-                : url.unread
-                  ? "Everything has been read."
-                  : EMPTY_TEXT[url.queue]
+            empty={
+              isEmpty ? (
+                <>
+                  <p className="text-subtle-foreground hidden px-2.5 py-2 text-xs lg:block">
+                    No chats yet
+                  </p>
+                  {/* The right side is hidden on a phone, so it goes here. */}
+                  <InboxWelcome
+                    platform={platform}
+                    className="px-6 py-10 lg:hidden"
+                  />
+                </>
+              ) : (
+                <EmptyQueue
+                  queue={url.queue}
+                  unread={url.unread}
+                  searching={!!search}
+                />
+              )
             }
             isFiltered={countActiveFilters(filters) > 0}
             onClearFilters={() => setFilters(EMPTY_FILTERS)}
             renderRow={(chat) => (
               <ConversationRow
                 chat={chat}
-                showChannel={!platform}
+                showChannel={!platform && mixed}
                 agentName={agentName}
                 active={showChat && chat.id === url.chatId}
                 onOpen={() => openChat(chat.id)}
@@ -222,7 +226,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
 
       <div
         className={cn(
-          "min-w-0 flex-1 flex-col lg:flex",
+          "bg-background md:shadow-panel min-w-0 flex-1 flex-col overflow-hidden md:my-2 md:mr-2 md:rounded-xl lg:flex",
           showChat ? "flex" : "hidden",
         )}
       >
@@ -238,13 +242,12 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           <EmptyState
             icon={
               <Icon
-                icon="lucide:message-circle-off"
+                icon="solar:chat-round-off-bold-duotone"
                 className="size-8"
                 aria-hidden
               />
             }
             title="This chat can't be opened"
-            description="It may have been deleted, or the link is wrong."
             action={{
               label: "Back to the list",
               onClick: () => url.set({ chat: null }),
@@ -253,17 +256,12 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           />
         ) : url.chatId ? (
           <ThreadSkeleton />
-        ) : (
+        ) : isEmpty ? (
+          <InboxWelcome platform={platform} className="flex-1 px-6" />
+        ) : list.isLoading ? null : (
           <EmptyState
-            icon={
-              <Icon
-                icon="lucide:messages-square"
-                className="text-subtle-foreground size-8"
-                aria-hidden
-              />
-            }
+            icon={<Icon icon="solar:dialog-bold-duotone" aria-hidden />}
             title="Pick a chat"
-            description="Choose a conversation from the list to read it and reply."
             className="flex-1"
           />
         )}
@@ -272,15 +270,71 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   );
 }
 
-const EMPTY_TEXT = {
-  mine: "Chats you take over show up here.",
-  unassigned: "Nobody is waiting for a person.",
-  ai: "Chats the AI answers show up here.",
-  all: "New chats show up here.",
+const EMPTY_QUEUE = {
+  mine: {
+    icon: "solar:user-check-rounded-bold-duotone",
+    title: "None of yours",
+    text: "Take one over to see it here.",
+  },
+  unassigned: {
+    icon: "solar:check-read-bold-duotone",
+    title: "Nobody is waiting",
+    text: undefined,
+  },
+  ai: {
+    icon: "solar:sparkles-bold-duotone",
+    title: "The AI has no chats",
+    text: undefined,
+  },
+  all: {
+    icon: "solar:inbox-bold-duotone",
+    title: "No chats here",
+    text: undefined,
+  },
 } as const;
 
-const countLabel = (count: number) =>
-  `${compactCount(count)} ${count === 1 ? "chat" : "chats"}`;
+/** There are chats, but none that fit the tab, the search or "Unread". */
+function EmptyQueue({
+  queue,
+  unread,
+  searching,
+}: {
+  queue: (typeof TABS)[number]["value"];
+  unread: boolean;
+  searching: boolean;
+}) {
+  const { data: channels } = useChannels();
+  const aiIsOff =
+    queue === "ai" && channels?.every((channel) => !channel.chatbotEnabled);
+  const { icon, title, text } = searching
+    ? {
+        icon: "solar:minimalistic-magnifier-x-bold-duotone",
+        title: "No chats found",
+        text: undefined,
+      }
+    : unread
+      ? {
+          icon: "solar:check-read-bold-duotone",
+          title: "All caught up",
+          text: undefined,
+        }
+      : EMPTY_QUEUE[queue];
+  return (
+    <EmptyState
+      icon={<Icon icon={icon} aria-hidden />}
+      title={title}
+      description={
+        aiIsOff && !searching ? "It isn't answering on any channel yet." : text
+      }
+      action={
+        aiIsOff && !searching
+          ? { label: "Choose channels", href: "/ai-configuration" }
+          : undefined
+      }
+      className="px-6 py-10"
+    />
+  );
+}
 
 /**
  * The open chat: its full thread, or what the list knows of it until that
@@ -339,7 +393,7 @@ function Queues({
       value={value}
       onValueChange={(next) => onChange(next as typeof value)}
     >
-      <TabsList className="bg-sidebar-accent h-8 w-full">
+      <TabsList className="bg-sidebar-accent/80 h-8 w-full">
         {TABS.map((tab) => {
           // The AI's chats are not work waiting for anyone.
           const count =
@@ -366,7 +420,35 @@ function Queues({
   );
 }
 
-/** Which channel and account the list is about, and the way to its other pages. */
+/** The channel's other pages, in sight from its inbox. */
+function ChannelPages({ platform }: { platform: TPlatform }) {
+  const { channel, label } = PLATFORM_META[platform];
+  const area = CHANNEL_AREAS.find((one) => one.channel === channel);
+  const pages = area?.items.slice(1) ?? [];
+  if (pages.length === 0) return null;
+  return (
+    <nav
+      aria-label={`${label} pages`}
+      className="grid auto-cols-fr grid-flow-col gap-px"
+    >
+      {[...pages, ACCOUNTS_ITEM].map((page) => (
+        <Link
+          key={page.url}
+          prefetch={false}
+          href={page.url}
+          className="text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 flex min-w-0 flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Icon icon={page.icon} className="size-5" aria-hidden />
+          <span className="text-2xs max-w-full truncate font-medium">
+            {page.title}
+          </span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Which channel and account the list is about. */
 function ChannelPicker({
   platform,
   accountId,
@@ -377,29 +459,34 @@ function ChannelPicker({
   onAccountChange: (id: string | null) => void;
 }) {
   const { data: channels = [] } = useChannels();
+  const added = useAddedChannels();
+  const addChannel = useAddChannel((s) => s.pick);
   const meta = platform ? PLATFORM_META[platform] : null;
   const accounts = channels.filter((channel) => channel.type === platform);
   const selected = accounts.find((account) => account.id === accountId);
-  const pages =
-    CHANNEL_AREAS.find((area) => area.channel === meta?.channel)?.items.slice(
-      1,
-    ) ?? [];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring/70 data-[state=open]:bg-sidebar-accent mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring/50 data-[state=open]:bg-sidebar-accent mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           {meta ? (
-            <Icon icon={meta.logo} className="size-4 shrink-0" aria-hidden />
+            <Icon
+              icon={selected ? logoOf(selected) : meta.logo}
+              className="size-4 shrink-0"
+              aria-hidden
+            />
           ) : null}
-          <span className="truncate text-sm font-semibold">
-            {selected?.name ?? meta?.label ?? "All channels"}
+          <AccountTag accountId={selected?.id} />
+          <span className="font-display truncate text-[1.0625rem] font-bold tracking-[-0.02em]">
+            {selected?.name ??
+              meta?.label ??
+              (added.length > 0 ? "All channels" : "Inbox")}
           </span>
           <Icon
-            icon="lucide:chevron-down"
+            icon="solar:alt-arrow-down-linear"
             className="text-subtle-foreground size-3.5 shrink-0"
             aria-hidden
           />
@@ -420,6 +507,7 @@ function ChannelPicker({
               </DropdownMenuRadioItem>
               {accounts.map((account) => (
                 <DropdownMenuRadioItem key={account.id} value={account.id}>
+                  <AccountTag accountId={account.id} />
                   <span className="truncate">{account.name}</span>
                 </DropdownMenuRadioItem>
               ))}
@@ -427,46 +515,46 @@ function ChannelPicker({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {pages.length > 0 ? (
-          <>
-            {pages.map((page) => (
-              <DropdownMenuItem key={page.url} asChild>
-                <Link href={page.url}>
-                  <Icon icon={page.icon} className="size-4" aria-hidden />
-                  {page.title}
-                </Link>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
         {platform ? (
           <DropdownMenuItem asChild>
             <Link href="/inbox">
-              <Icon icon="lucide:inbox" className="size-4" aria-hidden />
+              <Icon icon="solar:inbox-linear" className="size-4" aria-hidden />
               All channels
             </Link>
           </DropdownMenuItem>
         ) : (
-          CHANNEL_AREAS.map((area) => (
-            <DropdownMenuItem key={area.id} asChild>
-              <Link href={area.items[0].url}>
-                <Icon
-                  icon={PLATFORM_LOGO[area.id]}
-                  className="size-4"
-                  aria-hidden
-                />
-                {area.title}
-              </Link>
-            </DropdownMenuItem>
-          ))
+          CHANNEL_AREAS.filter((area) => added.includes(area.channel!)).map(
+            (area) => (
+              <DropdownMenuItem key={area.id} asChild>
+                <Link href={area.items[0].url}>
+                  <Icon
+                    icon={PLATFORM_LOGO[area.id]}
+                    className="size-4"
+                    aria-hidden
+                  />
+                  {area.title}
+                </Link>
+              </DropdownMenuItem>
+            ),
+          )
         )}
-        <DropdownMenuItem asChild>
-          <Link href="/accounts">
-            <Icon icon="lucide:plug" className="size-4" aria-hidden />
-            Manage accounts
-          </Link>
+        {added.length > 0 ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem onSelect={addChannel}>
+          <Icon icon="solar:add-circle-linear" className="size-4" aria-hidden />
+          Add a channel
         </DropdownMenuItem>
+        {added.length > 0 ? (
+          <DropdownMenuItem asChild>
+            <Link href="/accounts">
+              <Icon
+                icon="solar:plug-circle-linear"
+                className="size-4"
+                aria-hidden
+              />
+              Manage accounts
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -481,6 +569,8 @@ function ListHeader({
   onSearchChange,
   filters,
   onFiltersChange,
+  unread,
+  onUnreadChange,
   grid,
   onGridChange,
   ...picker
@@ -489,58 +579,75 @@ function ListHeader({
   onSearchChange: (search: string) => void;
   filters: ConversationFilters;
   onFiltersChange: (filters: ConversationFilters) => void;
+  unread: boolean;
+  onUnreadChange: (on: boolean) => void;
   grid: boolean;
   onGridChange: (on: boolean) => void;
 }) {
-  const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterCount = countActiveFilters(filters);
-  const closeSearch = () => {
-    onSearchChange("");
-    setSearching(false);
-  };
 
   return (
-    <div className="flex h-12 shrink-0 items-center gap-0.5 px-2">
-      <SidebarTrigger className="text-muted-foreground shrink-0 md:hidden" />
-      {searching || search ? (
-        <div className="bg-background shadow-lift flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2">
+    <div className="flex shrink-0 flex-col gap-2 px-2 pb-2">
+      <div className="flex h-12 items-center gap-0.5">
+        <SidebarTrigger className="text-muted-foreground shrink-0 md:hidden" />
+        <ChannelPicker {...picker} />
+        <Button
+          variant="ghost"
+          size="icon"
+          className={ICON_BUTTON_CLASS}
+          title={unread ? "Show all" : "Only unread"}
+          aria-label="Only unread"
+          aria-pressed={unread}
+          onClick={() => onUnreadChange(!unread)}
+        >
           <Icon
-            icon="lucide:search"
-            className="text-subtle-foreground size-4 shrink-0"
-            aria-hidden
+            icon={
+              unread
+                ? "solar:chat-round-unread-bold"
+                : "solar:chat-round-unread-linear"
+            }
           />
-          <input
-            autoFocus
-            value={search}
-            placeholder="Search by name or number"
-            aria-label="Search chats"
-            onChange={(e) => onSearchChange(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && closeSearch()}
-            className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-          <button
-            type="button"
-            aria-label="Close search"
-            onClick={closeSearch}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-sidebar-ring/70 grid size-5 shrink-0 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <Icon icon="lucide:x" className="size-3.5" />
-          </button>
-        </div>
-      ) : (
-        <>
-          <ChannelPicker {...picker} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(ICON_BUTTON_CLASS, "hidden lg:inline-flex")}
+          title={grid ? "Hide the grid" : "Show chats as a grid"}
+          aria-label="Grid of live chats"
+          aria-pressed={grid}
+          onClick={() => onGridChange(!grid)}
+        >
+          <Icon icon="solar:widget-linear" />
+        </Button>
+      </div>
+      {picker.platform ? <ChannelPages platform={picker.platform} /> : null}
+      <div className="bg-sidebar-accent/80 focus-within:bg-background focus-within:shadow-lift flex h-9 items-center gap-2 rounded-lg pr-1 pl-2.5 transition-[background-color,box-shadow] duration-(--duration-fast)">
+        <Icon
+          icon="solar:magnifier-linear"
+          className="text-subtle-foreground size-4 shrink-0"
+          aria-hidden
+        />
+        <input
+          type="search"
+          value={search}
+          placeholder="Search name or number"
+          aria-label="Search chats"
+          onChange={(e) => onSearchChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && onSearchChange("")}
+          className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        />
+        {search ? (
           <Button
             variant="ghost"
             size="icon"
-            className={ICON_BUTTON_CLASS}
-            title="Search"
-            aria-label="Search chats"
-            onClick={() => setSearching(true)}
+            className="text-muted-foreground size-7"
+            aria-label="Clear the search"
+            onClick={() => onSearchChange("")}
           >
-            <Icon icon="lucide:search" />
+            <Icon icon="solar:close-linear" className="size-3.5" />
           </Button>
+        ) : (
           <Button
             variant="ghost"
             size="icon"
@@ -551,7 +658,7 @@ function ListHeader({
             }
             onClick={() => setFiltersOpen(true)}
           >
-            <Icon icon="lucide:list-filter" />
+            <Icon icon="solar:tuning-2-linear" />
             {filterCount > 0 ? (
               <span
                 className="bg-foreground text-background absolute -top-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full text-[9px] leading-none font-semibold tabular-nums"
@@ -561,19 +668,8 @@ function ListHeader({
               </span>
             ) : null}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(ICON_BUTTON_CLASS, "hidden lg:inline-flex")}
-            title={grid ? "Hide the grid" : "Show chats as a grid"}
-            aria-label="Grid of live chats"
-            aria-pressed={grid}
-            onClick={() => onGridChange(!grid)}
-          >
-            <Icon icon="lucide:layout-grid" />
-          </Button>
-        </>
-      )}
+        )}
+      </div>
       <FilterSheet
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
@@ -588,7 +684,7 @@ function ListBody({
   list,
   chats,
   loadedCount,
-  emptyText,
+  empty,
   isFiltered,
   onClearFilters,
   renderRow,
@@ -597,7 +693,8 @@ function ListBody({
   chats: TChat[];
   /** Before the filters of this page. */
   loadedCount: number;
-  emptyText: string;
+  /** Shown when there is nothing to list. */
+  empty: React.ReactNode;
   isFiltered: boolean;
   onClearFilters: () => void;
   renderRow: (chat: TChat) => React.ReactNode;
@@ -615,8 +712,8 @@ function ListBody({
     return (
       <div aria-busy="true" aria-label="Loading chats">
         {Array.from({ length: 9 }, (_, i) => (
-          <div key={i} className="flex items-center gap-2.5 px-2 py-[7px]">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div key={i} className="flex items-center gap-3 px-2.5 py-2">
+            <Skeleton className="size-9 shrink-0 rounded-full" />
             <div className="flex flex-1 flex-col gap-1.5">
               <Skeleton className="h-3 w-2/5" />
               <Skeleton className="h-2.5 w-4/5" />
@@ -632,7 +729,6 @@ function ListBody({
       return (
         <ErrorState
           title="Couldn't load chats"
-          description="Check your connection and try again."
           onRetry={() => void refetch()}
           className="px-6 py-10"
         />
@@ -640,13 +736,13 @@ function ListBody({
     if (isFiltered && loadedCount > 0)
       return (
         <EmptyState
-          icon={<Icon icon="lucide:filter-x" className="size-7" aria-hidden />}
+          icon={<Icon icon="solar:filter-x-bold-duotone" aria-hidden />}
           title="No chats match"
-          description={`None of the ${loadedCount} chats loaded so far fit these filters.`}
+          description={`Of the ${loadedCount} loaded so far.`}
           action={
             hasNextPage
               ? {
-                  label: isFetchingNextPage ? "Loading…" : "Load more chats",
+                  label: isFetchingNextPage ? "Loading…" : "Load more",
                   onClick: () => void fetchNextPage(),
                 }
               : { label: "Clear filters", onClick: onClearFilters }
@@ -654,29 +750,30 @@ function ListBody({
           className="px-6 py-10"
         />
       );
-    return (
-      <EmptyState
-        icon={<Icon icon="lucide:inbox" className="size-7" aria-hidden />}
-        title="No chats here"
-        description={emptyText}
-        className="px-6 py-10"
-      />
-    );
+    return empty;
   }
 
   return (
     <>
-      <MotionConfig reducedMotion="user">
-        <ul className="flex flex-col gap-px">
-          <AnimatePresence initial={false}>
-            {chats.map((chat) => (
-              <motion.li key={chat.id} layout="position" {...LIST_MOTION}>
+      {sectionsOf(chats).map(({ title, chats: those }) => (
+        <section key={title} aria-label={title}>
+          {/* Stays while its chats go by. */}
+          <h2 className="bg-sidebar text-subtle-foreground sticky top-0 z-10 flex h-7 items-center px-2.5 text-xs font-medium">
+            {title}
+          </h2>
+          <ul className="flex flex-col">
+            {those.map((chat) => (
+              // Rows out of sight are neither laid out nor drawn.
+              <li
+                key={chat.id}
+                className="p-px [contain-intrinsic-size:auto_4.375rem] [content-visibility:auto]"
+              >
                 {renderRow(chat)}
-              </motion.li>
+              </li>
             ))}
-          </AnimatePresence>
-        </ul>
-      </MotionConfig>
+          </ul>
+        </section>
+      ))}
       {hasNextPage ? (
         <LoadMore
           isLoading={isFetchingNextPage}
@@ -685,6 +782,18 @@ function ListBody({
       ) : null}
     </>
   );
+}
+
+/** By how long ago, in the order they are in. */
+function sectionsOf(chats: TChat[]) {
+  const sections: { title: string; chats: TChat[] }[] = [];
+  for (const chat of chats) {
+    const title = formatPeriod(chat.lastMessageAt);
+    const last = sections.at(-1);
+    if (last?.title === title) last.chats.push(chat);
+    else sections.push({ title, chats: [chat] });
+  }
+  return sections;
 }
 
 /** Loads the next page once the end of the list scrolls into view. */
@@ -712,7 +821,7 @@ function LoadMore({
       className="text-muted-foreground flex h-10 items-center justify-center gap-2 text-xs"
     >
       <Icon
-        icon="lucide:loader-2"
+        icon="solar:loader-linear"
         className="size-3.5 animate-spin"
         aria-hidden
       />
@@ -734,45 +843,28 @@ function Grid({
   if (chats.length === 0 && !isLoading) {
     return (
       <EmptyState
-        icon={
-          <Icon
-            icon="lucide:layout-grid"
-            className="text-subtle-foreground size-8"
-            aria-hidden
-          />
-        }
+        icon={<Icon icon="solar:widget-bold-duotone" aria-hidden />}
         title="No chats to show"
-        description="The latest chats show up here as live cards."
         className="flex-1"
       />
     );
   }
   return (
-    <div className="custom-scrollbar bg-sidebar flex-1 overflow-y-auto p-3">
+    <div className="bg-muted/60 custom-scrollbar flex-1 overflow-y-auto p-3">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3">
-        {isLoading ? (
-          [0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[26rem] rounded-xl" />
-          ))
-        ) : (
-          <MotionConfig reducedMotion="user">
-            <AnimatePresence initial={false}>
-              {chats.slice(0, GRID_SIZE).map((chat) => (
-                <motion.div
+        {isLoading
+          ? [0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[26rem] rounded-xl" />
+            ))
+          : chats
+              .slice(0, GRID_SIZE)
+              .map((chat) => (
+                <ConversationCard
                   key={chat.id}
-                  layout="position"
-                  exit={{ opacity: 0 }}
-                  {...LIST_MOTION}
-                >
-                  <ConversationCard
-                    chat={chat}
-                    onOpen={() => onOpen(chat.id)}
-                  />
-                </motion.div>
+                  chat={chat}
+                  onOpen={() => onOpen(chat.id)}
+                />
               ))}
-            </AnimatePresence>
-          </MotionConfig>
-        )}
       </div>
     </div>
   );

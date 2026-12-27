@@ -1,0 +1,332 @@
+import {
+  AI_PROVIDER_INFO,
+  isAiProvider,
+  modelRef,
+  parseModelRef,
+  type TAiModel,
+  type TAiModelTest,
+  type TAiProvider,
+  type TAiProviderConnection,
+  type TAiProviders,
+  type TConnectAiProviderRequest,
+} from "@palaloe/contracts";
+import { fail, ok, type Result } from "$lib/result";
+import * as Ai from "$pkg/ai";
+import { env } from "$pkg/config";
+import { log } from "$pkg/logger";
+import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
+import { VOICES } from "$pkg/voice";
+import * as ProvidersRepository from "./ai-providers.repository";
+import * as AiSettingsRepository from "./ai-settings.repository";
+
+/**
+ * Whose models the AI runs on. The owner pastes a key in the app; it is
+ * checked with the provider, encrypted and stored. OPENAI_API_KEY in the
+ * environment still works, as an OpenAI connection the app cannot change; a
+ * key pasted for OpenAI wins over it.
+ *
+ * Everyone else asks here: `resolve` for a model to call, `embedder` for the
+ * knowledge base, `isReady` for whether the AI can answer at all.
+ */
+
+const CACHE_MS = 15_000;
+/** What an install that only sets OPENAI_API_KEY runs on. */
+const SERVER_DEFAULT = modelRef("openai", "gpt-4.1-mini");
+
+type TKnown = {
+  id: TAiProvider;
+  source: "app" | "server";
+  keyHint: string | null;
+  baseUrl: string | null;
+  models: TAiModel[];
+  problem: string | null;
+  /** Null when the stored key no longer opens. */
+  to: Ai.TAiConnection | null;
+};
+
+let cache: { at: number; known: TKnown[] } | null = null;
+
+const baseUrlOf = (id: TAiProvider, own: string | null) =>
+  id === "custom" ? (own ?? "") : Ai.BASE_URLS[id];
+
+const modelsOf = (value: unknown): TAiModel[] =>
+  Array.isArray(value) ? (value as TAiModel[]) : [];
+
+function fromEnvironment(): TKnown | null {
+  if (!env.OPENAI_API_KEY) return null;
+  return {
+    id: "openai",
+    source: "server",
+    keyHint: env.OPENAI_API_KEY.slice(-4),
+    baseUrl: null,
+    models: [],
+    problem: null,
+    to: {
+      provider: "openai",
+      baseUrl: env.OPENAI_BASE_URL,
+      apiKey: env.OPENAI_API_KEY,
+    },
+  };
+}
+
+async function known(): Promise<TKnown[]> {
+  // Another instance may have changed them: look again before long.
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.known;
+  const rows = (await ProvidersRepository.list()).flatMap((row): TKnown[] => {
+    if (!isAiProvider(row.id)) return [];
+    let apiKey: string | null = null;
+    let problem: string | null = null;
+    try {
+      apiKey = row.encryptedKey ? decrypt(row.encryptedKey) : null;
+    } catch {
+      problem = "The stored key can no longer be read. Paste it again.";
+    }
+    return [
+      {
+        id: row.id,
+        source: "app",
+        keyHint: row.keyHint,
+        baseUrl: row.baseUrl,
+        models: modelsOf(row.models),
+        problem,
+        to: problem
+          ? null
+          : {
+              provider: row.id,
+              baseUrl: baseUrlOf(row.id, row.baseUrl),
+              apiKey,
+            },
+      },
+    ];
+  });
+  const server = fromEnvironment();
+  const all =
+    server && !rows.some((row) => row.id === "openai")
+      ? [server, ...rows]
+      : rows;
+  cache = { at: Date.now(), known: all };
+  return all;
+}
+
+export function forget() {
+  cache = null;
+}
+
+const connectionTo = async (provider: TAiProvider) =>
+  (await known()).find((one) => one.id === provider)?.to ?? null;
+
+async function defaultRef(): Promise<string> {
+  const { defaultModel } = await AiSettingsRepository.getConfig();
+  if (defaultModel) return defaultModel;
+  // Nobody chose yet; a key in the environment is a choice of its own.
+  return (await known()).some((one) => one.source === "server")
+    ? SERVER_DEFAULT
+    : "";
+}
+
+export type TModel = { to: Ai.TAiConnection; model: string };
+
+async function usable(ref: string | null): Promise<TModel | null> {
+  const parsed = ref ? parseModelRef(ref) : null;
+  if (!parsed) return null;
+  const to = await connectionTo(parsed.provider);
+  return to ? { to, model: parsed.model } : null;
+}
+
+/** The model to answer with: the agent's own when it can be used, else the default. */
+export async function resolve(own: string | null): Promise<TModel | null> {
+  return (await usable(own)) ?? (await usable(await defaultRef()));
+}
+
+/** Who can speak on the phone; null when no such provider is connected. */
+export async function voice(): Promise<Ai.TAiConnection | null> {
+  for (const provider of VOICES) {
+    const to = await connectionTo(provider);
+    if (to) return to;
+  }
+  return null;
+}
+export const NO_VOICE =
+  "The AI needs OpenAI or Gemini to speak: connect one in AI settings";
+
+/** Whether the AI can answer right now. */
+export const isReady = async () => (await resolve(null)) !== null;
+
+/** What to say where the AI is asked for and cannot answer. */
+export const NOT_READY =
+  "The AI is not set up yet: connect a provider in AI settings";
+
+/** What the knowledge base is embedded with; null searches it by words. */
+export async function embedder(): Promise<Ai.TEmbedder | null> {
+  const all = await known();
+  for (const provider of Ai.EMBEDDING_PROVIDERS) {
+    const one = all.find((entry) => entry.id === provider);
+    if (!one?.to) continue;
+    return Ai.embedderOf(
+      one.to,
+      provider === "openai" ? env.OPENAI_EMBEDDING_MODEL : undefined
+    );
+  }
+  return null;
+}
+
+// --- The settings page ----------------------------------------------------
+
+const view = ({ to: _to, ...one }: TKnown): TAiProviderConnection => one;
+
+/** Where a key ends and an own server is, are for the owner to see. */
+export async function list(isOwner = true): Promise<Result<TAiProviders>> {
+  const [connections, defaultModel, ready, by] = await Promise.all([
+    known(),
+    defaultRef(),
+    isReady(),
+    embedder(),
+  ]);
+  return ok({
+    connections: connections.map((one) =>
+      isOwner ? view(one) : { ...view(one), keyHint: null, baseUrl: null }
+    ),
+    defaultModel,
+    ready,
+    searchBy: by?.to.provider ?? null,
+  });
+}
+
+/** The knowledge base is embedded again when what embeds it has changed. */
+let onEmbedderChange: () => void = () => undefined;
+export function whenEmbedderChanges(run: () => void) {
+  onEmbedderChange = run;
+}
+
+async function changing(change: () => Promise<unknown>) {
+  const key = async () => {
+    const one = await embedder();
+    return one ? Ai.embedderKey(one) : null;
+  };
+  const before = await key();
+  await change();
+  forget();
+  if ((await key()) !== before) onEmbedderChange();
+}
+
+/**
+ * Connects a provider, or checks the one that is connected. Asking for its
+ * models is the test: a key that cannot do that is not stored.
+ */
+export async function connect(
+  id: string,
+  data: TConnectAiProviderRequest
+): Promise<Result<TAiProviders>> {
+  if (!isAiProvider(id)) return fail("No such provider", 404);
+  const { name } = AI_PROVIDER_INFO[id];
+  const existing = (await known()).find((one) => one.id === id);
+  const isOwn = id === "custom";
+  const baseUrl = isOwn
+    ? (data.baseUrl?.replace(/\/+$/, "") ?? existing?.baseUrl ?? null)
+    : null;
+  if (isOwn && !baseUrl) {
+    return fail("Enter the server's address", 400, [
+      { field: "baseUrl", message: "Enter the server's address" },
+    ]);
+  }
+  // A stored key goes only where it was meant to go: a new address needs its
+  // key typed again, or anyone could have it sent to a server of theirs.
+  const moved = isOwn && existing !== undefined && baseUrl !== existing.baseUrl;
+  const key = data.key ?? (moved ? null : (existing?.to?.apiKey ?? null));
+  if (!key && !isOwn) {
+    return fail(`Paste your ${name} key`, 400, [
+      { field: "key", message: `Paste your ${name} key` },
+    ]);
+  }
+  if (key && !canKeepSecrets()) {
+    return fail(
+      "This server cannot keep a key safely yet. Set SECRETS_KEY on it.",
+      422
+    );
+  }
+
+  const to: Ai.TAiConnection = {
+    provider: id,
+    baseUrl:
+      existing?.source === "server" && !data.key
+        ? env.OPENAI_BASE_URL
+        : baseUrlOf(id, baseUrl),
+    apiKey: key,
+  };
+  let models: TAiModel[] = [];
+  try {
+    models = await Ai.listModels(to);
+  } catch (error) {
+    // A small server may have no list of models; their names are then typed.
+    const noList =
+      isOwn &&
+      error instanceof Ai.AiError &&
+      [404, 405, 501].includes(error.status);
+    if (!noList) {
+      const reason = Ai.describeError(error);
+      log.warn("An AI provider was not connected", { provider: id, reason });
+      return fail(
+        reason,
+        422,
+        error instanceof Ai.AiError && error.keyRefused
+          ? [{ field: "key", message: reason }]
+          : []
+      );
+    }
+  }
+
+  // Checked, and it stays where it is: in the environment.
+  if (existing?.source === "server" && !data.key) {
+    if (cache) existing.models = models;
+    return list();
+  }
+  await changing(() =>
+    ProvidersRepository.save(id, {
+      encryptedKey: key ? encrypt(key) : null,
+      keyHint: key ? key.slice(-4) : null,
+      baseUrl,
+      models: models.slice(0, 600),
+    })
+  );
+  return list();
+}
+
+export async function disconnect(id: string): Promise<Result<TAiProviders>> {
+  const existing = (await known()).find((one) => one.id === id);
+  if (!existing) return fail("This provider is not connected", 404);
+  if (existing.source === "server") {
+    return fail(
+      "This key is set on the server. Remove OPENAI_API_KEY there.",
+      409
+    );
+  }
+  await changing(() => ProvidersRepository.remove(id));
+  return list();
+}
+
+/** One short question, so a model is known to answer before customers ask. */
+export async function test(ref: string): Promise<Result<TAiModelTest>> {
+  const model = await usable(ref);
+  if (!model) return fail("Connect this provider first", 422);
+  const started = performance.now();
+  try {
+    const { content } = await Ai.chat(model.to, {
+      model: model.model,
+      messages: [
+        {
+          role: "system",
+          content: "You are a friendly shop assistant. Answer in one sentence.",
+        },
+        { role: "user", content: "Hi! Are you there?" },
+      ],
+      maxTokens: 200,
+    });
+    if (!content?.trim()) return fail("It answered with nothing", 422);
+    return ok({
+      reply: content.trim().slice(0, 300),
+      ms: Math.round(performance.now() - started),
+    });
+  } catch (error) {
+    return fail(Ai.describeError(error), 422);
+  }
+}

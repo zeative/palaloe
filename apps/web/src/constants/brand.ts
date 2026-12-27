@@ -7,3 +7,6 @@ export const APP_TAGLINE =
 
 /** Where the source code of this install is, as the AGPL asks. */
 export const REPOSITORY = "https://github.com/zeative/palaloe";
+
+/** Where the browser finds the install's own logo (Appearance). */
+export const logoUrl = (version: string) => `/brand/logo?v=${version}`;

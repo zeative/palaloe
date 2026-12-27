@@ -1,10 +1,7 @@
 import type { TFieldError, TResponse } from "@palaloe/contracts";
-import axios from "axios";
 
 /** The API as the browser reaches it: this app's own server adds the session. */
 export const PROXY_PREFIX = "/api/proxy";
-
-export const api = axios.create({ baseURL: PROXY_PREFIX });
 
 let leaving = false;
 
@@ -21,11 +18,6 @@ export function leaveTo(path: string) {
 /** The session is over. */
 export const goToLogin = () => leaveTo("/login");
 
-api.interceptors.response.use(undefined, (error) => {
-  if (axios.isAxiosError(error) && error.response?.status === 401) goToLogin();
-  return Promise.reject(error);
-});
-
 export type TApiError = {
   message: string;
   errors: TFieldError[];
@@ -33,34 +25,83 @@ export type TApiError = {
   status?: number;
 };
 
-/** What went wrong, in words the person can read. */
-export function getError(error: unknown): TApiError {
-  if (!axios.isAxiosError<TResponse<unknown>>(error)) {
-    return { message: "Something went wrong", errors: [] };
+type TMethod = "get" | "post" | "put" | "patch" | "delete";
+
+/** An answer that is not 2xx, or none at all. */
+class ApiFailure extends Error implements TApiError {
+  constructor(
+    message: string,
+    readonly errors: TFieldError[] = [],
+    readonly status?: number,
+  ) {
+    super(message);
   }
-  if (!error.response) {
-    return {
-      message: "Can't reach the server. Check your connection.",
-      errors: [],
-    };
-  }
-  const { data, status } = error.response;
-  const errors = data?.errors ?? [];
-  return {
-    message: errors[0]?.message ?? data?.message ?? "Something went wrong",
-    errors,
-    status,
-  };
 }
+
+/** One request to this app's own server. Throws an ApiFailure. */
+export async function call<T>(
+  method: TMethod,
+  path: string,
+  data?: unknown,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: method.toUpperCase(),
+      ...(data === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          }),
+    });
+  } catch {
+    throw new ApiFailure("Can't reach the server. Check your connection.");
+  }
+  const body = (await response.json().catch(() => null)) as T;
+  if (response.ok) return body;
+  const { errors = [], message } = (body ?? {}) as Partial<TResponse<unknown>>;
+  throw new ApiFailure(
+    errors[0]?.message ?? message ?? "Something went wrong",
+    errors,
+    response.status,
+  );
+}
+
+/** A request to the API; a session that is over leads to the sign-in page. */
+async function send<T>(method: TMethod, url: string, data?: unknown) {
+  try {
+    return { data: await call<T>(method, `${PROXY_PREFIX}${url}`, data) };
+  } catch (error) {
+    if (getError(error).status === 401) goToLogin();
+    throw error;
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each caller says what it gets
+type TAny = any;
+export const api = {
+  get: <T = TAny>(url: string) => send<T>("get", url),
+  post: <T = TAny>(url: string, data?: unknown) => send<T>("post", url, data),
+  put: <T = TAny>(url: string, data?: unknown) => send<T>("put", url, data),
+  patch: <T = TAny>(url: string, data?: unknown) => send<T>("patch", url, data),
+  delete: <T = TAny>(url: string) => send<T>("delete", url),
+};
+
+/** What went wrong, in words the person can read. */
+export const getError = (error: unknown): TApiError =>
+  error instanceof ApiFailure
+    ? error
+    : { message: "Something went wrong", errors: [] };
 
 /** `api.get` and friends, unwrapped: the content, or a thrown TApiError. */
 export async function request<T>(
-  method: "get" | "post" | "put" | "patch" | "delete",
+  method: TMethod,
   url: string,
   data?: unknown,
 ): Promise<T> {
   try {
-    const response = await api.request<TResponse<T>>({ method, url, data });
+    const response = await send<TResponse<T>>(method, url, data);
     return response.data.content as T;
   } catch (error) {
     throw getError(error);

@@ -17,17 +17,64 @@ export const apiPaths = {
     password: "/password",
     forgotPassword: "/password/forgot",
     resetPassword: "/password/reset",
+    /** Public. GET: does this install have an owner yet? POST creates one. */
+    setup: "/setup",
+  },
+  /** The name this install answers to, set by the owner. */
+  domain: {
+    base: "/domain",
+    root: "/",
+    /** Asked by our own proxy only: whether a name is ours… */
+    ask: "/ask",
+    /** …and where a request without HTTPS should go instead. */
+    plain: "/plain",
+    /** From the owner's browser: the address it is at. */
+    found: "/found",
+  },
+  /** The way from an empty install to a working inbox. */
+  onboarding: {
+    base: "/onboarding",
+    root: "/",
+    /** POST fills an empty inbox with a made-up shop, DELETE takes it out. */
+    sample: "/sample",
   },
   team: {
     base: "/team",
     root: "/",
     byId: "/:id",
   },
+  /** GET is public: the sign-in page wears the install's colours too. */
+  appearance: {
+    base: "/appearance",
+    root: "/",
+    logo: "/logo",
+  },
+  /** Keys for the outside services, the owner's to paste and take away. */
+  connections: {
+    base: "/connections",
+    root: "/",
+    /** PUT takes a service's name, DELETE the id of one account. */
+    byId: "/:id",
+    /** Linking a WhatsApp number by its QR code. */
+    links: "/whatsapp-web/links",
+    linkById: "/whatsapp-web/links/:id",
+    /** Whether mail from a mailbox is trusted: `?address=`. */
+    mailTrust: "/mailbox/trust",
+  },
   crm: {
     base: "/crm",
     channels: "/channels",
     contacts: "/contacts",
     contactById: "/contacts/:id",
+    /** Everyone the list's filters match, as a CSV file. */
+    contactsExport: "/contacts/export",
+    contactsImport: "/contacts/import",
+    /** The address book of a phone linked by its QR code. */
+    contactsOnPhone: "/contacts/on-phone",
+    /** The chat with a contact, opened now where that is allowed. */
+    contactChat: "/contacts/:id/chat",
+    contactPicture: "/contacts/:id/picture",
+    memberPicture: "/group-members/:id/picture",
     contactCustomer: "/contacts/:id/customer",
     conversations: "/conversations",
     conversationById: "/conversations/:id",
@@ -43,13 +90,45 @@ export const apiPaths = {
     /** Files the right answer to a customer's question as an FAQ. */
     messageCorrection: "/conversations/:id/messages/:messageId/correction",
     messageReactions: "/conversations/:id/messages/:messageId/reactions",
+    /** One we sent: PATCH its text, or DELETE it, on the customer's phone too. */
+    conversationMessage: "/conversations/:id/messages/:messageId",
+    /** "typing…" on the customer's side, for a few seconds. */
+    conversationTyping: "/conversations/:id/typing",
+    /** The place a Google Maps link is of. */
+    places: "/places",
     messageMedia: "/messages/:id/media",
+    /** Instagram: what happens when someone comments. */
+    commentRules: "/comment-rules",
+    commentRuleById: "/comment-rules/:id",
+    /** The account's latest posts, to pick one from. */
+    channelPosts: "/channels/:id/posts",
+    /** Whether a chat can be called, and calling it. */
+    conversationCall: "/conversations/:id/call",
+    /** Asks the customer whether we may (WhatsApp through Meta). */
+    conversationMayCall: "/conversations/:id/may-call",
+    /** The ones before, newest first; the ones going on. */
+    calls: "/calls",
+    callsNow: "/calls/now",
+    callAnswer: "/calls/:id/answer",
+    /** From the AI, or from a colleague. */
+    callTake: "/calls/:id/take",
+    callEnd: "/calls/:id/end",
+    /** An email the way it was laid out, as HTML. */
+    messageOriginal: "/messages/:id/original",
     /** Asks for an upload URL; the file itself goes straight to storage. */
     uploads: "/uploads",
+    /** A file kept on this server: PUT once, then read. */
+    file: "/files/:folder/:name",
+    /** Says that this install is what answers at an address. Public. */
+    hello: "/webhooks/hello",
+    /** The same for a platform that fetches it itself, by a signed link. */
+    fileLink: "/webhooks/files/:folder/:name",
     snippets: "/snippets",
     snippetById: "/snippets/:id",
     analyticsOverview: "/analytics/overview",
     metaWebhook: "/webhooks/meta",
+    /** Where the engine behind QR-linked numbers reports, on this machine. */
+    whatsappWebWebhook: "/webhooks/whatsapp-web",
     /** Campaign templates; WhatsApp ones go through Meta's review. */
     templates: "/broadcast-templates",
     templateHeaderUpload: "/broadcast-templates/upload-header",
@@ -68,6 +147,8 @@ export const apiPaths = {
     broadcastCancel: "/broadcasts/:id/cancel",
     /** Per-channel AI settings. */
     channelAgent: "/channels/:id/agent-config",
+    channelTag: "/channels/:id/tag",
+    channelTakes: "/channels/:id/takes",
     channelAutomation: "/channels/:id/automation-toggles",
     channelReplyGuardLogs: "/channels/:id/reply-guard-logs",
     /** The AI that answers customers: personas, defaults, knowledge. */
@@ -75,13 +156,17 @@ export const apiPaths = {
     aiAgentById: "/ai/agents/:id",
     aiConfig: "/ai/config",
     aiConfigTools: "/ai/config/tools",
+    /** Whose models the AI runs on, each with a key of the owner's. */
+    aiProviders: "/ai/providers",
+    aiProviderTest: "/ai/providers/test",
+    aiProviderById: "/ai/providers/:id",
     knowledge: "/ai/knowledgebase",
     knowledgeReindexAll: "/ai/knowledgebase/reindex-all",
     knowledgeById: "/ai/knowledgebase/:id",
     knowledgeReindex: "/ai/knowledgebase/:id/reindex",
     /**
      * Marketplace buyer chat (Shopee, TikTok Shop). The webhooks are public
-     * and check the marketplace's signature; the rest is admin-only.
+     * and check the marketplace's signature; connecting a shop is the owner's.
      */
     marketplaceStatus: "/marketplace/status",
     marketplaceAuthorizeUrl: "/marketplace/authorize-url",
@@ -111,16 +196,48 @@ export const apiUrl = {
     password: join(apiPaths.auth.base, apiPaths.auth.password),
     forgotPassword: join(apiPaths.auth.base, apiPaths.auth.forgotPassword),
     resetPassword: join(apiPaths.auth.base, apiPaths.auth.resetPassword),
+    setup: join(apiPaths.auth.base, apiPaths.auth.setup),
+  },
+  domain: {
+    root: apiPaths.domain.base,
+    found: join(apiPaths.domain.base, apiPaths.domain.found),
+  },
+  onboarding: {
+    status: apiPaths.onboarding.base,
+    sample: join(apiPaths.onboarding.base, apiPaths.onboarding.sample),
   },
   team: {
     list: apiPaths.team.base,
     byId: (id: string) => `${apiPaths.team.base}/${id}`,
+  },
+  appearance: {
+    root: apiPaths.appearance.base,
+    logo: join(apiPaths.appearance.base, apiPaths.appearance.logo),
+  },
+  connections: {
+    root: apiPaths.connections.base,
+    byId: (id: string) =>
+      `${apiPaths.connections.base}/${encodeURIComponent(id)}`,
+    links: join(apiPaths.connections.base, apiPaths.connections.links),
+    linkById: (id: string) =>
+      `${apiPaths.connections.base}${apiPaths.connections.links}/${id}`,
+    mailTrust: (address: string) =>
+      `${apiPaths.connections.base}${apiPaths.connections.mailTrust}?address=${encodeURIComponent(address)}`,
   },
   crm: {
     channels: join(apiPaths.crm.base, apiPaths.crm.channels),
     contacts: join(apiPaths.crm.base, apiPaths.crm.contacts),
     contactById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}`,
+    contactsExport: `${apiPaths.crm.base}${apiPaths.crm.contactsExport}`,
+    contactsImport: join(apiPaths.crm.base, apiPaths.crm.contactsImport),
+    contactsOnPhone: join(apiPaths.crm.base, apiPaths.crm.contactsOnPhone),
+    contactChat: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}/chat`,
+    contactPicture: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}/picture`,
+    memberPicture: (id: string) =>
+      `${apiPaths.crm.base}/group-members/${encodeURIComponent(id)}/picture`,
     contactCustomer: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}/customer`,
     conversations: join(apiPaths.crm.base, apiPaths.crm.conversations),
@@ -142,15 +259,44 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${id}/ai-draft`,
     messageCorrection: (conversationId: string, messageId: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${conversationId}/messages/${messageId}/correction`,
+    conversationMessage: (conversationId: string, messageId: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.conversations}/${conversationId}/messages/${messageId}`,
+    conversationTyping: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.conversations}/${id}/typing`,
+    places: join(apiPaths.crm.base, apiPaths.crm.places),
     messageReactions: (conversationId: string, messageId: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.conversations}/${conversationId}/messages/${messageId}/reactions`,
     messageMedia: (id: string) => `${apiPaths.crm.base}/messages/${id}/media`,
+    commentRules: join(apiPaths.crm.base, apiPaths.crm.commentRules),
+    commentRuleById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.commentRules}/${id}`,
+    channelPosts: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/posts`,
+    conversationCall: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.conversations}/${id}/call`,
+    conversationMayCall: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.conversations}/${id}/may-call`,
+    calls: join(apiPaths.crm.base, apiPaths.crm.calls),
+    callsNow: join(apiPaths.crm.base, apiPaths.crm.callsNow),
+    callAnswer: (id: string) => `${apiPaths.crm.base}/calls/${id}/answer`,
+    callTake: (id: string) => `${apiPaths.crm.base}/calls/${id}/take`,
+    callEnd: (id: string) => `${apiPaths.crm.base}/calls/${id}/end`,
+    messageOriginal: (id: string) =>
+      `${apiPaths.crm.base}/messages/${id}/original`,
     uploads: join(apiPaths.crm.base, apiPaths.crm.uploads),
+    hello: join(apiPaths.crm.base, apiPaths.crm.hello),
+    /** `key` is "attachments/01J….jpg". */
+    file: (key: string) => `${apiPaths.crm.base}/files/${key}`,
+    fileLink: (key: string) => `${apiPaths.crm.base}/webhooks/files/${key}`,
     snippets: join(apiPaths.crm.base, apiPaths.crm.snippets),
     snippetById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.snippets}/${id}`,
     analyticsOverview: join(apiPaths.crm.base, apiPaths.crm.analyticsOverview),
     metaWebhook: join(apiPaths.crm.base, apiPaths.crm.metaWebhook),
+    whatsappWebWebhook: join(
+      apiPaths.crm.base,
+      apiPaths.crm.whatsappWebWebhook
+    ),
     templates: join(apiPaths.crm.base, apiPaths.crm.templates),
     templateHeaderUpload: join(
       apiPaths.crm.base,
@@ -179,6 +325,10 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.broadcasts}/${id}/pause`,
     broadcastCancel: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.broadcasts}/${id}/cancel`,
+    channelTakes: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/takes`,
+    channelTag: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/tag`,
     channelAgent: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/agent-config`,
     channelAutomation: (id: string) =>
@@ -190,6 +340,10 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.aiAgents}/${id}`,
     aiConfig: join(apiPaths.crm.base, apiPaths.crm.aiConfig),
     aiConfigTools: join(apiPaths.crm.base, apiPaths.crm.aiConfigTools),
+    aiProviders: join(apiPaths.crm.base, apiPaths.crm.aiProviders),
+    aiProviderTest: join(apiPaths.crm.base, apiPaths.crm.aiProviderTest),
+    aiProviderById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.aiProviders}/${id}`,
     knowledge: join(apiPaths.crm.base, apiPaths.crm.knowledge),
     knowledgeReindexAll: join(
       apiPaths.crm.base,

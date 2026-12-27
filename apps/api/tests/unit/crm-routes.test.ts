@@ -97,6 +97,7 @@ describe("routes need a session", () => {
     apiUrl.crm.aiAgentById("01J00000000000000000000000"),
     apiUrl.crm.aiConfig,
     apiUrl.crm.aiConfigTools,
+    apiUrl.crm.aiProviders,
     apiUrl.crm.knowledge,
     apiUrl.crm.knowledgeById("01J00000000000000000000000"),
     apiUrl.crm.channelReplyGuardLogs("01J00000000000000000000000"),
@@ -123,6 +124,7 @@ describe("routes need a session", () => {
     apiUrl.crm.broadcastPause("x"),
     apiUrl.crm.broadcastCancel("x"),
     apiUrl.crm.aiAgents,
+    apiUrl.crm.aiProviderTest,
     apiUrl.crm.knowledge,
     apiUrl.crm.knowledgeReindex("x"),
     apiUrl.crm.knowledgeReindexAll,
@@ -141,6 +143,11 @@ describe("routes need a session", () => {
     ["PUT", apiUrl.crm.aiAgentById("x")],
     ["DELETE", apiUrl.crm.aiAgentById("x")],
     ["PUT", apiUrl.crm.aiConfig],
+    ["PUT", apiUrl.crm.aiProviderById("openai")],
+    ["DELETE", apiUrl.crm.aiProviderById("openai")],
+    ["PUT", apiUrl.appearance.root],
+    ["PUT", apiUrl.appearance.logo],
+    ["DELETE", apiUrl.appearance.logo],
     ["PUT", apiUrl.crm.knowledgeById("x")],
     ["DELETE", apiUrl.crm.knowledgeById("x")],
     ["PATCH", apiUrl.crm.channelAgent("x")],
@@ -185,6 +192,7 @@ describe("CRM live inbox socket", () => {
   };
   const session = {
     sessionId: "01J00000000000000000000000",
+    userId: "u1",
     sessionExpiresAt: Date.now() + 60_000,
   };
 

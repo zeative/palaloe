@@ -1,31 +1,12 @@
 "use client";
 
-import { Icon } from "@iconify/react";
-import { contactLabelName } from "@/components/contact-label-badge";
-import { PLATFORM_META } from "@/constants/platforms";
-import type { TChat } from "@/services/inbox";
+import { AccountTag } from "@/components/account-tag";
+import { Icon } from "@/components/icon";
+import type { TChat, TChatMessage } from "@/services/inbox";
 import { cn } from "@/utils/classname";
-import { ContactAvatar } from "./contact-avatar";
+import { ChatAvatar } from "./chat-avatar";
 import { formatListTime, formatWait } from "./format";
-import { type TAgentName, summaryOf } from "./message";
-
-const CORNER = {
-  AI_HANDLED: {
-    label: "AI replying",
-    icon: "lucide:sparkles",
-    className: "bg-brand text-brand-foreground",
-  },
-  ESCALATED: {
-    label: "Escalated",
-    icon: "lucide:triangle-alert",
-    className: "bg-destructive text-destructive-foreground",
-  },
-  RESOLVED: {
-    label: "Ended",
-    icon: "lucide:check",
-    className: "bg-muted text-muted-foreground",
-  },
-} as const;
+import { Delivery, type TAgentName, summaryOf } from "./message";
 
 /** How many customer messages nobody has opened or answered. */
 export function UnreadCount({
@@ -39,7 +20,7 @@ export function UnreadCount({
   return (
     <span
       className={cn(
-        "bg-brand text-brand-foreground grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums",
+        "bg-brand text-brand-foreground text-2xs grid h-4.5 min-w-4.5 place-items-center rounded-full px-1.5 leading-none font-semibold tabular-nums",
         className,
       )}
     >
@@ -47,6 +28,22 @@ export function UnreadCount({
       <span className="sr-only"> unread</span>
     </span>
   );
+}
+
+const isYours = ({ sender }: TChatMessage) => sender !== "USER";
+
+/** Before what was last said, unless it is the customer whose row it is. */
+function whoSaid(
+  { sender, senderUserId, authorName }: TChatMessage,
+  agentName: TAgentName,
+) {
+  if (sender === "AI") return "AI: ";
+  // Ticks say it went out from here; only a colleague needs a name.
+  if (sender === "AGENT") {
+    const name = senderUserId && agentName(senderUserId);
+    return !name || name === "You" ? null : `${name}: `;
+  }
+  return authorName ? `${authorName}: ` : null;
 }
 
 /** One chat in the list: who, what they last said, and whether it needs you. */
@@ -66,14 +63,16 @@ export function ConversationRow({
 }) {
   const name = chat.contact?.name ?? "Unknown";
   const last = chat.messages[0];
-  const corner = chat.status === "AGENT_HANDLED" ? null : CORNER[chat.status];
-  // A chat the AI is answering is not waiting on anyone, nor is an ended one.
+  const isGroup = chat.contact?.isGroup;
+  // A chat the AI is answering is not waiting on anyone, nor is an ended one,
+  // nor a group: people there talk to each other.
   const waiting =
     last?.sender === "USER" &&
+    !isGroup &&
     chat.status !== "AI_HANDLED" &&
     chat.status !== "RESOLVED";
   const preview = last ? summaryOf(last) : "";
-  const { label: channelLabel, logo } = PLATFORM_META[chat.platform];
+  const ended = chat.status === "RESOLVED";
 
   return (
     <button
@@ -81,39 +80,36 @@ export function ConversationRow({
       onClick={onOpen}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "focus-visible:ring-sidebar-ring/70 grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-[7px] text-left transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
-        active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
+        "focus-visible:ring-sidebar-ring/50 grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
+        active
+          ? "bg-background shadow-lift dark:bg-sidebar-accent"
+          : "hover:bg-sidebar-accent/60",
       )}
     >
-      <span className="relative">
-        <ContactAvatar name={name} src={chat.contact?.avatarUrl} />
-        {corner ? (
-          <span
-            title={corner.label}
-            className={cn(
-              "ring-sidebar absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full ring-2",
-              corner.className,
-            )}
-          >
-            <Icon icon={corner.icon} className="size-2.5" aria-hidden />
-            <span className="sr-only">{corner.label}</span>
-          </span>
-        ) : null}
-      </span>
+      <ChatAvatar
+        name={name}
+        src={chat.contact?.avatarUrl}
+        isGroup={isGroup}
+        from={
+          showChannel
+            ? {
+                type: chat.platform,
+                externalChannelId: chat.channel?.externalChannelId,
+              }
+            : undefined
+        }
+        size={44}
+        ring={active ? "ring-background dark:ring-sidebar-accent" : undefined}
+      />
 
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          {showChannel ? (
-            <Icon
-              icon={logo}
-              className="size-3 shrink-0"
-              aria-label={channelLabel}
-            />
-          ) : null}
+          <AccountTag accountId={chat.channelId} />
           <span
             className={cn(
-              "truncate text-sm leading-[1.15rem]",
+              "truncate text-[0.875rem] leading-5",
               waiting || chat.unreadCount > 0 ? "font-semibold" : "font-medium",
+              ended && "text-muted-foreground font-normal",
             )}
           >
             {name}
@@ -121,20 +117,23 @@ export function ConversationRow({
         </span>
         <span
           className={cn(
-            "truncate text-xs leading-[1.05rem]",
-            waiting ? "text-muted-foreground" : "text-subtle-foreground",
+            "flex min-w-0 items-center gap-1 text-[0.8125rem] leading-5",
+            waiting || chat.unreadCount > 0
+              ? "text-muted-foreground"
+              : "text-subtle-foreground",
           )}
         >
-          {last && last.sender !== "USER" && preview
-            ? last.sender === "AI"
-              ? "AI: "
-              : `${agentName(last.senderUserId)}: `
-            : null}
-          {preview || "No messages yet"}
+          {last && isYours(last) ? (
+            <Delivery msg={last} className="-mr-0.5" />
+          ) : null}
+          <span className="truncate">
+            {last && preview ? whoSaid(last, agentName) : null}
+            {preview || "No messages yet"}
+          </span>
         </span>
       </span>
 
-      <span className="flex flex-col items-end gap-1 self-start pt-0.5">
+      <span className="flex flex-col items-end gap-0.5">
         <span
           title={
             waiting && last
@@ -142,7 +141,7 @@ export function ConversationRow({
               : undefined
           }
           className={cn(
-            "text-2xs leading-4 whitespace-nowrap tabular-nums",
+            "text-xs leading-5 whitespace-nowrap tabular-nums",
             waiting ? "text-brand-text font-medium" : "text-subtle-foreground",
           )}
         >
@@ -152,11 +151,19 @@ export function ConversationRow({
               : formatListTime(last.createdAt)
             : null}
         </span>
-        <span className="flex h-4 items-center gap-1.5">
-          {chat.contact?.label ? (
-            <span className="text-subtle-foreground text-[10px] leading-none font-medium whitespace-nowrap">
-              {contactLabelName(chat.contact.label)}
-            </span>
+        <span className="flex h-5 items-center gap-1">
+          {chat.status === "ESCALATED" ? (
+            <Icon
+              icon="solar:danger-circle-bold"
+              className="text-destructive size-4"
+              aria-label="Escalated"
+            />
+          ) : ended ? (
+            <Icon
+              icon="solar:check-circle-linear"
+              className="text-subtle-foreground size-3.5"
+              aria-label="Ended"
+            />
           ) : null}
           <UnreadCount count={chat.unreadCount} />
         </span>

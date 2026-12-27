@@ -1,5 +1,5 @@
 import { addDays, format, startOfDay, startOfWeek } from "date-fns";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/classname";
@@ -34,7 +34,7 @@ function DayAgenda() {
           className="w-fit"
           onClick={() => openCreate()}
         >
-          <Icon icon="lucide:plus" className="size-4" aria-hidden />
+          <Icon icon="solar:add-linear" className="size-4" aria-hidden />
           Add event this day
         </Button>
       ) : (

@@ -6,7 +6,7 @@ import {
   isSameMonth,
   isSameYear,
 } from "date-fns";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCalendarContext } from "../calendar-context";
@@ -61,7 +61,11 @@ export function CalendarToolbar({
             onClick={() => setDate(STEP[mode](date, -1))}
             aria-label={`Previous ${unit}`}
           >
-            <Icon icon="lucide:chevron-left" className="size-4" aria-hidden />
+            <Icon
+              icon="solar:alt-arrow-left-linear"
+              className="size-4"
+              aria-hidden
+            />
           </Button>
           <Button
             variant="ghost"
@@ -69,7 +73,11 @@ export function CalendarToolbar({
             onClick={() => setDate(STEP[mode](date, 1))}
             aria-label={`Next ${unit}`}
           >
-            <Icon icon="lucide:chevron-right" className="size-4" aria-hidden />
+            <Icon
+              icon="solar:alt-arrow-right-linear"
+              className="size-4"
+              aria-hidden
+            />
           </Button>
         </div>
         <div className="flex min-w-0 flex-col">
@@ -94,7 +102,7 @@ export function CalendarToolbar({
             role="status"
           >
             <Icon
-              icon="lucide:loader-2"
+              icon="solar:loader-linear"
               className="size-3.5 animate-spin"
               aria-hidden
             />
@@ -102,7 +110,7 @@ export function CalendarToolbar({
           </span>
         ) : null}
         <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
-          <Icon icon="lucide:globe" className="size-3.5" aria-hidden />
+          <Icon icon="solar:global-linear" className="size-3.5" aria-hidden />
           Times in WIB (UTC+7)
         </span>
         <ToggleGroup

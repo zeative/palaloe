@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 
 /** What went wrong with the whole form, above its fields. */
@@ -7,10 +7,10 @@ export function FormAlert({ children }: { children: string | null }) {
   return (
     <div
       role="alert"
-      className="bg-destructive-soft text-destructive flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm"
+      className="bg-destructive-soft text-destructive flex items-start gap-2 rounded-lg px-3 py-2 text-sm"
     >
       <Icon
-        icon="lucide:circle-alert"
+        icon="solar:danger-circle-linear"
         className="mt-0.5 size-4 shrink-0"
         aria-hidden
       />
@@ -27,14 +27,7 @@ export function SubmitButton({
   children: React.ReactNode;
 }) {
   return (
-    <Button type="submit" size="lg" className="w-full" disabled={busy}>
-      {busy ? (
-        <Icon
-          icon="lucide:loader-2"
-          className="size-4 animate-spin"
-          aria-hidden
-        />
-      ) : null}
+    <Button type="submit" className="mt-1 w-full" isLoading={busy}>
       {children}
     </Button>
   );

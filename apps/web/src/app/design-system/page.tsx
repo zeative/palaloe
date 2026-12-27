@@ -17,11 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { APP_NAME } from "@/constants/brand";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import { cn } from "@/utils/classname";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type * as React from "react";
 import { InboxSample } from "./_components/inbox-sample";
+import { PageSample } from "./_components/page-sample";
 import { ThemeToggle } from "./_components/theme-toggle";
 
 // The living half of DESIGN.md: every swatch and component here is the real
@@ -37,7 +38,9 @@ const SECTIONS = [
   ["colour", "Colour"],
   ["type", "Type"],
   ["shape", "Shape and depth"],
+  ["surfaces", "Surfaces"],
   ["components", "Components"],
+  ["pages", "Pages"],
   ["inbox", "Inbox patterns"],
   ["icons", "Icons"],
 ] as const;
@@ -99,16 +102,17 @@ const COLOURS: { group: string; note: string; swatches: TSwatch[] }[] = [
       { token: "channel-whatsapp", use: "WhatsApp" },
       { token: "channel-instagram", use: "Instagram" },
       { token: "channel-shopee", use: "Shopee" },
-      { token: "channel-tiktok", use: "Tokopedia & Shop" },
+      { token: "channel-tiktok", use: "TikTok Shop" },
     ],
   },
   {
     group: "Charts",
-    note: "In this order. Saffron leads, so the first series is the shop's own.",
-    swatches: [1, 2, 3, 4, 5].map((n) => ({
-      token: `chart-${n}`,
-      use: `Series ${n}`,
-    })),
+    note: "A colour stands for who, on every chart.",
+    swatches: [
+      { token: "chart-customers", use: "Customers" },
+      { token: "chart-ai", use: "The AI" },
+      { token: "chart-team", use: "The team" },
+    ],
   },
 ];
 
@@ -125,10 +129,18 @@ const TYPE: {
     sample: "Every buyer chat, answered.",
   },
   {
-    name: "Title 1",
-    className: "font-display text-h1 font-bold",
-    spec: "Figtree 700 · 24/29 · −2%",
-    sample: "Knowledge base",
+    name: "Page title",
+    className:
+      "font-display text-[0.9375rem] leading-6 font-bold tracking-[-0.012em]",
+    spec: "Figtree 700 · 15/24 · −1.2%",
+    sample: "Campaigns",
+  },
+  {
+    name: "Figure",
+    className:
+      "font-display text-[1.625rem] leading-8 font-bold tracking-[-0.025em] tabular-nums",
+    spec: "Figtree 700 · 26/32 · −2.5%",
+    sample: "1,204",
   },
   {
     name: "Title 2",
@@ -163,22 +175,22 @@ const TYPE: {
 ];
 
 const ICONS = [
-  ["inbox", "Inbox"],
-  ["message-circle", "Chats"],
-  ["users", "Contacts"],
-  ["sparkles", "AI"],
-  ["book-open", "Knowledge base"],
-  ["megaphone", "Broadcasts"],
-  ["text-quote", "Snippets"],
-  ["calendar", "Calendar"],
-  ["chart-line", "Insights"],
-  ["layout-dashboard", "Dashboard"],
-  ["settings-2", "Settings"],
-  ["search", "Search"],
-  ["square-pen", "New chat"],
-  ["paperclip", "Attach"],
-  ["check-check", "Read"],
-  ["arrow-left-right", "Hand-off"],
+  ["solar:inbox-linear", "Inbox"],
+  ["solar:chat-round-linear", "Chats"],
+  ["solar:users-group-rounded-linear", "Contacts"],
+  ["solar:sparkles-linear", "AI"],
+  ["solar:book-2-linear", "Knowledge base"],
+  ["solar:megaphone-linear", "Broadcasts"],
+  ["solar:quote-linear", "Snippets"],
+  ["solar:calendar-minimalistic-linear", "Calendar"],
+  ["solar:graph-linear", "Insights"],
+  ["solar:widget-5-linear", "Dashboard"],
+  ["solar:settings-linear", "Settings"],
+  ["solar:magnifier-linear", "Search"],
+  ["solar:pen-new-square-linear", "New chat"],
+  ["solar:paperclip-linear", "Attach"],
+  ["solar:check-read-linear", "Read"],
+  ["solar:transfer-horizontal-linear", "Hand-off"],
 ] as const;
 
 const PLATFORMS: TPlatform[] = [
@@ -186,6 +198,7 @@ const PLATFORMS: TPlatform[] = [
   "INSTAGRAM",
   "SHOPEE",
   "TIKTOK_SHOP",
+  "EMAIL",
 ];
 
 function Section({
@@ -249,7 +262,7 @@ export default function DesignSystemPage() {
           <Link
             href="/"
             aria-label={`${APP_NAME} home`}
-            className="focus-visible:ring-ring/70 rounded-md focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-ring/50 rounded-md focus-visible:ring-2 focus-visible:outline-none"
           >
             <Logo height={20} label="" className="text-foreground" />
           </Link>
@@ -277,7 +290,7 @@ export default function DesignSystemPage() {
       <main className="mx-auto flex max-w-6xl flex-col gap-14 px-6 pt-12 pb-24">
         <div className="flex max-w-2xl flex-col gap-3">
           <Badge variant="brand" className="w-fit">
-            <Icon icon="lucide:palette" aria-hidden />
+            <Icon icon="solar:palette-round-linear" aria-hidden />
             Design system
           </Badge>
           <h1 className="font-display text-display font-extrabold text-balance">
@@ -465,9 +478,40 @@ export default function DesignSystemPage() {
         </Section>
 
         <Section
+          id="surfaces"
+          title="Surfaces"
+          lead="A white sheet on one quiet ground. What can be pressed stands a hair off it; dots are where something goes."
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["bg-sidebar", "bg-sidebar", "The ground"],
+              ["bg-background shadow-panel", "shadow-panel", "The page"],
+              [
+                "bg-background border-input shadow-key border",
+                "shadow-key",
+                "Opens or changes something",
+              ],
+              [
+                "texture-dots bg-sidebar",
+                "texture-dots",
+                "Something goes here, or is only shown",
+              ],
+            ].map(([cls, name, use]) => (
+              <div key={name} className="flex flex-col gap-2">
+                <div className={cn("h-24 rounded-xl", cls)} />
+                <div>
+                  <p className="font-mono text-xs">{name}</p>
+                  <p className="text-muted-foreground text-xs">{use}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
           id="components"
           title="Components"
-          lead="shadcn/ui primitives, tuned for a dense working day: 36px controls, 32px in toolbars."
+          lead="shadcn/ui primitives, tuned for a dense working day: 36px in forms, 32px in bars, 28px in rows."
         >
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
@@ -480,14 +524,14 @@ export default function DesignSystemPage() {
               <CardContent className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button>
-                    <Icon icon="lucide:check" aria-hidden />
+                    <Icon icon="solar:check-linear" aria-hidden />
                     Resolve
                   </Button>
                   <Button variant="outline">Assign</Button>
                   <Button variant="secondary">Snooze</Button>
                   <Button variant="ghost">Cancel</Button>
                   <Button variant="brand">
-                    <Icon icon="lucide:sparkles" aria-hidden />
+                    <Icon icon="solar:sparkles-linear" aria-hidden />
                     Draft with AI
                   </Button>
                   <Button variant="destructive">Delete</Button>
@@ -498,10 +542,10 @@ export default function DesignSystemPage() {
                   <Button size="sm">Small</Button>
                   <Button size="xs">Tiny</Button>
                   <Button size="icon" variant="outline" aria-label="Search">
-                    <Icon icon="lucide:search" aria-hidden />
+                    <Icon icon="solar:magnifier-linear" aria-hidden />
                   </Button>
                   <Button size="icon-sm" variant="ghost" aria-label="More">
-                    <Icon icon="lucide:ellipsis" aria-hidden />
+                    <Icon icon="solar:menu-dots-bold" aria-hidden />
                   </Button>
                   <Button isLoading>Saving</Button>
                 </div>
@@ -591,14 +635,14 @@ export default function DesignSystemPage() {
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 <Badge variant="success">
-                  <Icon icon="lucide:check" aria-hidden />
+                  <Icon icon="solar:check-linear" aria-hidden />
                   Delivered
                 </Badge>
                 <Badge variant="warning">Window closes in 2h</Badge>
                 <Badge variant="info">Read</Badge>
                 <Badge variant="danger">Failed</Badge>
                 <Badge variant="brand">
-                  <Icon icon="lucide:sparkles" aria-hidden />
+                  <Icon icon="solar:sparkles-linear" aria-hidden />
                   AI
                 </Badge>
                 <Badge variant="secondary">VIP</Badge>
@@ -610,9 +654,17 @@ export default function DesignSystemPage() {
         </Section>
 
         <Section
+          id="pages"
+          title="Pages"
+          lead="One bar with the page's name, then content from edge to edge: rows with hairlines between them, not cards."
+        >
+          <PageSample />
+        </Section>
+
+        <Section
           id="inbox"
           title="Inbox patterns"
-          lead="The screen agents live in. Flat messages, no bubbles. A chat waiting on you is bold with a saffron dot, and the AI always signs its own messages."
+          lead="The screen agents live in. Flat messages, no bubbles. A chat waiting on you is bold and says for how long, and the AI signs its own messages."
         >
           <InboxSample />
         </Section>
@@ -620,7 +672,7 @@ export default function DesignSystemPage() {
         <Section
           id="icons"
           title="Icons"
-          lead="Lucide, through Iconify: 16px in controls and menus, 18px in navigation, stroke as drawn. Channels keep their own logos."
+          lead="Solar: Linear everywhere, Bold for where you are and what is done, Bold Duotone where a page is empty. Channels keep their own logos."
         >
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {ICONS.map(([name, use]) => (
@@ -628,11 +680,7 @@ export default function DesignSystemPage() {
                 key={name}
                 className="ring-border flex flex-col items-center gap-2 rounded-lg px-1 py-3 text-center ring-1"
               >
-                <Icon
-                  icon={`lucide:${name}`}
-                  className="size-[18px]"
-                  aria-hidden
-                />
+                <Icon icon={name} className="size-[18px]" aria-hidden />
                 <span className="text-2xs text-muted-foreground">{use}</span>
               </div>
             ))}

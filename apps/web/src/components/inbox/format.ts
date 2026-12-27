@@ -21,13 +21,21 @@ export function formatTime(iso: string) {
   return d ? clock(d) : "";
 }
 
-/** The time column of the list: "10:43", "Yesterday", "Mon", "3 Nov". */
+/** Which stretch of the list a chat is in: "Today", "Yesterday"… */
+export function formatPeriod(iso: string) {
+  const d = parse(iso);
+  const days = d ? daysAgo(d) : Infinity;
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return days < 7 ? "This week" : "Earlier";
+}
+
+/** The time column of the list, under its stretch: "10:43", "Mon", "3 Nov". */
 export function formatListTime(iso: string) {
   const d = parse(iso);
   if (!d) return "";
   const days = daysAgo(d);
-  if (days <= 0) return clock(d);
-  if (days === 1) return "Yesterday";
+  if (days <= 1) return clock(d);
   if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "short" });
   const thisYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString("en-GB", {

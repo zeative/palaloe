@@ -29,6 +29,8 @@
     "db:deploy": "bun run --cwd apps/api migrate:deploy",
     "db:generate": "bun run --cwd apps/api generate",
     "db:demo": "bun run --cwd apps/api demo",
+    "whatsapp:install": "bun run --cwd apps/api whatsapp:install",
+    "whatsapp:build": "docker build --target engine-only --output apps/api/.engine .",
     "test:integration": "bun run --cwd apps/api test:integration"
   },
   "devDependencies": {

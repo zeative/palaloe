@@ -28,6 +28,21 @@ export function addressOf(c: Context, hops = env.TRUST_PROXY_HOPS): string {
   }
 }
 
+/** One customer has a whole /64 of IPv6 addresses to go through: count it as one. */
+export function callerKey(address: string): string {
+  if (!address.includes(":") || address.startsWith("::ffff:")) return address;
+  const [head = "", tail = ""] = address.split("::");
+  const front = head.split(":").filter(Boolean);
+  const back = tail.split(":").filter(Boolean);
+  const gap = Array<string>(Math.max(0, 8 - front.length - back.length)).fill(
+    "0"
+  );
+  return [...front, ...gap, ...back]
+    .slice(0, 4)
+    .map((part) => Number.parseInt(part, 16).toString(16))
+    .join(":");
+}
+
 /**
  * A token bucket: `burst` requests at once, refilled evenly over `perMs`.
  * Kept in this process, which holds while the API runs as one container.
@@ -57,7 +72,7 @@ export function createBucket(burst: number, perMs: number) {
 export function throttleGuesses(): MiddlewareHandler {
   const take = createBucket(10, 60_000);
   return async (c, next) => {
-    const wait = take(addressOf(c));
+    const wait = take(callerKey(addressOf(c)));
     if (wait > 0) {
       c.header("Retry-After", String(wait));
       return refuse(c, 429, "Too many attempts. Wait a moment and try again.");

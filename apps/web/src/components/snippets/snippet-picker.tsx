@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -205,14 +205,14 @@ export function SnippetPickerPanel({
           className="hover:bg-muted shrink-0 rounded p-0.5 sm:hidden"
           aria-label="Close snippets"
         >
-          <Icon icon="lucide:x" className="size-3.5" aria-hidden />
+          <Icon icon="solar:close-linear" className="size-3.5" aria-hidden />
         </button>
       </div>
 
       {isLoading ? (
         <div className="text-muted-foreground flex items-center gap-2 px-3 py-4 text-sm">
           <Icon
-            icon="lucide:loader-2"
+            icon="solar:loader-linear"
             className="size-4 animate-spin"
             aria-hidden
           />
@@ -276,7 +276,7 @@ export function SnippetPickerPanel({
                   {s.attachments.length > 0 ? (
                     <span className="text-muted-foreground ml-auto inline-flex shrink-0 items-center gap-0.5 text-[11px]">
                       <Icon
-                        icon="lucide:paperclip"
+                        icon="solar:paperclip-linear"
                         className="size-3"
                         aria-hidden
                       />

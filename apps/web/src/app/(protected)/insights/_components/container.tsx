@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import ReactECharts from "echarts-for-react";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/page-header";
+import { Page } from "@/components/page";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { StatCard } from "@/components/analytics/stat-card";
@@ -38,69 +38,69 @@ type Team = {
 const TEAMS: Team[] = [
   {
     title: "Admin",
-    icon: "lucide:shield-check",
+    icon: "solar:shield-check-linear",
     source: (r) => r.adminInsights,
     sections: [
       {
         label: "Alerts",
         key: "alerts",
-        icon: "lucide:alert-circle",
+        icon: "solar:danger-circle-linear",
         tone: "text-destructive",
       },
       {
         label: "Recommendations",
         key: "recommendations",
-        icon: "lucide:lightbulb",
+        icon: "solar:lightbulb-linear",
         tone: "text-warning",
       },
       {
         label: "Issues",
         key: "issues",
-        icon: "lucide:info",
+        icon: "solar:info-circle-linear",
         tone: "text-info",
       },
     ],
   },
   {
     title: "Marketing",
-    icon: "lucide:trending-up",
+    icon: "solar:graph-up-linear",
     source: (r) => r.marketingInsights,
     sections: [
       {
         label: "Opportunities",
         key: "opportunities",
-        icon: "lucide:sparkles",
+        icon: "solar:sparkles-linear",
         tone: "text-warning",
       },
       {
         label: "Top topics",
         key: "topTopics",
-        icon: "lucide:tag",
+        icon: "solar:tag-linear",
         tone: "text-primary",
       },
     ],
   },
   {
     title: "Product",
-    icon: "lucide:code-2",
+    icon: "solar:code-linear",
     source: (r) => r.devInsights,
     sections: [
       {
         label: "Bug reports",
         key: "bugReports",
-        icon: "lucide:bug",
+        icon: "solar:bug-minimalistic-linear",
         tone: "text-destructive",
       },
       {
         label: "Feature requests",
         key: "featureRequests",
-        icon: "lucide:plus-circle",
+        icon: "solar:add-circle-linear",
         tone: "text-primary",
       },
       {
         label: "Improvements",
         key: "improvements",
-        icon: "lucide:wrench",
+        icon: "solar:wrench-linear",
         tone: "text-info",
       },
     ],
@@ -314,7 +314,13 @@ function ReportSkeleton() {
     <div className="flex flex-col gap-6" aria-busy="true">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <StatCard key={i} label=" " icon="lucide:circle" value={0} loading />
+          <StatCard
+            key={i}
+            label=" "
+            icon="solar:circle-linear"
+            value={0}
+            loading
+          />
         ))}
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -364,45 +370,44 @@ export default function InsightsContainer() {
     sentimentTotal ? Math.round((n / sentimentTotal) * 100) : 0;
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="AI Insights"
-        description="A daily AI read of customer conversations: what they ask, how they feel, and what to fix."
-        actions={
-          <div className="flex items-center gap-2">
-            {list.length > 0 ? (
-              <Select value={report?.id} onValueChange={setSelectedId}>
-                <SelectTrigger className="h-9 w-47.5" aria-label="Report date">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {list.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {shortDate(r.date)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-            <Button onClick={runGenerate} disabled={generate.isPending}>
-              <Icon
-                icon={
-                  generate.isPending ? "lucide:loader-2" : "lucide:sparkles"
-                }
-                className={cn("size-4", generate.isPending && "animate-spin")}
-                aria-hidden
-              />
-              {generate.isPending
-                ? "Analysing…"
-                : report
-                  ? "Regenerate"
-                  : "Generate report"}
-            </Button>
-          </div>
-        }
-        className="pb-0"
-      />
-
+    <Page
+      title="AI insights"
+      actions={
+        <div className="flex items-center gap-2">
+          {list.length > 0 ? (
+            <Select value={report?.id} onValueChange={setSelectedId}>
+              <SelectTrigger className="h-9 w-47.5" aria-label="Report date">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {list.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {shortDate(r.date)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          <Button onClick={runGenerate} disabled={generate.isPending}>
+            <Icon
+              icon={
+                generate.isPending
+                  ? "solar:loader-linear"
+                  : "solar:sparkles-linear"
+              }
+              className={cn("size-4", generate.isPending && "animate-spin")}
+              aria-hidden
+            />
+            {generate.isPending
+              ? "Analysing…"
+              : report
+                ? "Regenerate"
+                : "Generate report"}
+          </Button>
+        </div>
+      }
+      className="gap-6 px-(--gutter) py-6"
+    >
       {isLoading && !reports ? (
         <ReportSkeleton />
       ) : isError && !reports ? (
@@ -416,7 +421,11 @@ export default function InsightsContainer() {
         <div className="bg-card rounded-xl border">
           <EmptyState
             icon={
-              <Icon icon="lucide:sparkles" className="size-10" aria-hidden />
+              <Icon
+                icon="solar:sparkles-bold-duotone"
+                className="size-10"
+                aria-hidden
+              />
             }
             title="No insight report yet"
             description="Reports are generated every morning from the previous day's conversations. Generate one now to see it here."
@@ -444,14 +453,14 @@ export default function InsightsContainer() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Conversations analysed"
-              icon="lucide:messages-square"
+              icon="solar:dialog-linear"
               value={report.totalAnalyzed}
               resetKey={report.id}
               hint="from this day"
             />
             <StatCard
               label="Positive"
-              icon="lucide:smile"
+              icon="solar:smile-circle-linear"
               value={s.positive}
               resetKey={report.id}
               badge={`${pct(s.positive)}%`}
@@ -459,7 +468,7 @@ export default function InsightsContainer() {
             />
             <StatCard
               label="Neutral"
-              icon="lucide:meh"
+              icon="solar:expressionless-circle-linear"
               value={s.neutral}
               resetKey={report.id}
               badge={`${pct(s.neutral)}%`}
@@ -467,7 +476,7 @@ export default function InsightsContainer() {
             />
             <StatCard
               label="Negative"
-              icon="lucide:frown"
+              icon="solar:sad-circle-linear"
               value={s.negative}
               resetKey={report.id}
               badge={`${pct(s.negative)}%`}
@@ -553,7 +562,7 @@ export default function InsightsContainer() {
                   {report.topIssues.map((issue, i) => (
                     <li key={i} className="flex items-center gap-3 px-5 py-3">
                       <Icon
-                        icon="lucide:alert-triangle"
+                        icon="solar:danger-triangle-linear"
                         className="text-warning size-4 shrink-0"
                         aria-hidden
                       />
@@ -582,6 +591,6 @@ export default function InsightsContainer() {
           </div>
         </div>
       )}
-    </section>
+    </Page>
   );
 }

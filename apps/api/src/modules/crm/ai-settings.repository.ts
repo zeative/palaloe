@@ -63,11 +63,12 @@ export async function removeAgent(id: string) {
 
 /** The single defaults row, created with the schema defaults on first read. */
 export async function getConfig() {
-  return prisma.crmAiConfig.upsert({
-    where: { id: AI_CONFIG_ID },
-    create: { id: AI_CONFIG_ID },
-    update: {},
-  });
+  const where = { id: AI_CONFIG_ID };
+  const row = await prisma.crmAiConfig.findUnique({ where });
+  if (row) return row;
+  // Several may ask at once on a new install; one of them makes it.
+  await prisma.crmAiConfig.createMany({ data: where, skipDuplicates: true });
+  return prisma.crmAiConfig.findUniqueOrThrow({ where });
 }
 
 export async function updateConfig(

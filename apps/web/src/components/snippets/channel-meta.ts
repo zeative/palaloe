@@ -6,16 +6,10 @@ export const SNIPPET_CHANNEL_META: Record<
   TSnippetChannel,
   { label: string; icon: string }
 > = {
-  ALL: { label: "All channels", icon: "lucide:layers" },
+  ALL: { label: "All channels", icon: "solar:layers-minimalistic-linear" },
   WHATSAPP: { label: "WhatsApp", icon: "logos:whatsapp-icon" },
   INSTAGRAM: { label: "Instagram", icon: "brand:instagram" },
 };
-
-export const SNIPPET_CHANNELS: TSnippetChannel[] = [
-  "ALL",
-  "WHATSAPP",
-  "INSTAGRAM",
-];
 
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

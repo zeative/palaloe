@@ -1,26 +1,24 @@
 "use client";
 
 import type { TUser } from "@palaloe/contracts";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
-import { PageHeader } from "@/components/page-header";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { RowMenu } from "@/components/list";
+import { Page } from "@/components/page";
+import { Time } from "@/components/time";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RoleBadge } from "@/components/user-shared";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { ROLE_META } from "@/constants/roles";
 import { TEAM_KEY, listTeam, removeMember } from "@/services/account";
 import { useAuth } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
@@ -36,108 +34,127 @@ export function TeamView() {
     isError,
     refetch,
   } = useQuery({ queryKey: TEAM_KEY, queryFn: listTeam });
-  const [editing, setEditing] = useState<TUser | "new" | null>(null);
+  // "Get started" links here to add the first person.
+  const adding = useSearchParams().get("add") === "true" && isOwner;
+  const [editing, setEditing] = useState<TUser | "new" | null>(
+    adding ? "new" : null,
+  );
   const [removing, setRemoving] = useState<TUser | null>(null);
 
   const remove = useMutation({
     mutationFn: (person: TUser) => removeMember(person.id),
     onSuccess: (_answer, { fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
-      toast.success(`${fullName} was removed and signed out`);
+      toast.success(`${fullName} was removed`);
+      setRemoving(null);
     },
     onError: (error) => toast.error((error as unknown as TApiError).message),
   });
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Team"
-        description={
-          isOwner
-            ? "Everyone here answers chats from the same inbox."
-            : "Everyone here answers chats from the same inbox. Only an owner can change the list."
-        }
-        actions={
-          isOwner ? (
-            <Button size="sm" onClick={() => setEditing("new")}>
-              <Icon icon="lucide:user-plus" className="size-4" aria-hidden />
-              Add someone
-            </Button>
-          ) : null
-        }
-      />
-
-      <div className="bg-card overflow-hidden rounded-xl border">
-        {isError ? (
-          <ErrorState
-            title="Couldn't load the team"
-            description="Check your connection and try again."
-            onRetry={() => void refetch()}
-          />
-        ) : !team ? (
-          <div
-            className="flex flex-col gap-4 p-4"
-            aria-busy="true"
-            aria-label="Loading the team"
-          >
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-9 w-full" />
-            ))}
-          </div>
-        ) : (
-          <ul className="divide-y">
-            {team.map((person) => (
-              <li key={person.id} className="flex items-center gap-3 px-4 py-3">
-                <ContactAvatar name={person.fullName} size={32} />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    {person.fullName}
-                    {person.id === user.id ? (
-                      <span className="text-subtle-foreground font-normal">
-                        {" "}
-                        (you)
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {person.email}
-                  </span>
-                </div>
-                <RoleBadge role={person.role} />
-                {isOwner ? (
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground size-8"
-                      title="Edit"
-                      aria-label={`Edit ${person.fullName}`}
-                      onClick={() => setEditing(person)}
-                    >
-                      <Icon icon="lucide:pencil" className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground hover:text-destructive size-8"
-                      title={
-                        person.id === user.id
-                          ? "You cannot remove yourself"
-                          : "Remove"
-                      }
-                      aria-label={`Remove ${person.fullName}`}
-                      disabled={person.id === user.id}
-                      onClick={() => setRemoving(person)}
-                    >
-                      <Icon icon="lucide:trash-2" className="size-4" />
-                    </Button>
+    <Page
+      count={team?.length}
+      actions={
+        isOwner ? (
+          <Button size="sm" onClick={() => setEditing("new")}>
+            <Icon icon="solar:add-linear" aria-hidden />
+            Add someone
+          </Button>
+        ) : null
+      }
+    >
+      {isError ? (
+        <ErrorState
+          title="Couldn't load the team"
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <ul
+          className="mx-auto w-full max-w-[47rem] px-(--gutter) pt-3 pb-12"
+          aria-busy={!team}
+        >
+          {!team
+            ? [0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-4 py-3.5">
+                  <Skeleton className="size-11 rounded-full" />
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3.5 w-44" />
                   </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                </li>
+              ))
+            : team.map((person) => {
+                const isSelf = person.id === user.id;
+                return (
+                  <li
+                    key={person.id}
+                    className="group/row has-[button]:hover:bg-accent/35 relative -mx-3 flex items-center gap-4 rounded-2xl px-3 py-3 transition-colors duration-(--duration-fast)"
+                  >
+                    <ContactAvatar name={person.fullName} size={44} />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <h2 className="font-display flex items-baseline gap-2 text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]">
+                        {isOwner ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditing(person)}
+                            className="truncate after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--ring)_50%,transparent)]"
+                          >
+                            {person.fullName}
+                          </button>
+                        ) : (
+                          <span className="truncate">{person.fullName}</span>
+                        )}
+                        {isSelf ? (
+                          <span className="text-subtle-foreground font-sans text-xs font-normal tracking-normal">
+                            you
+                          </span>
+                        ) : null}
+                      </h2>
+                      <p className="text-muted-foreground truncate text-sm">
+                        {person.email}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end">
+                      <span className="text-sm">
+                        {ROLE_META[person.role].label}
+                      </span>
+                      <span className="text-subtle-foreground text-xs max-sm:hidden">
+                        since <Time value={person.createdAt} as="date" />
+                      </span>
+                    </div>
+                    {isOwner && !isSelf ? (
+                      <span className="relative z-10">
+                        <RowMenu label={`Actions for ${person.fullName}`}>
+                          <DropdownMenuItem onSelect={() => setEditing(person)}>
+                            <Icon
+                              icon="solar:pen-linear"
+                              className="size-4"
+                              aria-hidden
+                            />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() => setRemoving(person)}
+                          >
+                            <Icon
+                              icon="solar:user-minus-rounded-linear"
+                              className="size-4"
+                              aria-hidden
+                            />
+                            Remove
+                          </DropdownMenuItem>
+                        </RowMenu>
+                      </span>
+                    ) : isOwner ? (
+                      <span aria-hidden className="w-7" />
+                    ) : null}
+                  </li>
+                );
+              })}
+        </ul>
+      )}
 
       {editing ? (
         <MemberDialog
@@ -147,30 +164,18 @@ export function TeamView() {
         />
       ) : null}
 
-      <AlertDialog
+      <ConfirmDialog
         open={!!removing}
-        onOpenChange={(open) => !open && setRemoving(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {removing?.fullName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              They are signed out at once and can no longer open the inbox.
-              Their open chats go back to Unassigned, and the messages they sent
-              stay.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => removing && remove.mutate(removing)}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+        onOpenChange={(open) => !open && !remove.isPending && setRemoving(null)}
+        title={`Remove ${removing?.fullName}?`}
+        description="Their open chats go back to Unassigned."
+        confirmLabel="Remove"
+        confirmVariant="destructive"
+        isConfirming={remove.isPending}
+        onConfirm={() => {
+          if (removing) remove.mutate(removing);
+        }}
+      />
+    </Page>
   );
 }

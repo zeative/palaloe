@@ -24,6 +24,11 @@ export type Caller = {
   createdAt: Date;
 };
 
+type TSessionRow = Omit<Caller, "sessionExpiresAt"> & {
+  expiresAt: Date;
+  lastSeenAt: Date;
+};
+
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -50,10 +55,13 @@ export async function start(userId: string, userAgent?: string) {
 
 /** Who a token belongs to, or null when the session is over. */
 export async function find(token: string): Promise<Caller | null> {
-  const session = await prisma.session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { user: true },
-  });
+  // One question to the database, where Prisma would ask two: every request
+  // starts here.
+  const [session] = await prisma.$queryRaw<TSessionRow[]>`
+    SELECT u.id, u."fullName", u.email, u.role::text AS role, u."createdAt",
+      s.id AS "sessionId", s."expiresAt", s."lastSeenAt"
+    FROM "Session" s JOIN "User" u ON u.id = s."userId"
+    WHERE s."tokenHash" = ${hashToken(token)}`;
   const now = Date.now();
   if (!session || session.expiresAt.getTime() <= now) return null;
 
@@ -62,18 +70,18 @@ export async function find(token: string): Promise<Caller | null> {
     expiresAt = new Date(now + SESSION_IDLE_MS);
     // updateMany: signing out in another tab may have just deleted the row.
     await prisma.session.updateMany({
-      where: { id: session.id },
+      where: { id: session.sessionId },
       data: { lastSeenAt: new Date(now), expiresAt },
     });
   }
-  const { id, fullName, email, role, createdAt } = session.user;
+  const { id, fullName, email, role, createdAt, sessionId } = session;
   return {
     id,
     fullName,
     email,
     role,
     createdAt,
-    sessionId: session.id,
+    sessionId,
     sessionExpiresAt: expiresAt,
   };
 }

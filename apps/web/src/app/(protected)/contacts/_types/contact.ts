@@ -18,6 +18,7 @@ export type ContactRow = {
   noWhatsapp?: string | null;
   /** Instagram username without @ */
   instagramUsername?: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   /** Multiple tags like "sosial media, website" */
   tags: string[];

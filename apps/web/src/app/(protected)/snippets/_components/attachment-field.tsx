@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { SnippetAttachments } from "@/components/snippets/snippet-attachments";
@@ -54,7 +54,7 @@ export function AttachmentField({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <SnippetAttachments
         attachments={value}
         onRemove={
@@ -79,20 +79,17 @@ export function AttachmentField({
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="xs"
           onClick={() => inputRef.current?.click()}
           disabled={disabled || uploading > 0 || value.length >= MAX_FILES}
         >
           <Icon
-            icon={uploading ? "lucide:loader-2" : "lucide:paperclip"}
-            className={uploading ? "size-4 animate-spin" : "size-4"}
+            icon={uploading ? "solar:loader-linear" : "solar:paperclip-linear"}
+            className={uploading ? "animate-spin" : undefined}
             aria-hidden
           />
-          {uploading ? `Uploading ${uploading}…` : "Add photos or documents"}
+          {uploading ? `Uploading ${uploading}…` : "Add a file"}
         </Button>
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {value.length}/{MAX_FILES} files · max 50 MB each
-        </span>
       </div>
     </div>
   );

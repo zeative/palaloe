@@ -25,14 +25,29 @@ import {
   rank,
   similarity,
 } from "$modules/crm/knowledge.indexer";
-import { describeError, OpenAiError } from "$pkg/openai";
 
-/** The CRM's AI without OpenAI, Meta or a database. */
+/** The CRM's AI without a provider, Meta or a database. */
 
 const paragraph = (n: number, size = 300) =>
   `P${n} ${"lorem ipsum dolor sit amet ".repeat(Math.ceil(size / 27))}`
     .slice(0, size)
     .trim();
+
+describe("reading a reply", () => {
+  const json = '{"verdict":"answer","reply":"Yes, in M.","excerpts":[1]}';
+  test("in a code block, or after thinking aloud", () => {
+    for (const said of [
+      `\`\`\`json\n${json}\n\`\`\``,
+      `<think>size M?</think>\n${json}`,
+    ]) {
+      expect(readReply(said)).toEqual({
+        verdict: "answer",
+        text: "Yes, in M.",
+        excerpts: [1],
+      });
+    }
+  });
+});
 
 describe("knowledge chunking", () => {
   test("short text is one chunk", () => {
@@ -373,8 +388,7 @@ describe("AI request schemas", () => {
   test("channel toggles need something to change", () => {
     expect(crmChannelAutomationSchema.safeParse({}).success).toBe(false);
     expect(
-      crmChannelAutomationSchema.safeParse({ commentAutomationEnabled: true })
-        .success
+      crmChannelAutomationSchema.safeParse({ somethingElse: true }).success
     ).toBe(false);
     expect(
       crmChannelAutomationSchema.parse({ replyGuardMode: "SHADOW" })
@@ -382,9 +396,17 @@ describe("AI request schemas", () => {
   });
 
   test("AI defaults stay in range", () => {
+    // A model says who runs it; the provider knows whether it exists.
+    for (const defaultModel of ["gpt-4.1-mini", "acme:x", "openai:", ""]) {
+      expect(crmUpdateAiConfigSchema.safeParse({ defaultModel }).success).toBe(
+        false
+      );
+    }
     expect(
-      crmUpdateAiConfigSchema.safeParse({ defaultModel: "gpt-2" }).success
-    ).toBe(false);
+      crmUpdateAiConfigSchema.parse({
+        defaultModel: "openrouter:qwen/qwen4:free",
+      })
+    ).toEqual({ defaultModel: "openrouter:qwen/qwen4:free" });
     expect(crmUpdateAiConfigSchema.safeParse({ ragMinScore: 2 }).success).toBe(
       false
     );
@@ -413,21 +435,5 @@ describe("AI request schemas", () => {
       filters: JSON.stringify({ type: "NOPE" }),
     });
     expect(loose.type).toBeUndefined();
-  });
-});
-
-describe("OpenAI errors shown in the CRM", () => {
-  test("a rejected key is not quoted back", () => {
-    const message = describeError(
-      new OpenAiError("Incorrect API key provided: sk-abc***xyz", 401)
-    );
-    expect(message).toBe("OpenAI rejected OPENAI_API_KEY");
-    expect(message).not.toContain("sk-");
-  });
-
-  test("an empty account is named", () => {
-    expect(
-      describeError(new OpenAiError("quota", 429, "insufficient_quota"))
-    ).toBe("The OpenAI account is out of credit");
   });
 });

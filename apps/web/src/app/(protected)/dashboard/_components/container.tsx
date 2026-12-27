@@ -1,397 +1,307 @@
 "use client";
 
+import type { TCrmAnalyticsRange, TCrmOverview } from "@palaloe/contracts";
 import Link from "next/link";
 import { useState } from "react";
-import { formatDistanceToNowStrict } from "date-fns";
-import { Icon } from "@iconify/react";
-import { PageHeader } from "@/components/page-header";
+import { RollingNumber } from "@/components/analytics/rolling-number";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { StatCard } from "@/components/analytics/stat-card";
-import { SectionCard } from "@/components/analytics/section-card";
-import { Button } from "@/components/ui/button";
+import { GithubStar } from "@/components/github-star";
+import { Icon } from "@/components/icon";
+import { ChatAvatar } from "@/components/inbox/chat-avatar";
+import { AddChannelButton } from "@/components/onboarding/add-channel";
+import { OpenSampleShop } from "@/components/onboarding/sample-shop";
+import { Page, RefreshFailed } from "@/components/page";
+import { StatusGlyph } from "@/components/status";
+import { Time } from "@/components/time";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { useOnboarding } from "@/services/onboarding";
 import { cn } from "@/utils/classname";
-import {
-  useDashboardOverview,
-  type DashboardOverview,
-  type DashboardRange,
-} from "../_api";
-import VolumeChart from "./volume-chart";
-import ChannelChart from "./channel-chart";
+import { nf, plural } from "@/utils/format";
+import { useDashboardOverview } from "../_api";
+import { BusyHours } from "./busy-hours";
+import { WHO, Wave } from "./wave";
 
-const RANGES: { value: DashboardRange; label: string }[] = [
+const RANGES: { value: TCrmAnalyticsRange; label: string }[] = [
   { value: "today", label: "Today" },
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "month", label: "This month" },
+  { value: "7", label: "7 days" },
+  { value: "30", label: "30 days" },
+  { value: "90", label: "90 days" },
 ];
 
-const STATUS: Record<string, { label: string; className: string }> = {
-  AI_HANDLED: { label: "AI", className: "bg-primary/10 text-primary" },
-  AGENT_HANDLED: { label: "Agent", className: "bg-info/10 text-info" },
-  ESCALATED: {
-    label: "Escalated",
-    className: "bg-destructive/10 text-destructive",
-  },
-  RESOLVED: { label: "Resolved", className: "bg-muted text-muted-foreground" },
-};
-
-const nf = new Intl.NumberFormat("id-ID");
-
-function chatHref(platform: string, conversationId: string) {
-  return `/inbox?chat=${encodeURIComponent(conversationId)}`;
-}
-
-function ago(iso: string | null) {
-  return iso
-    ? formatDistanceToNowStrict(new Date(iso), { addSuffix: true })
-    : "";
-}
-
-function PlatformIcon({ platform }: { platform: string }) {
-  return platform === "INSTAGRAM" ? (
-    <Icon
-      icon="brand:instagram"
-      className="size-3.5 shrink-0"
-      aria-label="Instagram"
-    />
-  ) : (
-    <Icon
-      icon="logos:whatsapp-icon"
-      className="size-3.5 shrink-0"
-      aria-label="WhatsApp"
+/** Before the first chat every number is a zero, and says nothing. */
+function NothingToCount() {
+  const { data } = useOnboarding();
+  const connected = data?.steps.channel;
+  return (
+    <EmptyState
+      icon={<Icon icon="solar:chart-2-bold-duotone" aria-hidden />}
+      title="Your numbers start with the first chat"
+      action={
+        connected ? { label: "Open the inbox", href: "/inbox" } : undefined
+      }
+      secondary={
+        <>
+          {connected ? null : <AddChannelButton />}
+          {data?.sample.available ? <OpenSampleShop /> : null}
+        </>
+      }
     />
   );
 }
 
-function ListSkeleton({ rows }: { rows: number }) {
+/** Against as long a time before it; left out while that says little. */
+function Change({ now, before }: { now: number; before: number }) {
+  if (before < 5) return null;
+  const change = Math.round(((now - before) / before) * 100);
+  if (change === 0 || Math.abs(change) > 999) return null;
   return (
-    <div className="flex flex-col gap-4" aria-busy="true">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Skeleton className="size-9 rounded-full" />
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Skeleton className="h-3.5 w-1/3" />
-            <Skeleton className="h-3 w-2/3" />
-          </div>
+    <span
+      title={`${nf.format(before)} in the same time before`}
+      className="text-muted-foreground flex items-center gap-0.5 text-sm font-medium tabular-nums"
+    >
+      <Icon
+        icon={change > 0 ? "solar:arrow-up-linear" : "solar:arrow-down-linear"}
+        className="size-3.5"
+        aria-label={change > 0 ? "Up" : "Down"}
+      />
+      {Math.abs(change)}%
+    </span>
+  );
+}
+
+function Headline({ data }: { data: TCrmOverview }) {
+  const { kpis, range } = data;
+  const by = {
+    incoming: { value: kpis.incomingMessages, share: null },
+    ai: { value: kpis.aiReplies, share: kpis.aiReplyShare },
+    agent: { value: kpis.agentReplies, share: kpis.agentReplyShare },
+  };
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
+      <div>
+        <div className="flex items-baseline gap-3">
+          <RollingNumber
+            value={kpis.incomingMessages}
+            resetKey={range}
+            className="font-display text-[3.75rem] leading-[3.5rem] font-bold tracking-[-0.045em] max-sm:text-5xl max-sm:leading-12"
+          />
+          <Change now={kpis.incomingMessages} before={kpis.incomingBefore} />
         </div>
-      ))}
+        <p className="text-muted-foreground mt-1.5 text-sm">
+          messages from {plural(kpis.activeConversations, "person", "people")}
+        </p>
+      </div>
+      {/* The numbers are the legend of the drawing under them. */}
+      <dl className="flex gap-x-10 max-sm:gap-x-7">
+        {WHO.map(({ key, name, color }) => (
+          <div key={key}>
+            <dt className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <span
+                aria-hidden
+                className="size-2 rounded-[3px]"
+                style={{ backgroundColor: color }}
+              />
+              {name}
+            </dt>
+            <dd className="mt-0.5 flex items-baseline gap-1.5">
+              <RollingNumber
+                value={by[key].value}
+                resetKey={range}
+                className="font-display text-2xl leading-8 font-bold tracking-[-0.03em]"
+              />
+              {by[key].share === null ? null : (
+                <span className="text-subtle-foreground text-sm tabular-nums">
+                  {by[key].share}%
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
 
-function RecentList({ items }: { items: DashboardOverview["recent"] }) {
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        title="No conversations yet"
-        description="New chats from WhatsApp and Instagram appear here."
-        className="py-8"
-      />
-    );
-  }
+function Waiting({ data }: { data: TCrmOverview }) {
+  const { escalations, kpis } = data;
+  const more = kpis.openEscalations - escalations.length;
   return (
-    <ul className="-mx-5 -my-2 flex flex-col">
-      {items.map((c) => {
-        const status = STATUS[c.status] ?? {
-          label: c.status,
-          className: "bg-muted text-muted-foreground",
-        };
-        const prefix =
-          c.lastSender === "AI"
-            ? "AI: "
-            : c.lastSender === "AGENT"
-              ? "You: "
-              : "";
-        return (
-          <li key={c.conversationId}>
-            <Link
-              href={chatHref(c.platform, c.conversationId)}
-              className="hover:bg-muted/50 focus-visible:bg-muted/50 flex items-center gap-3 px-5 py-2.5 transition-colors focus-visible:outline-none"
-            >
-              <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
-                {c.customerName.charAt(0).toUpperCase()}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">
-                    {c.customerName}
+    <section className="flex min-w-0 flex-col">
+      <header className="flex h-8 items-center justify-between">
+        <h2 className="text-sm font-semibold">Waiting for you</h2>
+        {more > 0 ? (
+          <Link
+            href="/inbox?queue=unassigned"
+            className="text-muted-foreground hover:text-foreground text-xs"
+          >
+            {nf.format(more)} more
+          </Link>
+        ) : null}
+      </header>
+      {escalations.length === 0 ? (
+        <p className="text-muted-foreground flex h-11 items-center gap-2 text-sm">
+          <StatusGlyph shape="done" />
+          All caught up
+        </p>
+      ) : (
+        <ul className="-mx-2.5 flex flex-col">
+          {escalations.slice(0, 4).map((chat) => (
+            <li key={chat.conversationId}>
+              <Link
+                href={`/inbox?chat=${encodeURIComponent(chat.conversationId)}`}
+                className="hover:bg-accent/60 focus-visible:bg-accent flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-(--duration-fast) focus-visible:outline-none"
+              >
+                <ChatAvatar
+                  name={chat.customerName}
+                  from={{ type: chat.platform as TPlatform }}
+                  size={34}
+                  ring="ring-background"
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm leading-[1.15rem] font-medium">
+                    {chat.customerName}
                   </span>
-                  <PlatformIcon platform={c.platform} />
+                  <span className="text-muted-foreground truncate text-xs">
+                    {chat.reason || "Handed over by the AI"}
+                  </span>
                 </span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {prefix}
-                  {c.lastMessage || "—"}
-                </span>
-              </span>
-              <span className="flex shrink-0 flex-col items-end gap-1">
-                <span className="text-muted-foreground text-[11px]">
-                  {ago(c.at)}
-                </span>
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-0.5 text-[10px] font-semibold",
-                    status.className,
-                  )}
-                >
-                  {status.label}
-                </span>
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                <Time
+                  value={chat.at}
+                  empty=""
+                  className="text-brand-text shrink-0 text-xs"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
-function EscalationList({
-  items,
-  total,
-}: {
-  items: DashboardOverview["escalations"];
-  total: number;
-}) {
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        icon={
-          <Icon
-            icon="lucide:check-circle-2"
-            className="text-primary size-9"
-            aria-hidden
-          />
-        }
-        title="All clear"
-        description="No chat is waiting for an admin."
-        className="py-8"
-      />
-    );
-  }
+/** Where they write from. One place is no comparison, so it is left out. */
+function Channels({ platforms }: { platforms: TCrmOverview["platforms"] }) {
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="-mx-5 -my-2 flex flex-col">
-        {items.map((e) => (
-          <li key={e.conversationId}>
-            <Link
-              href={chatHref(e.platform, e.conversationId)}
-              className="hover:bg-muted/50 focus-visible:bg-muted/50 flex flex-col gap-1 px-5 py-2.5 transition-colors focus-visible:outline-none"
+    <section className="flex min-w-0 flex-col">
+      <header className="flex h-8 items-center justify-between">
+        <h2 className="text-sm font-semibold">Channels</h2>
+        <span className="text-subtle-foreground text-xs">Chats</span>
+      </header>
+      <ul className="flex flex-col">
+        {platforms.map(({ platform, count, share }) => {
+          const meta = PLATFORM_META[platform as TPlatform];
+          return (
+            <li
+              key={platform}
+              className="flex h-9 items-center gap-2.5 text-sm"
             >
-              <span className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-medium">
-                  {e.customerName}
-                </span>
-                <PlatformIcon platform={e.platform} />
-                <span className="text-muted-foreground ml-auto shrink-0 text-[11px]">
-                  {ago(e.at)}
-                </span>
+              {meta ? (
+                <Icon
+                  icon={meta.logo}
+                  className="size-4 shrink-0"
+                  aria-hidden
+                />
+              ) : null}
+              <span className="flex-1 truncate">{meta?.label ?? platform}</span>
+              <span className="font-medium tabular-nums">
+                {nf.format(count)}
               </span>
-              <span className="text-muted-foreground line-clamp-2 text-xs">
-                {e.reason || "Handed over by the AI"}
+              <span className="text-subtle-foreground w-9 text-right text-xs tabular-nums">
+                {share}%
               </span>
-            </Link>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
-      {total > items.length ? (
-        <span className="text-muted-foreground text-xs">
-          +{total - items.length} more in the inbox
-        </span>
-      ) : null}
+    </section>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="flex flex-col gap-8" aria-busy="true">
+      <div className="flex items-end justify-between">
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-12 w-32" />
+          <Skeleton className="h-3.5 w-40" />
+        </div>
+        <Skeleton className="h-11 w-72 max-sm:hidden" />
+      </div>
+      <Skeleton className="h-72 w-full" />
     </div>
   );
 }
 
 export default function Container() {
-  const [range, setRange] = useState<DashboardRange>("30");
-  const { data, isLoading, isError, isFetching, isPlaceholderData, refetch } =
+  const [range, setRange] = useState<TCrmAnalyticsRange>("7");
+  const { data, isError, isFetching, isPlaceholderData, refetch } =
     useDashboardOverview(range);
-  const loading = isLoading && !data;
-  const k = data?.kpis;
+  const isNew = !!data && !isPlaceholderData && !data.hasChats;
 
+  if (isError && !data)
+    return (
+      <Page>
+        <ErrorState
+          title="The dashboard didn't load"
+          onRetry={() => void refetch()}
+        />
+      </Page>
+    );
+  if (isNew)
+    return (
+      <Page actions={<GithubStar />}>
+        <NothingToCount />
+      </Page>
+    );
+
+  const compares = (data?.platforms.length ?? 0) > 1;
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Dashboard"
-        description="How customers are reaching you, and how the AI and your team are keeping up."
-        actions={
-          <div className="flex items-center gap-3">
-            {isFetching && data ? (
-              <span
-                className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:inline-flex"
-                role="status"
-              >
-                <Icon
-                  icon="lucide:loader-2"
-                  className="size-3.5 animate-spin"
-                  aria-hidden
-                />
-                {isPlaceholderData ? "Refreshing…" : "Updating…"}
-              </span>
-            ) : null}
-            <Select
-              value={range}
-              onValueChange={(v) => setRange(v as DashboardRange)}
-            >
-              <SelectTrigger className="h-9 w-[160px]" aria-label="Period">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RANGES.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
-        className="pb-0"
-      />
-
-      {isError && !data ? (
-        <div className="bg-card rounded-xl border">
-          <ErrorState
-            description="The dashboard couldn't load. Check your connection and try again."
-            onRetry={() => refetch()}
-          />
-        </div>
-      ) : (
-        <>
-          {isError ? (
-            <div
-              className="border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-              role="alert"
-            >
-              <span>
-                Couldn&apos;t refresh — showing the last loaded numbers.
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetch()}
-                disabled={isFetching}
-              >
-                Retry
-              </Button>
+    <Page
+      busy={isFetching && !!data}
+      toolbar={
+        <Segmented
+          label="Period"
+          options={RANGES}
+          value={range}
+          onChange={setRange}
+        />
+      }
+      actions={<GithubStar />}
+    >
+      {isError ? (
+        <RefreshFailed
+          what="the numbers"
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+        />
+      ) : null}
+      <div className="flex flex-col px-(--gutter) pt-5 pb-10">
+        {data ? (
+          <>
+            <Headline data={data} />
+            <div className="mt-6">
+              <Wave data={data} />
             </div>
-          ) : null}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="Customer messages"
-              icon="lucide:message-square"
-              loading={loading}
-              value={k?.incomingMessages ?? 0}
-              resetKey={data?.range}
-              hint={`across ${nf.format(k?.activeConversations ?? 0)} active chats`}
-            />
-            <StatCard
-              label="AI replies"
-              icon="lucide:bot"
-              loading={loading}
-              value={k?.aiReplies ?? 0}
-              resetKey={data?.range}
-              badge={`${k?.aiReplyShare ?? 0}%`}
-              hint="of all replies, sent by the AI agent"
-            />
-            <StatCard
-              label="Agent replies"
-              icon="lucide:headset"
-              loading={loading}
-              value={k?.agentReplies ?? 0}
-              resetKey={data?.range}
-              badge={`${k?.agentReplyShare ?? 0}%`}
-              hint="of all replies, sent by your team"
-            />
-            <StatCard
-              label="Open escalations"
-              icon="lucide:alert-circle"
-              loading={loading}
-              value={k?.openEscalations ?? 0}
-              resetKey={data?.range}
-              tone={(k?.openEscalations ?? 0) > 0 ? "attention" : "default"}
-              hint="waiting for an admin right now"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <SectionCard
-              title="Message volume"
-              description="Per day, WIB"
-              className="xl:col-span-2"
-            >
-              {loading ? (
-                <Skeleton className="h-[300px] w-full" />
-              ) : (
-                <VolumeChart data={data?.trend ?? []} />
+            <div
+              className={cn(
+                "mt-8 grid gap-x-14 gap-y-9 lg:grid-cols-2",
+                compares
+                  ? "xl:grid-cols-[minmax(0,1fr)_16rem_25rem]"
+                  : "xl:grid-cols-[minmax(0,1fr)_25rem]",
               )}
-            </SectionCard>
-            <SectionCard
-              title="Chats by channel"
-              description="Conversations with activity in this period"
             >
-              {loading ? (
-                <Skeleton className="h-[300px] w-full" />
-              ) : data?.platforms.length ? (
-                <ChannelChart data={data.platforms} />
-              ) : (
-                <EmptyState
-                  title="No activity"
-                  description="No chats in this period."
-                  className="py-8"
-                />
-              )}
-            </SectionCard>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <SectionCard
-              title="Needs attention"
-              description="Escalated chats waiting for an admin"
-              action={
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                >
-                  <Link href="/whatsapp">Open inbox</Link>
-                </Button>
-              }
-            >
-              {loading ? (
-                <ListSkeleton rows={4} />
-              ) : (
-                <EscalationList
-                  items={data?.escalations ?? []}
-                  total={k?.openEscalations ?? 0}
-                />
-              )}
-            </SectionCard>
-            <SectionCard
-              title="Recent conversations"
-              description="Latest activity across channels"
-              className="xl:col-span-2"
-            >
-              {loading ? (
-                <ListSkeleton rows={6} />
-              ) : (
-                <RecentList items={data?.recent ?? []} />
-              )}
-            </SectionCard>
-          </div>
-        </>
-      )}
-    </section>
+              <Waiting data={data} />
+              {compares ? <Channels platforms={data.platforms} /> : null}
+              <BusyHours hours={data.hours} />
+            </div>
+          </>
+        ) : (
+          <Loading />
+        )}
+      </div>
+    </Page>
   );
 }

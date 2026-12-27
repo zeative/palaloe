@@ -1,5 +1,5 @@
 import { ulid } from "ulid";
-import type { CrmPlatform } from "$generated/prisma/client/client";
+import type { CrmPlatform, Prisma } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
 
 export async function findById(id: string) {
@@ -33,4 +33,11 @@ export async function touch(id: string, at: Date) {
     where: { id },
     data: { lastUpdated: at },
   });
+}
+
+export async function update(
+  id: string,
+  data: Prisma.CrmChannelUncheckedUpdateInput
+) {
+  return prisma.crmChannel.update({ where: { id }, data });
 }

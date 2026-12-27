@@ -8,6 +8,7 @@ export const CHANNELS = [
   "instagram",
   "shopee",
   "tiktok-shop",
+  "email",
 ] as const;
 export type TChannel = (typeof CHANNELS)[number];
 

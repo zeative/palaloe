@@ -20,7 +20,13 @@ export function useChart() {
     return {
       // Read again when the theme changes: the same names give other colours.
       theme: resolved,
-      text: token("--muted-foreground"),
+      font:
+        typeof document === "undefined"
+          ? "sans-serif"
+          : getComputedStyle(document.body).fontFamily,
+      text: token("--subtle-foreground"),
+      line: token("--input"),
+      surface: token("--background"),
       grid: token("--border"),
       customers: token("--chart-customers"),
       ai: token("--chart-ai"),
@@ -30,10 +36,10 @@ export function useChart() {
       negative: token("--destructive"),
       tooltip: {
         backgroundColor: token("--popover"),
-        borderColor: token("--border"),
-        borderWidth: 1,
+        // The shadow draws its own hairline.
+        borderWidth: 0,
         borderRadius: 8,
-        padding: [8, 12],
+        padding: [8, 10],
         textStyle: { color: token("--popover-foreground"), fontSize: 12 },
         extraCssText: "box-shadow: var(--shadow-elevated);",
       },

@@ -2,12 +2,12 @@
 
 import { type TThemePreference, useTheme } from "@/components/theme";
 import { cn } from "@/utils/classname";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 
 const OPTIONS: { value: TThemePreference; label: string; icon: string }[] = [
-  { value: "light", label: "Light", icon: "lucide:sun" },
-  { value: "dark", label: "Dark", icon: "lucide:moon" },
-  { value: "system", label: "System", icon: "lucide:monitor" },
+  { value: "light", label: "Light", icon: "solar:sun-2-linear" },
+  { value: "dark", label: "Dark", icon: "solar:moon-linear" },
+  { value: "system", label: "System", icon: "solar:monitor-linear" },
 ];
 
 /** A segmented control for the page header: every swatch below follows it. */
@@ -29,7 +29,7 @@ export function ThemeToggle() {
             aria-checked={active}
             onClick={() => setTheme(option.value)}
             className={cn(
-              "text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
               active &&
                 "bg-background text-foreground shadow-lift dark:bg-input",
             )}

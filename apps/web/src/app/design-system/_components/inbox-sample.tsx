@@ -32,11 +32,16 @@ function message(
     mediaType: null,
     mediaFilename: null,
     mediaMimeType: null,
+    native: null,
+    email: null,
     externalMessageId: null,
     reactions: null,
     quotedMessageId: null,
     quotedContent: null,
     quotedSender: null,
+    authorId: null,
+    authorName: null,
+    quotedAuthor: null,
     isDeleted: false,
     editedAt: null,
     deliveryStatus: sender === "USER" ? null : "READ",
@@ -79,6 +84,7 @@ function row(
     contact: {
       id: name,
       name,
+      isGroup: false,
       label,
       category: platform,
       noWhatsapp: null,
@@ -184,7 +190,7 @@ export function InboxSample() {
           </li>
         ))}
       </ul>
-      <div className="py-3">
+      <div className="px-4 py-3">
         {messages.map((msg, i) => (
           <Message
             key={msg.id}
@@ -192,6 +198,9 @@ export function InboxSample() {
             customerName="Rina Wulandari"
             markup="whatsapp"
             continued={isContinuation(messages[i - 1], msg)}
+            continues={
+              !!messages[i + 1] && isContinuation(msg, messages[i + 1])
+            }
           />
         ))}
         <HandoffEvent reason="Delivery dates by city are not in the knowledge base." />

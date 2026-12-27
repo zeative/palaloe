@@ -1,0 +1,53 @@
+import { describe, expect, test } from "bun:test";
+import { accountTags } from "../src/utils/account-tags";
+
+const account = (
+  id: string,
+  name: string,
+  more: Partial<Parameters<typeof accountTags>[0][number]> = {},
+) => ({
+  id,
+  name,
+  type: "WHATSAPP",
+  sample: false,
+  label: null,
+  colour: null,
+  createdAt: `2026-12-0${id}`,
+  ...more,
+});
+
+describe("the tags of accounts", () => {
+  test("one on its own needs none, nor does the sample shop's", () => {
+    const tags = accountTags([
+      account("1", "Kopi Senja"),
+      account("2", "@senja", { type: "INSTAGRAM" }),
+      account("3", "Sample", { sample: true }),
+    ]);
+    expect(tags.size).toBe(0);
+  });
+
+  test("two of a kind are never the same, in letters or in colour", () => {
+    const tags = accountTags([
+      account("1", "Kopi Senja"),
+      account("2", "Kedai Sore"),
+      account("3", "Kopi Senja Bandung"),
+      account("4", "+62 812-3456-7890"),
+    ]);
+    const all = [...tags.values()];
+    expect(all.map(({ text }) => text)).toEqual(["KS", "KS2", "KSB", "90"]);
+    expect(new Set(all.map(({ colour }) => colour)).size).toBe(4);
+  });
+
+  test("what was chosen stands, and a new account changes nobody else's", () => {
+    const before = [
+      account("1", "Dago"),
+      account("2", "Riau", { label: "KS", colour: "pink" }),
+    ];
+    const tags = accountTags(before);
+    expect(tags.get("2")).toEqual({ text: "KS", colour: "pink" });
+    expect(tags.get("1")?.colour).not.toBe("pink");
+    const after = accountTags([account("3", "Kopi Susu"), ...before]);
+    expect(after.get("1")).toEqual(tags.get("1"));
+    expect(after.get("3")?.text).toBe("KS2");
+  });
+});

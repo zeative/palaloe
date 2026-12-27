@@ -7,11 +7,11 @@ export const FILE_TYPE_META: Record<
   AcceptedExtension,
   { label: string; icon: string }
 > = {
-  pdf: { label: "PDF", icon: "lucide:file-text" },
-  txt: { label: "Text", icon: "lucide:file-type" },
-  md: { label: "Markdown", icon: "lucide:file-code" },
-  csv: { label: "CSV", icon: "lucide:file-spreadsheet" },
-  json: { label: "JSON", icon: "lucide:file-json" },
+  pdf: { label: "PDF", icon: "solar:document-text-linear" },
+  txt: { label: "Text", icon: "solar:file-type-linear" },
+  md: { label: "Markdown", icon: "solar:file-code-linear" },
+  csv: { label: "CSV", icon: "solar:file-spreadsheet-linear" },
+  json: { label: "JSON", icon: "solar:file-braces-linear" },
 };
 
 export function extensionOf(name: string): AcceptedExtension | null {

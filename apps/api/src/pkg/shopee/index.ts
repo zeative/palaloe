@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { env, isShopeeConfigured } from "$pkg/config";
+import { isOn, keysOf, type TConnectionKeys } from "$pkg/connections";
 
 /**
  * Shopee Open Platform v2, the parts Palaloe's buyer chat needs: shop
@@ -66,18 +66,17 @@ export class ShopeeChatApiPendingError extends Error {
   }
 }
 
-export { isShopeeConfigured };
+/** Whether Shopee shops can be connected and their chats received. */
+export const isShopeeConfigured = () => isOn("shopee");
 
-function credentials() {
-  if (!isShopeeConfigured()) {
-    throw new Error(
-      "Shopee is not configured — set SHOPEE_PARTNER_ID and SHOPEE_PARTNER_KEY"
-    );
-  }
+type TKeys = TConnectionKeys["shopee"];
+
+function credentials(keys: TKeys | null = keysOf("shopee")) {
+  if (!keys) throw new Error("Shopee is not connected");
   return {
-    partnerId: env.SHOPEE_PARTNER_ID as string,
-    partnerKey: env.SHOPEE_PARTNER_KEY as string,
-    hosts: HOSTS[env.SHOPEE_ENV],
+    partnerId: keys.partnerId,
+    partnerKey: keys.partnerKey,
+    hosts: HOSTS[keys.environment],
   };
 }
 
@@ -105,8 +104,8 @@ export function signRequest(input: {
 
 type TShop = { accessToken: string; shopId: string };
 
-function signedUrl(path: string, shop?: TShop) {
-  const { partnerId, partnerKey, hosts } = credentials();
+function signedUrl(path: string, shop?: TShop, keys?: TKeys) {
+  const { partnerId, partnerKey, hosts } = credentials(keys);
   const timestamp = nowSeconds();
   const query = new URLSearchParams({
     partner_id: partnerId,
@@ -129,9 +128,9 @@ function signedUrl(path: string, shop?: TShop) {
 
 async function request(
   path: string,
-  init: { method: "GET" | "POST"; body?: unknown; shop?: TShop }
+  init: { method: "GET" | "POST"; body?: unknown; shop?: TShop; keys?: TKeys }
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(signedUrl(path, init.shop), {
+  const res = await fetch(signedUrl(path, init.shop, init.keys), {
     method: init.method,
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
     body: init.body ? JSON.stringify(init.body) : undefined,
@@ -275,13 +274,14 @@ export type TShopeeLostPush = {
  * Pushes Shopee could not deliver in the last 3 days, oldest first, 100 at a
  * time. Confirm each page so the next call moves on.
  */
-export async function getLostPushMessages(): Promise<{
+export async function getLostPushMessages(keys?: TKeys): Promise<{
   messages: TShopeeLostPush[];
   hasNextPage: boolean;
   lastMessageId: number | null;
 }> {
   const json = await request("/api/v2/push/get_lost_push_message", {
     method: "GET",
+    keys,
   });
   const response = (json.response ?? {}) as Record<string, unknown>;
   const list = Array.isArray(response.push_message_list)
@@ -327,12 +327,9 @@ export function verifyPushSignature(
   rawBody: string,
   authorization: string | undefined | null
 ): boolean {
-  if (!authorization || !isShopeeConfigured()) return false;
-  const expected = pushSignature(
-    env.SHOPEE_PARTNER_KEY as string,
-    callbackUrl,
-    rawBody
-  );
+  const keys = keysOf("shopee");
+  if (!authorization || !keys) return false;
+  const expected = pushSignature(keys.partnerKey, callbackUrl, rawBody);
   const given = authorization.trim().toLowerCase();
   if (given.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected));

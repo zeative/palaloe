@@ -1,0 +1,46 @@
+# The one way in: the web app and the API behind one address. Behind a panel's or
+# someone's own proxy, port 80 is all of it.
+#
+# On a server of its own (compose.server.yaml) it is opened by the server's number,
+# over plain HTTP. Once its owner sets a domain under Settings, a certificate for it
+# is fetched and kept up to date from here.
+{
+	admin off
+	on_demand_tls {
+		# Only for the name the owner set: anyone can point one at this server.
+		ask http://palaloe-api:8000/domain/ask
+	}
+	servers {
+		# Whose word is taken for who is calling: Cloudflare (cloudflare.com/ips-v4),
+		# and what TRUSTED_PROXIES in .env adds.
+		trusted_proxies static {$TRUSTED_PROXIES} 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 104.16.0.0/13 104.24.0.0/14 108.162.192.0/18 131.0.72.0/22 141.101.64.0/18 162.158.0.0/15 172.64.0.0/13 173.245.48.0/20 188.114.96.0/20 190.93.240.0/20 197.234.240.0/22 198.41.128.0/17
+		trusted_proxies_strict
+	}
+}
+
+(app) {
+	# What browsers and platforms need of the API: the live inbox, and messages.
+	@api path /ws /crm/webhooks/*
+	reverse_proxy @api palaloe-api:8000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+	reverse_proxy palaloe-web:3002 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+http:// {
+	# Sends the domain itself to HTTPS, and leaves any other address be.
+	forward_auth palaloe-api:8000 {
+		uri /domain/plain
+		header_up X-Outer-Proto {header.X-Forwarded-Proto}
+	}
+	import app
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	import app
+}

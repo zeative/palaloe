@@ -1,4 +1,4 @@
-import { answer, foreign, unreachable } from "@/server/answers";
+import { answer, foreign, tooLarge, unreachable } from "@/server/answers";
 import { callApi, dropSession, isForeign, tokenOf } from "@/server/session";
 import { apiUrl } from "@palaloe/contracts";
 import { type NextRequest, NextResponse } from "next/server";
@@ -9,10 +9,15 @@ const PREFIX = "/api/proxy";
 const REQUEST_HEADERS = [
   "accept",
   "content-type",
+  // A video is asked for a stretch at a time.
+  "range",
   "x-forwarded-for",
   "user-agent",
 ];
 const RESPONSE_HEADERS = [
+  "accept-ranges",
+  "content-length",
+  "content-range",
   "cache-control",
   "content-disposition",
   "content-type",
@@ -36,6 +41,11 @@ const pick = (from: Headers, names: string[]) =>
 async function forward(request: NextRequest) {
   if (isForeign(request)) return foreign();
   const path = request.nextUrl.pathname.slice(PREFIX.length);
+  // The API holds a file to the size it was announced with.
+  const isFile =
+    request.method === "PUT" && path.startsWith(apiUrl.crm.file(""));
+  const refused = isFile ? null : tooLarge(request);
+  if (refused) return refused;
   // Its answer carries the token, which must not reach the page: signing in
   // goes through /api/session.
   if (path === apiUrl.auth.session) return answer(404, "Not found");
@@ -46,9 +56,12 @@ async function forward(request: NextRequest) {
       method: request.method,
       token: tokenOf(request),
       headers: pick(request.headers, REQUEST_HEADERS),
-      body: ["GET", "HEAD"].includes(request.method)
-        ? undefined
-        : await request.arrayBuffer(),
+      // A file goes through as it comes in, and is never held here whole.
+      ...(isFile
+        ? { body: request.body, duplex: "half" }
+        : ["GET", "HEAD"].includes(request.method)
+          ? {}
+          : { body: await request.arrayBuffer() }),
     });
   } catch {
     return unreachable();
@@ -56,7 +69,14 @@ async function forward(request: NextRequest) {
 
   const passedOn = new NextResponse(response.body, {
     status: response.status,
-    headers: pick(response.headers, RESPONSE_HEADERS),
+    headers: {
+      ...pick(response.headers, RESPONSE_HEADERS),
+      // Data and files, never a page: opened by itself, nothing in it runs. A
+      // PDF is drawn by the browser's own viewer, which this would stop.
+      ...(response.headers.get("content-type") === "application/pdf"
+        ? {}
+        : { "Content-Security-Policy": "default-src 'none'; sandbox" }),
+    },
   });
   if (response.status === 401) dropSession(passedOn);
   return passedOn;

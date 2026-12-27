@@ -1,6 +1,7 @@
 import {
   apiPaths,
   changePasswordSchema,
+  createOwnerSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   signInSchema,
@@ -14,9 +15,25 @@ import { throttleGuesses } from "$lib/throttle";
 import { log } from "$pkg/logger";
 import * as Auth from "./service";
 import * as Sessions from "./sessions";
+import * as Setup from "./setup";
 
 const paths = apiPaths.auth;
 const router = new Hono();
+
+router.get(paths.setup, async (c) => send(c, await Setup.status()));
+
+router.post(
+  paths.setup,
+  throttleGuesses(),
+  withBody(createOwnerSchema),
+  async (c) =>
+    send(
+      c,
+      await Setup.createOwner(bodyOf(c, createOwnerSchema)),
+      "The owner's account is ready",
+      201
+    )
+);
 
 router.post(
   paths.session,

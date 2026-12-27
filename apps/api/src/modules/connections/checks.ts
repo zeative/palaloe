@@ -1,0 +1,485 @@
+import type {
+  TConnection,
+  TConnectionFieldName,
+  TConnectionQuestion,
+} from "@palaloe/contracts";
+import type { TConnectionKeys } from "$pkg/connections";
+import { log } from "$pkg/logger";
+import * as Mailbox from "$pkg/mailbox";
+import * as Servers from "$pkg/mailbox/servers";
+import { sendMail } from "$pkg/mailer";
+import { MetaApiError } from "$pkg/meta";
+import * as Meta from "$pkg/meta/setup";
+import * as Shopee from "$pkg/shopee";
+import * as Storage from "$pkg/storage";
+import * as Store from "$pkg/store";
+
+/**
+ * Whether what the owner pasted works, asked of the service itself, one check
+ * per service. Every refusal says which field to look at and what to do about
+ * it, for someone who has never seen an API.
+ */
+
+type TValues<K extends TConnection> = Partial<
+  Record<TConnectionFieldName<K>, string>
+>;
+
+/** What the check found out on the way. */
+export type TPassed<K extends TConnection> = {
+  keys: TConnectionKeys[K];
+  name: string | null;
+  expiresAt?: Date | null;
+  /** It is kept, but something still has to be done. */
+  problem?: string | null;
+};
+
+/** Not kept: this is why, at this field. */
+export class Refused extends Error {
+  constructor(
+    message: string,
+    readonly field?: string
+  ) {
+    super(message);
+  }
+}
+
+export type TCheck<K extends TConnection> = (
+  values: TValues<K>,
+  about: {
+    /** Who is asking, for a test email. */
+    email: string;
+    /** The account being changed; null while adding one. */
+    account: string | null;
+    /** The ones there are already, so none is added twice. */
+    taken: string[];
+  }
+) => Promise<TPassed<K> | { ask: TConnectionQuestion }>;
+
+/** The required fields are known to be there when a check runs. */
+const given = (value: string | undefined) => value as string;
+
+const isTimeout = (error: unknown) =>
+  error instanceof Error && error.name === "TimeoutError";
+
+/** Turns what a call to Meta threw into words, at the field it is about. */
+async function asking<T>(
+  field: string,
+  what: string,
+  call: () => Promise<T>
+): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof MetaApiError) {
+      throw new Refused(`${what} Meta says: ${error.message}`, field);
+    }
+    throw new Refused(
+      isTimeout(error)
+        ? "Meta did not answer in time. Try again."
+        : "Meta could not be reached from this server"
+    );
+  }
+}
+
+/** What Meta refuses a new number for, in its own codes. */
+const REGISTRATION: Record<number, { field: string; message: string }> = {
+  133005: {
+    field: "pin",
+    message:
+      "This number has another PIN already. Change it in WhatsApp Manager if nobody knows it.",
+  },
+  133006: {
+    field: "accountId",
+    message: "Verify this number in WhatsApp Manager first, then come back",
+  },
+};
+
+async function register(numberId: string, pin: string, token: string) {
+  try {
+    await Meta.registerNumber(numberId, pin, token);
+  } catch (error) {
+    const known =
+      error instanceof MetaApiError && REGISTRATION[error.code ?? 0];
+    if (known) throw new Refused(known.message, known.field);
+    await asking("pin", "The number was not switched on.", () => {
+      throw error;
+    });
+  }
+}
+
+/** A number that is there, but was never switched on for the API. */
+const ASLEEP = new Set(["PENDING", "DISCONNECTED"]);
+
+const WRONG_APP = "This isn't the secret of that app ID.";
+const NEEDS = [
+  "whatsapp_business_messaging",
+  "whatsapp_business_management",
+] as const;
+
+const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
+  const appId = given(values.appId);
+  const appSecret = given(values.appSecret);
+  const accessToken = given(values.accessToken);
+  const accountId = given(values.accountId);
+
+  const token = await asking("appSecret", WRONG_APP, () =>
+    Meta.inspectToken(appId, appSecret, accessToken)
+  );
+  if (!token.valid) {
+    throw new Refused(
+      `This token doesn't work${token.reason ? `. Meta says: ${token.reason}` : ""}`,
+      "accessToken"
+    );
+  }
+  if (token.appId && token.appId !== appId) {
+    throw new Refused(
+      "This token was made for another app. Pick this one when you generate it.",
+      "accessToken"
+    );
+  }
+  const missing = NEEDS.filter((scope) => !token.scopes.includes(scope));
+  if (missing.length > 0) {
+    throw new Refused(
+      `Generate the token again with ${missing.join(" and ")} ticked`,
+      "accessToken"
+    );
+  }
+
+  const all = await asking(
+    "accountId",
+    "This token can't open that WhatsApp account.",
+    () => Meta.listNumbers(accountId, accessToken)
+  );
+  if (all.length === 0) {
+    throw new Refused(
+      "This WhatsApp account has no number yet. Add one first.",
+      "accountId"
+    );
+  }
+  const numbers = all.filter(({ id }) =>
+    account ? id === account : !taken.includes(id)
+  );
+  if (numbers.length === 0) {
+    throw new Refused(
+      account
+        ? "This number is not in that WhatsApp account"
+        : "Every number of this WhatsApp account is connected already",
+      "accountId"
+    );
+  }
+  const number =
+    numbers.length === 1
+      ? numbers[0]
+      : numbers.find(({ id }) => id === values.phoneNumberId);
+  if (!number) {
+    return {
+      ask: {
+        field: "phoneNumberId",
+        options: numbers.map(({ id, phone, name }) => ({
+          value: id,
+          label: [phone, name].filter(Boolean).join(", ") || id,
+        })),
+      },
+    };
+  }
+
+  if (number.status && ASLEEP.has(number.status)) {
+    if (!values.pin) return { ask: { field: "pin", options: [] } };
+    await register(number.id, values.pin, accessToken);
+  }
+  await asking("accountId", "Messages from this account can't be read.", () =>
+    Meta.listenToWhatsapp(accountId, accessToken)
+  );
+  const displayPhone = number.phone.replace(/\D/g, "") || undefined;
+  return {
+    keys: {
+      phoneNumberId: number.id,
+      accessToken,
+      displayPhone,
+      displayName: number.name ?? undefined,
+      accountId,
+      appId,
+      appSecret,
+    },
+    name: [number.name, number.phone].filter(Boolean).join(", ") || null,
+    expiresAt: token.expiresAt,
+  };
+};
+
+const instagram: TCheck<"instagram"> = async (values, about) => {
+  const appId = given(values.appId);
+  const appSecret = given(values.appSecret);
+  const accessToken = given(values.accessToken);
+  await asking("appSecret", WRONG_APP, () => Meta.checkApp(appId, appSecret));
+  const account = await asking("accessToken", "This token doesn't work.", () =>
+    Meta.instagramAccount(accessToken)
+  );
+  if (about.account && account.id !== about.account) {
+    throw new Refused(
+      `This token is @${account.username}'s. Add that one as another account.`,
+      "accessToken"
+    );
+  }
+  if (!about.account && about.taken.includes(account.id)) {
+    throw new Refused(
+      `@${account.username} is connected already`,
+      "accessToken"
+    );
+  }
+  let problem: string | null = null;
+  try {
+    // A token without comments still gets its messages.
+    await Meta.listenToInstagram(account.id, accessToken, {
+      comments: true,
+    }).catch(() => Meta.listenToInstagram(account.id, accessToken));
+  } catch (error) {
+    // Its webhook may have to be there first, so the keys are kept.
+    log.warn("Instagram's messages are not sent here yet", { error });
+    problem =
+      "Instagram isn't sending messages here yet. Set the webhook, then check again.";
+  }
+  return {
+    keys: {
+      accountId: account.id,
+      accessToken,
+      username: account.username ?? undefined,
+      appId,
+      appSecret,
+      instagramAppSecret: values.instagramAppSecret,
+    },
+    name: account.username ? `@${account.username}` : null,
+    problem,
+  };
+};
+
+/** Shopee's codes for keys that are wrong, rather than anything else. */
+const SHOPEE_KEYS = /sign|partner/i;
+
+const shopee: TCheck<"shopee"> = async (values) => {
+  const keys: TConnectionKeys["shopee"] = {
+    partnerId: given(values.partnerId),
+    partnerKey: given(values.partnerKey),
+    environment: values.environment === "sandbox" ? "sandbox" : "live",
+  };
+  try {
+    // The one call an app can make for itself, without a shop.
+    await Shopee.getLostPushMessages(keys);
+  } catch (error) {
+    if (!(error instanceof Shopee.ShopeeApiError)) {
+      throw new Refused("Shopee could not be reached from this server");
+    }
+    const about = `${error.code ?? ""} ${error.message}`;
+    if (SHOPEE_KEYS.test(about)) {
+      throw new Refused(
+        `Shopee refused this ID and key. It says: ${error.message}`,
+        "partnerKey"
+      );
+    }
+    // The keys were right; the app may just not be allowed to ask this.
+    log.warn("Shopee refused the check for another reason", { about });
+  }
+  return { keys, name: `App ${keys.partnerId}` };
+};
+
+/** Nothing can be asked without a seller: signing in as one is the check. */
+const tiktokShop: TCheck<"tiktok-shop"> = async (values) => ({
+  keys: {
+    serviceId: given(values.serviceId),
+    appKey: given(values.appKey),
+    appSecret: given(values.appSecret),
+  },
+  name: `App ${values.appKey}`,
+});
+
+const store: TCheck<"store"> = async (values) => {
+  const keys = { url: given(values.url), key: given(values.key) };
+  try {
+    await Store.searchProducts("a", 1, keys);
+  } catch (error) {
+    throw new Refused(
+      error instanceof Error ? error.message : "The store could not be reached",
+      error instanceof Error && /HTTP 40[13]/.test(error.message)
+        ? "key"
+        : "url"
+    );
+  }
+  return { keys, name: new URL(keys.url).host };
+};
+
+/** Bun's words for an address where nothing takes files. */
+const NOBODY_THERE = /TLS|Connection|Socket|resolve|ENOTFOUND|ECONN/i;
+
+const storage: TCheck<"storage"> = async (values) => {
+  const keys: TConnectionKeys["storage"] = {
+    endpoint: given(values.endpoint),
+    region: values.region,
+    bucket: given(values.bucket),
+    accessKeyId: given(values.accessKeyId),
+    secretAccessKey: given(values.secretAccessKey),
+    publicUrl: given(values.publicUrl),
+  };
+  const checked = await Storage.check(keys);
+  if (!checked.ok) {
+    if (checked.at === "write" && NOBODY_THERE.test(checked.reason)) {
+      throw new Refused("No storage answers at this address", "endpoint");
+    }
+    throw checked.at === "write"
+      ? new Refused(
+          `A test file couldn't be saved in the bucket (${checked.reason})`,
+          /bucket/i.test(checked.reason) ? "bucket" : "secretAccessKey"
+        )
+      : new Refused(
+          `The test file was saved, but can't be opened at this address: ${checked.reason}`,
+          "publicUrl"
+        );
+  }
+  return { keys, name: keys.bucket };
+};
+
+const email: TCheck<"email"> = async (values, about) => {
+  const keys: TConnectionKeys["email"] = {
+    host: given(values.host),
+    port: given(values.port),
+    user: values.user,
+    password: values.password,
+    from: given(values.from),
+  };
+  try {
+    await sendMail(
+      {
+        to: about.email,
+        subject: "Palaloe can send email",
+        text: "It works: password reset links will arrive like this one.",
+        html: "<p>It works: password reset links will arrive like this one.</p>",
+      },
+      keys
+    );
+  } catch (error) {
+    const { code, message } = error as { code?: string; message?: string };
+    if (code === "EAUTH") {
+      throw new Refused(
+        "The server refused this user and password",
+        "password"
+      );
+    }
+    if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET"].includes(code ?? "")) {
+      throw new Refused("No mail server answers at this address", "host");
+    }
+    throw new Refused(
+      `The mail server says: ${message ?? "no"}`.slice(0, 300),
+      code === "EENVELOPE" ? "from" : undefined
+    );
+  }
+  return { keys, name: keys.from.replace(/^.*<(.+)>\s*$/, "$1") };
+};
+
+const CARRIERS = {
+  resend: { server: "smtp.resend.com:465", user: "resend" },
+  mailtrap: { server: "live.smtp.mailtrap.io:587", user: "api" },
+  brevo: { server: "smtp-relay.brevo.com:587", user: undefined },
+  other: { server: undefined, user: undefined },
+};
+
+/** The service that sends for a mailbox, when that is not its own server. */
+function carrierIn({
+  via,
+  carrierServer,
+  carrierUser,
+  carrierKey,
+}: TValues<"mailbox">): Partial<TConnectionKeys["mailbox"]> {
+  if (!via || via === "mailbox") return {};
+  const id = via as keyof typeof CARRIERS;
+  const server = CARRIERS[id].server ?? carrierServer;
+  const user = CARRIERS[id].user ?? carrierUser;
+  if (!server) throw new Refused("Fill this in", "carrierServer");
+  if (!user) throw new Refused("Fill this in", "carrierUser");
+  if (!carrierKey) throw new Refused("Fill this in", "carrierKey");
+  return {
+    via: id,
+    carrierServer: server,
+    carrierUser: user,
+    carrierKey,
+  };
+}
+
+const mailbox: TCheck<"mailbox"> = async (values, about) => {
+  const address = given(values.address);
+  if (!about.account && about.taken.includes(address)) {
+    throw new Refused("This address is connected already", "address");
+  }
+  let { imap, smtp } = values;
+  if (!imap || !smtp) {
+    const found = await Servers.find(address);
+    if (found.kind === "microsoft") {
+      throw new Refused(
+        "Microsoft lets no app in with a password any more. Forward this address to another mailbox, and connect that one.",
+        "address"
+      );
+    }
+    if (found.kind === "unknown") {
+      const server = address.replace(/^.*@/, "mail.");
+      throw new Refused(
+        `Its mail server was not found. It is often called ${server}.`,
+        "imap"
+      );
+    }
+    imap ||= found.servers.imap;
+    smtp ||= found.servers.smtp;
+  }
+  const keys: TConnectionKeys["mailbox"] = {
+    address,
+    password: given(values.password),
+    name: values.name || undefined,
+    user: values.user || undefined,
+    imap,
+    smtp,
+    ...carrierIn(values),
+  };
+  const provider = Servers.providerAt(imap);
+  const trying = async (field: "imap" | "smtp", run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      if (keys.via && field === "smtp") {
+        throw new Refused(
+          error instanceof Mailbox.MailboxRefused
+            ? "It refused this key"
+            : `It says: ${error instanceof Error ? error.message : "no"}`,
+          "carrierKey"
+        );
+      }
+      if (error instanceof Mailbox.MailboxRefused) {
+        throw new Refused(
+          provider?.appPassword
+            ? `${provider.name} wants an app password here, not your own. Make one at ${provider.appPassword}.`
+            : "The mail server refused this address and password",
+          "password"
+        );
+      }
+      throw new Refused(
+        error instanceof Error ? error.message : "It did not answer",
+        field
+      );
+    }
+  };
+  await trying("imap", () => Mailbox.tryReading(keys));
+  await trying("smtp", () => Mailbox.trySending(keys));
+  return { keys, name: address };
+};
+
+/** There is nothing to paste for it: links.ts asks the phone. */
+const whatsappWeb: TCheck<"whatsapp-web"> = async () => {
+  throw new Refused("This one is linked by its QR code");
+};
+
+export const CHECKS: { [K in TConnection]: TCheck<K> } = {
+  whatsapp,
+  "whatsapp-web": whatsappWeb,
+  instagram,
+  mailbox,
+  shopee,
+  "tiktok-shop": tiktokShop,
+  store,
+  storage,
+  email,
+};

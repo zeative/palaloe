@@ -1,7 +1,7 @@
 import Container from "./_components/container";
 
 export const metadata = {
-  title: "Calendar | Palaloe",
+  title: "Calendar",
   description: "Meetings booked by your team and the AI assistant",
 };
 

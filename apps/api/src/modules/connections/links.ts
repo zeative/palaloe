@@ -1,0 +1,150 @@
+import type { TLink } from "@palaloe/contracts";
+import { ulid } from "ulid";
+import { fail, ok, type Result } from "$lib/result";
+import { accountOf, accountsOf } from "$pkg/connections";
+import { log } from "$pkg/logger";
+import * as Web from "$pkg/whatsapp-web";
+import * as Connections from "./service";
+
+/**
+ * Linking a WhatsApp number the way WhatsApp Web is: the page shows a QR code
+ * (or a code to type), the phone says yes, and the number is a connection like
+ * any other. Links under way are kept in memory; one nobody finishes is
+ * forgotten.
+ */
+
+const LIFETIME_MS = 10 * 60_000;
+const MAX_OPEN = 5;
+
+type TOpen = {
+  id: string;
+  code: string | null;
+  qr: { image: string; until: number } | null;
+  connection: string | null;
+  finishing: Promise<string> | null;
+  forget: ReturnType<typeof setTimeout>;
+};
+const open = new Map<string, TOpen>();
+const waiting = () => [...open.values()].filter((link) => !link.connection);
+
+const view = (link: TOpen): TLink => ({
+  id: link.id,
+  state: link.connection ? "linked" : "waiting",
+  qr: link.connection ? null : (link.qr?.image ?? null),
+  code: link.connection ? null : link.code,
+  connection: link.connection,
+});
+
+const NOT_FOUND = () => fail("This link has run out. Start again.", 404);
+const failed = (error: unknown) => {
+  log.error("Linking a WhatsApp number failed", { error });
+  return fail(
+    error instanceof Web.WhatsappWebError
+      ? error.message
+      : "WhatsApp could not be reached from this server",
+    503
+  );
+};
+
+export async function start(phone?: string): Promise<Result<TLink>> {
+  if (!Web.isAvailable()) {
+    return fail("This server cannot link a number by QR code", 422);
+  }
+  if (waiting().length >= MAX_OPEN) {
+    return fail("Finish linking the other numbers first", 429);
+  }
+  const id = `line_${ulid().toLowerCase()}`;
+  const link: TOpen = {
+    id,
+    code: null,
+    qr: null,
+    connection: null,
+    finishing: null,
+    forget: setTimeout(() => void cancel(id), LIFETIME_MS),
+  };
+  link.forget.unref();
+  open.set(id, link);
+  try {
+    await Web.addDevice(id);
+    if (phone) link.code = await Web.pairCode(id, phone);
+    else await refresh(link);
+    return ok(view(link));
+  } catch (error) {
+    await cancel(id);
+    return failed(error);
+  }
+}
+
+async function refresh(link: TOpen) {
+  // The last seconds are not enough to get a phone out.
+  if (link.qr && link.qr.until - Date.now() > 3_000) return;
+  const { image, seconds } = await Web.qrCode(link.id);
+  link.qr = { image, until: Date.now() + seconds * 1000 };
+}
+
+export async function get(id: string): Promise<Result<TLink>> {
+  const link = open.get(id);
+  if (!link) return NOT_FOUND();
+  try {
+    if (!link.connection) {
+      const phone = await Web.linkedAs(id);
+      if (phone) await finish(id, phone);
+      else if (!link.code) await refresh(link);
+    }
+    return ok(view(link));
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** The phone said yes. Told by the engine, or found by asking: whichever first. */
+export async function finish(id: string, phone: string): Promise<void> {
+  const link = open.get(id);
+  if (!link || link.connection) return;
+  link.finishing ??= keep(id, phone).finally(() => {
+    link.finishing = null;
+  });
+  link.connection = await link.finishing;
+}
+
+async function keep(deviceId: string, phone: string): Promise<string> {
+  const before = accountOf("whatsapp-web", phone);
+  const displayName =
+    (await Web.displayName(deviceId).catch(() => null)) ??
+    before?.displayName ??
+    undefined;
+  const id = `whatsapp-web:${phone}`;
+  await Connections.keep(id, {
+    keys: { deviceId, phone, displayName },
+    name: displayName ?? null,
+  });
+  await Connections.apply();
+  // Linked before: that session is of no use any more.
+  if (before && before.deviceId !== deviceId) {
+    Web.unlink(before.deviceId).catch(() => undefined);
+  }
+  log.info("A WhatsApp number was linked");
+  return id;
+}
+
+/** Closed before the phone said yes, or done with. */
+export async function cancel(id: string): Promise<Result<null>> {
+  const link = open.get(id);
+  if (!link) return ok(null);
+  clearTimeout(link.forget);
+  open.delete(id);
+  if (!link.connection && !link.finishing) {
+    await Web.unlink(id).catch(() => undefined);
+  }
+  await stopIfIdle();
+  return ok(null);
+}
+
+/** The engine runs for linked numbers only. */
+export async function stopIfIdle() {
+  if (waiting().length === 0 && accountsOf("whatsapp-web").length === 0) {
+    await Web.stop();
+  }
+}
+
+Connections.whenUnlinked(() => void stopIfIdle());

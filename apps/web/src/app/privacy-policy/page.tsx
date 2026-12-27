@@ -17,8 +17,8 @@ const UPDATED = "24 December 2026";
  * change it together with the code, and an operator with other practices or
  * local rules to follow should have it checked.
  */
-export default function PrivacyPolicyPage() {
-  const us = operator();
+export default async function PrivacyPolicyPage() {
+  const us = await operator();
   if (!us) notFound();
   const contact = (
     <a
@@ -81,8 +81,8 @@ export default function PrivacyPolicyPage() {
         <p>
           Some answers are written by an AI, or drafted by it for our team. For
           those, the recent messages of your chat, your name and the order
-          details needed to answer are sent to OpenAI, which processes them for
-          us. You can ask for a person at any time.
+          details needed to answer are sent to the AI provider we use, which
+          processes them for us. You can ask for a person at any time.
         </p>
       ),
     },
@@ -94,7 +94,10 @@ export default function PrivacyPolicyPage() {
             The channel you write on: Meta for WhatsApp and Instagram, Shopee,
             or TikTok for Tokopedia and TikTok Shop, under their own policies.
           </li>
-          <li>OpenAI, for the AI assistance described above.</li>
+          <li>
+            Our AI provider, for the assistance described above. Ask us which
+            one it is.
+          </li>
           <li>The companies that host our servers and files.</li>
         </ul>
       ),

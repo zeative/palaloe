@@ -6,33 +6,53 @@ code, in both themes. Who the product is for is in [PRODUCT.md](PRODUCT.md).
 
 Where things live, under `apps/web/`:
 
-| What | Where |
-|---|---|
-| Tokens (colour, type, radius, shadow, motion) | `src/styles/globals.css`, the only source of their values |
-| Components | `src/components/ui` (shadcn/ui, restyled) |
-| Inbox | `src/components/inbox`, one set for every channel |
-| Rail, side panel, app shell | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts` |
-| Logo in the app | `src/components/brand.tsx`: `Logo`, `BrandMark`, `AppIcon` |
-| Logo files | `public/brand/` |
-| Favicons, app icons, link previews | `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`, `opengraph-image.png`, `twitter-image.png`, `manifest.ts`) |
-| Their sources and generator | `design/brand/` |
-| Light and dark | `src/components/theme.tsx` |
+| What                                          | Where                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Tokens (colour, type, radius, shadow, motion) | `src/styles/globals.css`, the only source of their values                                                           |
+| Components                                    | `src/components/ui` (shadcn/ui, restyled)                                                                           |
+| The frame of a page                           | `src/components/page.tsx`: `Page`, `Section`, `Notice`                                                              |
+| Shared pieces of pages                        | `src/components/list.tsx`, `filters.tsx`, `status.tsx`, `time.tsx`                                                  |
+| An agent's face                               | `src/components/agent-face.tsx`                                                                                     |
+| Choosing a model, provider marks              | `src/components/model-picker.tsx`, `provider-logo.tsx`                                                              |
+| Inbox                                         | `src/components/inbox`, one set for every channel                                                                   |
+| Adding a channel                              | `src/components/onboarding/add-channel.tsx`: the choice and its steps, open from anywhere                           |
+| Keys of outside services                      | `src/components/connections`, and where each value is found in `src/constants/connections.ts`                       |
+| Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
+| Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
+| What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, the Appearance page                                                  |
+| Logo files                                    | `public/brand/`                                                                                                     |
+| Favicons and app icons                        | `public/favicon.ico`, `public/brand/` (`icon.svg`, `apple-icon.png`, `icon-*.png`), named in `src/app/layout.tsx`    |
+| Link previews, web manifest                   | `src/app/` (`opengraph-image.png`, `twitter-image.png`, `manifest.ts`)                                              |
+| Their sources and generator                   | `design/brand/`                                                                                                     |
+| Light and dark                                | `src/components/theme.tsx`                                                                                          |
 
 ## Principles
 
 1. **Calm, compact, quick to answer.** Agents keep the inbox open all day.
    The chrome recedes, the conversation is the brightest thing on screen, and
    a 13px interface fits more chats without feeling cramped.
-2. **Saffron means "look here".** The brand colour marks three things only:
+2. **Clean before clever.** One ground, one white sheet, hairlines, and nothing
+   that has to be looked past: no grain, no gloss, no badge that says what the
+   row already says.
+3. **Saffron means "look here".** The brand colour marks three things only:
    chats waiting on you, the AI, and the logo. When everything is quiet, the screen
-   is almost colourless.
-3. **Actions are ink.** Primary buttons are near-black in light mode and
+   is almost colourless. Its palest wash (`brand-soft`)
+   is the exception: what the shop wrote lies on it.
+4. **Actions are ink.** Primary buttons are near-black in light mode and
    near-white in dark. They never compete with saffron for attention.
-4. **Same work, every channel.** WhatsApp, Instagram, Shopee and Tokopedia &
+5. **Same work, every channel.** WhatsApp, Instagram, Shopee and TikTok
    Shop are told apart by a small coloured dot or logo; layout and controls
    do not change between them.
-5. **The AI is visible.** Anything the AI wrote carries its name, its saffron
-   tile and an "AI" tag, and one switch says whether it is answering.
+6. **Only what is yours.** A channel shows once someone has added it. Until
+   then it is nowhere but in "Add a channel".
+7. **The AI is visible.** Anything the AI wrote carries its name and its saffron
+   sparkles, and one switch says whether it is answering.
+8. **Say it once, and only if it has to be said.** A page's name is in its bar
+   and nowhere else. No sentence explains what the screen already shows.
+9. **Everything in its own shape.** A template looks like the message a customer
+   gets, an FAQ like the exchange it is, a document like a sheet of paper. A
+   table of "name, status, date" is what is left when nobody asked what the
+   thing is.
 
 ## Logo
 
@@ -40,14 +60,14 @@ A lowercase **p** whose bowl is a speech bubble and whose stem is the
 bubble's tail, beside the name set in Figtree ExtraBold, tracked −3.5% and
 outlined. The mark sits at 1.15× the type size, centred on the word.
 
-| File | Use |
-|---|---|
-| `palaloe-logo.svg` | Logo on light backgrounds (ink) |
-| `palaloe-logo-inverse.svg` | Logo on dark backgrounds (saffron mark, light word) |
-| `palaloe-logo-white.svg` | One-colour white, on photos or a coloured fill |
-| `palaloe-wordmark.svg` | The name alone, where the mark already appears nearby |
-| `palaloe-mark.svg`, `palaloe-mark-saffron.svg` | The mark alone |
-| `palaloe-app-icon.svg`, `palaloe-app-icon-dark.svg` | Ink mark on a saffron tile; saffron mark on night |
+| File                                                | Use                                                   |
+| --------------------------------------------------- | ----------------------------------------------------- |
+| `palaloe-logo.svg`                                  | Logo on light backgrounds (ink)                       |
+| `palaloe-logo-inverse.svg`                          | Logo on dark backgrounds (saffron mark, light word)   |
+| `palaloe-logo-white.svg`                            | One-colour white, on photos or a coloured fill        |
+| `palaloe-wordmark.svg`                              | The name alone, where the mark already appears nearby |
+| `palaloe-mark.svg`, `palaloe-mark-saffron.svg`      | The mark alone                                        |
+| `palaloe-app-icon.svg`, `palaloe-app-icon-dark.svg` | Ink mark on a saffron tile; saffron mark on night     |
 
 - **Clear space:** the height of the mark's bowl on every side.
 - **Smallest size:** the logo at 80px wide. Below that, use the mark alone,
@@ -87,36 +107,35 @@ both.
 
 ## Colour
 
-Light is warm white with a touch of stone; dark is graphite, each surface a
-step lighter toward the content. Every value is a CSS variable in
+Light is a white sheet on a ground just off white; dark is graphite, the sheet a
+step lighter than its ground. Every value is a CSS variable in
 `globals.css` and a Tailwind colour of the same name (`bg-brand-soft`,
 `text-subtle-foreground`).
 
 ### Surfaces and text
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `rail` | `#F2F2EF` | `#0E0E10` | The far-left icon rail |
-| `sidebar` | `#F8F8F6` | `#141416` | Side panel, conversation list |
-| `background` | `#FFFFFF` | `#19191C` | Content |
-| `card` | `#FFFFFF` | `#1E1E22` | Cards, the composer |
-| `muted` | `#F2F2EF` | `#222226` | Segmented controls, wells |
-| `accent` | `#F0F0ED` | `#26262B` | Hover |
-| `border` | `#EAEAE6` | `#2A2A30` | Dividers, card edges |
-| `input` | `#DCDCD6` | `#36363D` | Field borders |
-| `foreground` | `#1A1A18` | `#EDEDEF` | Text, primary buttons |
-| `muted-foreground` | `#62625B` | `#A1A1A9` | Secondary text |
-| `subtle-foreground` | `#72726A` | `#8A8A93` | Placeholders, timestamps, labels |
-| `ring` | `#8A6200` | `#F5BE2E` | Focus |
+| Token               | Light     | Dark      | Use                              |
+| ------------------- | --------- | --------- | -------------------------------- |
+| `rail`, `sidebar`   | `#F7F7F5` | `#101012` | The ground: rail, side panel, conversation list |
+| `background`        | `#FFFFFF` | `#18181B` | The page, a sheet on it          |
+| `card`              | `#FFFFFF` | `#1D1D20` | The composer                     |
+| `muted`             | `#F3F3F1` | `#232327` | Segmented controls, bars         |
+| `accent`            | `#F3F3F1` | `#232327` | Hover                            |
+| `sidebar-accent`    | `#EBEBE8` | `#212125` | Hover on the ground              |
+| `border`            | `#EDEDEA` | `#27272B` | Dividers                         |
+| `input`             | `#DEDEDA` | `#35353B` | Field borders                    |
+| `foreground`        | `#1A1A19` | `#EDEDEF` | Text, primary buttons, focus     |
+| `muted-foreground`  | `#5F5F5A` | `#A1A1A9` | Secondary text                   |
+| `subtle-foreground` | `#71716B` | `#8A8A93` | Placeholders, timestamps, labels |
 
 ### Brand
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `brand` | `#F5BE2E` | `#F5BE2E` | Unread counts, AI switch, app icon tile |
-| `brand-foreground` | `#2A1F00` | `#221A00` | Text on `brand` |
-| `brand-soft` | `#FDF3D4` | saffron at 13% | AI tint, "Draft with AI" |
-| `brand-text` | `#8A6200` | `#F3C85E` | AI labels, how long a chat has waited |
+| Token              | Light     | Dark           | Use                                     |
+| ------------------ | --------- | -------------- | --------------------------------------- |
+| `brand`            | `#F5BE2E` | `#F5BE2E`      | Unread counts, AI switch, app icon tile |
+| `brand-foreground` | `#2A1F00` | `#221A00`      | Text on `brand`                         |
+| `brand-soft`       | `#FDF3D4` | saffron at 13% | AI tint, "Draft with AI", our own bubbles |
+| `brand-text`       | `#8A6200` | `#F3C85E`      | AI labels, how long a chat has waited   |
 
 Saffron is not a button colour, a link colour, or a decoration. If a screen
 needs a second accent, it does not.
@@ -127,12 +146,12 @@ Each status has a solid value (for text and icons) and a soft one (for the
 fill behind it). Pair them: `bg-success-soft text-success`, as the `Badge`
 variants do. Colour never carries meaning alone; the words say it too.
 
-| Status | Light | Dark | Meaning |
-|---|---|---|---|
-| `success` | `#187A47` | `#3DBF7A` | Delivered, connected, done |
-| `warning` | `#9A5B00` | `#F0A830` | Expiring, needs a look |
-| `info` | `#3451B2` | `#7C9CFF` | Read receipts, neutral notes |
-| `destructive` | `#C42F33` | `#EF5B60` | Failed, delete, escalated |
+| Status        | Light     | Dark      | Meaning                      |
+| ------------- | --------- | --------- | ---------------------------- |
+| `success`     | `#187A47` | `#3DBF7A` | Delivered, connected, done   |
+| `warning`     | `#9A5B00` | `#F0A830` | Expiring, needs a look       |
+| `info`        | `#3451B2` | `#7C9CFF` | Read receipts, neutral notes |
+| `destructive` | `#C42F33` | `#EF5B60` | Failed, delete, escalated    |
 
 On a solid status fill, text is the matching `*-foreground` (white in light;
 near-black in dark, where the solid colours are light).
@@ -142,53 +161,128 @@ near-black in dark, where the solid colours are light).
 - **Channels** (`whatsapp`, `instagram`, `shopee`, `tiktok`): identity only,
   as a dot or a small logo. Never a large fill or a button.
 - **Charts:** a colour stands for who, on every chart: `chart-customers`
-  (blue), `chart-ai` (saffron, darkened to be read as a line) and `chart-team`
-  (green). They keep 3:1 against the card and stay apart for colour-blind
-  readers in both themes; check a new one the same way before adding it.
-  Comparing amounts, such as chats per channel, takes bars in one neutral
-  colour with the logo and the name beside them, never a pie.
+  (stone), `chart-ai` (the accent) and `chart-team` (ink). They are told apart by
+  lightness alone, so colour blindness changes nothing, and each has its name
+  and number beside it. Amounts are ink; a pie is never the answer.
 
 ### Contrast
 
 Checked against WCAG 2.2 AA (4.5:1 for text): body text 17.4:1 light,
-15.0:1 dark; `muted-foreground` 6.1:1 / 6.8:1; `subtle-foreground` 4.9:1 on
-white and 4.6:1 on the sidebar; `brand-text` 5.5:1 on white and 4.9:1 on its
+15.0:1 dark; `muted-foreground` 6.4:1 / 6.9:1; `subtle-foreground` 4.9:1 on
+white and 4.6:1 on the ground; `brand-text` 5.5:1 on white and 4.9:1 on its
 soft fill; every status colour at least 4.8:1 on its soft fill. Check any new pair before using it.
 
 ## Type
 
 - **Inter** sets the interface. **Figtree**, the wordmark's typeface, sets
-  page titles and display text, never anything smaller than a title. Both are
-  self-hosted with their OFL licences in `src/styles/fonts/`.
+  page titles, figures and display text. Both are self-hosted with their OFL
+  licences in `src/styles/fonts/`.
 - The interface reads at **13px** (`text-sm`). Tailwind's `text-sm` is
   redefined to 13/20 and a `text-2xs` (11/16) is added.
 - **Sentence case** everywhere: titles, buttons, menu items, labels. No
   uppercase with wide tracking.
 - Numbers that change or line up (counts, times, money) use
   `tabular-nums`.
+- `text-rendering: geometricPrecision` is set for everything, form controls
+  too: without it Linux puts letters on whole pixels and 13px text looks
+  unevenly spaced.
 
-| Style | Class | Spec |
-|---|---|---|
-| Display | `font-display text-display font-extrabold` | Figtree 800, 36/40, −3% |
-| Title 1 (page) | `font-display text-h1 font-bold` | Figtree 700, 24/29, −2% |
-| Title 2 (dialog, section) | `text-h2 font-semibold` | Inter 600, 18/23, −1% |
-| Title 3 (card) | `text-h3 font-semibold` | Inter 600, 15/20 |
-| Body | `text-sm` | Inter 400, 13/20 |
-| Small | `text-xs` | Inter 400, 12/16 |
-| Tiny (times, counts) | `text-2xs` | Inter 500, 11/16 |
+| Style                     | Class                                      | Spec                      |
+| ------------------------- | ------------------------------------------ | ------------------------- |
+| Display                   | `font-display text-display font-extrabold` | Figtree 800, 36/40, −3%   |
+| The one number of a page  | dashboard, a campaign                      | Figtree 700, 60/56, −4.5% |
+| Name of a thing           | an agent, a document                       | Figtree 700, 26/36, −3%   |
+| Page title (in the bar)   | set by `Page`                              | Figtree 700, 19/28, −2%   |
+| Name in a list of things  | an agent, a campaign, an account           | Figtree 700, 17/24, −2%   |
+| Title 2 (dialog, section) | `text-h2 font-semibold`                    | Inter 600, 18/23, −1%     |
+| Title 3 (card)            | `text-h3 font-semibold`                    | Inter 600, 15/20          |
+| Body                      | `text-sm`                                  | Inter 400, 13/20          |
+| Small                     | `text-xs`                                  | Inter 400, 12/16          |
+| Tiny (times, counts)      | `text-2xs`                                 | Inter 500, 11/16          |
 
 ## Space, shape, depth
 
-- **Spacing** is Tailwind's 4px scale. Rows in lists are 8px apart
-  vertically inside, panels pad 12 to 20px, pages 24 to 48px.
-- **Control heights:** 36px by default (`Button`, `Input`, `Select`), 32px
-  small and in toolbars, 28px for icon buttons inside dense rows.
-- **Radius** (8px base): 4 badges, 6 controls, 8 menus and list rows, 12
-  cards, dialogs and the composer; avatars and pills are round.
-- **Elevation:** `shadow-card` for anything resting (cards, fields, primary
-  buttons), `shadow-lift` for the selected segment of a control,
-  `shadow-elevated` for anything floating (menus, popovers, dialogs, sheets).
-  Floating surfaces get no border: the shadow carries its own hairline.
+- **Spacing** is Tailwind's 4px scale. A page's bar, filters and rows all start
+  at `--gutter` (24px, 16px on a phone), so everything lines up on one edge.
+- **Control heights:** 36px in forms (`Button`, `Input`, `Select`), 32px in a
+  bar or a dialog's foot, 28px inside rows.
+- **Radius** (10px base): 5 badges, 8 controls, 10 menus and list rows, 14 the
+  sheet and the drawers, 18 dialogs; avatars and pills are round.
+- **Elevation:** `shadow-key` and `shadow-ink` for what can be pressed, a hair
+  off the page; `shadow-lift` for what is selected; `shadow-panel` for the
+  sheet; `shadow-elevated` for anything floating (menus, popovers, dialogs,
+  drawers). Floating surfaces get no border: the shadow carries its own hairline.
+- **Surfaces are flat.** No grain, gradient or hatching on them. The one pattern
+  is `texture-dots`, a drafting sheet: behind an empty state, where a file can be
+  dropped, and under a message that is only shown.
+
+## The frame
+
+The rail and the side panel lie on one ground, with no line between them, and the
+page is a white sheet on it with 8px of ground around. From a tablet up the sheet
+scrolls, not the window (`AppShell`); going back finds the place you left. On a
+phone there is only the sheet, and the window scrolls. `--sheet-height` is the
+room a page has.
+
+In an inbox the conversation list lies on the ground and the open chat is the
+sheet. What is selected on the ground is white with `shadow-lift`, and its icon
+is filled.
+
+## Pages
+
+Every page outside the inbox is a `Page`: one bar, then the thing itself.
+
+- **The bar** (56px, sticky) has the page's name once, then what narrows it
+  (search, a filter, a period), then what you can do, the main action last. On a
+  narrow window the middle part goes under it. Its hairline comes only once
+  something has scrolled behind it. A page about one thing starts with the list
+  it belongs to: "Campaigns / December sale".
+- **A page of several things** shows them as what they are:
+
+  | Things | Drawn as |
+  |---|---|
+  | Agents | faces, with how they say hello (`AgentFace`) |
+  | Documents | sheets of paper with their own words on them |
+  | FAQs | a chat: the question comes in, the answer goes out |
+  | Snippets | what you type, and what comes out of it |
+  | Templates | messages on a drafting board, variables marked |
+  | Campaigns | one dot for every person (`PeopleDots`), as dark as the message got far |
+  | Connections, team | a logo or a face, a name, where it stands |
+  | Contacts, recipients | rows: there are hundreds, and people compare them |
+
+  A thing is opened by any part of it; what else can be done shows in its corner
+  under the mouse (`RowMenu`). What is switched off is paler, never hidden.
+- **A page about one thing** is a page to read and write on, not a form in a
+  drawer: its name large, its text without a box until you are in it, and the
+  facts about it in an aside without a line between. New ones are made on the
+  same page.
+- **Forms and settings** are `Section`s in one column in the middle (`narrow`). No
+  wizard for what fits on one page. A form that makes a message shows it in the
+  aside as it is written.
+- **Saving** is in the bar for something new, and a `SaveBar` that comes up when
+  something changed for what is there already. Switches say it at once.
+- **No cards.** Nothing gets a border, a radius and a shadow to stand apart; space
+  does it. The sheets of the documents page are paper, not cards.
+
+### The dashboard
+
+One look, from top to bottom: how much came in, the conversation as a wave
+(customers above the line, answers below it, a dot where it was quiet), then who
+is waiting, where they write and when. It reads the same with twelve messages as
+with twelve thousand. The numbers beside the wave are its legend. No boxes with
+one number each.
+
+### Status
+
+`Status` is a Solar glyph and a word in the text's own colour. The shape says it
+as much as the colour: a dashed ring has not started, a clock waits, a turning
+ring is under way, two bars are paused, a full circle is done, a cross failed, a
+struck ring is off. No coloured pills in lists.
+
+### Numbers and dates
+
+`src/utils/format.ts` and `<Time>`, nowhere else: "1,204", "3h ago", "24 Dec"
+(the year only when it is another one), and the whole of it on hover, in WIB.
 
 ## Components
 
@@ -198,33 +292,82 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
   and `secondary` for the rest, `ghost` in toolbars and rows. `brand` only
   for AI actions ("Draft with AI"). `destructive` only to confirm a delete,
   inside the dialog that asks; the first button that opens it is `outline`.
-- **Badge.** `success`, `warning`, `info`, `danger`, `brand` are soft fills
-  for status; `secondary` and `outline` for neutral tags such as contact
-  labels.
-- **Fields.** Label above, help or error below, in words that say how to fix
-  it. Focus shows a ring-coloured border and a soft halo.
-- **Tabs** are a segmented control, for switching views of one thing
-  (Mine / Unassigned / AI / All). Settings that apply at once use `Switch`.
+- **Badge.** `outline` and `secondary` for tags; the soft fills only in the
+  inbox, for who is answering. Elsewhere a status is a `Status`, and a
+  contact's stage a dot and its word.
+- **Fields.** Label above, error below, in words that say how to fix it. Help
+  only for what people get wrong. Not "(required)" but "optional", on the few
+  that are. Focus shows a darker border and a soft halo, never a colour.
+- **Tabs** switch views of one thing (Mine / Unassigned / AI / All);
+  `Segmented` picks one of a few in a form. Settings that apply at once use
+  `Switch`.
 - **Tooltips** are small inverted labels: the name of an icon button or a
   shortcut, not paragraphs. A paragraph belongs in a `Popover`.
-- **Dialogs** have a Title 2, one sentence of body, and buttons bottom
-  right with the main action last.
+- **Dialogs** have a Title 2, a sentence only when the title does not say what
+  will happen, and buttons bottom right with the main action last.
+  `ConfirmDialog` asks every "are you sure".
+- **Toasts** are for what cannot be seen: not for a switch that has moved or a
+  row that has gone.
 
 ## Getting around
 
-- **The rail** (52px, `rail`) is on every page: the logo, the inbox of every
-  channel, one icon per channel, the workspace (dashboard, AI and knowledge, snippets), then
-  notifications, settings and your account. Every icon has a tooltip. The
-  open area sits on `background` with an ink bar at the window's edge.
-- **A count** on the inbox or a channel is one number: red for escalated
-  chats, or saffron for unread ones when none are escalated. Nothing else gets
-  a count on the rail.
-- **The side panel** (`sidebar`) lists an area's pages. An area with one page
-  has no panel, and in an inbox the conversation list takes its place; the
-  channel's other pages are under its name at the top of the list.
+- **The rail** (56px) is on every page: the logo, the inbox of every channel,
+  one icon for each channel someone added and a "+" to add another, the workspace
+  (dashboard, AI, snippets), then the source on GitHub, notifications, settings
+  and your account. Every icon has a tooltip. Where you are is white, with its
+  icon filled.
+- **What waits** is one number, on the inbox: red for escalated chats, or saffron
+  for unread ones when none are escalated. A channel gets a dot of the same
+  colour, and its tooltip the numbers.
+- **The side panel** (`sidebar`) is a tree, like the channels of a server
+  (`panel-tree.tsx`): an area's pages, each a row with its icon, and under it the
+  latest things on it, seven at most. "+" makes a new one, and what stands at the
+  end of a line is a few characters. In an inbox the conversation list takes its
+  place, with the channel's other pages in a row of icons over it: nothing is found
+  only behind a menu. An area with one page has no panel.
+- **Open source, in sight.** `GithubStar` is in the corner of the dashboard and of
+  the sign-in page, with the stars when GitHub says how many.
 - **On a phone** the rail and the panel open together from the button at the
   top left.
-- A new page is one entry in `_constants/nav.ts`.
+- A new page is one entry in `_constants/nav.ts`, with its icon in both weights.
+
+## Channels
+
+- **Added, not offered.** `useAddedChannels` is the list everything reads: the
+  rail, the picker over the conversation list, the filters. A channel nobody
+  added is not shown greyed out or "not connected"; it is not shown.
+- **One way in.** `useAddChannel().pick()` opens "Add a channel" wherever you
+  are, and `setUp(channel)` goes straight to the steps of one.
+- **No choice of one.** What can be kept to WhatsApp or Instagram (a snippet, a
+  contact) asks which only when both are added (`useMetaChoice`).
+- **Several of one.** An account with a neighbour on its platform has a tag, two or three
+  letters on a bright colour (`AccountTag`), right after the logo: in the list, over a
+  chat, wherever accounts are picked. One on its own has none. The app picks letters and
+  colour and never the same twice; pressing it in Connections changes them. These are the
+  only bright fills there are, and none of them is saffron.
+- **Two WhatsApps, two logos** (`logoOf`). Solid with Meta's blue mark goes through Meta; a
+  green outline is linked by its QR code, and can do less.
+- **The sample shop's do not count.** Its chats are in the inbox; nobody added
+  its accounts.
+
+## Keys
+
+Whoever connects a service may never have seen an API. Nothing asks them to open a
+file, a terminal or a manual.
+
+- **Every value says where it is.** On the right of a field's label stands the
+  other site's own name for the place ("App settings, Basic"), and it links to that
+  very page, inside their app once its ID is filled in. In `constants/connections.ts`,
+  from the site's own documentation; never a guessed address.
+- **Ask only what cannot be found out.** The number, its name, whose account it is and
+  the webhook come from the service. A question that only some have to answer (which
+  number, a PIN) appears when it does.
+- **Checked before it is kept,** and a mistake is told at its own field, in words that
+  say what to do: "Generate the token again with … ticked".
+- **Steps tick themselves off** and lose their words when they do. Once a service works,
+  its keys fold away behind "Change the keys".
+- **A secret is seen once,** by the one who pastes it. After that it is eight dots and
+  its last four characters.
 
 ## Inbox patterns
 
@@ -233,37 +376,62 @@ the same inbox filtered to it. What differs per channel (whether replies can
 quote, the files it takes, when replies are closed) is data in
 `src/components/inbox/channels.tsx`; no channel draws its own list or thread.
 
-- **Three columns:** conversation list (296px), thread, customer details
+- **Three columns:** conversation list (328px), thread, customer details
   (288px, from 1280px up; a sheet below that). Under 1024px the list and the
   thread take turns.
+- **What matters stays put.** Lists and chats go by behind what holds them
+  together: whom the chat is with, the day, the face of who is speaking in a group,
+  the reply box, "Today" and "Yesterday" in the list. Bars over content are a blur of
+  the ground, with a hairline only once something is behind them; the reply box floats
+  (`shadow-float`).
 - **Conversation row:** avatar (a picture, or initials on a pastel of a stable
-  hue), name, last message, time, lifecycle, and the channel's logo before the
-  name when the list holds more than one. The corner of the avatar says who
-  is answering: saffron sparkles for the AI, red for escalated, a tick for
-  ended, nothing for a person.
+  hue), name, last message, time. The corner of the avatar is the channel, when
+  the list holds more than one. A red mark says it was escalated, a tick that it
+  has ended, and an ended chat is grey. Ticks before the message say it was ours.
+  Stage and who is answering are in the chat, not in the list.
 - **Unread** is a saffron count of what the customer wrote since anyone on the
   team opened the chat or the AI answered it. It is the team's, not each
-  person's: once one of you has read it, it is read.
+  person's: once one of you has read it, it is read. In the chat a line marks where
+  the new ones begin.
 - **Waiting on you** means the customer wrote last and the AI is not
   answering. The name goes to 600 and the time becomes how long they have
-  waited, in `brand-text`. Nothing else changes.
-- **Selected row:** `sidebar-accent`, no border, no accent bar.
-- **Messages are flat:** avatar, name, time, text. No bubbles and no sides.
-  Messages by the same sender within five minutes drop the avatar and name;
-  their time shows in the gutter on hover. Actions float over the row on
-  hover, and a right-click or long press opens the same menu.
+  waited, in `brand-text`. A group never waits: people there talk to each other.
+- **Selected row:** white on the ground, no accent bar.
+- **Messages have sides,** the way everyone knows them from their phone: customers left
+  on `muted`, the shop right on `brand-soft`, a wash of the install's own colour. No
+  borders and no shadows. Messages in a row from one person hang together: the corners
+  between them are nearly square, and only the last says when. The text is 14px, 15 on a
+  phone, in a column no wider than it reads (47rem).
+- **Actions** appear beside a message on hover; a right-click or long press opens the
+  same menu. What cannot be done any more, such as editing after 15 minutes, is not
+  in it.
+- **Not text?** A contact, place, poll, order or voice message has a shape of its own
+  (`native-card.tsx`, `voice-note.tsx`), and is sent as the platform's own kind of
+  message, never as a picture or a line about it. What a channel has none of is not
+  offered on it.
+- **An email** is a message like any other, without what it quotes: that is in the chat
+  already. Its subject is a line over it, where another one begins. "Original" shows how
+  it was laid out, in a frame that runs nothing and loads no pictures unasked. In its
+  reply box Enter starts a new line, and Ctrl with it sends.
+- **A call** is on top of whatever page you are on, as a card that is as small as it can be:
+  who, how long, mute, hang up. Red only hangs up or declines, and green only answers.
+  Afterwards it is a message in the chat, with what the AI and the customer said folded
+  into it.
+- **Pictures of people** come from the platform and are kept small in our database, so
+  they do not come and go. Whoever has none keeps their initials.
 - **Delivery** is a tick after the text. A failure is a line of words under
   the message, never only an icon.
-- **Names:** your own replies say "You", a colleague's say their name, and
-  ones sent outside Palaloe say "The team".
-- **The AI** signs as "Palaloe AI" with the app icon and an "AI" tag. Under an
-  answer, "Based on" lists the FAQs, documents and lookups it used, each a
-  link. "Correct answer" shows on hover and always on touch; once used, it
-  turns into a green "Corrected".
+- **Names:** your own replies need none; a colleague's say their name, and ones sent
+  outside Palaloe say "The team". In a group everyone has theirs, in the colour of
+  their avatar.
+- **The AI** signs with the install's name, "Palaloe AI", and saffron sparkles. Under an answer,
+  "Based on" lists the FAQs, documents and lookups it used, each a link.
+  "Correct answer" is with the other actions of the message; once used, a green
+  "Corrected" stays under it.
 - **Draft with AI** fills the reply box and never sends. While the text is the
   AI's, a line under it says so, with its sources and an "Undo". What it did
   not know is left in [square brackets].
-- **Hand-off:** where the AI stopped, an outlined note says so and gives its
+- **Hand-off:** where the AI stopped, a quiet note says so and gives its
   reason, which also opens the details panel, marked as written by the AI.
 - **Who answers** is one switch in the composer, "AI replies". The header
   holds the one next step: "Take over" while someone else or the AI has the
@@ -271,21 +439,71 @@ quote, the files it takes, when replies are closed) is data in
   the messages and offers an undo; deleting them is in the menu, in red, and
   asks first.
 - **Closed replies** say why above the reply box and what to do instead. The
-  box stays, disabled.
+  box stays, disabled. An account that was signed out or lost its token closes its chats
+  by itself, with "Scan again" or "Connect again" for the owner, and opens them when it
+  is back.
 - **Escalated** is red, not saffron: it is a problem, not news.
 - **Drafts** stay with their chat when you open another.
 
+## First run
+
+Someone who just installed Palaloe has no account, no channel and no chats.
+
+- **One step at a time.** The first page makes the owner, then Get started opens
+  the first step that is not done. Steps read the real state and tick
+  themselves off: there is no box to tick, and nothing to click "Done" on.
+- **Optional steps say "optional".** The rail shows the guide until every step
+  is done or someone hides it; Settings always has it.
+- **Look before you connect.** The sample shop is offered wherever an empty
+  inbox is explained. While it is open, a strip above every page says so.
+- **Setting up a channel** is one drawer, `ChannelSetupSheet`, wherever it opens:
+  numbered steps, lines to copy with what can be filled in filled in, and only
+  the variables this server is still missing.
+
+## Empty states
+
+`EmptyState` is a Bold Duotone icon on dots, a few words, and the one thing to do. The sentence under
+the title is for what the title and the button leave open; most need none. First
+find out which kind of empty it is:
+
+| Empty because                     | Say                                       | Offer                                            |
+| --------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Nothing can arrive yet            | That no channel is added                  | "Add a channel", or the setup of that one (`ConnectFirst`) |
+| Nothing has arrived yet           | Where it will come from                   | A way to try it, such as writing to yourself     |
+| Nobody has made one yet           | What it is good for                       | "New …", and examples to start from (`Starters`) |
+| The search or filter fits nothing | That it is the filter                     | "Clear filters"                                  |
+| The work is done                  | "All caught up"                           | Nothing                                          |
+
+- **Never offer a dead end.** A button that leads to a form that cannot be
+  finished is replaced by what is missing, in the page's header too.
+- **No wall of zeros.** Before the first chat, the dashboard is one line.
+- **Off is not empty.** While the AI has no model, `AiOffNotice` says so above
+  its pages and leads to where one is connected.
+- **Examples hold no facts.** What only the shop knows is left in [square
+  brackets].
+
 ## Icons
 
-- **Lucide**, through Iconify (`<Icon icon="lucide:inbox" />`), as drawn: no
-  custom strokes or fills.
-- 16px in buttons, menus and fields; 18px on the rail; 14px inside
-  badges and dense rows.
+- **[Solar](https://www.figma.com/community/file/1166831539721848736)** by 480
+  Design, by name (`<Icon icon="solar:inbox-linear" />` from
+  `@/components/icon`), as drawn. Three weights, each with one job:
+  - **Linear** everywhere.
+  - **Bold** for where you are (the filled icon on the rail and in the panel),
+    for what is settled (done, failed, escalated) and for "…".
+  - **Bold Duotone** where there is room for one: empty pages, errors, notices.
+- It is CC BY 4.0: keep the credit in the README.
+- AI providers' marks are Simple Icons and Boxicons, in ink, all of them.
+- They are in the app, not fetched from Iconify's servers, so none pops in and
+  no install calls out. After using a new one, run `bun design/icons.mjs`; a
+  test fails until you do.
+- 16px in buttons, menus and fields; 18px in the side panel; 20px on the rail;
+  14px inside badges and dense rows; 40px on an empty page.
 - Icon-only buttons always have an `aria-label` and a tooltip.
-- **On the rail** the channels are thin glyphs (Tabler for the brands, drawn on
-  the same 24px grid as Lucide), so that colour there always means something.
+- **On the rail** the channels are glyphs in ink, so that colour there always
+  means something. Solar has no brands: these are Tabler's, thinned to Solar's
+  line by `design/icons.mjs`.
 - **Channel logos** are the platforms' own marks (`logos:whatsapp-icon`,
-  and `brand:instagram`, `brand:shopee`, `brand:tokopedia-shop` drawn in
+  and `brand:instagram`, `brand:shopee`, `brand:tiktok-shop` drawn in
   `src/components/brand/brand-icons.ts`), used only to name the channel.
   They are their owners' trademarks: never alter them or use them as
   Palaloe's.
@@ -304,33 +522,42 @@ quote, the files it takes, when replies are closed) is data in
 `.dark` on `<html>` switches every token. `ThemeScript` in the root layout
 sets it before the first paint from the stored choice (light, dark, or match
 system), so nothing flashes. People choose from their picture at the foot of
-the rail, "Appearance".
+the rail, "Theme"; until they do, they see what the owner chose.
 
-**Light stays the default** until every screen has been checked in dark mode:
-some screens still carry colours of their own (see below).
+**Light is the default.** Check every screen in both.
 
 ## Copy
 
 - Plain, warm, short. Say what happened and what to do next: "Can't reach
   the server. Check your connection and try again."
+- Cut first. If the screen still works without a sentence, it goes. Two lines
+  of help are a sign that the control needs another name.
 - Sentence case, no exclamation marks in the interface, no jokes about the
   name. The pun is in the name only.
 - Sample data in screenshots and marketing is labelled as sample data.
 
-## Rebranding a self-hosted install
+## What an owner can change
 
-1. `APP_NAME`, `APP_TAGLINE` and `REPOSITORY` in `src/constants/brand.ts`.
-   Whose privacy policy it is comes from the environment: `OPERATOR_NAME` and
-   `OPERATOR_EMAIL`.
-2. `--brand`, `--brand-soft`, `--brand-text`, `--brand-foreground` and
-   `--ring` in `globals.css` (light and dark); check contrast.
-3. Replace the logo files in `public/brand/`, the paths in
-   `src/components/brand.tsx`, and `design/brand/og-image.svg`; then run
-   `bun design/brand/build.mjs`.
+Under Settings, Appearance, without touching the code: the name, the logo, the
+accent, the mood (the tint of everything around the page), the corners, and the
+theme people start in. Whatever they pick:
+
+- **The layout stays.** Nothing moves, grows or goes away.
+- **Text stays readable.** `src/utils/palette.ts` works the other shades out from
+  the accent until each has its contrast (`tests/palette.test.ts`). A new token
+  that follows the accent or the mood is added there, in both themes.
+- **Saffron in this file means the accent.** Use the tokens (`brand`,
+  `brand-soft`, `brand-text`), never the hex.
+- **A logo** is redrawn by the browser as a small PNG, whatever was uploaded.
+
+For a fork: `APP_NAME`, `APP_TAGLINE` and `REPOSITORY` in `src/constants/brand.ts`,
+the paths in `src/components/brand.tsx`, the files in `public/brand/` and
+`design/brand/og-image.svg`; then run `bun design/brand/build.mjs`. Whose privacy
+policy it is comes from the environment: `OPERATOR_NAME` and `OPERATOR_EMAIL`.
 
 ## On purpose
 
-- **Template previews** (WhatsApp and Instagram) keep the platforms' own
-  colours: they show what the customer will see.
+- **The message in a preview** (WhatsApp and Instagram) keeps the platform's own
+  colours: it shows what the customer will see. What it lies on is ours.
 - **Times** outside the inbox are in WIB (UTC+7), and say so. The inbox uses
   the reader's own time zone.

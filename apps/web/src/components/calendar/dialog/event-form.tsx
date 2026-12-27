@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { format } from "date-fns";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -150,7 +150,7 @@ function DateField({
           )}
         >
           <Icon
-            icon="lucide:calendar"
+            icon="solar:calendar-minimalistic-linear"
             className="text-muted-foreground size-4"
             aria-hidden
           />

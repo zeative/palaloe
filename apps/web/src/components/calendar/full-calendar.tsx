@@ -8,8 +8,8 @@ import {
   startOfDay,
   startOfMonth,
 } from "date-fns";
-import { Icon } from "@iconify/react";
-import { PageHeader } from "@/components/page-header";
+import { Icon } from "@/components/icon";
+import { Page } from "@/components/page";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { CalendarContext } from "./calendar-context";
@@ -71,19 +71,16 @@ export default function FullCalendar() {
 
   return (
     <CalendarContext.Provider value={context}>
-      <section className="flex w-full flex-col gap-6">
-        <PageHeader
-          title="Calendar"
-          description="Meetings booked by your team and the AI assistant."
-          actions={
-            <Button onClick={() => context.openCreate()}>
-              <Icon icon="lucide:plus" className="size-4" aria-hidden />
-              New event
-            </Button>
-          }
-          className="pb-0"
-        />
-
+      <Page
+        title="Calendar"
+        actions={
+          <Button onClick={() => context.openCreate()}>
+            <Icon icon="solar:add-linear" className="size-4" aria-hidden />
+            New event
+          </Button>
+        }
+        className="gap-6 px-(--gutter) py-6"
+      >
         {isError && !hasData ? (
           <div className="bg-card rounded-xl border shadow-sm">
             <ErrorState
@@ -101,7 +98,7 @@ export default function FullCalendar() {
               >
                 <span className="inline-flex items-center gap-2">
                   <Icon
-                    icon="lucide:alert-circle"
+                    icon="solar:danger-circle-linear"
                     className="text-destructive size-4 shrink-0"
                     aria-hidden
                   />
@@ -132,7 +129,7 @@ export default function FullCalendar() {
                 <div className="bg-muted/30 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-sm">
                   <span className="inline-flex items-center gap-2">
                     <Icon
-                      icon="lucide:calendar-x-2"
+                      icon="solar:calendar-x-linear"
                       className="size-4"
                       aria-hidden
                     />
@@ -149,7 +146,11 @@ export default function FullCalendar() {
                     size="sm"
                     onClick={() => context.openCreate()}
                   >
-                    <Icon icon="lucide:plus" className="size-4" aria-hidden />
+                    <Icon
+                      icon="solar:add-linear"
+                      className="size-4"
+                      aria-hidden
+                    />
                     Add an event
                   </Button>
                 </div>
@@ -167,7 +168,7 @@ export default function FullCalendar() {
             </div>
           </>
         )}
-      </section>
+      </Page>
 
       <NewEventDialog
         start={createStart}

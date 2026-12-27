@@ -72,8 +72,9 @@ enum CrmPlatform {
   WEB
   /// Shopee seller chat (buyer to shop).
   SHOPEE
-  /// TikTok Shop buyer chat; shown as "Tokopedia & Shop" in Indonesia.
+  /// TikTok Shop buyer chat, "Tokopedia & Shop" to buyers in Indonesia.
   TIKTOK_SHOP
+  EMAIL
 }
 
 enum CrmSender {
@@ -183,6 +184,13 @@ enum CrmMarketplaceShopStatus {
   DISCONNECTED
 }
 
+/// Mirrors CALL_MODES in the contracts.
+enum CrmCallMode {
+  OFF
+  TEAM
+  AI
+}
+
 /// One business account messages arrive on: a WhatsApp business phone number,
 /// an Instagram professional account, or a marketplace shop. Meta rows are
 /// synced from the environment at boot; marketplace rows are created when an
@@ -195,14 +203,27 @@ model CrmChannel {
   phone             String?
   instagramUsername String?
   /// WhatsApp phone number ID, the Instagram professional account ID, or
-  /// "shopee:<shop_id>" / "tiktok_shop:<shop_id>" for a marketplace shop.
+  /// "shopee:<shop_id>" / "tiktok_shop:<shop_id>" for a marketplace shop; the
+  /// address of a mailbox.
   externalChannelId String            @unique
   lastUpdated       DateTime          @default(now())
+  /// A few letters and a colour to tell accounts of one platform apart; null
+  /// lets the app pick them.
+  label             String?
+  colour            String?
   /// The persona that answers here; null runs the defaults of CrmAiConfig.
   agentConfigId     String?
   /// Whether the AI answers new threads on this channel.
   chatbotEnabled    Boolean           @default(false)
   replyGuardMode    CrmReplyGuardMode @default(OFF)
+  /// Whether a number linked by its QR code brings its groups along.
+  groups            Boolean           @default(true)
+  /// Whether newsletters and notifications to a mailbox come in as well.
+  automatic         Boolean           @default(false)
+  /// Who picks up when a customer calls.
+  calls             CrmCallMode       @default(OFF)
+  /// How far a mailbox has been read, folder by folder: TReadUpTo in $pkg/mailbox.
+  readUpTo          Json?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -210,6 +231,7 @@ model CrmChannel {
   conversations   CrmConversation[]
   templates       CrmTemplate[]
   broadcasts      CrmBroadcast[]
+  commentRules    CrmCommentRule[]
   replyGuardLogs  CrmReplyGuardLog[]
   marketplaceShop CrmMarketplaceShop?
 }
@@ -256,8 +278,11 @@ model CrmContact {
   label               CrmContactLabel?
   /// International digits ("6281234567890"); null when WhatsApp hides it.
   noWhatsapp          String?          @unique
-  /// WhatsApp business-scoped user ID (BSUID), always sent by the webhook.
+  /// WhatsApp business-scoped user ID (BSUID), always sent by the webhook. On
+  /// a number linked by QR code: the address of a hidden number, or a group's.
   waUserId            String?          @unique
+  /// A WhatsApp group rather than a person.
+  isGroup             Boolean          @default(false)
   /// Instagram-scoped user ID (IGSID): what a DM is addressed to.
   instagramId         String?          @unique
   instagramUsername   String?
@@ -269,7 +294,10 @@ model CrmContact {
   marketplaceUsername String?
   email               String?
   tags                String[]         @default([])
+  /// Our own address of the picture below; it changes when the picture does.
   avatarUrl           String?
+  /// When the platform was last asked for it.
+  pictureCheckedAt    DateTime?
   /// Moves on channel activity only, unlike updatedAt.
   lastUpdated         DateTime         @default(now())
   createdAt           DateTime         @default(now())
@@ -277,8 +305,28 @@ model CrmContact {
 
   conversations       CrmConversation[]
   broadcastRecipients CrmBroadcastRecipient[]
+  picture             CrmPicture?
 
-  @@index([category, lastUpdated])
+  @@index([lastUpdated])
+  @@index([email])
+}
+
+/// What a contact looks like, small and in WebP. In a table of its own, so it is
+/// read only when a browser asks for it.
+model CrmPicture {
+  contactId String @id
+  bytes     Bytes
+
+  contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+}
+
+/// Someone who wrote in a group, by their address there: no contact, only a
+/// face next to what they said. A row without a picture: they have none.
+model CrmGroupMember {
+  id               String   @id
+  avatarUrl        String?
+  picture          Bytes?
+  pictureCheckedAt DateTime
 }
 
 model CrmConversation {
@@ -329,14 +377,24 @@ model CrmMessage {
   mediaMimeType     String?
   /// Meta media ID of a received WhatsApp attachment, fetched on demand.
   mediaId           String?
+  /// A contact, a place, a poll…: TShownNative in the contracts.
+  native            Json?
+  /// Subject, who else it went to, and where in its thread it is: TStoredEmail.
+  email             Json?
   /// wamid / Instagram mid, or "shopee:<id>" / "tiktok_shop:<id>" for a
-  /// marketplace message. Unique, so a redelivered webhook is ignored.
+  /// marketplace message, "<address> <Message-ID>" for an email. Unique, so a
+  /// redelivered webhook is ignored.
   externalMessageId String?            @unique
   /// [{ emoji, senderId, senderName? }]
   reactions         Json?
   quotedMessageId   String?
   quotedContent     String?
   quotedSender      String?
+  /// In a group: which of its people wrote it (their address), their name, and
+  /// the name on what it answers.
+  authorId          String?
+  authorName        String?
+  quotedAuthor      String?
   isDeleted         Boolean            @default(false)
   editedAt          DateTime?
   deliveryStatus    CrmDeliveryStatus?
@@ -348,9 +406,52 @@ model CrmMessage {
   correctedFaqId    String?
   createdAt         DateTime           @default(now())
 
-  conversation CrmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation CrmConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  original     CrmEmailOriginal?
 
   @@index([conversationId, createdAt])
+  /// The dashboard counts a stretch of time, whoever the messages are from.
+  @@index([createdAt, sender])
+}
+
+/// Instagram: what is sent to whoever comments.
+model CrmCommentRule {
+  id        String   @id
+  channelId String
+  /// Null: on any post.
+  postId    String?
+  /// The post as it is shown in the app: TInstagramPost, with a small picture.
+  post      Json?
+  /// One of these is in the comment, lower case; none: every comment.
+  words     String[] @default([])
+  message   String
+  /// Under the comment, for everyone.
+  reply     String?
+  isActive  Boolean  @default(true)
+  sent      Int      @default(0)
+  /// Why the last one did not go out.
+  problem   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+}
+
+/// Comments that got their message: Instagram allows one each.
+model CrmAnsweredComment {
+  id        String   @id
+  createdAt DateTime @default(now())
+}
+
+/// An email as it was laid out. In a table of its own, so it is read only when
+/// someone asks for it.
+model CrmEmailOriginal {
+  messageId String @id
+  html      String
+
+  message CrmMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
 }
 
 model CrmSnippet {
@@ -508,7 +609,8 @@ model CrmAiAgent {
 /// The AI defaults: a single row, id "default".
 model CrmAiConfig {
   id                 String   @id
-  defaultModel       String   @default("gpt-4.1-mini")
+  /// "provider:model" (contracts, modelRef); "" until someone chooses one.
+  defaultModel       String   @default("")
   defaultTemperature Float    @default(0.4)
   defaultMaxTokens   Int      @default(600)
   ragEnabled         Boolean  @default(true)
@@ -520,6 +622,73 @@ model CrmAiConfig {
   toolConfigs        Json     @default("[]")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+/// A provider of AI models the owner connected with a key of their own.
+model CrmAiProvider {
+  /// One of AI_PROVIDERS in the contracts.
+  id           String   @id
+  /// The key, encrypted ($pkg/secrets); null for a server that asks for none.
+  encryptedKey String?
+  /// Its last characters, shown to tell two keys apart.
+  keyHint      String?
+  /// Only for "custom".
+  baseUrl      String?
+  /// [{ id, name }]: what the key could use when it was last checked.
+  models       Json     @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// The owner's keys for one outside service, pasted in the app. The id is the
+/// service: "whatsapp", "email" (CONNECTIONS in the contract).
+model Connection {
+  id            String    @id
+  /// All of its keys as JSON, encrypted ($pkg/secrets).
+  encryptedKeys String
+  /// What it turned out to be: "Toko Kopi", "@tokokopi".
+  name          String?
+  /// When the token stops working, where that is known.
+  expiresAt     DateTime?
+  /// Why it does not work now, for the owner.
+  problem       String?
+  /// Nothing gets through until that problem is solved.
+  stopped       Boolean   @default(false)
+  /// The first time something arrived from it.
+  heardAt       DateTime?
+  /// When the token was pasted or renewed.
+  tokenAt       DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/// The name this install answers to, given in the app: a single row, id "own".
+model Domain {
+  id        String    @id
+  host      String
+  /// This server's public address, as far as it could be told.
+  serverIp  String?
+  /// Since when the name leads here, over HTTPS.
+  readyAt   DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// How this install looks: a single row, id "default".
+model Appearance {
+  id            String    @id
+  name          String?
+  accent        String    @default("#f5be2e")
+  tone          String    @default("paper")
+  corners       String    @default("soft")
+  theme         String    @default("light")
+  /// Who runs this install, for its privacy policy.
+  operatorName  String?
+  operatorEmail String?
+  /// A small PNG.
+  logo          Bytes?
+  logoAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 /// What the AI may quote: a document or one FAQ.

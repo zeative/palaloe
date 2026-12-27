@@ -2,3 +2,4 @@
 public
 next-env.d.ts
 design/brand/*.svg
+src/components/brand/icons.json

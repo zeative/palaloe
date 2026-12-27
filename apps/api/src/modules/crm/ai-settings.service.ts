@@ -1,22 +1,21 @@
-import type {
-  crmChannelAgentSchema,
-  crmChannelAutomationSchema,
-  crmCreateAiAgentSchema,
-  crmUpdateAiAgentSchema,
-  crmUpdateAiConfigSchema,
-  TCrmChannel,
+import {
+  ACCOUNT_COLOURS,
+  connectionBehind,
+  type crmChannelAgentSchema,
+  type crmChannelAutomationSchema,
+  type crmCreateAiAgentSchema,
+  type crmUpdateAiAgentSchema,
+  type crmUpdateAiConfigSchema,
+  type TCrmChannel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
-import {
-  env,
-  isAiConfigured,
-  isInstagramConfigured,
-  isWhatsappConfigured,
-} from "$pkg/config";
+import { isLive, stateOf, whyNot } from "$pkg/connections";
+import * as Providers from "./ai-providers.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import { mergeToolConfigs } from "./ai-tools";
 import type { TAgentListQuery } from "./crm.validation";
+import { isSample } from "./sample-id";
 
 type TCreateAgent = z.output<typeof crmCreateAiAgentSchema>;
 type TUpdateAgent = z.output<typeof crmUpdateAiAgentSchema>;
@@ -77,19 +76,19 @@ export async function removeAgent(id: string): Promise<Result<unknown>> {
 
 // --- Defaults -------------------------------------------------------------
 
-function configView(
+async function configView(
   row: Awaited<ReturnType<typeof AiSettingsRepository.getConfig>>
 ) {
   return {
     ...row,
     toolConfigs: mergeToolConfigs(row.toolConfigs),
-    /** Whether the API has an OpenAI key; nothing answers without one. */
-    aiConfigured: isAiConfigured(),
+    /** Whether a provider is connected; nothing answers without one. */
+    aiConfigured: await Providers.isReady(),
   };
 }
 
 export async function getConfig(): Promise<Result<unknown>> {
-  return ok(configView(await AiSettingsRepository.getConfig()));
+  return ok(await configView(await AiSettingsRepository.getConfig()));
 }
 
 export async function updateConfig(
@@ -114,7 +113,7 @@ export async function updateConfig(
         }
       : {}),
   });
-  return ok(configView(row));
+  return ok(await configView(row));
 }
 
 export async function listTools(): Promise<Result<unknown>> {
@@ -150,20 +149,28 @@ function marketplaceView(
 }
 
 /** Whether messages can go in and out of this channel with what is set up now. */
-function isConnected(row: TChannelRow): boolean {
-  if (row.type === "WHATSAPP") {
-    return (
-      isWhatsappConfigured() &&
-      row.externalChannelId === env.WHATSAPP_PHONE_NUMBER_ID
-    );
-  }
-  if (row.type === "INSTAGRAM") {
-    return (
-      isInstagramConfigured() &&
-      row.externalChannelId === env.INSTAGRAM_ACCOUNT_ID
-    );
-  }
-  return row.marketplaceShop?.status === "ACTIVE";
+const isConnected = (row: TChannelRow): boolean =>
+  connectionBehind(row)
+    ? isLive(row)
+    : row.marketplaceShop?.status === "ACTIVE";
+
+const canSend = (row: TChannelRow): boolean =>
+  connectionBehind(row) ? whyNot(row) === null : isConnected(row);
+
+/** How the account behind a connected channel is doing. */
+function tokenView(row: TChannelRow): TCrmChannel["token"] {
+  const behind = connectionBehind(row);
+  const state = behind && stateOf(behind.id);
+  if (!behind || !state) return null;
+  // Only Meta has to be told where to deliver.
+  const isMetas = ["whatsapp", "instagram"].includes(behind.service);
+  const isWaiting = isMetas && !state.heard;
+  return {
+    expiresAt: iso(state.expiresAt),
+    problem:
+      state.problem ??
+      (isWaiting ? "Meta doesn't know yet where to deliver" : null),
+  };
 }
 
 export function channelView(row: TChannelRow): TCrmChannel {
@@ -175,12 +182,19 @@ export function channelView(row: TChannelRow): TCrmChannel {
     instagramUsername: row.instagramUsername,
     externalChannelId: row.externalChannelId,
     connected: isConnected(row),
+    canSend: isSample(row.id) || canSend(row),
+    label: row.label,
+    colour: ACCOUNT_COLOURS.find((colour) => colour === row.colour) ?? null,
+    groups: row.groups,
+    automatic: row.automatic,
+    calls: row.calls,
+    token: tokenView(row),
+    sample: isSample(row.id),
     lastUpdated: row.lastUpdated.toISOString(),
     agentConfigId: row.agentConfigId,
     agentConfig: row.agentConfig,
     chatbotEnabled: row.chatbotEnabled,
     replyGuardMode: row.replyGuardMode,
-    commentAutomationEnabled: false,
     marketplace: marketplaceView(row.marketplaceShop),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -221,11 +235,8 @@ export async function setChannelAutomation(
       409
     );
   }
-  if (data.chatbotEnabled && !isAiConfigured()) {
-    return fail(
-      "Set OPENAI_API_KEY on the API before turning on AI replies",
-      409
-    );
+  if (data.chatbotEnabled && !(await Providers.isReady())) {
+    return fail(Providers.NOT_READY, 409);
   }
   const channel = await AiSettingsRepository.setChannelAutomation(id, data);
   return ok(channelView(channel));

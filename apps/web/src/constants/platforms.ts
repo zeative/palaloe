@@ -1,10 +1,9 @@
+import { type TConnection, isViaPhone } from "@palaloe/contracts";
 import type { TChannel } from "@/stores/channel";
 
-/**
- * Everything Palaloe shows per platform, in one place. TikTok Shop is called
- * "Tokopedia & Shop" on screen: that is the name Indonesian sellers know it by.
- */
-export type TPlatform = "WHATSAPP" | "INSTAGRAM" | "SHOPEE" | "TIKTOK_SHOP";
+/** Everything Palaloe shows per platform, in one place. */
+export type TPlatform =
+  "WHATSAPP" | "INSTAGRAM" | "SHOPEE" | "TIKTOK_SHOP" | "EMAIL";
 
 export const PLATFORM_META: Record<
   TPlatform,
@@ -22,10 +21,20 @@ export const PLATFORM_META: Record<
   },
   SHOPEE: { label: "Shopee", logo: "brand:shopee", channel: "shopee" },
   TIKTOK_SHOP: {
-    label: "Tokopedia & Shop",
-    logo: "brand:tokopedia-shop",
+    label: "TikTok Shop",
+    logo: "brand:tiktok-shop",
     channel: "tiktok-shop",
   },
+  EMAIL: { label: "Email", logo: "solar:letter-bold", channel: "email" },
+};
+
+/** What is connected to get one. "email" is the server the app writes from. */
+export const CHANNEL_SERVICE: Record<TChannel, TConnection> = {
+  whatsapp: "whatsapp",
+  instagram: "instagram",
+  shopee: "shopee",
+  "tiktok-shop": "tiktok-shop",
+  email: "mailbox",
 };
 
 export const MARKETPLACE_PLATFORMS = ["SHOPEE", "TIKTOK_SHOP"] as const;
@@ -41,12 +50,29 @@ export const CHANNEL_PLATFORM: Record<TChannel, TPlatform> = {
   instagram: "INSTAGRAM",
   shopee: "SHOPEE",
   "tiktok-shop": "TIKTOK_SHOP",
+  email: "EMAIL",
 };
 
 /** Channels whose inbox is the marketplace one (no campaigns, templates or 24-hour window). */
 export const isMarketplaceChannel = (channel: TChannel) =>
   channel === "shopee" || channel === "tiktok-shop";
 
-/** "Shopee shop", but "Tokopedia & Shop" rather than "Tokopedia & Shop shop". */
+/** "Shopee shop", but "TikTok Shop" rather than "TikTok Shop shop". */
 export const shopName = (label: string) =>
   label.endsWith(" Shop") ? label : `${label} shop`;
+
+/**
+ * The logo of one account. WhatsApp has two: a number that goes through Meta,
+ * and one linked by its QR code, which can do less.
+ */
+export function logoOf(account: {
+  type: string;
+  externalChannelId?: string;
+}): string {
+  if (account.type === "WHATSAPP" && account.externalChannelId) {
+    return isViaPhone({ externalChannelId: account.externalChannelId })
+      ? "brand:whatsapp-qr"
+      : "brand:whatsapp-meta";
+  }
+  return PLATFORM_META[account.type as TPlatform].logo;
+}

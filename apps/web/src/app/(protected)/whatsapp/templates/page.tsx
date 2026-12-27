@@ -1,11 +1,7 @@
-import TemplatesContainer from "./_components/container";
+import { TemplateList } from "@/components/templates/list";
 
-export const metadata = {
-  title: "Message Templates | Palaloe",
-  description:
-    "Create and manage WhatsApp message templates for broadcast campaigns",
-};
+export const metadata = { title: "Templates" };
 
-export default function BroadcastTemplatesPage() {
-  return <TemplatesContainer />;
+export default function Page() {
+  return <TemplateList channel="whatsapp" />;
 }

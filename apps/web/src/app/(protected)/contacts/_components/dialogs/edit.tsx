@@ -9,7 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -17,6 +16,7 @@ import type { ContactRow } from "@/app/(protected)/contacts/_types/contact";
 import type { TContactCategory } from "@/constants/contact-categories";
 import { useUpdateContact } from "../../_api";
 import {
+  CATEGORY,
   CATEGORY_UNCHANGED,
   ContactForm,
   cleanUsername,
@@ -33,6 +33,7 @@ function toFormCategory(
 ): FormCategory {
   if (category === "WHATSAPP") return "WhatsApp";
   if (category === "INSTAGRAM") return "Instagram";
+  if (category === "EMAIL") return "Email";
   return CATEGORY_UNCHANGED;
 }
 
@@ -87,22 +88,26 @@ export default function DialogEdit({
         ...(value.category === CATEGORY_UNCHANGED
           ? {}
           : {
-              category:
-                value.category === "WhatsApp" ? "WHATSAPP" : "INSTAGRAM",
-              noWhatsapp:
-                value.category === "WhatsApp"
-                  ? value.noWhatsapp?.trim() || null
-                  : null,
-              instagramUsername:
-                value.category === "Instagram"
-                  ? cleanUsername(value.instagramUsername) || null
-                  : null,
+              category: CATEGORY[value.category],
+              // Whoever writes by email may be on the others as well.
+              ...(value.category === "Email"
+                ? {}
+                : {
+                    noWhatsapp:
+                      value.category === "WhatsApp"
+                        ? value.noWhatsapp?.trim() || null
+                        : null,
+                    instagramUsername:
+                      value.category === "Instagram"
+                        ? cleanUsername(value.instagramUsername) || null
+                        : null,
+                  }),
             }),
         email: value.email || null,
         tags: value.tags ?? [],
       });
       await queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      toast.success(`${value.name} updated`);
+      toast.success("Saved");
       onSaved?.(contact.id);
       onOpenChange(false);
     } catch (err) {
@@ -113,26 +118,20 @@ export default function DialogEdit({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
-        className="max-w-lg gap-0 p-6"
+        className="max-w-md"
+        aria-describedby={undefined}
         onInteractOutside={(e) => update.isPending && e.preventDefault()}
       >
-        <DialogHeader className="gap-1.5 pb-5">
+        <DialogHeader>
           <DialogTitle>Edit contact</DialogTitle>
-          <DialogDescription>
-            {contact?.name
-              ? `Update ${contact.name}'s details, channel and tags.`
-              : "Update this contact's details, channel and tags."}
-          </DialogDescription>
         </DialogHeader>
         <ContactForm
           form={form}
           onSubmit={onSubmit}
-          submitLabel="Save changes"
-          pendingLabel="Saving…"
+          submitLabel="Save"
           pending={update.isPending}
           error={error}
           onCancel={() => close(false)}
-          storedCategory={contact?.category}
         />
       </DialogContent>
     </Dialog>

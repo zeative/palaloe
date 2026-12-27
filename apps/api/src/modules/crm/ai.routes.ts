@@ -1,5 +1,6 @@
 import {
   apiPaths,
+  connectAiProviderSchema,
   crmChannelAgentSchema,
   crmChannelAutomationSchema,
   crmCreateAiAgentSchema,
@@ -7,10 +8,12 @@ import {
   crmUpdateAiAgentSchema,
   crmUpdateAiConfigSchema,
   crmUpdateKnowledgeSchema,
+  testAiModelSchema,
 } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { callerOf } from "$lib/access";
+import { callerOf, only } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
+import * as Providers from "./ai-providers.service";
 import * as Settings from "./ai-settings.service";
 import {
   agentListQuerySchema,
@@ -89,6 +92,32 @@ router.put(paths.aiConfig, withBody(crmUpdateAiConfigSchema), async (c) =>
     await Settings.updateConfig(bodyOf(c, crmUpdateAiConfigSchema)),
     "Settings saved"
   )
+);
+
+// The keys are the owner's: the rest of the team sees which providers are
+// connected, never adds, replaces or removes one.
+router.get(paths.aiProviders, async (c) =>
+  send(c, await Providers.list(callerOf(c).role === "OWNER"))
+);
+router.post(
+  paths.aiProviderTest,
+  only("OWNER"),
+  withBody(testAiModelSchema),
+  async (c) => send(c, await Providers.test(bodyOf(c, testAiModelSchema).model))
+);
+router.put(
+  paths.aiProviderById,
+  only("OWNER"),
+  withBody(connectAiProviderSchema),
+  async (c) =>
+    send(
+      c,
+      await Providers.connect(idOf(c), bodyOf(c, connectAiProviderSchema)),
+      "Connected"
+    )
+);
+router.delete(paths.aiProviderById, only("OWNER"), async (c) =>
+  send(c, await Providers.disconnect(idOf(c)), "Disconnected")
 );
 
 // Before /:id, or "reindex-all" would be read as an id.

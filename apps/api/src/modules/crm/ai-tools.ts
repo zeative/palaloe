@@ -3,7 +3,7 @@ import {
   type TCrmAiTool,
   type TCrmAiToolConfig,
 } from "@palaloe/contracts";
-import type { TTool } from "$pkg/openai";
+import type { TTool } from "$pkg/ai";
 import * as Store from "$pkg/store";
 import type { TChatPlatform } from "./ai-prompt";
 

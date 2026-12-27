@@ -2,7 +2,10 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { getAllKnowledgeDocument } from "@/services/knowledge-document";
+import {
+  getAllKnowledgeDocument,
+  getKnowledgeDocument,
+} from "@/services/knowledge-document";
 import type { TKnowledgeDocumentResponse } from "@/services/knowledge-document/types";
 
 export type KnowledgeType = "DOCUMENT" | "FAQ";
@@ -100,6 +103,19 @@ export function useKnowledgeList(params: {
     },
   });
 }
+
+/** One of them; asks again while the AI is still reading it. */
+export const useKnowledgeEntry = (id: string) =>
+  useQuery({
+    queryKey: [...KB_KEY, "one", id],
+    queryFn: async (): Promise<KnowledgeEntry | null> => {
+      const { content } = await getKnowledgeDocument(id);
+      return content ? toEntry(content) : null;
+    },
+    retry: 1,
+    refetchInterval: (query) =>
+      query.state.data?.vectorStatus === "PENDING" ? 3_000 : false,
+  });
 
 export function formatWib(iso?: string | null) {
   if (!iso) return "—";

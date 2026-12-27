@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { env, isTiktokShopConfigured } from "$pkg/config";
+import { isOn, keysOf } from "$pkg/connections";
 
 /**
  * TikTok Shop Partner API, the parts Palaloe's buyer chat needs. In
- * Indonesia the platform is "Tokopedia & Shop" and partner apps must not
- * show TikTok branding, so Palaloe never names it TikTok on screen.
+ * Indonesia the platform runs as "Tokopedia & Shop": the team sees "TikTok
+ * Shop", and the AI uses the local name with buyers (ai-prompt.ts). Before an
+ * app is sent for review there, check what Partner Center allows it to show.
  *
  * Every path, parameter and field here is from the Partner Center reference
  * (partner.tiktokshop.com/docv2): sign-your-api-request, common-parameters,
@@ -45,19 +46,13 @@ export class TiktokShopApiError extends Error {
 export const isExpiredToken = (error: unknown) =>
   error instanceof TiktokShopApiError && error.code === 105002;
 
-export { isTiktokShopConfigured };
+/** Whether TikTok Shop shops can be connected. */
+export const isTiktokShopConfigured = () => isOn("tiktok-shop");
 
 function credentials() {
-  if (!isTiktokShopConfigured()) {
-    throw new Error(
-      "TikTok Shop is not configured — set TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET and TIKTOK_SHOP_SERVICE_ID"
-    );
-  }
-  return {
-    appKey: env.TIKTOK_SHOP_APP_KEY as string,
-    appSecret: env.TIKTOK_SHOP_APP_SECRET as string,
-    serviceId: env.TIKTOK_SHOP_SERVICE_ID as string,
-  };
+  const keys = keysOf("tiktok-shop");
+  if (!keys) throw new Error("TikTok Shop is not connected");
+  return keys;
 }
 
 function hmacHex(key: string, message: string) {
@@ -587,12 +582,9 @@ export function verifyWebhookSignature(
   rawBody: string,
   authorization: string | undefined | null
 ): boolean {
-  if (!authorization || !isTiktokShopConfigured()) return false;
-  const expected = webhookSignature(
-    env.TIKTOK_SHOP_APP_KEY as string,
-    env.TIKTOK_SHOP_APP_SECRET as string,
-    rawBody
-  );
+  const keys = keysOf("tiktok-shop");
+  if (!authorization || !keys) return false;
+  const expected = webhookSignature(keys.appKey, keys.appSecret, rawBody);
   const given = authorization.trim().toLowerCase();
   if (given.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected));

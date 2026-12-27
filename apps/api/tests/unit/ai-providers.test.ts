@@ -1,0 +1,287 @@
+import { describe, expect, test } from "bun:test";
+import { parseModelRef } from "@palaloe/contracts";
+import { REPLY_SCHEMA } from "$modules/crm/ai-prompt";
+import {
+  buildWordIndex,
+  likeness,
+  searchWords,
+} from "$modules/crm/word-search";
+import * as Ai from "$pkg/ai";
+import { stubFetch, type TCall } from "../stub-fetch";
+
+/** Talking to each AI provider, without one. */
+
+const to = (
+  provider: Ai.TAiConnection["provider"],
+  baseUrl = "https://ai.test/v1"
+): Ai.TAiConnection => ({ provider, baseUrl, apiKey: "secret-key" });
+
+const refuse = (status: number, message: string) =>
+  Response.json({ error: { message } }, { status });
+const says = (message: Record<string, unknown>, finish_reason = "stop") => ({
+  choices: [{ message: { role: "assistant", ...message }, finish_reason }],
+  usage: { prompt_tokens: 3, completion_tokens: 2 },
+});
+const bodyOf = (call?: TCall) => call?.body ?? {};
+const ask = (model: string): Ai.TChatInput => ({
+  model,
+  messages: [
+    { role: "system", content: "Be brief." },
+    { role: "user", content: "Hi" },
+  ],
+  temperature: 0.4,
+  maxTokens: 100,
+  responseSchema: REPLY_SCHEMA,
+});
+
+describe("a model's name", () => {
+  test("keeps the provider's own colons and slashes", () => {
+    expect(parseModelRef("openrouter:qwen/qwen4:free")).toEqual({
+      provider: "openrouter",
+      model: "qwen/qwen4:free",
+    });
+    expect(parseModelRef("gpt-4.1-mini")).toBeNull();
+    expect(parseModelRef("acme:model")).toBeNull();
+  });
+});
+
+describe("OpenAI's API and those like it", () => {
+  test("sends the key as a bearer token and holds the answer to a schema", async () => {
+    const calls = stubFetch(() => says({ content: "{}" }));
+    await Ai.chat(to("openai"), ask("gpt-a"));
+    expect(calls[0]?.url.href).toBe("https://ai.test/v1/chat/completions");
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer secret-key");
+    expect(calls[0]?.body).toMatchObject({
+      max_completion_tokens: 100,
+      temperature: 0.4,
+      response_format: { type: "json_schema" },
+    });
+  });
+
+  test("learns what a model refuses, and remembers it", async () => {
+    const calls = stubFetch(({ body }) => {
+      const sent = body as Record<string, unknown>;
+      if ("temperature" in sent)
+        return refuse(400, "Unsupported value: 'temperature'");
+      const format = sent.response_format as { type: string } | undefined;
+      if (format?.type === "json_schema")
+        return refuse(400, "response_format json_schema is not supported");
+      return says({ content: '{"verdict":"answer"}' });
+    });
+    await Ai.chat(to("custom"), ask("picky"));
+    expect(calls).toHaveLength(3);
+    const last = bodyOf(calls[2]) as { messages: { content: string }[] };
+    // Not held to the schema, so it is told about it.
+    expect(last.messages[0]?.content).toContain('"verdict"');
+    await Ai.chat(to("custom"), ask("picky"));
+    expect(calls).toHaveLength(4);
+  });
+
+  test("a refused key is not tried again, nor quoted", async () => {
+    const calls = stubFetch(() =>
+      refuse(401, "Incorrect API key provided: sk-abc***xyz")
+    );
+    const error = await Ai.chat(to("openai"), ask("gpt-b")).catch((e) => e);
+    expect(calls).toHaveLength(1);
+    expect(Ai.describeError(error)).toBe("OpenAI refused the API key");
+  });
+
+  test("a model that only thought gets more room, once", async () => {
+    const calls = stubFetch(({ body }) =>
+      Number((body as Record<string, unknown>).max_tokens) > 1000
+        ? says({ content: "Yes" })
+        : says({ content: "" }, "length")
+    );
+    const answer = await Ai.chat(to("deepseek"), ask("thinker"));
+    expect(answer.content).toBe("Yes");
+    expect(calls).toHaveLength(2);
+  });
+
+  test("a tool call goes back exactly as it came", async () => {
+    const turn = {
+      role: "assistant",
+      content: null,
+      reasoning_content: "They ask about size M",
+      tool_calls: [
+        {
+          id: "c1",
+          type: "function",
+          function: { name: "search_products", arguments: '{"q":"M"}' },
+          extra_content: { google: { thought_signature: "sig" } },
+        },
+      ],
+    };
+    const calls = stubFetch(() => says(turn, "tool_calls"));
+    const first = await Ai.chat(to("google"), ask("gemini"));
+    expect(first.toolCalls[0]?.function.name).toBe("search_products");
+    await Ai.chat(to("google"), {
+      ...ask("gemini"),
+      messages: [
+        { role: "user", content: "M?" },
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: first.toolCalls,
+          raw: first.raw,
+        },
+        { role: "tool", tool_call_id: "c1", content: "[]" },
+      ],
+    });
+    const sent = bodyOf(calls[1]) as { messages: unknown[] };
+    expect(sent.messages[1]).toEqual(turn);
+  });
+
+  test("lists chat models only, newest first", async () => {
+    stubFetch(() => ({
+      data: [
+        { id: "models/gemini-old", created: 1 },
+        { id: "text-embedding-3-small", created: 5 },
+        { id: "gemini-new", created: 9, display_name: "Gemini New" },
+        {
+          id: "painter",
+          created: 9,
+          architecture: { output_modalities: ["image"] },
+        },
+      ],
+    }));
+    expect(await Ai.listModels(to("google"))).toEqual([
+      { id: "gemini-new", name: "Gemini New" },
+      { id: "gemini-old", name: "gemini-old" },
+    ]);
+  });
+
+  test("OpenRouter's key is checked, though its list is public", async () => {
+    stubFetch(({ url }) =>
+      url.pathname.endsWith("/key")
+        ? refuse(401, "No auth credentials found")
+        : { data: [{ id: "a/b" }] }
+    );
+    const error = await Ai.listModels(to("openrouter")).catch((e) => e);
+    expect(Ai.describeError(error)).toBe("OpenRouter refused the API key");
+  });
+});
+
+describe("Claude", () => {
+  const claude = to("anthropic", "https://claude.test");
+  const reply = (content: unknown[], stop_reason = "end_turn") => ({
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model: "claude",
+    content,
+    stop_reason,
+    usage: { input_tokens: 5, output_tokens: 4 },
+  });
+
+  test("system apart, tools and schema in its own shape, no temperature", async () => {
+    const thought = { type: "thinking", thinking: "", signature: "s" };
+    const use = { type: "tool_use", id: "t1", name: "check_order", input: {} };
+    const calls = stubFetch(() => reply([thought, use], "tool_use"));
+    const first = await Ai.chat(claude, {
+      ...ask("claude"),
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "check_order",
+            description: "Finds an order",
+            parameters: { type: "object", properties: {} },
+          },
+        },
+      ],
+    });
+    expect(first.toolCalls).toEqual([
+      {
+        id: "t1",
+        type: "function",
+        function: { name: "check_order", arguments: "{}" },
+      },
+    ]);
+    const sent = bodyOf(calls[0]) as Record<string, unknown>;
+    expect(calls[0]?.url.pathname).toBe("/v1/messages");
+    expect(sent).toMatchObject({
+      system: "Be brief.",
+      messages: [{ role: "user", content: "Hi" }],
+      tools: [{ name: "check_order", input_schema: { type: "object" } }],
+      output_config: { format: { type: "json_schema" } },
+    });
+    expect(sent).not.toHaveProperty("temperature");
+
+    await Ai.chat(claude, {
+      ...ask("claude"),
+      messages: [
+        { role: "user", content: "Where is it?" },
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: first.toolCalls,
+          raw: first.raw,
+        },
+        { role: "tool", tool_call_id: "t1", content: "On its way" },
+        { role: "tool", tool_call_id: "t2", content: "Paid" },
+      ],
+    });
+    const { messages } = bodyOf(calls[1]) as { messages: unknown[] };
+    // The signed thinking comes along, and both results share one turn.
+    expect(messages[1]).toEqual({ role: "assistant", content: [thought, use] });
+    expect(messages[2]).toMatchObject({
+      role: "user",
+      content: [{ tool_use_id: "t1" }, { tool_use_id: "t2" }],
+    });
+  });
+
+  test("a refusal is an error, so a person takes the chat", async () => {
+    stubFetch(() => reply([], "refusal"));
+    const error = await Ai.chat(claude, ask("claude")).catch((e) => e);
+    expect(Ai.describeError(error)).toBe("Claude: It declined to answer this");
+  });
+
+  test("a wrong key says so", async () => {
+    stubFetch(() =>
+      Response.json(
+        {
+          type: "error",
+          error: { type: "authentication_error", message: "invalid x-api-key" },
+        },
+        { status: 401 }
+      )
+    );
+    const error = await Ai.listModels(claude).catch((e) => e);
+    expect(Ai.describeError(error)).toBe("Claude refused the API key");
+  });
+});
+
+describe("what went wrong, in words", () => {
+  test("nothing that looks like a key is passed on", () => {
+    const error = new Ai.AiError("Bad value sk-proj-abcdef123456", 400, "groq");
+    expect(Ai.describeError(error)).toBe("Groq: Bad value …");
+  });
+  test("an empty account is named", () => {
+    const error = new Ai.AiError("quota", 429, "openai", "insufficient_quota");
+    expect(Ai.describeError(error)).toBe("The OpenAI account is out of credit");
+  });
+});
+
+describe("searching by words", () => {
+  const passages = [
+    "Q: Berapa lama pengiriman?\nA: Pengiriman 2 sampai 3 hari di Jawa.",
+    "Q: Bisa tukar ukuran?\nA: Penukaran dalam 7 hari, tag masih terpasang.",
+    "Q: Do you have a store?\nA: Yes, at Jl. Riau 41, Bandung.",
+  ];
+  const index = buildWordIndex(passages, (text) => text);
+  const best = (query: string) => searchWords(index, query, 3)[0];
+
+  test("finds a passage through a word's root", () => {
+    expect(likeness("kirim", "pengiriman")).toBeGreaterThan(0.5);
+    expect(best("kirim ke surabaya berapa hari kak?")?.item).toBe(passages[0]);
+    expect(best("mau tukar size dong")?.item).toBe(passages[1]);
+    expect(best("where is your store")?.item).toBe(passages[2]);
+  });
+
+  test("scores between 0 and 1, and nothing for a stranger", () => {
+    const top = best("Do you have a store?");
+    expect(top?.score).toBeCloseTo(1);
+    expect(searchWords(index, "crypto giveaway", 3)).toEqual([]);
+    expect(searchWords(index, "??", 3)).toEqual([]);
+  });
+});

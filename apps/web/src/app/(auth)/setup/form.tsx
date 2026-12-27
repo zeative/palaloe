@@ -1,0 +1,176 @@
+"use client";
+
+import {
+  PASSWORD_MIN_LENGTH,
+  type TCreateOwnerRequest,
+  createOwnerSchema,
+} from "@palaloe/contracts";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Icon } from "@/components/icon";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useForm } from "react-hook-form";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/user-shared";
+import { createOwner } from "@/services/account";
+import { type TApiError, leaveTo } from "@/utils/api";
+import { FormAlert, SubmitButton } from "../_components/form-parts";
+
+/** The log's link carries the code after the #, which no server ever sees. */
+const codeInLink = () =>
+  new URLSearchParams(window.location.hash.slice(1)).get("code") ?? "";
+const noop = () => () => {};
+
+export function SetupForm() {
+  const linkedCode = useSyncExternalStore(noop, codeInLink, () => "");
+  const form = useForm<TCreateOwnerRequest>({
+    resolver: zodResolver(createOwnerSchema),
+    defaultValues: { code: "", fullName: "", email: "", password: "" },
+  });
+  const { setValue, setError } = form;
+  // From the link there is nothing to type, unless it turns out to be old.
+  const [linkFailed, setLinkFailed] = useState(false);
+  const askCode = !linkedCode || linkFailed;
+  useEffect(() => {
+    if (linkedCode) setValue("code", linkedCode);
+  }, [linkedCode, setValue]);
+
+  const create = useMutation({
+    mutationFn: createOwner,
+    // A full load, so every layout reads the new session.
+    onSuccess: () => leaveTo("/get-started"),
+    onError: (failure) => {
+      const error = failure as unknown as TApiError;
+      if (error.errors.some(({ field }) => field === "code")) {
+        setLinkFailed(true);
+        setError("code", {
+          message:
+            "Not the one. A restart makes a new one: see the end of the log.",
+        });
+      }
+    },
+  });
+  const busy = create.isPending || create.isSuccess;
+  const error = create.error as unknown as TApiError | null;
+  const codeWrong = error?.errors.some(({ field }) => field === "code");
+
+  return (
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit((values) => create.mutate(values))}
+        className="flex flex-col gap-4"
+        noValidate
+        aria-busy={busy}
+      >
+        <FormAlert>
+          {error && !codeWrong
+            ? (error.errors[0]?.message ?? error.message)
+            : null}
+        </FormAlert>
+        <FormField
+          control={form.control}
+          name="fullName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Your name</FormLabel>
+              <FormControl>
+                <Input
+                  autoComplete="name"
+                  autoFocus
+                  disabled={busy}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  disabled={busy}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Password</FormLabel>
+              <FormControl>
+                <PasswordInput
+                  autoComplete="new-password"
+                  disabled={busy}
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>
+                {PASSWORD_MIN_LENGTH} characters or more
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {askCode ? (
+          <FormField
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Setup code</FormLabel>
+                <FormControl>
+                  <Input
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="xxxx-xxxx-xxxx-xxxx"
+                    className="font-mono"
+                    disabled={busy}
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  It&apos;s in the log:{" "}
+                  <code className="bg-muted rounded px-1 py-0.5 font-mono whitespace-nowrap">
+                    docker compose logs api
+                  </code>
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <p className="text-success flex items-center gap-1.5 text-xs">
+            <Icon
+              icon="solar:check-circle-linear"
+              className="size-3.5 shrink-0"
+              aria-hidden
+            />
+            Setup code filled in
+          </p>
+        )}
+        <SubmitButton busy={busy}>Create account</SubmitButton>
+      </form>
+    </Form>
+  );
+}

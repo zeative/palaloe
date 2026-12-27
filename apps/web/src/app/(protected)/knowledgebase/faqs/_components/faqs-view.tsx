@@ -1,46 +1,93 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Icon } from "@/components/icon";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { EmptyState } from "@/components/empty-state";
+import { EmptyState, Starters } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { PageHeader } from "@/components/page-header";
+import { Pager } from "@/components/list";
+import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
+import { Page, RefreshFailed } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { cn } from "@/utils/classname";
-import { nameOf, useKnowledgeActions } from "../../_components/actions";
 import {
-  formatWib,
-  useKnowledgeList,
-  type KnowledgeEntry,
-} from "../../_components/api";
+  useKnowledgeActions,
+  type KnowledgeActions,
+} from "../../_components/actions";
+import { useKnowledgeList, type KnowledgeEntry } from "../../_components/api";
 import { FaqDialog } from "../../_components/faq-dialog";
 import {
-  InactiveTag,
-  ListStatus,
+  EntryMenu,
+  EntryStatus,
   ListToolbar,
-  Pagination,
-  RefreshErrorBanner,
-  StatusBadge,
+  PageMenu,
   useListParams,
 } from "../../_components/parts";
 
-const ROWS = 20;
+const ROWS = 25;
+
+/** A question and its answer, the way it goes in a chat. */
+function Exchange({
+  entry,
+  actions,
+  onEdit,
+}: {
+  entry: KnowledgeEntry;
+  actions: KnowledgeActions;
+  onEdit: () => void;
+}) {
+  const settled = entry.vectorStatus === "INDEXED";
+  return (
+    <li
+      id={entry.id}
+      className={cn(
+        "group/row target:bg-accent/60 hover:bg-accent/35 relative -mx-3 flex scroll-mt-20 flex-col gap-1.5 rounded-2xl px-3 py-3 transition-colors duration-(--duration-fast)",
+        actions.flashId === entry.id && "bg-accent duration-700",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Edit: ${entry.question}`}
+          className={cn(
+            "bg-muted max-w-[80%] rounded-2xl rounded-bl-md px-3.5 py-2 text-left text-sm font-medium after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--ring)_50%,transparent)]",
+            !entry.isActive && "text-subtle-foreground",
+          )}
+        >
+          {entry.question}
+        </button>
+        <span className="relative z-10 ml-auto [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
+          <EntryMenu entry={entry} actions={actions} onEdit={onEdit} />
+        </span>
+      </div>
+      <p
+        className={cn(
+          "line-clamp-6 max-w-[80%] self-end rounded-2xl rounded-br-md px-3.5 py-2 text-sm whitespace-pre-line",
+          entry.isActive
+            ? "bg-brand-soft"
+            : "border-input text-subtle-foreground border border-dashed",
+        )}
+      >
+        {entry.content}
+      </p>
+      {settled ? null : (
+        <span className="self-end pr-1 text-xs [&_*]:text-xs">
+          <EntryStatus status={entry.vectorStatus} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** What nearly every shop is asked. The answers are the shop's own. */
+const COMMON_QUESTIONS = [
+  { label: "How long does delivery take?" },
+  { label: "How can I pay?" },
+  { label: "Can I return or exchange an item?" },
+  { label: "What are your opening hours?" },
+] as const;
 
 export default function FaqsView() {
   const { page, search, status, update } = useListParams();
@@ -54,21 +101,22 @@ export default function FaqsView() {
     });
   const actions = useKnowledgeActions("faq");
   // Entry is kept after closing so the dialog doesn't flip to "New" mid-exit; `session` remounts it fresh per open.
+  // "+" in the side panel asks for a new one.
+  const asked = useSearchParams().get("new") !== null;
   const [editor, setEditor] = useState<{
     open: boolean;
     entry: KnowledgeEntry | null;
+    /** For a new one, the question it starts with. */
+    question?: string;
     session: number;
   }>({
-    open: false,
+    open: asked,
     entry: null,
     session: 0,
   });
 
   const entries = data?.entries ?? [];
   const filtered = !!search || !!status;
-  const pendingCount = entries.filter(
-    (e) => e.vectorStatus === "PENDING",
-  ).length;
 
   // Deleting the last entry on a page leaves the URL pointing past the end.
   useEffect(() => {
@@ -76,154 +124,130 @@ export default function FaqsView() {
       update({ page: data.totalPage, search, status });
   }, [data, isPlaceholderData, page, search, status, update]);
 
-  const openNew = () =>
-    setEditor((e) => ({ open: true, entry: null, session: e.session + 1 }));
+  // The page may be open already when "+" is pressed.
+  const [wasAsked, setWasAsked] = useState(asked);
+  if (asked !== wasAsked) {
+    setWasAsked(asked);
+    if (asked)
+      setEditor((e) => ({ open: true, entry: null, session: e.session + 1 }));
+  }
+  const close = () => {
+    setEditor((e) => ({ ...e, open: false }));
+    if (asked) update({ page, search, status });
+  };
+
+  const openNew = (question?: string) =>
+    setEditor((e) => ({
+      open: true,
+      entry: null,
+      question,
+      session: e.session + 1,
+    }));
   const openEdit = (entry: KnowledgeEntry) =>
     setEditor((e) => ({ open: true, entry, session: e.session + 1 }));
-  const showTable = isLoading || entries.length > 0;
+
+  const isEmpty = !isLoading && !isError && entries.length === 0;
 
   return (
-    <section className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="FAQs"
-        description="Ready answers to common questions. The AI agent uses them when a customer asks something similar."
-        actions={
-          <>
-            <Button variant="outline" onClick={actions.askReindexAll}>
-              <Icon icon="lucide:refresh-cw" className="size-4" aria-hidden />
-              Re-index all
-            </Button>
-            <Button onClick={openNew}>
-              <Icon icon="lucide:plus" className="size-4" aria-hidden />
-              New FAQ
-            </Button>
-          </>
-        }
-        className="pb-0"
-      />
-
-      <ListToolbar
-        search={search}
-        status={status}
-        onSearch={(v) => update({ search: v, status })}
-        onStatus={(s) => update({ search, status: s })}
-        searchPlaceholder="Search question or answer…"
-        searchLabel="Search FAQs"
-      >
-        <ListStatus
-          isFetching={isFetching}
-          isLoading={isLoading}
-          pendingCount={pendingCount}
-          total={data ? data.totalData : null}
-          noun={["FAQ", "FAQs"]}
-        />
-      </ListToolbar>
-
+    <Page
+      count={filtered ? undefined : data?.totalData}
+      busy={isFetching && !isLoading}
+      actions={
+        <>
+          <PageMenu actions={actions} />
+          <Button size="sm" onClick={() => openNew()}>
+            <Icon icon="solar:add-linear" aria-hidden />
+            New FAQ
+          </Button>
+        </>
+      }
+      toolbar={
+        isEmpty && !filtered ? null : (
+          <ListToolbar
+            search={search}
+            status={status}
+            onSearch={(v) => update({ search: v, status })}
+            onStatus={(s) => update({ search, status: s })}
+            label="Search FAQs"
+          />
+        )
+      }
+    >
+      <AiOffNotice />
       {isError && data ? (
-        <RefreshErrorBanner
-          label="FAQs"
-          onRetry={() => refetch()}
+        <RefreshFailed
+          what="the FAQs"
+          onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
-
       {isError && !data ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <ErrorState
-            title="Couldn't load FAQs"
-            description="The FAQ list didn't load. Check your connection and try again."
-            onRetry={() => refetch()}
-          />
-        </div>
-      ) : !showTable && !filtered ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <EmptyState
-            icon={
-              <Icon
-                icon="lucide:message-circle-question"
-                className="size-10"
-                aria-hidden
-              />
-            }
-            title="No FAQs yet"
-            description="Add the questions customers ask most, with the answer you want the AI agent to give."
-            action={{ label: "New FAQ", onClick: openNew }}
-          />
-        </div>
-      ) : !showTable ? (
-        <div className="bg-card rounded-xl border shadow-sm">
-          <EmptyState
-            icon={
-              <Icon icon="lucide:search-x" className="size-10" aria-hidden />
-            }
-            title="No FAQs match"
-            description="Nothing matches this search and status. Clear the filters to see every FAQ."
-            action={{
-              label: "Clear filters",
-              onClick: () => update({ search: "", status: null }),
-            }}
-          />
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "bg-card overflow-hidden rounded-xl border shadow-sm transition-opacity",
-            isPlaceholderData && "opacity-70",
-          )}
-          aria-busy={isLoading || isPlaceholderData}
+        <ErrorState
+          title="Couldn't load the FAQs"
+          onRetry={() => void refetch()}
+        />
+      ) : isEmpty && filtered ? (
+        <EmptyState
+          icon={
+            <Icon
+              icon="solar:minimalistic-magnifier-x-bold-duotone"
+              aria-hidden
+            />
+          }
+          title="Nothing matches"
+          action={{
+            label: "Clear filters",
+            onClick: () => update({ search: "", status: null }),
+          }}
+        />
+      ) : isEmpty ? (
+        <EmptyState
+          icon={
+            <Icon
+              icon="solar:chat-round-question-mark-bold-duotone"
+              aria-hidden
+            />
+          }
+          title="Teach the AI its first answer"
+          description="A question you often get, and what you reply."
+          action={{ label: "New FAQ", onClick: () => openNew() }}
         >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="min-w-[280px]">Question</TableHead>
-                <TableHead className="w-32">Status</TableHead>
-                <TableHead className="hidden w-36 md:table-cell">
-                  Updated (WIB)
-                </TableHead>
-                <TableHead className="w-28 text-right">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading
-                ? Array.from({ length: 6 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell>
-                        <div className="flex flex-col gap-1.5 py-0.5">
-                          <Skeleton className="h-4 w-3/5" />
-                          <Skeleton className="h-3.5 w-11/12" />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-20" />
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <Skeleton className="h-4 w-24" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="ml-auto h-7 w-16" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                : entries.map((faq) => (
-                    <FaqRow
-                      key={faq.id}
-                      faq={faq}
-                      actions={actions}
-                      onEdit={() => openEdit(faq)}
-                    />
-                  ))}
-            </TableBody>
-          </Table>
-        </div>
+          <Starters
+            title="Or start from one"
+            items={COMMON_QUESTIONS}
+            onPick={({ label }) => openNew(label)}
+          />
+        </EmptyState>
+      ) : (
+        <ol
+          className={cn(
+            "mx-auto flex w-full max-w-[46rem] flex-col gap-2 px-(--gutter) pt-4 pb-14 transition-opacity",
+            isPlaceholderData && "opacity-60",
+          )}
+          aria-busy={isFetching}
+        >
+          {isLoading
+            ? [0, 1, 2, 3].map((i) => (
+                <li key={i} className="flex flex-col gap-2 py-3">
+                  <Skeleton className="h-9 w-64 rounded-2xl" />
+                  <Skeleton className="h-14 w-3/5 self-end rounded-2xl" />
+                </li>
+              ))
+            : entries.map((entry) => (
+                <Exchange
+                  key={entry.id}
+                  entry={entry}
+                  actions={actions}
+                  onEdit={() => openEdit(entry)}
+                />
+              ))}
+        </ol>
       )}
-
       {data ? (
-        <Pagination
+        <Pager
           page={page}
-          totalPage={data.totalPage}
-          totalData={data.totalData}
+          pages={data.totalPage}
+          total={data.totalData}
           noun="FAQs"
           disabled={isPlaceholderData}
           onPage={(p) => update({ page: p, search, status })}
@@ -234,126 +258,14 @@ export default function FaqsView() {
         key={editor.session}
         open={editor.open}
         entry={editor.entry}
-        onOpenChange={(open) => setEditor((e) => ({ ...e, open }))}
+        question={editor.question}
+        onOpenChange={(open) => !open && close()}
         onSaved={(id) => {
           if (!editor.entry && page !== 1) update({ page: 1, search, status });
           actions.flash(id);
         }}
       />
       {actions.dialogs}
-    </section>
-  );
-}
-
-function FaqRow({
-  faq,
-  actions,
-  onEdit,
-}: {
-  faq: KnowledgeEntry;
-  actions: ReturnType<typeof useKnowledgeActions>;
-  onEdit: () => void;
-}) {
-  const reindexing = actions.isReindexing(faq.id);
-  const pending = faq.vectorStatus === "PENDING";
-
-  return (
-    <TableRow
-      onClick={onEdit}
-      onKeyDown={(e) => {
-        if (
-          e.target === e.currentTarget &&
-          (e.key === "Enter" || e.key === " ")
-        ) {
-          e.preventDefault();
-          onEdit();
-        }
-      }}
-      tabIndex={0}
-      aria-label={`Edit FAQ: ${nameOf(faq)}`}
-      className={cn(
-        "focus-visible:bg-muted cursor-pointer align-top focus-visible:outline-none",
-        actions.flashId === faq.id && "bg-primary/5",
-      )}
-    >
-      <TableCell className="whitespace-normal">
-        <div className="flex max-w-3xl flex-col gap-1">
-          <div className="flex items-start gap-2">
-            <span className="text-sm font-medium">{faq.question}</span>
-            {!faq.isActive ? <InactiveTag /> : null}
-          </div>
-          <p className="text-muted-foreground line-clamp-2 text-sm whitespace-pre-line">
-            {faq.content}
-          </p>
-          {faq.vectorStatus === "FAILED" ? (
-            <p className="text-destructive inline-flex items-center gap-1.5 text-xs">
-              <Icon
-                icon="lucide:circle-alert"
-                className="size-3.5 shrink-0"
-                aria-hidden
-              />
-              Indexing failed, so the AI agent can&apos;t use this FAQ. Re-index
-              to try again.
-            </p>
-          ) : null}
-        </div>
-      </TableCell>
-      <TableCell>
-        <StatusBadge status={faq.vectorStatus} />
-      </TableCell>
-      <TableCell className="text-muted-foreground hidden text-sm tabular-nums md:table-cell">
-        {formatWib(faq.updatedAt)}
-      </TableCell>
-      <TableCell
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-end gap-1">
-          {!pending ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="size-7 p-0"
-              onClick={() => actions.reindex(faq)}
-              disabled={reindexing}
-              aria-label={`Re-index ${nameOf(faq)}`}
-              title="Re-index"
-            >
-              <Icon
-                icon={reindexing ? "lucide:loader-2" : "lucide:refresh-cw"}
-                className={cn("size-3.5", reindexing && "animate-spin")}
-                aria-hidden
-              />
-            </Button>
-          ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="size-7 p-0"
-                aria-label={`More actions for ${nameOf(faq)}`}
-              >
-                <Icon icon="lucide:ellipsis" className="size-4" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem onSelect={onEdit}>
-                <Icon icon="lucide:pencil" className="size-4" aria-hidden />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onSelect={() => actions.askDelete(faq)}
-              >
-                <Icon icon="lucide:trash-2" className="size-4" aria-hidden />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </TableCell>
-    </TableRow>
+    </Page>
   );
 }

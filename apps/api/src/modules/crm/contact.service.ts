@@ -2,9 +2,14 @@ import type {
   TCrmCreateContactRequest,
   TCrmUpdateContactRequest,
 } from "@palaloe/contracts";
+import { isViaPhone } from "@palaloe/contracts";
 import { type Failure, fail, ok, type Result } from "$lib/result";
+import { whyNot } from "$pkg/connections";
+import * as AiSettingsRepository from "./ai-settings.repository";
 import * as ContactRepository from "./contact.repository";
+import * as ConversationRepository from "./conversation.repository";
 import type { TContactListQuery } from "./crm.validation";
+import { touchConversation } from "./webhook.service";
 
 const NOT_FOUND = () => fail("Contact not found", 404);
 
@@ -18,11 +23,23 @@ export async function getById(id: string): Promise<Result<unknown>> {
   return ok(contact);
 }
 
-/** 409 when another contact already holds the number or the username. */
+/** 409 when another contact is already reached that way. */
 async function findHandleConflict(
-  data: { noWhatsapp?: string | null; instagramUsername?: string | null },
+  data: {
+    noWhatsapp?: string | null;
+    instagramUsername?: string | null;
+    email?: string | null;
+  },
   exceptId?: string
 ): Promise<Failure | null> {
+  if (data.email) {
+    const owner = await ContactRepository.findByEmail(data.email);
+    if (owner && owner.id !== exceptId) {
+      return fail(`${owner.name} already has this address`, 409, [
+        { field: "email", message: "Already used by another contact" },
+      ]);
+    }
+  }
   if (data.noWhatsapp) {
     const owner = await ContactRepository.findByWhatsapp(data.noWhatsapp, null);
     if (owner && owner.id !== exceptId) {
@@ -94,6 +111,53 @@ export async function update(
     changes.waUserId = null;
   }
   return ok(await ContactRepository.update(id, changes));
+}
+
+/**
+ * Their chat, to write to them. A number linked by its QR code can write first,
+ * and so can a mailbox; everyone else waits for the customer, or sends a template.
+ */
+export async function openChat(id: string): Promise<Result<{ id: string }>> {
+  const contact = await ContactRepository.findRowById(id);
+  if (!contact) return NOT_FOUND();
+  const latest = await ConversationRepository.latestOf(id);
+  if (latest) return ok({ id: latest.id });
+  const channels = (await AiSettingsRepository.listChannels()).filter(
+    (one) => !whyNot(one)
+  );
+  const phone = contact.noWhatsapp && channels.find(isViaPhone);
+  const mailbox =
+    contact.email && channels.find(({ type }) => type === "EMAIL");
+  const way = phone
+    ? {
+        channelId: phone.id,
+        platform: "WHATSAPP" as const,
+        externalId: `${contact.noWhatsapp}@s.whatsapp.net`,
+      }
+    : mailbox
+      ? {
+          channelId: mailbox.id,
+          platform: "EMAIL" as const,
+          externalId: contact.email as string,
+        }
+      : null;
+  if (!way) {
+    return fail(
+      contact.noWhatsapp
+        ? "They have not written yet. Reach them with a template campaign."
+        : contact.email
+          ? "They have not written yet. Connect your email to write first."
+          : "They have not written yet. Instagram lets customers go first.",
+      422
+    );
+  }
+  const { conversation } = await touchConversation({
+    ...way,
+    contactId: id,
+    at: new Date(),
+    sender: "AGENT",
+  });
+  return ok({ id: conversation.id });
 }
 
 export async function remove(id: string): Promise<Result<unknown>> {

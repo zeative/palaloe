@@ -1,10 +1,7 @@
-import TemplateForm from "../_components/template-form";
+import { TemplateForm } from "@/components/templates/form";
 
-export const metadata = {
-  title: "New Template | Palaloe",
-  description: "Create a new Instagram message template",
-};
+export const metadata = { title: "New template" };
 
-export default function CreateTemplatePage() {
-  return <TemplateForm mode="create" />;
+export default function Page() {
+  return <TemplateForm channel="instagram" />;
 }

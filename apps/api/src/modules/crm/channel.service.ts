@@ -1,43 +1,74 @@
-import { formatWhatsappNumber } from "@palaloe/contracts";
-import { ok, type Result } from "$lib/result";
-import { env, isInstagramConfigured, isWhatsappConfigured } from "$pkg/config";
+import {
+  type crmChannelTagSchema,
+  type crmChannelTakesSchema,
+  formatWhatsappNumber,
+  isViaPhone,
+  viaPhoneId,
+} from "@palaloe/contracts";
+import type { z } from "zod";
+import { fail, ok, type Result } from "$lib/result";
+import { accountsOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import { channelView } from "./ai-settings.service";
+import * as Calls from "./calls.service";
 import * as ChannelRepository from "./channel.repository";
+import * as Email from "./email.service";
 
 /**
- * Mirrors the configured Meta accounts into `CrmChannel`, once at boot.
+ * Mirrors the connected WhatsApp numbers, Instagram accounts and mailboxes into
+ * `CrmChannel`, at boot and whenever the owner changes one.
  *
- * One WhatsApp number and one Instagram account per deploy, both from the
- * environment: there is no connect flow and no token in the database. A
- * channel removed from the environment keeps its row, so its history stays
- * readable; it just receives nothing new.
+ * A channel whose keys were taken out keeps its row, so its history stays
+ * readable and comes back with it; it just receives nothing new.
  */
-export async function syncChannelsFromEnv(): Promise<void> {
+export async function syncChannels(): Promise<void> {
   try {
-    if (isWhatsappConfigured()) {
-      const phone = env.WHATSAPP_DISPLAY_PHONE?.replace(/\D/g, "") || null;
+    for (const { account, keys } of accountsOf("whatsapp")) {
       await ChannelRepository.upsertByExternalId({
-        externalChannelId: env.WHATSAPP_PHONE_NUMBER_ID as string,
+        externalChannelId: account,
         type: "WHATSAPP",
-        name: phone ? `WhatsApp ${formatWhatsappNumber(phone)}` : "WhatsApp",
-        phone,
+        ...whatsappName(keys.displayName, keys.displayPhone),
       });
     }
-    if (isInstagramConfigured()) {
-      const username = env.INSTAGRAM_USERNAME?.replace(/^@/, "") || null;
+    for (const { account, keys } of accountsOf("whatsapp-web")) {
       await ChannelRepository.upsertByExternalId({
-        externalChannelId: env.INSTAGRAM_ACCOUNT_ID as string,
+        externalChannelId: viaPhoneId(account),
+        type: "WHATSAPP",
+        ...whatsappName(keys.displayName, keys.phone),
+      });
+    }
+    for (const { account, keys } of accountsOf("instagram")) {
+      const username = keys.username?.replace(/^@/, "") || null;
+      await ChannelRepository.upsertByExternalId({
+        externalChannelId: account,
         type: "INSTAGRAM",
         name: username ? `@${username}` : "Instagram",
         instagramUsername: username,
       });
     }
+    for (const { account, keys } of accountsOf("mailbox")) {
+      await ChannelRepository.upsertByExternalId({
+        externalChannelId: account,
+        type: "EMAIL",
+        name: keys.name || account,
+      });
+    }
+    Email.watchAll();
+    await Calls.listen();
   } catch (error) {
     // The API serves everything else without channels; log and carry on.
     log.error("Channel sync failed", { error });
   }
+}
+
+function whatsappName(name?: string, number?: string) {
+  const phone = number?.replace(/\D/g, "") || null;
+  return {
+    name:
+      name ?? (phone ? `WhatsApp ${formatWhatsappNumber(phone)}` : "WhatsApp"),
+    phone,
+  };
 }
 
 export async function list(): Promise<Result<unknown>> {
@@ -47,4 +78,41 @@ export async function list(): Promise<Result<unknown>> {
     totalData: channels.length,
     totalPage: 1,
   });
+}
+
+/** What an account is told from the others by, wherever chats are listed. */
+export async function setTag(
+  id: string,
+  tag: z.output<typeof crmChannelTagSchema>
+): Promise<Result<null>> {
+  if (!(await ChannelRepository.findById(id))) {
+    return fail("Channel not found", 404);
+  }
+  await ChannelRepository.update(id, tag);
+  return ok(null);
+}
+
+/** What comes in besides messages people wrote to this account. */
+export async function setTakes(
+  id: string,
+  { groups, automatic, calls }: z.output<typeof crmChannelTakesSchema>
+): Promise<Result<null>> {
+  const channel = await ChannelRepository.findById(id);
+  if (!channel) return fail("Channel not found", 404);
+  if (groups !== undefined && !isViaPhone(channel)) {
+    return fail("Only a number linked by its QR code has groups", 422);
+  }
+  if (automatic !== undefined && channel.type !== "EMAIL") {
+    return fail("Only a mailbox gets newsletters", 422);
+  }
+  const trouble = calls && (await Calls.canSwitch(channel, calls));
+  if (trouble) return fail(trouble, 422);
+  await ChannelRepository.update(id, { groups, automatic, calls });
+  if (calls) {
+    // The engine starts again to do so, and nobody has to wait for it.
+    void Calls.listen().catch((error) =>
+      log.error("Calls could not be switched", { error })
+    );
+  }
+  return ok(null);
 }
