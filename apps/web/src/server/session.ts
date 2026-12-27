@@ -1,6 +1,6 @@
 import "server-only";
 import { type TResponse, type TUser, apiUrl } from "@palaloe/contracts";
-import { cookies } from "next/headers";
+import { cookies, headers as headersNow } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
 import { cache } from "react";
@@ -47,13 +47,23 @@ export const dropSession = (response: NextResponse) =>
 /** The token of whoever asks, for a call the layout makes on their behalf. */
 export const sessionToken = async () => (await cookies()).get(COOKIE)?.value;
 
+/** Whose request this is: the API keeps where a session is used from. */
+const CALLER_HEADERS = ["x-forwarded-for", "user-agent"];
+
 /** Calls the API from this server, as whoever holds `token`. */
-export function callApi(
+export async function callApi(
   path: string,
   { token, ...init }: RequestInit & { token?: string; duplex?: "half" } = {},
 ) {
   const headers = new Headers(init.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+    const theirs = await headersNow();
+    for (const name of CALLER_HEADERS) {
+      const value = theirs.get(name);
+      if (value && !headers.has(name)) headers.set(name, value);
+    }
+  }
   return fetch(`${serverEnv().API_URL}${path}`, {
     cache: "no-store",
     redirect: "manual",

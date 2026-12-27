@@ -11,6 +11,7 @@ import {
 import { ulid } from "ulid";
 import { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -227,9 +228,12 @@ function cell(value: string | null): string {
 }
 
 /** A CSV with everyone the filters match, a page at a time. */
-export function exportFile(
+export async function exportFile(
   query: TContactListQuery
-): ReadableStream<Uint8Array> {
+): Promise<ReadableStream<Uint8Array>> {
+  // Before the first line leaves: whoever breaks it off has most of it.
+  const total = await ContactRepository.exportSize(query);
+  await Activity.note("contacts_exported", { note: String(total) });
   const encoder = new TextEncoder();
   const stages = new Map<string, string>();
   let page = 0;

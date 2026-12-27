@@ -2,6 +2,7 @@ import {
   accessOf,
   type addRoleSchema,
   DEFAULT_ROLES,
+  FEATURES,
   OWNER,
   type TTeamRoleInUse,
   type updateRoleSchema,
@@ -9,6 +10,7 @@ import {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { isUniqueViolation, prisma } from "$pkg/prisma";
 
 /** The roles there are. The owner makes and changes them (routes.ts). */
@@ -54,14 +56,12 @@ export async function add({
 }: z.output<typeof addRoleSchema>): Promise<Result<TTeamRoleInUse>> {
   const id = ulid();
   try {
-    return ok(
-      view(
-        await prisma.teamRole.create({
-          data: { id, name, access: accessOf(id, access) },
-          include,
-        })
-      )
-    );
+    const row = await prisma.teamRole.create({
+      data: { id, name, access: accessOf(id, access) },
+      include,
+    });
+    await Activity.note("role_added", { about: name });
+    return ok(view(row));
   } catch (error) {
     if (isUniqueViolation(error)) return TAKEN();
     throw error;
@@ -76,17 +76,22 @@ export async function update(
   if (id === OWNER) return fail("The owner's role stays as it is", 422);
   const role = await find(id);
   if (!role) return NOT_FOUND();
-  const levels = { ...accessOf(id, role.access), ...access };
+  const before = accessOf(id, role.access);
+  const after = accessOf(id, { ...before, ...access });
   try {
-    return ok(
-      view(
-        await prisma.teamRole.update({
-          where: { id },
-          data: { name, access: accessOf(id, levels) },
-          include,
-        })
-      )
+    const row = await prisma.teamRole.update({
+      where: { id },
+      data: { name, access: after },
+      include,
+    });
+    const changes = FEATURES.filter((one) => before[one] !== after[one]).map(
+      (one) => `${one}: ${after[one]}`
     );
+    await Activity.note("role_changed", {
+      about: row.name,
+      note: changes.join(", ") || null,
+    });
+    return ok(view(row));
   } catch (error) {
     if (isUniqueViolation(error)) return TAKEN();
     throw error;
@@ -99,8 +104,11 @@ export async function remove(id: string): Promise<Result<null>> {
   if (people > 0) {
     return fail("Give the people who have it another role first", 409);
   }
-  const { count } = await prisma.teamRole.deleteMany({ where: { id } });
-  return count > 0 ? ok(null) : NOT_FOUND();
+  const role = await find(id);
+  if (!role) return NOT_FOUND();
+  await prisma.teamRole.deleteMany({ where: { id } });
+  await Activity.note("role_removed", { about: role.name });
+  return ok(null);
 }
 
 /** For a database that was emptied: the ones an install starts with. */

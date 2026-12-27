@@ -14,6 +14,16 @@ import { prisma } from "$pkg/prisma";
 /** How this install looks: one row, made when someone first changes it. */
 
 const ID = "default";
+
+/** What it is called: what an app for codes or a passkey is listed under. */
+export const installName = async (): Promise<string> =>
+  (
+    await prisma.appearance.findUnique({
+      where: { id: ID },
+      select: { name: true },
+    })
+  )?.name || "Palaloe";
+
 const COLUMNS = {
   name: true,
   accent: true,

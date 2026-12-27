@@ -7,6 +7,8 @@ import { secureHeaders } from "hono/secure-headers";
 import { may, signedIn } from "$lib/access";
 import { refuse, send } from "$lib/http";
 import { ok } from "$lib/result";
+import { addressOf } from "$lib/throttle";
+import activityRoutes from "$modules/activity/routes";
 import appearanceRoutes from "$modules/appearance/routes";
 import authRoutes from "$modules/auth/routes";
 import connectionRoutes from "$modules/connections/routes";
@@ -31,7 +33,12 @@ export function createApp() {
   app.use(requestId());
   app.use(async (c, next) => {
     const startedAt = performance.now();
-    await requestContext.run({ requestId: c.get("requestId") }, async () => {
+    const context = {
+      requestId: c.get("requestId"),
+      address: addressOf(c),
+      userAgent: c.req.header("user-agent") ?? null,
+    };
+    await requestContext.run(context, async () => {
       await next();
       if (QUIET.has(c.req.path)) return;
       // The path only: a query string can carry a ticket or a search term.
@@ -65,6 +72,7 @@ export function createApp() {
 
   app.route(apiPaths.auth.base, authRoutes);
   app.route(apiPaths.team.base, teamRoutes);
+  app.route(apiPaths.activity.base, activityRoutes);
   app.route(apiPaths.appearance.base, appearanceRoutes);
   app.route(apiPaths.onboarding.base, onboardingRoutes);
   app.route(apiPaths.connections.base, connectionRoutes);

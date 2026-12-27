@@ -17,6 +17,7 @@ import {
 } from "$lib/dns";
 import { isReachable } from "$lib/reachable";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import * as Connections from "$modules/connections/service";
 import {
   addressFrom,
@@ -307,6 +308,7 @@ export async function set({
   });
   watched = fresh(host, serverIp);
   setOwnHost(null);
+  await Activity.note("domain_set", { about: host });
   await Connections.moved(before);
   // Looked at once now, so the answer says more than "wait".
   await look();
@@ -351,7 +353,9 @@ export async function found({
 
 export async function remove(): Promise<Result<TDomain>> {
   const before = apiAddress();
+  const host = watched?.host;
   await prisma.domain.deleteMany({ where: { id: ID } });
+  if (host) await Activity.note("domain_removed", { about: host });
   await load();
   await Connections.moved(before);
   return current();

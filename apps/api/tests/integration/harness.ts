@@ -61,7 +61,7 @@ type TAnswer<T> = { status: number; body: TResponse<T>; content: T };
 
 /** Calls the API as whoever holds `token`. */
 export const as =
-  (token?: string) =>
+  (token?: string, from: Record<string, string> = {}) =>
   async <T = Record<string, unknown>>(
     method: string,
     path: string,
@@ -74,6 +74,7 @@ export const as =
         "X-Forwarded-For": Bun.randomUUIDv7(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...from,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

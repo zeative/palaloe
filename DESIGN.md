@@ -253,6 +253,7 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
   | Templates | messages on a drafting board, variables marked |
   | Campaigns | one dot for every person (`PeopleDots`), as dark as the message got far |
   | Connections, team | a logo or a face, a name, where it stands |
+  | Activity | a sentence each, "Budi downloaded 1,204 contacts", under its day |
   | Automations | what happens: this on the left, an arrow, that on the right |
   | Stages and tags | their name and colour, changed where they stand |
   | Contacts, recipients | rows: there are hundreds, and people compare them |
@@ -372,6 +373,10 @@ A role gives each part of the app one of three levels: none, view, edit (contrac
 - **Across pages** ask `useMay()("contacts", "edit")`: the inbox lets you sort a contact.
 - The API decides (`lib/access.ts`; each path of the CRM in `crm.access.ts`). What the web
   hides is a courtesy.
+- **"Confirm it's you"** (`ProofDialog`) comes by itself over whatever is open when the API
+  answers 428, and what was asked is then done after all (`utils/api.ts`). A page does
+  nothing for it. On the API it is `proven` after `signedIn`, on what a stranger at an open
+  laptop could keep an account with.
 - **`AccessStrip`** is a role at a glance: a dark tile is to change, a light one to look at.
 
 ## On a phone

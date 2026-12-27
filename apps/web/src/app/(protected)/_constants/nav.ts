@@ -318,6 +318,13 @@ export const SETTINGS_AREA: TNavArea = {
         icon: "solar:shield-user-linear",
         iconOn: "solar:shield-user-bold",
       },
+      {
+        title: "Activity",
+        url: "/activity",
+        feature: "app",
+        icon: "solar:clock-circle-linear",
+        iconOn: "solar:clock-circle-bold",
+      },
     ),
     ...inGroup(
       "App",
@@ -359,8 +366,8 @@ export const SETTINGS_AREA: TNavArea = {
         iconOn: "solar:user-circle-bold",
       },
       {
-        title: "Password",
-        url: "/change-password",
+        title: "Sign-in",
+        url: "/profile/sign-in",
         icon: "solar:key-minimalistic-linear",
         iconOn: "solar:key-minimalistic-bold",
       },

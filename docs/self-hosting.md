@@ -98,6 +98,39 @@ The owner changes them, copies one, or makes a new one, and it counts at once fo
 has it. Someone who may change the team stays within their own role: they cannot add a
 person, or change the account of one, who may do more than they can.
 
+### Signing in
+
+Everyone sets up their own under Settings, Sign-in:
+
+- **A passkey** signs in with a finger, a face or the device's PIN, and needs neither the
+  password nor a code. It belongs to the name in the address bar, so it needs a domain with
+  HTTPS, and one made before you changed domains no longer opens anything.
+- **Two-step** asks for a code from an app (Google Authenticator, 1Password, any of them)
+  after the password. Ten recovery codes stand in for a lost phone, once each.
+- **Signed in on** lists the devices, and signs them out.
+
+What a stranger at an open laptop could keep an account with (its email, a passkey, the
+team, roles) asks for the password or a passkey again, ten minutes after the last time.
+
+Settings, Activity has who did what for the last year: sign-ins and the ones refused, the
+team, contacts downloaded or deleted, accounts and keys connected. Nobody can change or
+delete an entry in the app, and nothing a customer wrote is in it.
+
+### Locked out
+
+Someone on the team who lost their phone and the codes: whoever runs the team turns off
+their two-step from the menu beside their name.
+
+When that is you, or the password is gone and there is no email to reset it with, ask the
+server:
+
+```sh
+docker compose exec api bun index.js rescue owner@example.com
+```
+
+It turns off two-step for that account and prints a link to choose a new password, good for
+30 minutes. Without an email it lists the accounts there are.
+
 ### The sample shop
 
 Get started offers a made-up shop while the inbox has no chats. Its replies are

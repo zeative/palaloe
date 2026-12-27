@@ -1,4 +1,9 @@
-import type { TFieldError, TResponse } from "@palaloe/contracts";
+import {
+  PROOF_NEEDED,
+  type TFieldError,
+  type TResponse,
+} from "@palaloe/contracts";
+import { confirmItsYou } from "@/stores/proof";
 
 /** The API as the browser reaches it: this app's own server adds the session. */
 export const PROXY_PREFIX = "/api/proxy";
@@ -77,10 +82,17 @@ export async function call<T>(
   return (await response.json().catch(() => null)) as T;
 }
 
-/** A session that is over leads to the sign-in page. */
-async function signedIn<T>(run: Promise<T>): Promise<T> {
+/**
+ * A session that is over leads to the sign-in page. Where the API first wants to
+ * know that it is still them, they are asked, and it is tried once more.
+ */
+async function signedIn<T>(run: () => Promise<T>): Promise<T> {
   try {
-    return await run;
+    return await run().catch(async (error) => {
+      if (getError(error).status !== PROOF_NEEDED) throw error;
+      if (await confirmItsYou()) return run();
+      throw new ApiFailure("Nothing was changed", [], PROOF_NEEDED);
+    });
   } catch (error) {
     if (getError(error).status === 401) goToLogin();
     throw error;
@@ -89,7 +101,7 @@ async function signedIn<T>(run: Promise<T>): Promise<T> {
 
 /** A request to the API. */
 const send = async <T>(method: TMethod, url: string, data?: unknown) => ({
-  data: await signedIn(call<T>(method, `${PROXY_PREFIX}${url}`, data)),
+  data: await signedIn(() => call<T>(method, `${PROXY_PREFIX}${url}`, data)),
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each caller says what it gets
@@ -130,7 +142,7 @@ export async function requestFile(
 ): Promise<Blob> {
   try {
     const path = `${PROXY_PREFIX}${url}`;
-    return await (await signedIn(ask(method, path, data))).blob();
+    return await (await signedIn(() => ask(method, path, data))).blob();
   } catch (error) {
     throw getError(error);
   }

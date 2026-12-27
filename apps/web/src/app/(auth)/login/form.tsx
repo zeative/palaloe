@@ -1,9 +1,16 @@
 "use client";
 
-import { type TSignInRequest, signInSchema } from "@palaloe/contracts";
+import {
+  type TSignInRequest,
+  signInCodeSchema,
+  signInSchema,
+} from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -14,31 +21,59 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/user-shared";
-import { signIn } from "@/services/account";
+import { signIn, signInWithCode, signInWithPasskey } from "@/services/account";
+import { PasskeyClosed, useCanPasskey } from "@/services/passkeys";
 import { type TApiError, leaveTo } from "@/utils/api";
 import { FormAlert, SubmitButton } from "../_components/form-parts";
 
-export function LoginForm() {
+/** A full load, so every layout reads the new session. */
+const goIn = () => leaveTo("/inbox");
+
+export function LoginForm({ hasPasskeys }: { hasPasskeys: boolean }) {
+  const [ticket, setTicket] = useState<string | null>(null);
+  const canPasskey = useCanPasskey() && hasPasskeys;
+  return ticket ? (
+    <CodeForm ticket={ticket} onBack={() => setTicket(null)} />
+  ) : (
+    <PasswordForm onHalfway={setTicket} canPasskey={canPasskey} />
+  );
+}
+
+function PasswordForm({
+  onHalfway,
+  canPasskey,
+}: {
+  onHalfway: (ticket: string) => void;
+  canPasskey: boolean;
+}) {
   const form = useForm<TSignInRequest>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   });
   const login = useMutation({
     mutationFn: signIn,
-    // A full load, so every layout reads the new session.
-    onSuccess: () => leaveTo("/inbox"),
+    onSuccess: (ticket) => (ticket ? onHalfway(ticket) : goIn()),
+  });
+  const passkey = useMutation({
+    mutationFn: signInWithPasskey,
+    onSuccess: goIn,
   });
   // Stays busy until the inbox replaces the page.
   const busy = login.isPending || login.isSuccess;
-  const error = login.error as unknown as TApiError | null;
+  const waits = passkey.isPending || passkey.isSuccess;
+  const failure = login.error ?? passkey.error;
+  const error = failure instanceof PasskeyClosed ? null : failure;
 
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((values) => login.mutate(values))}
+        onSubmit={form.handleSubmit((values) => {
+          passkey.reset();
+          login.mutate(values);
+        })}
         className="flex flex-col gap-4"
         noValidate
-        aria-busy={busy}
+        aria-busy={busy || waits}
       >
         <FormAlert>{error?.message ?? null}</FormAlert>
         <FormField
@@ -52,7 +87,7 @@ export function LoginForm() {
                   type="email"
                   autoComplete="email"
                   autoFocus
-                  disabled={busy}
+                  disabled={busy || waits}
                   {...field}
                 />
               </FormControl>
@@ -69,7 +104,7 @@ export function LoginForm() {
               <FormControl>
                 <PasswordInput
                   autoComplete="current-password"
-                  disabled={busy}
+                  disabled={busy || waits}
                   {...field}
                 />
               </FormControl>
@@ -77,7 +112,119 @@ export function LoginForm() {
             </FormItem>
           )}
         />
+        <div className="mt-1 flex flex-col gap-2">
+          <SubmitButton busy={busy}>Sign in</SubmitButton>
+          {canPasskey ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              isLoading={waits}
+              disabled={busy}
+              onClick={() => {
+                login.reset();
+                passkey.mutate();
+              }}
+            >
+              <Icon icon="tabler:fingerprint" className="size-4" aria-hidden />
+              Use a passkey
+            </Button>
+          ) : null}
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+const codeOnly = signInCodeSchema.pick({ code: true });
+
+/** After the password: the six digits, or a recovery code when the phone is gone. */
+function CodeForm({ ticket, onBack }: { ticket: string; onBack: () => void }) {
+  const [isRecovery, setRecovery] = useState(false);
+  const form = useForm({
+    resolver: zodResolver(codeOnly),
+    defaultValues: { code: "" },
+  });
+  const enter = useMutation({
+    mutationFn: ({ code }: { code: string }) =>
+      signInWithCode({ ticket, code }),
+    onSuccess: goIn,
+    onError: (failure) => {
+      const { errors, message } = failure as unknown as TApiError;
+      if (errors.length === 0) return;
+      form.reset({ code: "" });
+      form.setError("code", { message }, { shouldFocus: true });
+    },
+  });
+  const busy = enter.isPending || enter.isSuccess;
+  const error = enter.error as unknown as TApiError | null;
+
+  return (
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit((values) => enter.mutate(values))}
+        className="flex flex-col gap-4"
+        noValidate
+        aria-busy={busy}
+      >
+        <FormAlert>
+          {error && error.errors.length === 0 ? error.message : null}
+        </FormAlert>
+        <FormField
+          control={form.control}
+          name="code"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                {isRecovery ? "Recovery code" : "Code from your app"}
+              </FormLabel>
+              <FormControl>
+                <Input
+                  key={String(isRecovery)}
+                  autoFocus
+                  spellCheck={false}
+                  autoComplete={isRecovery ? "off" : "one-time-code"}
+                  inputMode={isRecovery ? "text" : "numeric"}
+                  maxLength={isRecovery ? 20 : 7}
+                  placeholder={isRecovery ? "xxxxx-xxxxx" : "000000"}
+                  className="h-11 text-center font-mono text-lg! tracking-[0.2em]"
+                  disabled={busy}
+                  {...field}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    // The sixth digit is the last there is to do.
+                    const digits = event.target.value.replace(/\s/g, "");
+                    if (!isRecovery && /^\d{6}$/.test(digits))
+                      void form.handleSubmit((values) =>
+                        enter.mutate(values),
+                      )();
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <SubmitButton busy={busy}>Sign in</SubmitButton>
+        <div className="text-muted-foreground touch:text-sm flex justify-between text-xs">
+          <button
+            type="button"
+            className="tap hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+            onClick={onBack}
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            className="tap hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+            onClick={() => {
+              form.reset({ code: "" });
+              setRecovery((now) => !now);
+            }}
+          >
+            {isRecovery ? "Use the app" : "Use a recovery code"}
+          </button>
+        </div>
       </form>
     </Form>
   );

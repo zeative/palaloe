@@ -21,6 +21,7 @@ import {
   VOICE_AUTO,
 } from "@palaloe/contracts";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import * as Ai from "$pkg/ai";
 import { env } from "$pkg/config";
 import { log } from "$pkg/logger";
@@ -382,6 +383,7 @@ export async function connect(
       embeddings: has.embeddings.slice(0, 200),
     })
   );
+  await Activity.note("ai_connected", { about: name });
   return list();
 }
 
@@ -395,6 +397,11 @@ export async function disconnect(id: string): Promise<Result<TAiProviders>> {
     );
   }
   await changing(() => ProvidersRepository.remove(id));
+  if (isProvider(id)) {
+    await Activity.note("ai_disconnected", {
+      about: AI_PROVIDER_INFO[id].name,
+    });
+  }
   return list();
 }
 

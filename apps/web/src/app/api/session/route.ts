@@ -1,4 +1,4 @@
-import { answer, foreign, tooLarge, unreachable } from "@/server/answers";
+import { answer, foreign, unreachable } from "@/server/answers";
 import {
   callApi,
   dropSession,
@@ -6,46 +6,15 @@ import {
   keepSession,
   tokenOf,
 } from "@/server/session";
-import {
-  type TResponse,
-  type TSession,
-  type TUser,
-  apiUrl,
-} from "@palaloe/contracts";
+import { startSession } from "@/server/start-session";
+import { type TResponse, type TUser, apiUrl } from "@palaloe/contracts";
 import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-/** Signs in: the token goes into the cookie, the person back to the page. */
-export async function POST(request: NextRequest) {
-  if (isForeign(request)) return foreign();
-  const refused = tooLarge(request);
-  if (refused) return refused;
-  let response: Response;
-  let body: TResponse<TSession>;
-  try {
-    response = await callApi(apiUrl.auth.session, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": request.headers.get("user-agent") ?? "",
-        // The API slows down guessing per address: pass on whose it is.
-        ...forwardedFor(request),
-      },
-      body: await request.text(),
-    });
-    body = await response.json();
-  } catch {
-    return unreachable();
-  }
-  if (!response.ok || !body.content) {
-    return answer(response.status, body.message);
-  }
-  const { user, token } = body.content;
-  const signedIn = answer<{ user: TUser }>(200, body.message, { user });
-  keepSession(request, signedIn, token);
-  return signedIn;
-}
+/** Signs in with a password. */
+export const POST = (request: NextRequest) =>
+  startSession(request, apiUrl.auth.session);
 
 /**
  * Is this browser still signed in? Asked by open tabs. 401 means the session
@@ -86,9 +55,4 @@ export async function DELETE(request: NextRequest) {
   const signedOut = answer(200, "Signed out");
   dropSession(signedOut);
   return signedOut;
-}
-
-function forwardedFor(request: NextRequest): Record<string, string> {
-  const chain = request.headers.get("x-forwarded-for");
-  return chain ? { "X-Forwarded-For": chain } : {};
 }

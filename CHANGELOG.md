@@ -2,6 +2,28 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.4.0 - 2026-12-27
+
+### New
+
+- **Passkeys.** Sign in with a finger, a face or the PIN of your device, and no password.
+  Under Settings, Sign-in. They need a domain with HTTPS.
+- **Two-step sign-in.** A code from an app after the password, with ten recovery codes for
+  when the phone is gone. Whoever runs the team can turn it off for someone who lost both.
+- **Signed in on.** Every device your account is open on, and a button that signs it out.
+- **Activity.** Who came in, who changed the team, who downloaded the contacts and what was
+  connected, for the owner, and kept for a year. Under Settings, Activity.
+
+### Better
+
+- **"Confirm it's you."** A new email, a passkey, two-step, the team and its roles ask for
+  your password or passkey again, unless you gave it in the last ten minutes. A laptop left
+  open no longer gives the account away.
+- When your email is changed, the old address hears of it, where email is connected.
+- A phone shows a dot on Menu when a new version is out, as the side bar does.
+- Locked out of everything? One command on the server lets you back in:
+  [Self-hosting](https://github.com/zeative/palaloe/blob/main/docs/self-hosting.md#locked-out).
+
 ## 0.3.0 - 2026-12-27
 
 ### New

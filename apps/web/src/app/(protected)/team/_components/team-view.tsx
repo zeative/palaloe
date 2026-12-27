@@ -18,7 +18,12 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { TEAM_KEY, listTeam, removeMember } from "@/services/account";
+import {
+  TEAM_KEY,
+  listTeam,
+  removeMember,
+  turnOffTwoStepOf,
+} from "@/services/account";
 import { useAuth, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { MemberDialog } from "./member-dialog";
@@ -52,6 +57,15 @@ export function TeamView() {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
       toast.success(`${fullName} was removed`);
       setRemoving(null);
+    },
+    onError: (error) => toast.error((error as unknown as TApiError).message),
+  });
+
+  const turnOff = useMutation({
+    mutationFn: (person: TUser) => turnOffTwoStepOf(person.id),
+    onSuccess: (_answer, { fullName }) => {
+      void client.invalidateQueries({ queryKey: TEAM_KEY });
+      toast.success(`${fullName} signs in with the password alone now`);
     },
     onError: (error) => toast.error((error as unknown as TApiError).message),
   });
@@ -111,6 +125,15 @@ export function TeamView() {
                             you
                           </span>
                         ) : null}
+                        {person.hasTwoStep ? (
+                          <span title="Signs in with two steps">
+                            <Icon
+                              icon="solar:shield-check-linear"
+                              className="text-subtle-foreground size-3.5 translate-y-0.5"
+                              aria-label="Signs in with two steps"
+                            />
+                          </span>
+                        ) : null}
                       </h2>
                       <p className="text-muted-foreground truncate text-sm">
                         {person.email}
@@ -133,6 +156,18 @@ export function TeamView() {
                             />
                             Edit
                           </DropdownMenuItem>
+                          {person.hasTwoStep ? (
+                            <DropdownMenuItem
+                              onSelect={() => turnOff.mutate(person)}
+                            >
+                              <Icon
+                                icon="solar:shield-cross-linear"
+                                className="size-4"
+                                aria-hidden
+                              />
+                              Turn off two-step
+                            </DropdownMenuItem>
+                          ) : null}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"

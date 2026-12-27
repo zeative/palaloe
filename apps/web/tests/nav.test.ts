@@ -56,7 +56,7 @@ test("the rail has what a role opens", () => {
   const [settings] = openAreas([SETTINGS_AREA], roleMay("TRAINER"));
   expect(settings?.items.map(({ title }) => title)).toEqual([
     "Profile",
-    "Password",
+    "Sign-in",
   ]);
 });
 

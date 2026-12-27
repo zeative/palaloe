@@ -5,6 +5,7 @@ import {
 } from "@palaloe/contracts";
 import { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import { scan, scanBeginning } from "$pkg/scan";
@@ -73,7 +74,7 @@ export async function change(
       data: { scan: Prisma.DbNull },
     });
   }
-  log.info("The malware check was changed", data);
+  await Activity.note(data.isOn ? "malware_check_on" : "malware_check_off");
   return ok(data);
 }
 

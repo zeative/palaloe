@@ -11,6 +11,8 @@ const REQUEST_HEADERS = [
   "content-type",
   // A video is asked for a stretch at a time.
   "range",
+  // Where the page is, which a passkey is tied to.
+  "origin",
   "x-forwarded-for",
   "user-agent",
 ];
@@ -35,6 +37,16 @@ const pick = (from: Headers, names: string[]) =>
   );
 
 /**
+ * Their answer carries the token, which must not reach the page: signing in goes
+ * through /api/session.
+ */
+const WITH_TOKEN: string[] = [
+  apiUrl.auth.session,
+  apiUrl.auth.sessionCode,
+  apiUrl.auth.sessionPasskey,
+];
+
+/**
  * The browser's way to the API: adds the session from the cookie and passes
  * the answer on as it is.
  */
@@ -46,9 +58,7 @@ async function forward(request: NextRequest) {
     request.method === "PUT" && path.startsWith(apiUrl.crm.file(""));
   const refused = isFile ? null : tooLarge(request);
   if (refused) return refused;
-  // Its answer carries the token, which must not reach the page: signing in
-  // goes through /api/session.
-  if (path === apiUrl.auth.session) return answer(404, "Not found");
+  if (WITH_TOKEN.includes(path)) return answer(404, "Not found");
 
   let response: Response;
   try {

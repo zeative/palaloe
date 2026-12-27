@@ -72,13 +72,13 @@ export function AccountMenu() {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/change-password">
+            <Link href="/profile/sign-in">
               <Icon
                 icon="solar:key-minimalistic-linear"
                 className="size-4"
                 aria-hidden
               />
-              Change password
+              Sign-in
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSub>

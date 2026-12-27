@@ -135,6 +135,7 @@ install.
   server of your own.
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
+- **Passkeys, two-step sign-in** and a list of who did what.
 - **Roles** for the team: seven to begin with, and your own, down to each part of the app.
 - **Your brand:** name, logo, colours, light and dark.
 

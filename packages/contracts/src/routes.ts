@@ -11,6 +11,25 @@ export const apiPaths = {
     base: "/auth",
     /** POST signs in, GET says who is signed in, DELETE signs out. */
     session: "/session",
+    /** The second step: a code. */
+    sessionCode: "/session/code",
+    /** Signs in with a passkey, and no password. */
+    sessionPasskey: "/session/passkey",
+    /** Public. POST has something for a passkey to sign. */
+    passkeyAsk: "/passkeys/ask",
+    /** The ways you sign in, and where you are signed in. */
+    ways: "/ways",
+    /** POST says it is still you, before what matters is changed. */
+    proof: "/proof",
+    passkeys: "/passkeys",
+    passkeyNew: "/passkeys/new",
+    passkeyById: "/passkeys/:id",
+    /** POST starts it, PUT turns it on with a first code, DELETE turns it off. */
+    twoStep: "/two-step",
+    recoveryCodes: "/two-step/codes",
+    /** DELETE signs out everywhere else. */
+    devices: "/devices",
+    deviceById: "/devices/:id",
     /** Your own name and email. */
     me: "/me",
     /** Changes your password and ends your other sessions. */
@@ -57,6 +76,13 @@ export const apiPaths = {
     roles: "/roles",
     roleById: "/roles/:id",
     byId: "/:id",
+    /** DELETE turns off someone's second step: their phone is gone. */
+    twoStep: "/:id/two-step",
+  },
+  /** Who did what. */
+  activity: {
+    base: "/activity",
+    root: "/",
   },
   /** GET is public: the sign-in page wears the install's colours too. */
   appearance: {
@@ -228,6 +254,20 @@ const join = (base: string, path: string) => `${base}${path}`;
 export const apiUrl = {
   auth: {
     session: join(apiPaths.auth.base, apiPaths.auth.session),
+    sessionCode: join(apiPaths.auth.base, apiPaths.auth.sessionCode),
+    sessionPasskey: join(apiPaths.auth.base, apiPaths.auth.sessionPasskey),
+    passkeyAsk: join(apiPaths.auth.base, apiPaths.auth.passkeyAsk),
+    ways: join(apiPaths.auth.base, apiPaths.auth.ways),
+    proof: join(apiPaths.auth.base, apiPaths.auth.proof),
+    passkeys: join(apiPaths.auth.base, apiPaths.auth.passkeys),
+    passkeyNew: join(apiPaths.auth.base, apiPaths.auth.passkeyNew),
+    passkeyById: (id: string) =>
+      `${apiPaths.auth.base}${apiPaths.auth.passkeys}/${id}`,
+    twoStep: join(apiPaths.auth.base, apiPaths.auth.twoStep),
+    recoveryCodes: join(apiPaths.auth.base, apiPaths.auth.recoveryCodes),
+    devices: join(apiPaths.auth.base, apiPaths.auth.devices),
+    deviceById: (id: string) =>
+      `${apiPaths.auth.base}${apiPaths.auth.devices}/${id}`,
     me: join(apiPaths.auth.base, apiPaths.auth.me),
     password: join(apiPaths.auth.base, apiPaths.auth.password),
     forgotPassword: join(apiPaths.auth.base, apiPaths.auth.forgotPassword),
@@ -254,6 +294,10 @@ export const apiUrl = {
     roleById: (id: string) =>
       `${apiPaths.team.base}${apiPaths.team.roles}/${id}`,
     byId: (id: string) => `${apiPaths.team.base}/${id}`,
+    twoStep: (id: string) => `${apiPaths.team.base}/${id}/two-step`,
+  },
+  activity: {
+    root: apiPaths.activity.base,
   },
   appearance: {
     root: apiPaths.appearance.base,

@@ -9,7 +9,6 @@ datasource db {
   provider = "postgres"
 }
 
-/// Mirrors TEAM_ROLES in the contracts.
 /// Who may see and change what (contracts, roles.ts). An install starts with
 /// DEFAULT_ROLES; the owner's is not read from here.
 model TeamRole {
@@ -39,6 +38,8 @@ model User {
   teamRole       TeamRole        @relation(fields: [role], references: [id], onDelete: Restrict)
   sessions       Session[]
   passwordResets PasswordReset[]
+  passkeys       Passkey[]
+  twoStep        TwoStep?
 }
 
 /// Someone signed in on one device. The token itself is never stored.
@@ -47,13 +48,71 @@ model Session {
   tokenHash  String   @unique
   userId     String
   userAgent  String?
+  /// Where it was last used from.
+  address    String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
+  /// When they last showed who they are: signing in, or asked to once more.
+  provenAt   DateTime @default(now())
   /// Moves forward while the session is used.
   expiresAt  DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// Signs someone in with a finger or a face. Only the public half is here.
+model Passkey {
+  id           String    @id
+  credentialId String    @unique
+  publicKey    Bytes
+  /// Some count how often they were used; most say 0.
+  counter      BigInt    @default(0)
+  transports   String[]
+  userId       String
+  /// Where it is kept: "Apple Passwords".
+  name         String
+  /// The hostname it was made at, the only one it opens.
+  host         String
+  createdAt    DateTime  @default(now())
+  usedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// The second step after someone's password.
+model TwoStep {
+  userId          String    @id
+  /// What the codes are made from, encrypted ($pkg/secrets).
+  encryptedSecret String
+  /// Hashes of the recovery codes nobody used yet.
+  codes           String[]
+  /// The half minute the last code was for: none works twice.
+  lastStep        Int       @default(0)
+  /// Null until a first code came back right.
+  onAt            DateTime?
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Who did what (contracts, activity.ts). Kept for a year, and changed by nobody.
+model Activity {
+  id      String   @id
+  at      DateTime @default(now())
+  kind    String
+  /// Not a relation: what someone did stays when they leave.
+  userId  String?
+  name    String?
+  about   String?
+  note    String?
+  device  String?
+  address String?
+
+  @@index([at])
   @@index([userId])
 }
 

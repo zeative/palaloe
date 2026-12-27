@@ -17,6 +17,7 @@ import type { z } from "zod";
 import type { Connection } from "$generated/prisma/client/client";
 import { isReachable } from "$lib/reachable";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { syncChannels } from "$modules/crm/channel.service";
 import * as Realtime from "$modules/crm/realtime";
 import { apiAddress } from "$pkg/address";
@@ -308,8 +309,38 @@ export async function connect(
   }
   await apply();
   log.info("A connection was made", { connection: service });
+  await noteAccount("account_connected", id, passed.name);
   if (service === "whatsapp") await deliverHere(id);
   return ok({ connections: current(), ask: null, id });
+}
+
+const NAMES: Record<TConnection, string> = {
+  whatsapp: "WhatsApp",
+  "whatsapp-web": "WhatsApp",
+  instagram: "Instagram",
+  mailbox: "Email",
+  shopee: "Shopee",
+  tiktok: "TikTok",
+  "tiktok-shop": "TikTok Shop",
+  store: "Your store",
+  storage: "File storage",
+  email: "Mail server",
+};
+/** Writes down whose keys came or went: "Toko Kopi, on Instagram". */
+export async function noteAccount(
+  kind: "account_connected" | "account_disconnected",
+  id: string,
+  name: string | null | undefined,
+  who?: { id: string; name: string } | null
+) {
+  const { service, account } = parseConnectionId(id);
+  if (!isConnection(service)) return;
+  const about = name || account;
+  await Activity.note(kind, {
+    about: about || NAMES[service],
+    note: about ? NAMES[service] : null,
+    who,
+  });
 }
 
 /** Whether mail in the name of a connected mailbox is taken for real. */
@@ -421,6 +452,7 @@ export async function disconnect(id: string): Promise<Result<TConnections>> {
       : fail("This is not connected", 404);
   }
   const keys = keysAt(id);
+  await noteAccount("account_disconnected", id, stateOf(id)?.name);
   await apply();
   // Out of courtesy to WhatsApp, which would keep trying: nobody waits for it.
   if (service === "whatsapp" && keys?.accountId && keys.accessToken) {
