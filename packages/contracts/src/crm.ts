@@ -912,6 +912,9 @@ export const crmUpdateAiConfigSchema = z
     ragTopK: z.number().int().min(1).max(20),
     ragMinScore: z.number().min(0).max(1),
     maxHistoryMessages: z.number().int().min(0).max(50),
+    /** Of the AI's answers in 24 hours, to one customer and to all. 0: no limit. */
+    maxRepliesPerChat: z.number().int().min(0).max(10_000),
+    maxRepliesPerDay: z.number().int().min(0).max(1_000_000),
     autoTitleEnabled: z.boolean(),
     toolConfigs: z.array(crmAiToolConfigSchema).max(CRM_AI_TOOLS.length),
   })
@@ -1201,6 +1204,8 @@ export type TCrmEmail = {
   cc: string[];
   /** It can be shown the way it was laid out, pictures and all. */
   hasOriginal: boolean;
+  /** The mailbox could not confirm that it comes from who it says. */
+  isForged?: boolean;
 };
 
 export type TCrmMessage = {

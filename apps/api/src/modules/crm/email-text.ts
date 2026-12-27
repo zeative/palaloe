@@ -51,6 +51,34 @@ export function textOfHtml(html: string): string {
     .trim();
 }
 
+/**
+ * Whether the mailbox that took it in could not confirm who it is from: anyone can
+ * write any name on an email. Only the first `Authentication-Results` counts, which is
+ * the mailbox's own; what is under it came along with the mail. Nothing there, or
+ * nothing said against it: not forged as far as anyone knows.
+ */
+export function isForged(
+  headers: readonly { key: string; value: string }[]
+): boolean {
+  const said = headers.find(
+    ({ key }) => key.toLowerCase() === "authentication-results"
+  )?.value;
+  if (!said) return false;
+  // Comments can quote anything, also what the sender wrote.
+  const plain = said.replace(/\([^()]*\)/g, " ").toLowerCase();
+  const of = (method: string) =>
+    [...plain.matchAll(new RegExp(`\\b${method}\\s*=\\s*([a-z]+)`, "g"))].map(
+      ([, result]) => result
+    );
+  const [dmarc] = of("dmarc");
+  if (dmarc === "pass") return false;
+  if (dmarc === "fail") return true;
+  // No policy to go by: then neither the server nor the signature is theirs.
+  return (
+    /^(fail|softfail)$/.test(of("spf")[0] ?? "") && !of("dkim").includes("pass")
+  );
+}
+
 /** Where the mail before it starts, the way each program writes that. */
 const HISTORY = [
   // Gmail, Apple Mail, Thunderbird: "On Mon, 4 May 2026 at 10:00, Sari wrote:"

@@ -1,5 +1,6 @@
 import {
   apiPaths,
+  changeChecksSchema,
   crmChannelTagSchema,
   crmChannelTakesSchema,
   crmCorrectionSchema,
@@ -14,7 +15,6 @@ import {
   crmUpdateContactSchema,
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
-  malwareCheckSchema,
   placeLinkSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
@@ -286,9 +286,9 @@ router.post(paths.messageTranscript, async (c) =>
 /** Looks at a file nobody looked at yet, before someone opens it. */
 router.post(paths.messageScan, async (c) => send(c, await Files.look(idOf(c))));
 
-router.get(paths.malware, async (c) => send(c, await Files.settings()));
-router.put(paths.malware, withBody(malwareCheckSchema), async (c) =>
-  send(c, await Files.change(bodyOf(c, malwareCheckSchema)), "Saved")
+router.get(paths.checks, async (c) => send(c, await Files.settings()));
+router.put(paths.checks, withBody(changeChecksSchema), async (c) =>
+  send(c, await Files.change(bodyOf(c, changeChecksSchema)), "Saved")
 );
 
 /** Streams a received attachment; the browser loads it like any image. */

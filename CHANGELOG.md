@@ -12,6 +12,14 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Right-click menus.** On a chat in the list: take it over, give it to the AI or a
   colleague, its stage, copy the number, end it. On a phone, hold it. Rows everywhere else
   and the icons on the side have theirs.
+- **Scam link warnings.** A customer's link that pretends to be a bank or a marketplace,
+  downloads an app or hides where it goes is marked, and asks before it opens. In an email
+  as it was laid out, such a link does not open at all. Settings, Security turns it off.
+- **Forged senders.** An email the mailbox could not confirm says so, and the AI leaves it to
+  a person.
+- **A limit on what the AI answers:** 50 replies to one customer and 1,000 to everyone in 24
+  hours, then a person takes over. Under AI, Provider and model, "At most, a day"; empty is
+  no limit.
 
 ## 0.4.0 - 2026-12-27
 

@@ -38,6 +38,14 @@ export type TScan = {
   detail?: string;
 };
 
-/** Looks at customers' files before they open. On, unless someone turned it off. */
-export const malwareCheckSchema = z.strictObject({ isOn: z.boolean() });
-export type TMalwareCheck = z.output<typeof malwareCheckSchema>;
+/** What is looked at before it opens. Both on, unless someone turned one off. */
+export const changeChecksSchema = z
+  .strictObject({
+    /** Files customers send. */
+    files: z.boolean(),
+    /** Links they send (links.ts). */
+    links: z.boolean(),
+  })
+  .partial();
+export type TChangeChecks = z.output<typeof changeChecksSchema>;
+export type TChecks = Required<TChangeChecks>;

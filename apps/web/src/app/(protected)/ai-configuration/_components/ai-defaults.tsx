@@ -49,6 +49,12 @@ const whole = (label: string) =>
     .int(`${label} must be a whole number`)
     .positive(`${label} must be above 0`);
 
+/** Empty is no limit, which the API has as 0. */
+const limit = z
+  .number()
+  .int("A limit must be a whole number")
+  .min(0, "A limit can't be below 0");
+
 const schema = z.object({
   defaultTemperature: z.number().min(0).max(2),
   defaultMaxTokens: whole("a token limit"),
@@ -56,6 +62,8 @@ const schema = z.object({
   ragTopK: whole("a number of passages"),
   ragMinScore: z.number().min(0).max(1),
   maxHistoryMessages: whole("a message count"),
+  maxRepliesPerChat: limit,
+  maxRepliesPerDay: limit,
   autoTitleEnabled: z.boolean(),
   toolConfigs: z.array(z.custom<ToolConfigItem>()),
 });
@@ -69,6 +77,8 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
   ragTopK: c.ragTopK,
   ragMinScore: c.ragMinScore,
   maxHistoryMessages: c.maxHistoryMessages,
+  maxRepliesPerChat: c.maxRepliesPerChat,
+  maxRepliesPerDay: c.maxRepliesPerDay,
   autoTitleEnabled: c.autoTitleEnabled,
   toolConfigs: c.toolConfigs ?? [],
 });
@@ -100,11 +110,19 @@ function NumberRow({
   name,
   label,
   disabled,
+  isLimit,
 }: {
   control: Control<FormValues>;
-  name: "defaultMaxTokens" | "ragTopK" | "maxHistoryMessages";
+  name:
+    | "defaultMaxTokens"
+    | "ragTopK"
+    | "maxHistoryMessages"
+    | "maxRepliesPerChat"
+    | "maxRepliesPerDay";
   label: string;
   disabled?: boolean;
+  /** Empty is one of the answers, and means there is none. */
+  isLimit?: boolean;
 }) {
   return (
     <FormField
@@ -122,10 +140,19 @@ function NumberRow({
               name={field.name}
               ref={field.ref}
               onBlur={field.onBlur}
-              value={Number.isNaN(field.value) ? "" : field.value}
+              placeholder={isLimit ? "None" : undefined}
+              value={
+                Number.isNaN(field.value) || (isLimit && field.value === 0)
+                  ? ""
+                  : field.value
+              }
               onChange={(e) =>
                 field.onChange(
-                  e.target.value === "" ? Number.NaN : Number(e.target.value),
+                  e.target.value === ""
+                    ? isLimit
+                      ? 0
+                      : Number.NaN
+                    : Number(e.target.value),
                 )
               }
             />
@@ -330,6 +357,20 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               control={form.control}
               name="maxHistoryMessages"
               label="Messages it remembers"
+            />
+          </Section>
+          <Section title="At most, a day">
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerChat"
+              label="Replies to one customer"
+              isLimit
+            />
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerDay"
+              label="Replies to everyone"
+              isLimit
             />
           </Section>
 

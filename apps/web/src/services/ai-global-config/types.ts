@@ -14,6 +14,8 @@ export type TAiGlobalConfigResponse = {
   ragTopK: number;
   ragMinScore: number;
   maxHistoryMessages: number;
+  maxRepliesPerChat: number;
+  maxRepliesPerDay: number;
   autoTitleEnabled: boolean;
   toolConfigs: ToolConfigItem[];
   createdAt: string;
@@ -28,6 +30,8 @@ export type TUpdateAiGlobalConfigRequest = {
   ragTopK?: number;
   ragMinScore?: number;
   maxHistoryMessages?: number;
+  maxRepliesPerChat?: number;
+  maxRepliesPerDay?: number;
   autoTitleEnabled?: boolean;
   toolConfigs?: ToolConfigItem[];
 };

@@ -38,3 +38,29 @@ WhatsApp, for whoever knows what it is and needs it.
 The rules are in [`apps/api/src/pkg/scan`](../apps/api/src/pkg/scan), and a file that is
 judged wrongly is a bug: please [open an issue](https://github.com/zeative/palaloe/issues),
 without the file.
+
+## Links
+
+A link in a customer's message is looked at too, by nothing but its address. Nobody is asked
+and nothing is opened, so nothing leaves the server. Red are tricks without an honest use:
+
+- another address that carries the name of a bank, a marketplace, a courier or an app
+  customers here know (`tokopedia-hadiah.com`);
+- letters that only look like others, or a name written before an `@`;
+- a download that is a program (`Undangan.apk`).
+
+Amber is what some use honestly: a short link that hides where it goes, an address of digits,
+a prize or a sign-in on a free or a very cheap address. Either asks before it opens, says why,
+and shows where it really goes. In "Original", an email as it was laid out, such a link has no
+way out, with its real address beside it.
+
+It knows the tricks and not the sites, so it can be wrong both ways: a new kind passes, and a
+partner of a marketplace can be marked. The names and their real addresses are in
+[`links.ts`](../packages/contracts/src/links.ts); one that is missing is a good first pull
+request.
+
+**Who an email is from** is taken from the mailbox's own check (`Authentication-Results`:
+SPF, DKIM, DMARC). When that failed the email says "Sender not confirmed", and neither the AI
+nor an automation answers it. A mail server that does not check says nothing here either.
+
+Settings, Security turns the warnings about links off.

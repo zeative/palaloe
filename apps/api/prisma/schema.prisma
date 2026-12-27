@@ -741,6 +741,10 @@ model CrmAiConfig {
   /// Counted from where the embedding model's own scores start (aboveFloor).
   ragMinScore        Float    @default(0.2)
   maxHistoryMessages Int      @default(12)
+  /// Answers in 24 hours, to one customer and to all; 0 is no limit. Past them a
+  /// person takes over, so nobody can run up the bill by writing on and on.
+  maxRepliesPerChat  Int      @default(50)
+  maxRepliesPerDay   Int      @default(1000)
   autoTitleEnabled   Boolean  @default(false)
   /// [{ name, enabled, accessLevel }] over the tools in ai-tools.ts.
   toolConfigs        Json     @default("[]")
@@ -803,10 +807,12 @@ model Updates {
   updatedAt   DateTime @updatedAt
 }
 
-/// Whether customers' files are looked at: a single row, id "own". On without it.
+/// Whether customers' files and links are looked at: a single row, id "own". On
+/// without it.
 model MalwareCheck {
   id        String   @id
   isOn      Boolean  @default(true)
+  links     Boolean  @default(true)
   updatedAt DateTime @updatedAt
 }
 

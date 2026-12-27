@@ -72,7 +72,8 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   messageMedia: of("inbox"),
   messageTranscript: question("inbox"),
   messageScan: question("inbox"),
-  malware: of("app"),
+  // Whether to warn is for every inbox to know.
+  checks: anyoneSees("app"),
   messageOriginal: of("inbox"),
   places: of("inbox"),
 

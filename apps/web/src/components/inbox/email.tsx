@@ -1,7 +1,7 @@
 "use client";
 
-import type { TCrmEmail } from "@palaloe/contracts";
-import { useState } from "react";
+import { type TCrmEmail, lookAtLink, whyOfLink } from "@palaloe/contracts";
+import { useMemo, useState } from "react";
 import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type TChatMessage, useOriginal } from "@/services/inbox";
+import { useChecks } from "@/services/scans";
 import { cn } from "@/utils/classname";
 
 /** What an email has over a chat message: a subject, copies and a layout. */
@@ -72,9 +73,28 @@ export function EmailFoot({
   onUnfold?: () => void;
 }) {
   const [shown, setShown] = useState(false);
-  if (!onUnfold && !email.hasOriginal && email.cc.length === 0) return null;
+  if (
+    !onUnfold &&
+    !email.hasOriginal &&
+    !email.isForged &&
+    email.cc.length === 0
+  )
+    return null;
   return (
     <div className="text-muted-foreground mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      {email.isForged ? (
+        <span
+          title="Your mailbox couldn't confirm that it comes from this address"
+          className="text-warning flex items-center gap-1 font-medium"
+        >
+          <Icon
+            icon="solar:shield-warning-linear"
+            className="size-3.5"
+            aria-hidden
+          />
+          Sender not confirmed
+        </span>
+      ) : null}
       {onUnfold ? (
         <button type="button" className={FOOT_BUTTON} onClick={onUnfold}>
           Show all of it
@@ -106,6 +126,36 @@ export function EmailFoot({
 }
 
 /**
+ * Takes the way out of links that look like a trap, and writes beside them where they
+ * would have gone. In the frame nothing can ask first, so there it does not open.
+ */
+function withoutTraps(html: string): string {
+  const page = new DOMParser().parseFromString(html, "text/html");
+  let isChanged = false;
+  for (const link of page.querySelectorAll<HTMLElement>(
+    "a[href], area[href]",
+  )) {
+    const look = lookAtLink(
+      link.getAttribute("href") ?? "",
+      link.textContent ?? "",
+    );
+    // Newsletters count who reads them by sending every link past themselves.
+    if (!look || look.reason === "other") continue;
+    isChanged = true;
+    link.removeAttribute("href");
+    link.title = `${whyOfLink(look)}: ${look.host}`;
+    const mark = page.createElement("span");
+    mark.textContent = ` ⚠ ${look.host}`;
+    mark.setAttribute(
+      "style",
+      "color:#c42f33;font:600 12px/1.4 sans-serif;text-decoration:none",
+    );
+    link.append(mark);
+  }
+  return isChanged ? page.documentElement.outerHTML : html;
+}
+
+/**
  * The email in a frame of its own that runs nothing and knows nobody. Pictures
  * from elsewhere tell the sender it was opened, so they wait to be asked for.
  */
@@ -118,7 +168,12 @@ function Original({
   subject: string;
   onClose: () => void;
 }) {
-  const { data: html, isError, refetch } = useOriginal(id);
+  const { data, isError, refetch } = useOriginal(id);
+  const { data: checks } = useChecks();
+  const html = useMemo(
+    () => (data && checks?.links !== false ? withoutTraps(data) : data),
+    [data, checks],
+  );
   const [withPictures, setWithPictures] = useState(false);
   const hasPictures =
     !!html && /(src|background)\s*=\s*["']?https?:/i.test(html);

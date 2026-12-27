@@ -326,6 +326,41 @@ describe("the AI", () => {
     expect(content.unreadCount).toBe(1);
   });
 
+  test("past its limit it leaves the chat to a person, and costs nothing", async () => {
+    const calls = outside(says("Rp20.000 kak."), says("Halo kak!"));
+    const limits = (data: object) => call("PUT", crm.aiConfig, data);
+    await limits({ maxRepliesPerChat: 1 });
+    const chat = await chatWithAi("Ongkir?");
+    await AiReply.replyNow(chat.id);
+    expect(sentToMeta(calls)).toHaveLength(1);
+
+    const asked = () =>
+      calls.filter((c) => c.url.pathname.endsWith("/chat/completions")).length;
+    const before = asked();
+    const again = async (text: string) => {
+      await receiveWhatsapp({ from: "6281234567890", text });
+      await AiReply.replyNow(chat.id);
+      return (
+        await call<TCrmConversation>("GET", crm.conversationById(chat.id))
+      ).content;
+    };
+    const over = await again("Kalau ke Medan?");
+    expect(over.status).toBe("ESCALATED");
+    expect(over.escalationReason).toContain("1 times in a day");
+    expect(asked()).toBe(before);
+
+    // The same for everyone together, and none at all with 0.
+    const back = () =>
+      call("PATCH", crm.conversationStatus(chat.id), { status: "AI_HANDLED" });
+    await limits({ maxRepliesPerChat: 0, maxRepliesPerDay: 1 });
+    await back();
+    expect((await again("Halo?")).status).toBe("ESCALATED");
+    await limits({ maxRepliesPerDay: 0 });
+    await back();
+    expect((await again("Halo??")).status).toBe("AI_HANDLED");
+    expect(sentToMeta(calls)).toHaveLength(2);
+  });
+
   test("a chat is only given to an AI that answers there", async () => {
     await receiveWhatsapp({ from: "6281234567890", text: "Hi" });
     const [chat] = await list();

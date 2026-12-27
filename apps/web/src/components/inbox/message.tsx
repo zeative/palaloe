@@ -31,6 +31,7 @@ import {
   type MessageMenuActions,
 } from "./message-action-menu";
 import { AttachmentCard, FileCard } from "./attachment-card";
+import { ChatLink } from "./chat-link";
 import { EmailFoot, useFolded } from "./email";
 import { NativeCard } from "./native-card";
 import { VoiceMessage } from "./voice-note";
@@ -89,22 +90,16 @@ const MARKUP: Record<TMarkup, RegExp> = {
 const LINK = /(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]*_~])/g;
 
 /** The text with its links, and with what the channel marks up. */
-function renderText(text: string, markup: TMarkup) {
-  return text.split(LINK).map((part, i) =>
-    i % 2 === 0 ? (
-      <Fragment key={i}>{renderMarkup(part, markup)}</Fragment>
-    ) : (
-      <a
-        key={i}
-        href={part}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="underline decoration-current/35 underline-offset-2 hover:decoration-current"
-      >
-        {part}
-      </a>
-    ),
-  );
+function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
+  return text
+    .split(LINK)
+    .map((part, i) =>
+      i % 2 === 0 ? (
+        <Fragment key={i}>{renderMarkup(part, markup)}</Fragment>
+      ) : (
+        <ChatLink key={i} url={part} isTheirs={isTheirs} />
+      ),
+    );
 }
 
 /** `*bold*`, `_italic_` and, on WhatsApp, `~strike~` and ```` ```code``` ````. */
@@ -735,7 +730,7 @@ export function Message({
                   "max-h-72 overflow-hidden mask-b-from-80% mask-b-to-100%",
               )}
             >
-              {renderText(text, markup)}
+              {renderText(text, markup, msg.sender === "USER")}
               {isFolded ? null : meta}
             </p>
           ) : null}

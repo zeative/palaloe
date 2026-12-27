@@ -288,6 +288,17 @@ export const originalOf = async (messageId: string) =>
   (await prisma.crmEmailOriginal.findUnique({ where: { messageId } }))?.html ??
   null;
 
+/** How often the AI answered, in one chat or in all of them. */
+export const aiRepliesSince = (since: Date, conversationId?: string) =>
+  prisma.crmMessage.count({
+    where: {
+      sender: "AI",
+      isAutomatic: false,
+      createdAt: { gt: since },
+      ...(conversationId ? { conversationId } : {}),
+    },
+  });
+
 /** The last `take` messages, oldest first, for the AI's context. */
 export async function recentMessages(conversationId: string, take: number) {
   const rows = await prisma.crmMessage.findMany({
