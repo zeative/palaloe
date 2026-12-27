@@ -31,8 +31,7 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **Forged senders.** An email the mailbox could not confirm says so, and the AI leaves it to
   a person.
 - **A limit on what the AI answers:** 50 replies to one customer and 1,000 to everyone in 24
-  hours, then a person takes over. Under AI, Chats, "At most, a day"; empty is
-  no limit.
+  hours, then a person takes over. Under AI, Chats, "At most, a day"; empty is no limit.
 
 ### Better
 
@@ -44,13 +43,12 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - **"Provider and model" is three pages,** each by the name you would look for: Models with
   the keys, Calls with the voice, and Chats with where the AI answers, how much and from what.
 - Accounts are under Settings, Connections, and no longer among the pages of each channel.
-- **It no longer stops for nothing.** An "iya", a cough, a radio or its own voice from the
-  caller's speaker does not make the AI stop and think again. Someone who means it is heard
-  at once, and what turns out to be nothing only makes it pause.
-- **Everything about calls can be chosen,** under AI, Calls: the
-  model that answers, who hears and who speaks and with which of their models, the language,
-  how long it waits, the speed and the tone, and its first words. "Time an answer" measures
-  the wait.
+- **On a call the AI no longer stops for nothing.** An "iya", a cough, a radio or its own
+  voice from the caller's speaker does not make it stop and think again. Someone who means it
+  is heard at once, and what turns out to be nothing only makes it pause.
+- **Everything about calls can be chosen,** under AI, Calls: the model that answers, who
+  hears and who speaks and with which of their models, the language, how long it waits, the
+  speed and the tone, and its first words. "Time an answer" measures the wait.
 
 ### Fixed
 
