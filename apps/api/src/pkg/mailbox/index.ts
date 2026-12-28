@@ -323,8 +323,12 @@ function visit(
       if (times >= TRIES) passedOver();
       else if (isOurs(to)) {
         const raw = await service.raw(keys, id);
-        trying = { id, times: times + 1 };
-        await reader.keep({ service: { at: upTo.toISOString(), trying } });
+        // Counted once it is written down: the database being away is not its fault.
+        const next = { id, times: times + 1 };
+        await reader.keep({
+          service: { at: upTo.toISOString(), trying: next },
+        });
+        trying = next;
         await reader.take({
           raw,
           receivedAt: at,
@@ -475,9 +479,11 @@ function follow(keys: TOwnKeys, reader: TReader): TWatched {
     }
   }
 
-  const reachedAt = (which: "inbox" | "sent", at: TUpTo) => {
-    upTo = { ...upTo, [which]: at };
-    return reader.keep(upTo);
+  const reachedAt = async (which: "inbox" | "sent", at: TUpTo) => {
+    const next = { ...upTo, [which]: at };
+    // Counted once it is written down: the database being away is not its fault.
+    await reader.keep(next);
+    upTo = next;
   };
 
   const readInbox = () => next((to) => readNew(to, "inbox", "INBOX"));

@@ -155,9 +155,20 @@ const LINKS = "a[href], area[href]";
  * outside is no link.
  */
 function plainly(html: string): string {
+  let now = html;
+  // Written out and read again it may be another page. Until it stays the same.
+  for (let i = 0; i < 4; i++) {
+    const next = cleaned(now);
+    if (next === now) return next;
+    now = next;
+  }
+  return now;
+}
+
+function cleaned(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   for (const one of page.querySelectorAll(
-    "base, meta[http-equiv], link, script, iframe, object, embed, portal",
+    "base, meta[http-equiv], link, script, template, iframe, object, embed",
   )) {
     one.remove();
   }
@@ -306,12 +317,26 @@ function Original({
 
 export type TEnvelope = { subject: string; cc: string };
 
+/**
+ * Whom the last person to write had in Cc, as the API has it: what wrote itself in
+ * between went to the customer alone.
+ */
+function copiesAt(messages: TChatMessage[], last?: TCrmEmail | null) {
+  const by = messages.findLast(
+    ({ email, sender, isAutomatic }) =>
+      email && sender !== "AI" && !isAutomatic,
+  );
+  return last && by?.email && bare(by.email.subject) === bare(last.subject)
+    ? copiesOf(by.email, by.sender)
+    : [];
+}
+
 /** What an answer goes out with, going on from the last email there. */
 export function envelopeOf(messages: TChatMessage[]): TEnvelope {
   const last = messages.findLast(({ email }) => email);
   return {
     subject: last?.email ? `Re: ${bare(last.email.subject)}`.trim() : "",
-    cc: last?.email ? copiesOf(last.email, last.sender).join(", ") : "",
+    cc: copiesAt(messages, last?.email).join(", "),
   };
 }
 

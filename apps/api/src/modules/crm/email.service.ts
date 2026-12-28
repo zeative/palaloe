@@ -5,7 +5,6 @@ import {
   type crmSendMessageSchema,
   isGenuineEmail,
   type TCrmEmail,
-  type TCrmSender,
 } from "@palaloe/contracts";
 import type { Email as TParsed } from "postal-mime";
 import { ulid } from "ulid";
@@ -17,6 +16,7 @@ import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import { isUniqueViolation } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
+import * as AiReply from "./ai-reply";
 import * as Automations from "./automation.engine";
 import * as ChannelRepository from "./channel.repository";
 import * as ContactRepository from "./contact.repository";
@@ -200,10 +200,13 @@ export async function receive(
   if (!stored) return;
   if (html) await ConversationRepository.keepOriginal(stored.id, html);
   await announceMessage("EMAIL", conversation.id, stored, created);
+  const isGenuine = isGenuineEmail(email);
   for (const [i, file] of (isFile ? [] : files).entries()) {
     const attached = await store({
       ...base,
       content: "",
+      // What is doubtful about it is so of what came with it.
+      ...(isGenuine ? {} : { email: { ...email, hasOriginal: false } }),
       externalMessageId: `${key} ${i + 1}`,
       // Right under it, in order.
       createdAt: new Date(at.getTime() + i + 1),
@@ -226,8 +229,22 @@ export async function receive(
       text,
       at,
       isFirst: created,
-      isForPeople: !isGenuineEmail(email),
+      isForPeople: !isGenuine,
     });
+  }
+  if (isWaiting && !nobodyWrote && !isGenuine) {
+    await callAPerson(
+      conversation.id,
+      sentBy ? `Sent by ${sentBy}` : "Sender not confirmed"
+    );
+  }
+}
+
+/** The AI has the chat, and leaves this one alone: somebody has to hear of it. */
+async function callAPerson(id: string, reason: string) {
+  const conversation = await ConversationRepository.findForSending(id);
+  if (conversation?.status === "AI_HANDLED") {
+    await AiReply.escalate(conversation, reason);
   }
 }
 
@@ -402,7 +419,7 @@ const bare = (subject: string) =>
 export async function envelope(
   { id, channel }: TThread,
   { subject, cc }: TSending,
-  quoted: { email: unknown; sender: TCrmSender } | null = null
+  quoted: { email: unknown } | null = null
 ): Promise<TStoredEmail> {
   const before = quoted?.email
     ? quoted
@@ -412,6 +429,7 @@ export async function envelope(
     last !== null &&
     (subject === undefined || bare(subject) === bare(last.subject));
   const own = channel.externalChannelId;
+  const copies = goesOn && !cc ? await everyoneAt(id, last) : [];
   return {
     subject:
       subject ??
@@ -422,11 +440,23 @@ export async function envelope(
     references: goesOn
       ? [...last.references, last.messageId].slice(-MAX_REFERENCES)
       : [],
-    cc: (cc ?? (goesOn && before ? copiesOf(last, before.sender) : [])).filter(
-      (address) => address !== own
-    ),
+    cc: (cc ?? copies).filter((address) => address !== own),
     hasOriginal: false,
   };
+}
+
+/**
+ * Who else gets what goes on from this one: whom the last person had in Cc, theirs or
+ * ours. What wrote itself in between went to the customer alone.
+ */
+async function everyoneAt(id: string, { subject }: TStoredEmail) {
+  const last = await ConversationRepository.latestEmail(id, {
+    byPeople: true,
+  });
+  const email = last?.email as TStoredEmail | null | undefined;
+  return last && email && bare(email.subject) === bare(subject)
+    ? copiesOf(email, last.sender)
+    : [];
 }
 
 /** Sends it, and resolves to what it is stored under. */

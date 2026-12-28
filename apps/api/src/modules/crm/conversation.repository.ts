@@ -332,9 +332,16 @@ export async function latestInboundExternalId(conversationId: string) {
 }
 
 /** The email last written there, by anyone: a reply goes on from it. */
-export async function latestEmail(conversationId: string) {
+export async function latestEmail(
+  conversationId: string,
+  { byPeople = false } = {}
+) {
   return prisma.crmMessage.findFirst({
-    where: { conversationId, email: { not: Prisma.AnyNull } },
+    where: {
+      conversationId,
+      email: { not: Prisma.AnyNull },
+      ...(byPeople ? { sender: { not: "AI" }, isAutomatic: false } : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { email: true, sender: true },
   });

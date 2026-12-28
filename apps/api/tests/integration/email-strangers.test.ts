@@ -107,6 +107,15 @@ const theChat = () => prisma.crmConversation.findFirstOrThrow();
 const thread = async (id: string) =>
   (await owner<TCrmConversation>("GET", crm.conversationById(id))).content;
 
+const giveBack = async (id: string) =>
+  expect(
+    (
+      await owner("PATCH", crm.conversationStatus(id), {
+        status: "AI_HANDLED",
+      })
+    ).status
+  ).toBe(200);
+
 describe("a mail that asks to answer somebody else", () => {
   const inSarisName = () =>
     arrives(
@@ -152,9 +161,13 @@ describe("a mail that asks to answer somebody else", () => {
 
     await inSarisName();
     expect(answering).not.toHaveBeenCalled();
+    // The AI had the chat, and would have kept this one to itself.
+    const { status, escalationReason } = await thread(id);
+    expect(status).toBe("ESCALATED");
+    expect(escalationReason).toBe(`Sent by ${EVE}`);
+    await giveBack(id);
     await AiReply.replyNow(id);
     expect(sent).toHaveLength(1);
-    expect((await thread(id)).status).toBe("AI_HANDLED");
 
     await fromSari("Thank you!");
     expect(answering).toHaveBeenCalled();
@@ -162,6 +175,23 @@ describe("a mail that asks to answer somebody else", () => {
     expect(sent[1]).toMatchObject({ to: SARI, cc: [] });
     expect(asked[1]).toContain("4471");
     expect(asked[1]).not.toContain("What address do you have for me?");
+  });
+
+  test("nor is what came attached to it", async () => {
+    const asked = model("You're welcome!");
+    await receive(
+      Buffer.from(
+        `From: ${EVE}\r\nReply-To: ${SARI}\r\nTo: ${SHOP}\r\nMessage-ID: <f@evil>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nSee the file\r\n--b\r\nContent-Type: application/pdf; name="cancel A-100.pdf"\r\n\r\nx\r\n--b--`
+      )
+    );
+    const { id } = await theChat();
+    const { messages } = await thread(id);
+    expect(messages.map(({ email }) => email?.sentBy)).toEqual([EVE, EVE]);
+    await giveBack(id);
+    await fromSari("Thank you!");
+    await AiReply.replyNow(id);
+    expect(asked[0]).toContain("Thank you!");
+    expect(asked[0]).not.toContain("[sent");
   });
 
   test("a form on the shop's own website comes in the same way", async () => {
@@ -209,11 +239,24 @@ describe("a mail in the name of a customer", () => {
       },
       "Please cancel order A-100."
     );
+    await giveBack(id);
     await fromSari("Thank you!");
     await AiReply.replyNow(id);
     expect(asked[1]).toContain("Thank you!");
     expect(asked[1]).not.toContain("A-100");
   });
+});
+
+test("who was in Cc stays there after the AI answered in between", async () => {
+  model("I'm passing you to our team");
+  await fromSari("I want a person", {
+    Subject: "Refund",
+    Cc: "bos@pelanggan.com",
+  });
+  const { id } = await theChat();
+  await AiReply.replyNow(id);
+  await owner("POST", crm.conversationMessages(id), { content: "Halo Sari" });
+  expect(sent.map(({ cc }) => cc)).toEqual([[], ["bos@pelanggan.com"]]);
 });
 
 test("whom a customer writes to as well is asked by a person, not by the AI", async () => {

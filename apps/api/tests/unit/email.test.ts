@@ -113,7 +113,42 @@ describe("who an email is from", () => {
       )
     ).toBe("forged");
     expect(says("mx.x; dmarc=pass header.from=evil.test")).toBe("forged");
-    expect(says("mx.x; spf=pass smtp.mailfrom=notbca.co.id")).toBe("forged");
+    expect(says("mx.x; spf=pass smtp.mailfrom=notbca.co.id; dkim=none")).toBe(
+      "forged"
+    );
+  });
+
+  test("what it could not look at says nothing against them", () => {
+    // Google signs for a company without a signature of its own like this.
+    const google = "dkim=pass header.d=bca-co-id.20230601.gappssmtp.com";
+    expect(says(`mx.x; ${google}`)).toBe("confirmed");
+    expect(from("a@evil.test", `mx.x; ${google}; spf=none`)).toBe("forged");
+    // Gmail lets them write as this address once they showed that it is theirs.
+    expect(
+      says(
+        "mx.google.com; dkim=pass header.i=@gmail.com; spf=pass smtp.mailfrom=sari@gmail.com"
+      )
+    ).toBe("unknown");
+    expect(says("mx.x; dkim=pass header.d=elsewhere.test")).toBe("unknown");
+    expect(says("mx.x; spf=temperror; dkim=temperror")).toBe("unknown");
+    expect(says("mx.x; spf=none")).toBe("unknown");
+  });
+
+  test("a bracket or a comma in a domain hides nothing", () => {
+    for (const said of [
+      "mx.x; dkim=pass header.i=@bca.co.id(.evil.test header.s=s; dmarc=fail (p=REJECT) header.from=bca.co.id",
+      "spf=pass smtp.mailfrom=bca.co.id(.evil.test; dkim=none; dmarc=fail header.from=bca.co.id",
+      "mx.x; dkim=pass header.i=x@bca.co.id,@evil.test; spf=none; dmarc=none",
+      "mx.x; dkim=pass header.i=@bca.co.id(; spf=pass smtp.mailfrom=evil.test",
+      "mx.x; dmarc=pass header.from=bca.co.id; dmarc=fail header.from=bca.co.id",
+      "mx.x; dkim=pass (open",
+    ]) {
+      expect(says(said)).toBe("forged");
+    }
+    // Yahoo leaves no space before one.
+    expect(says("mx.x; dmarc=pass(p=REJECT) header.from=bca.co.id")).toBe(
+      "confirmed"
+    );
   });
 
   test("and nothing said is nothing known", () => {
@@ -138,6 +173,21 @@ describe("who an email is from", () => {
       ).toBe("forged");
     }
   });
+});
+
+test.each([
+  "Diagnostic-Code: smtp; 550 5.1.1 No such user",
+  "Diagnostic-Code: smtp;\n 550 5.1.1 No such user",
+  "Diagnostic-Code:\n  smtp; 550 5.1.1\n  No such user",
+])("why it came back, over however many lines", (code) => {
+  const mail = {
+    headers: [],
+    attachments: [],
+    text: `${code}\nMessage-ID: <a@b>`,
+  };
+  expect(returned(mail as never, "mailer-daemon@x.test")?.reason).toBe(
+    "550 5.1.1 No such user"
+  );
 });
 
 describe("a mail made to keep us busy", () => {

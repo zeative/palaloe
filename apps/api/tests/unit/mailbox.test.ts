@@ -40,6 +40,40 @@ const keys = {
   smtp: "smtp.test:465",
 };
 
+test("the database being away for a while is not its fault", async () => {
+  folder.clear();
+  folder.set(1, "order");
+  let kept: TReadUpTo = {};
+  let outages = 5;
+  const taken: string[] = [];
+  const start = () =>
+    new Promise<void>((done) => {
+      Mailbox.watch([
+        {
+          keys,
+          reader: () => ({
+            resume: async () => structuredClone(kept),
+            keep: async (upTo) => {
+              if (outages-- > 0) {
+                Mailbox.stopWatching();
+                done();
+                throw new Error("The database is away");
+              }
+              kept = upTo;
+            },
+            take: async ({ raw }) => {
+              taken.push(Buffer.from(raw).toString());
+              done();
+            },
+            trouble: () => undefined,
+          }),
+        },
+      ]);
+    });
+  for (let i = 0; i < 6; i++) await start();
+  expect(taken).toEqual(["order"]);
+});
+
 test("one that brings the server down is passed over in the end", async () => {
   folder.set(1, "first").set(2, "breaks it").set(3, "after it");
   let kept: TReadUpTo = {};
