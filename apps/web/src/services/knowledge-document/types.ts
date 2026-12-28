@@ -1,3 +1,5 @@
+import type { TCrmKnowledgeFile } from "@palaloe/contracts";
+
 export type TKnowledgeDocumentResponse = {
   id: string;
   title: string;
@@ -8,6 +10,7 @@ export type TKnowledgeDocumentResponse = {
   chunkCount: number;
   charLength: number;
   vectorStatus: string;
+  files: TCrmKnowledgeFile[];
   createdAt: string;
   updatedAt: string;
 };
@@ -26,6 +29,7 @@ export type TCreateKnowledgeDocumentRequest = {
   content: string;
   type: "DOCUMENT" | "FAQ";
   question?: string;
+  files?: TCrmKnowledgeFile[];
   isActive?: boolean;
 };
 
@@ -33,5 +37,6 @@ export type TUpdateKnowledgeDocumentRequest = {
   title?: string;
   content?: string;
   question?: string;
+  files?: TCrmKnowledgeFile[];
   isActive?: boolean;
 };

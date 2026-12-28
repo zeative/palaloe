@@ -17,6 +17,22 @@ Drop one on a new document, look it over, and save.
 All of it happens in your browser. Only a photo or a page without words goes to your AI
 provider, which needs a model that can see.
 
+## Photos and files it sends
+
+A FAQ or a document can have up to five, under **The AI can send**: a poster, a price list, a
+size chart. Say what each one is, as that is how the AI picks it. It sends one along when a
+customer asks for it, or asks about the very thing it shows, and not twice unless they ask again.
+
+| Where | What goes out |
+|---|---|
+| WhatsApp | photos, MP4, sound, PDF, Word, Excel, text |
+| Instagram | photos, MP4, sound, PDF |
+| Email | any of them, one attached to each reply |
+| TikTok, TikTok Shop | photos |
+
+A file you drop on a document to be read is not sent to anyone, unless you press **Let the AI
+send this file**.
+
 ## Searching it
 
 A question finds what it means and the words in it: "kekecilan" finds the FAQ about
@@ -31,6 +47,10 @@ on another.
 - **By words** uses none. It works without any provider, and finds less.
 - **One of your choice.** Everything is read again after a change; until that is done, the
   old way still finds it.
+
+A short message is looked up with what the customer wrote before it as well, and what the
+last answers came from comes along: "what time does it start?" is about the webinar you
+were talking about.
 
 **Try a question** shows what the AI would be given, and how sure the search is of it.
 

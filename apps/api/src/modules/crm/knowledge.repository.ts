@@ -1,3 +1,4 @@
+import type { TCrmKnowledgeFile } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type {
   CrmKnowledgeType,
@@ -20,6 +21,7 @@ const DOCUMENT_SELECT = {
   indexError: true,
   chunkCount: true,
   charLength: true,
+  files: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CrmKnowledgeDocumentSelect;
@@ -65,6 +67,7 @@ export async function create(data: {
   title: string;
   question: string | null;
   content: string;
+  files?: TCrmKnowledgeFile[];
   isActive: boolean;
   createdById: string;
   /** Learned from a chat of the sample shop: it leaves with the shop. */
@@ -90,6 +93,21 @@ export async function update(
     where: { id },
     data,
     select: DOCUMENT_SELECT,
+  });
+}
+
+/** What may be sent with these, while they are in use. */
+export async function filesOf(ids: string[]) {
+  const rows = await prisma.crmKnowledgeDocument.findMany({
+    where: { id: { in: ids }, isActive: true, NOT: { files: { equals: [] } } },
+    select: { id: true, title: true, files: true },
+  });
+  return ids.flatMap((id) => {
+    const row = rows.find((one) => one.id === id);
+    return ((row?.files ?? []) as TCrmKnowledgeFile[]).map((file) => ({
+      ...file,
+      from: row?.title ?? "",
+    }));
   });
 }
 

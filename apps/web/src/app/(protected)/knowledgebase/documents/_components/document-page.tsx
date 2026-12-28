@@ -35,6 +35,7 @@ import {
   createKnowledgeDocument,
   updateKnowledgeDocument,
 } from "@/services/knowledge-document";
+import { UPLOAD_TYPES } from "@/services/upload";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 import {
@@ -53,6 +54,10 @@ import {
   useKnowledgeEntry,
   type KnowledgeEntry,
 } from "../../_components/api";
+import {
+  KnowledgeFiles,
+  useKnowledgeFiles,
+} from "../../_components/knowledge-files";
 import { EntryStatus } from "../../_components/parts";
 
 const schema = z.object({
@@ -112,6 +117,9 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const files = useKnowledgeFiles(entry?.files ?? []);
+  /** The one it was read from: the AI only sends it when someone says so. */
+  const [original, setOriginal] = useState<File | null>(null);
   // Ignores an extraction that finishes after another file was picked.
   const extractToken = useRef(0);
 
@@ -123,7 +131,8 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       : { title: "", content: "", isActive: true },
   });
   const reading = file.stage === "reading";
-  const { dirtyFields, isDirty } = form.formState;
+  const { dirtyFields } = form.formState;
+  const isDirty = form.formState.isDirty || files.isDirty;
   const [content, isActive] = useWatch({
     control: form.control,
     name: ["content", "isActive"],
@@ -147,6 +156,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       return;
     }
     const token = ++extractToken.current;
+    setOriginal(picked);
     setFile({
       stage: "reading",
       name: picked.name,
@@ -196,6 +206,10 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
+    if (files.isNameless) {
+      toast.error("Say what each file is, so the AI knows when to send it");
+      return;
+    }
     setSaving(true);
     try {
       if (!entry) {
@@ -203,6 +217,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
           title: values.title.trim(),
           content: values.content,
           type: "DOCUMENT",
+          files: files.value,
           isActive: values.isActive,
         });
         form.reset(values);
@@ -213,7 +228,12 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
         return;
       }
       // Only what changed: new words make the server read all of it again.
-      const patch: { title?: string; content?: string } = {};
+      const patch: {
+        title?: string;
+        content?: string;
+        files?: KnowledgeEntry["files"];
+      } = {};
+      if (files.isDirty) patch.files = files.value;
       if (dirtyFields.title) patch.title = values.title.trim();
       if (dirtyFields.content) patch.content = values.content;
       await updateKnowledgeDocument(entry.id, patch);
@@ -287,7 +307,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 type="submit"
                 size="sm"
                 isLoading={saving}
-                disabled={reading}
+                disabled={reading || files.isUploading}
               >
                 Add
               </Button>
@@ -323,6 +343,12 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                   <Time value={entry.updatedAt} />
                 </Fact>
               ) : null}
+              <div className="flex flex-col gap-2 pt-3">
+                <span className="text-muted-foreground text-sm">
+                  The AI can send
+                </span>
+                <KnowledgeFiles files={files} disabled={saving} />
+              </div>
             </div>
           }
         >
@@ -380,7 +406,17 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     if (picked) void handleFile(picked);
                   }}
                 />
-                <FileStatus file={file} />
+                <FileStatus
+                  file={file}
+                  onLetSend={
+                    original && UPLOAD_TYPES.includes(original.type as never)
+                      ? () => {
+                          void files.add([original]);
+                          setOriginal(null);
+                        }
+                      : undefined
+                  }
+                />
               </div>
             )}
             <FormField
@@ -421,11 +457,14 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 </FormItem>
               )}
             />
-            {isEdit ? (
+            {entry ? (
               <SaveBar
                 show={isDirty}
                 saving={saving}
-                onDiscard={() => form.reset()}
+                onDiscard={() => {
+                  form.reset();
+                  files.set(entry.files);
+                }}
               />
             ) : null}
           </div>
@@ -476,7 +515,13 @@ export function EditDocument({ id }: { id: string }) {
 
 export const NewDocument = () => <DocumentEditor entry={null} />;
 
-function FileStatus({ file }: { file: FileState }) {
+function FileStatus({
+  file,
+  onLetSend,
+}: {
+  file: FileState;
+  onLetSend?: () => void;
+}) {
   if (file.stage === "idle") return null;
   if (file.stage === "error")
     return (
@@ -502,6 +547,18 @@ function FileStatus({ file }: { file: FileState }) {
               : "Reading…"}
         </span>
       </p>
+      {file.stage === "done" && onLetSend ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="self-start"
+          onClick={onLetSend}
+        >
+          <Icon icon="solar:plain-linear" className="size-3.5" aria-hidden />
+          Let the AI send this file
+        </Button>
+      ) : null}
       {progress ? (
         <Progress
           value={Math.round((progress.page / progress.pages) * 100)}

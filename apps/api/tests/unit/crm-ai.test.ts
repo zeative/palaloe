@@ -6,14 +6,16 @@ import {
   crmUpdateAiAgentSchema,
   crmUpdateAiConfigSchema,
 } from "@palaloe/contracts";
-import { sourcesOf } from "$modules/crm/ai-compose";
+import { inContext, sourcesOf, talkedAbout } from "$modules/crm/ai-compose";
 import {
+  bubblesOf,
   buildSystemPrompt,
   DEFAULT_PERSONA,
   historyMessages,
   REPLY_SCHEMA,
   readReply,
   splitForPlatform,
+  takesFile,
 } from "$modules/crm/ai-prompt";
 import {
   customerTools,
@@ -41,7 +43,8 @@ const paragraph = (n: number, size = 300) =>
     .trim();
 
 describe("reading a reply", () => {
-  const json = '{"verdict":"answer","reply":"Yes, in M.","excerpts":[1]}';
+  const json =
+    '{"verdict":"answer","reply":"Yes, in M.","excerpts":[1],"files":[2]}';
   test("in a code block, or after thinking aloud", () => {
     for (const said of [
       `\`\`\`json\n${json}\n\`\`\``,
@@ -51,12 +54,38 @@ describe("reading a reply", () => {
         verdict: "answer",
         text: "Yes, in M.",
         excerpts: [1],
+        files: [2],
       });
     }
   });
 });
 
 describe("knowledge chunking", () => {
+  test("what can be sent with it is found by what it is called", () => {
+    const files = [{ name: "Webinar poster" }, { name: "Price list" }];
+    const faq = {
+      type: "FAQ" as const,
+      title: "Webinar?",
+      question: "Webinar?",
+      content: "On 5 January.",
+    };
+    expect(documentChunks({ ...faq, files })).toEqual([
+      "Q: Webinar?\nA: On 5 January.\nFiles: Webinar poster, Price list",
+    ]);
+    const page = {
+      type: "DOCUMENT" as const,
+      title: "Webinar",
+      question: null,
+      content: "On 5 January.",
+    };
+    expect(documentChunks({ ...page, files }).at(-1)).toBe(
+      "# Webinar\nFiles: Webinar poster, Price list"
+    );
+    // Nothing to send, nothing to read again.
+    expect(contentHash({ ...faq, files: [] }, "x")).toBe(contentHash(faq, "x"));
+    expect(contentHash({ ...faq, files }, "x")).not.toBe(contentHash(faq, "x"));
+  });
+
   test("short text is one chunk", () => {
     expect(chunkText("Ongkir gratis di atas Rp500.000.")).toEqual([
       "Ongkir gratis di atas Rp500.000.",
@@ -336,7 +365,7 @@ describe("the reply prompt", () => {
     ]);
     expect(turns).toEqual([
       { role: "user", content: "halo\n[sent a photo]" },
-      { role: "assistant", content: "Halo kak!\nAda yg bisa dibantu?" },
+      { role: "assistant", content: "Halo kak!\n\nAda yg bisa dibantu?" },
       { role: "user", content: "ukuran M ada?" },
     ]);
   });
@@ -357,15 +386,21 @@ describe("the reply prompt", () => {
   test("a reply is read from its JSON, never sent as JSON", () => {
     expect(
       readReply('{"verdict":"no_knowledge","reply":" Not sure ","excerpts":[]}')
-    ).toEqual({ verdict: "no_knowledge", text: "Not sure", excerpts: [] });
+    ).toEqual({
+      verdict: "no_knowledge",
+      text: "Not sure",
+      excerpts: [],
+      files: [],
+    });
     expect(
       readReply('{"verdict":"answer","reply":"Yes","excerpts":[2,"x",1]}')
-    ).toEqual({ verdict: "answer", text: "Yes", excerpts: [2, 1] });
+    ).toEqual({ verdict: "answer", text: "Yes", excerpts: [2, 1], files: [] });
     // Broken or unexpected JSON is no answer at all.
     const nothing = {
       verdict: "no_answer" as const,
       text: "",
       excerpts: [],
+      files: [],
     };
     expect(readReply('{"verdict":"answer"')).toEqual(nothing);
     expect(readReply('{"verdict":"maybe","reply":"x"}')).toEqual(nothing);
@@ -374,12 +409,140 @@ describe("the reply prompt", () => {
       verdict: "answer",
       text: "Yes",
       excerpts: [],
+      files: [],
     });
     expect(REPLY_SCHEMA.schema.required).toEqual([
       "verdict",
       "reply",
       "excerpts",
+      "files",
     ]);
+  });
+
+  test("it writes like someone at the shop, on a chat more than in a mail", () => {
+    const chat = buildSystemPrompt({ ...base, platform: "INSTAGRAM" });
+    expect(chat).toContain("not like a form letter");
+    expect(chat).toContain("an empty line between them");
+    expect(chat).toContain("casual with someone casual");
+    expect(chat).not.toContain("They were greeted already");
+    expect(
+      buildSystemPrompt({ ...base, platform: "WHATSAPP", isGreeted: true })
+    ).toContain("They were greeted already");
+    const formal = buildSystemPrompt({
+      ...base,
+      persona: { ...DEFAULT_PERSONA, isFormal: true },
+    });
+    expect(formal).not.toContain("casual with someone casual");
+    const mail = buildSystemPrompt({ ...base, platform: "EMAIL" });
+    expect(mail).not.toContain("an empty line between them");
+    // What a person sends is one text, however long it is.
+    expect(buildSystemPrompt({ ...base, draft: "" })).not.toContain(
+      "an empty line between them"
+    );
+  });
+
+  test("the files it may send are listed, and which are sent already", () => {
+    const poster = {
+      url: "https://files.test/attachments/a.jpg",
+      name: "Webinar poster",
+      filename: "IMG_1.jpg",
+      mimeType: "image/jpeg" as const,
+      from: "Webinar in January",
+      isSent: false,
+    };
+    const prompt = buildSystemPrompt({
+      ...base,
+      files: [
+        poster,
+        {
+          ...poster,
+          name: "Price list",
+          mimeType: "application/pdf",
+          isSent: true,
+        },
+      ],
+    });
+    expect(prompt).toContain(
+      '1. Webinar poster (photo, goes with "Webinar in January")\n2. Price list (file, goes with "Webinar in January"), sent in this chat already'
+    );
+    expect(prompt).not.toContain("files.test");
+    expect(buildSystemPrompt(base)).toContain("`files` stays empty");
+  });
+
+  test("each platform is sent what it takes", () => {
+    const takes = (mimeType: string) =>
+      (
+        ["WHATSAPP", "INSTAGRAM", "EMAIL", "TIKTOK_SHOP", "SHOPEE"] as const
+      ).filter((platform) => takesFile(platform, mimeType));
+    expect(takes("image/png")).toEqual([
+      "WHATSAPP",
+      "INSTAGRAM",
+      "EMAIL",
+      "TIKTOK_SHOP",
+    ]);
+    expect(takes("application/pdf")).toEqual([
+      "WHATSAPP",
+      "INSTAGRAM",
+      "EMAIL",
+    ]);
+    expect(takes("text/csv")).toEqual(["WHATSAPP", "EMAIL"]);
+  });
+
+  test("a reply goes out in the parts it was written in", () => {
+    expect(bubblesOf("One.\n\nTwo?", "WHATSAPP")).toEqual(["One.", "Two?"]);
+    // Steps under each other are one message.
+    expect(bubblesOf("1. This\n2. That", "INSTAGRAM")).toEqual([
+      "1. This\n2. That",
+    ]);
+    expect(bubblesOf("a\n\nb\n \nc\n\nd", "INSTAGRAM")).toEqual([
+      "a",
+      "b",
+      "c\n\nd",
+    ]);
+    expect(bubblesOf("Dear Sari,\n\nYes.", "EMAIL")).toEqual([
+      "Dear Sari,\n\nYes.",
+    ]);
+  });
+
+  test("a short message is looked up with what they wrote before it, too", () => {
+    const said = (sender: string, content: string) => ({ sender, content });
+    const chat = [
+      said("USER", "What is Her & Hers?"),
+      said("AI", "A private event."),
+      said("USER", "And when is it?"),
+      said("USER", "Where too"),
+      said("AI", "Are you coming?"),
+      said("AI", "I can tell you more then."),
+      said("USER", "yes, I am invited"),
+    ];
+    expect(inContext(chat, "yes, I am invited")).toBe(
+      "And when is it?\nWhere too\nyes, I am invited"
+    );
+    const long = "Can I return the dress I bought on your website last week?";
+    expect(inContext(chat, long)).toBeNull();
+    // There is nothing before it.
+    expect(inContext([said("AI", "Hi!"), said("USER", "ok")], "ok")).toBeNull();
+    expect(inContext([said("USER", "hi")], "hi")).toBeNull();
+  });
+
+  test("the chat is about what the last two answers came from", () => {
+    const answer = (...ids: string[]) => ({
+      sender: "AI",
+      aiSources: [
+        { type: "tool", name: "check_order" },
+        ...ids.map((documentId) => ({ type: "knowledge", documentId })),
+      ],
+    });
+    expect(
+      talkedAbout([
+        answer("old"),
+        answer("a", "b"),
+        { sender: "USER" },
+        { sender: "AI", aiSources: null },
+        answer("c", "a", "d"),
+      ])
+    ).toEqual(["c", "a", "d"]);
+    expect(talkedAbout([{ sender: "USER" }])).toEqual([]);
   });
 
   test("sources are the excerpts used, once per document", () => {

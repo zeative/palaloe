@@ -5,6 +5,7 @@ import * as Providers from "./ai-providers.service";
 import {
   CHUNKS_VERSION,
   documentChunks,
+  filesLine,
   type TDocumentText,
 } from "./knowledge.chunks";
 import * as KnowledgeRepository from "./knowledge.repository";
@@ -13,6 +14,7 @@ import {
   passagesOf,
   searchPassages,
   type TPassages,
+  type TRanked,
 } from "./knowledge.search";
 import { isSample } from "./sample-id";
 
@@ -44,10 +46,10 @@ export const readingKey = (embedder: Ai.TEmbedder | null) =>
 
 /** Identifies what was embedded: same hash, same vectors. */
 export function contentHash(doc: TDocumentText, reading: string): string {
+  const read = [reading, doc.type, doc.title, doc.question, doc.content];
+  const files = filesLine(doc);
   return createHash("sha256")
-    .update(
-      JSON.stringify([reading, doc.type, doc.title, doc.question, doc.content])
-    )
+    .update(JSON.stringify(files ? [...read, files] : read))
     .digest("hex");
 }
 
@@ -129,6 +131,28 @@ async function toVector(embedder: Ai.TEmbedder | null, question: string) {
 const rounded = (score: number) => Math.round(score * 1000) / 1000;
 
 /**
+ * What was found, and the best passage of each entry the chat is about already:
+ * "and when does it start?" says nothing of what "it" is.
+ */
+function alsoAbout(
+  about: string[] = [],
+  found: TRanked[],
+  ranked: TRanked[],
+  { entries }: TPassages,
+  isOpen: (entry: { documentId: string }) => boolean
+): TRanked[] {
+  const known = new Set(found.map(({ documentId }) => documentId));
+  const rest = about
+    .filter((id) => !known.has(id) && isOpen({ documentId: id }))
+    .flatMap((id) => {
+      const best = ranked.find(({ documentId }) => documentId === id);
+      const first = entries.find(({ documentId }) => documentId === id);
+      return best ?? (first ? { ...first, score: 0 } : []);
+    });
+  return [...found, ...rest];
+}
+
+/**
  * The knowledge-base passages closest to `query`. `topScore` is the best
  * score found even when it falls under `minScore`: the reply guard reads it.
  */
@@ -139,6 +163,8 @@ export async function search(
     minScore: number;
     /** Only for a chat of the sample shop: its answers are made up. */
     withSample: boolean;
+    /** Entries the chat is about already: they come along, found or not. */
+    about?: string[];
   }
 ): Promise<{ hits: TKnowledgeHit[]; topScore: number | null }> {
   const question = query.trim().slice(0, 4000);
@@ -153,17 +179,18 @@ export async function search(
     floor: asked?.floor ?? 0,
     isOpen,
   });
+  const found = ranked
+    .filter(({ score }) => score >= options.minScore)
+    .slice(0, options.topK);
+  const hits = alsoAbout(options.about, found, ranked, passages, isOpen);
   return {
-    hits: ranked
-      .filter(({ score }) => score >= options.minScore)
-      .slice(0, options.topK)
-      .map(({ documentId, type, title, content, score }) => ({
-        documentId,
-        type,
-        title,
-        content,
-        score: rounded(score),
-      })),
+    hits: hits.map(({ documentId, type, title, content, score }) => ({
+      documentId,
+      type,
+      title,
+      content,
+      score: rounded(score),
+    })),
     topScore:
       ranked.length > 0
         ? rounded(Math.max(...ranked.map(({ score }) => score)))

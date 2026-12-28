@@ -1177,6 +1177,8 @@ model CrmKnowledgeDocument {
   indexError   String?
   chunkCount   Int              @default(0)
   charLength   Int              @default(0)
+  /// What the AI may send with it: TCrmKnowledgeFile[] in the contracts.
+  files        Json             @default("[]")
   /// sha256 of what was embedded: an edit that changes nothing skips it.
   indexedHash  String?
   createdById  String?

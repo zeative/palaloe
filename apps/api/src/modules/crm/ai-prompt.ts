@@ -2,7 +2,10 @@ import {
   CRM_AI_LANGUAGE_AUTO,
   CRM_EMAIL_TEXT_MAX,
   CRM_PLATFORM_LABELS,
+  CRM_UPLOAD_MEDIA,
   nativeText,
+  type TCrmKnowledgeFile,
+  type TCrmOutboundMediaType,
   type TScan,
   type TShownNative,
 } from "@palaloe/contracts";
@@ -41,8 +44,10 @@ export const REPLY_SCHEMA = {
       reply: { type: "string" },
       /** Numbers of the knowledge-base excerpts the reply relies on. */
       excerpts: { type: "array", items: { type: "integer" } },
+      /** Numbers of the files that go out after it. */
+      files: { type: "array", items: { type: "integer" } },
     },
-    required: ["verdict", "reply", "excerpts"],
+    required: ["verdict", "reply", "excerpts", "files"],
     additionalProperties: false,
   },
 };
@@ -76,6 +81,13 @@ export type TAiPlatform =
 /** The platforms it can write for: a draft is sent by a person. */
 export type TChatPlatform = TAiPlatform | "SHOPEE";
 
+/** One that goes with what the shop wrote down, and can go out on this platform. */
+export type TOfferedFile = TCrmKnowledgeFile & {
+  /** The entry it belongs to. */
+  from: string;
+  isSent: boolean;
+};
+
 type TOwnToolLine = { key: string; when: string };
 /** What it is for is the shop's business too, whatever else the shop sells. */
 const ownToolLines = (tools: TOwnToolLine[]) =>
@@ -93,6 +105,10 @@ type TPromptInput = {
   /** Set in a group, where each message starts with who wrote it. */
   groupName?: string | null;
   passages: TKnowledgeHit[];
+  /** What it may send along. */
+  files?: TOfferedFile[];
+  /** The shop wrote in this chat before, or its greeting goes out first. */
+  isGreeted?: boolean;
   toolNames: string[];
   /** Of those, what the company's own service does. */
   ownTools?: TOwnToolLine[];
@@ -144,6 +160,56 @@ function chatStyle(platform: TChatPlatform): string {
   return `This is a buyer chat in the shop's ${platform === "TIKTOK_SHOP" ? BUYERS_TIKTOK_SHOP : CRM_PLATFORM_LABELS[platform]} store: keep replies short, plain text, no markdown, no asterisks.`;
 }
 
+/** Two messages, or three, where one would be a block of text. */
+export const MAX_BUBBLES = 3;
+
+/**
+ * What makes a reply read as written by someone at the shop. Said as what to do,
+ * with the stock phrases named: a model told to be "friendly" writes a form letter.
+ */
+function manner({ persona, platform, draft, isGreeted }: TPromptInput) {
+  const isMail = platform === "EMAIL";
+  return [
+    isMail
+      ? "Write the way a person at the shop would: say the answer first, in plain words."
+      : "Write the way a person at the shop texts, not like a form letter: answer first, in one or two short sentences, and stop once the question is answered.",
+    persona.isFormal
+      ? ""
+      : "Go along with how they write: short with someone short, casual with someone casual (in Indonesian: 'nggak', 'udah', 'aja'), neat with someone neat.",
+    "The knowledge below is what you know, not a script. Say it in your own words, for what was asked in this chat, and keep every fact, number, time and name exactly as it is.",
+    "When something went wrong for them, respond to that first, in ordinary words, then say the next step. Apologise once.",
+    "Ask one thing at a time, and only what you need to go on.",
+    isGreeted && !isMail
+      ? "They were greeted already: start with the answer. Someone who only says hello is asked what it is about."
+      : "",
+    "Use their name now and then at most. Look at what you wrote in this chat before: do not say a sentence, or end on one, a second time.",
+    "Leave out stock phrases: thanking them for their message, repeating their question, praising it, being sorry for the inconvenience, offering more help at the end.",
+    "Asked whether you are a person, say that you are the shop's AI assistant.",
+    isMail || draft !== undefined
+      ? ""
+      : `Most replies are one message. When there are two things to say, such as an answer and then a question, put an empty line between them: each part goes out as a message of its own, ${MAX_BUBBLES} at most.`,
+  ];
+}
+
+const FILE_KIND: Record<TCrmOutboundMediaType, string> = {
+  image: "photo",
+  video: "video",
+  audio: "audio",
+  document: "file",
+};
+
+function filesSection(files: TOfferedFile[], most: number): string {
+  return [
+    "## Files you can send",
+    ...files.map(
+      ({ name, mimeType, from, isSent }, i) =>
+        `${i + 1}. ${name} (${FILE_KIND[CRM_UPLOAD_MEDIA[mimeType].type]}, goes with "${from}")${isSent ? ", sent in this chat already" : ""}`
+    ),
+    `Send one when the customer asks for it, or asks about the very thing it shows: the poster along with what you say of the event, the price list along with the prices. Put its number in \`files\`, ${most === 1 ? "one" : `${most} at most`}. It goes out right after your reply, so introduce it in a few words and do not describe all that is on it.`,
+    "Send one again only when they ask for it again. Never say you send anything that is not on this list.",
+  ].join("\n");
+}
+
 /** Marketplace chats must keep the buyer, the order and the payment on the marketplace. */
 const MARKETPLACE_RULES = [
   "Never ask or invite the buyer to continue outside the marketplace: no phone numbers, WhatsApp, Instagram, email, websites or links, even if the knowledge below mentions them.",
@@ -185,6 +251,7 @@ export function buildSystemPrompt(input: TPromptInput): string {
         ? ""
         : "If the customer writes in another language, answer in theirs.",
       chatStyle(input.platform),
+      ...manner(input),
       ...(input.platform === "TIKTOK_SHOP" || input.platform === "SHOPEE"
         ? MARKETPLACE_RULES
         : []),
@@ -226,7 +293,7 @@ export function buildSystemPrompt(input: TPromptInput): string {
     }
     if (input.toolNames.includes("escalate_to_human")) {
       lines.push(
-        "- Use escalate_to_human when the customer asks for a person, complains, wants a refund, exchange or cancellation, or needs something you cannot do."
+        "- Use escalate_to_human when the customer asks for a person, complains, wants a refund, exchange or cancellation, or needs something you cannot do. What they only want to know, you answer yourself. You leave the chat with it: ask what you still have to ask first."
       );
     }
     lines.push(...ownToolLines(input.ownTools ?? []));
@@ -255,6 +322,10 @@ export function buildSystemPrompt(input: TPromptInput): string {
     );
   }
 
+  if (input.files?.length) {
+    sections.push(filesSection(input.files, maxFiles(input.platform)));
+  }
+
   if (input.draft) {
     sections.push(
       `## Started by the team member\nKeep what they mean, and finish or improve it:\n<draft>\n${input.draft.trim()}\n</draft>`
@@ -266,6 +337,9 @@ export function buildSystemPrompt(input: TPromptInput): string {
       "## Your answer",
       "Answer as JSON. `reply` is the message for the customer.",
       "`excerpts` lists the numbers of the knowledge base excerpts whose facts are in the reply; leave it empty when none are.",
+      input.files?.length
+        ? "`files` lists the numbers of the files to send with it; leave it empty when none are."
+        : "`files` stays empty: there is nothing to send.",
       "`verdict` files the reply:",
       '- "answer": every fact in the reply comes from the shop facts, the knowledge base, a tool result or the chat; greetings, thanks and small talk count too.',
       '- "off_topic": the customer asked about something other than the shop.',
@@ -396,9 +470,10 @@ export function historyMessages(messages: THistoryMessage[]): TChatMessage[] {
     const by = message.authorName ? `${message.authorName}: ` : "";
     const role = message.sender === "USER" ? "user" : "assistant";
     const last = turns.at(-1);
-    // Consecutive messages from one side read as one turn.
+    // Consecutive messages from one side read as one turn; ours the way they
+    // are written, with an empty line between them.
     if (last && last.role === role && typeof last.content === "string") {
-      last.content = `${last.content}\n${by}${text}`;
+      last.content = `${last.content}${role === "user" ? "\n" : "\n\n"}${by}${text}`;
     } else if (role === "user") {
       turns.push({ role: "user", content: `${by}${text}` });
     } else {
@@ -407,6 +482,11 @@ export function historyMessages(messages: THistoryMessage[]): TChatMessage[] {
   }
   return turns;
 }
+
+const numbersOf = (value: unknown): number[] =>
+  Array.isArray(value)
+    ? value.filter((n): n is number => Number.isInteger(n))
+    : [];
 
 /**
  * The customer's message, its verdict and the excerpts it used, out of the
@@ -417,6 +497,7 @@ export function readReply(content: string): {
   verdict: TReplyVerdict;
   text: string;
   excerpts: number[];
+  files: number[];
 } {
   // Some models think aloud first, or put the JSON in a code block.
   const trimmed = content
@@ -427,7 +508,10 @@ export function readReply(content: string): {
   try {
     const parsed: unknown = JSON.parse(trimmed);
     if (typeof parsed === "object" && parsed !== null) {
-      const { verdict, reply, excerpts } = parsed as Record<string, unknown>;
+      const { verdict, reply, excerpts, files } = parsed as Record<
+        string,
+        unknown
+      >;
       if (
         typeof reply === "string" &&
         MODEL_VERDICTS.includes(verdict as (typeof MODEL_VERDICTS)[number])
@@ -435,19 +519,18 @@ export function readReply(content: string): {
         return {
           verdict: verdict as TReplyVerdict,
           text: reply.trim(),
-          excerpts: Array.isArray(excerpts)
-            ? excerpts.filter((n): n is number => Number.isInteger(n))
-            : [],
+          excerpts: numbersOf(excerpts),
+          files: numbersOf(files),
         };
       }
     }
   } catch {
     // Not JSON: a model that ignored the format answered in plain text.
     if (trimmed && !trimmed.startsWith("{")) {
-      return { verdict: "answer", text: trimmed, excerpts: [] };
+      return { verdict: "answer", text: trimmed, excerpts: [], files: [] };
     }
   }
-  return { verdict: "no_answer", text: "", excerpts: [] };
+  return { verdict: "no_answer", text: "", excerpts: [], files: [] };
 }
 
 /** Longest message each platform accepts, with room to spare. */
@@ -458,6 +541,42 @@ const MAX_PART: Record<TAiPlatform, number> = {
   TIKTOK_SHOP: 1800,
   EMAIL: CRM_EMAIL_TEXT_MAX,
 };
+
+/** What a platform lets us send, and how many: an email is one, with one file. */
+export const maxFiles = (platform: TChatPlatform) =>
+  platform === "EMAIL" ? 1 : 3;
+export function takesFile(platform: TChatPlatform, mimeType: string): boolean {
+  if (platform === "SHOPEE") return false;
+  if (platform === "TIKTOK" || platform === "TIKTOK_SHOP") {
+    return mimeType.startsWith("image/");
+  }
+  if (platform === "INSTAGRAM") {
+    return (
+      /^(image|video|audio)\//.test(mimeType) || mimeType === "application/pdf"
+    );
+  }
+  return true;
+}
+
+/**
+ * The messages a reply goes out as: its parts, as the model set them apart with
+ * an empty line. More than MAX_BUBBLES and the rest stays together.
+ */
+export function bubblesOf(text: string, platform: TAiPlatform): string[] {
+  if (platform === "EMAIL") return splitForPlatform(text, platform);
+  const parts = text
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const bubbles =
+    parts.length > MAX_BUBBLES
+      ? [
+          ...parts.slice(0, MAX_BUBBLES - 1),
+          parts.slice(MAX_BUBBLES - 1).join("\n\n"),
+        ]
+      : parts;
+  return bubbles.flatMap((part) => splitForPlatform(part, platform));
+}
 
 /** Splits a long reply into messages the platform accepts, at paragraphs. */
 export function splitForPlatform(

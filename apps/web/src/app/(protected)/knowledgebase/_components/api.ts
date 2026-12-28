@@ -1,5 +1,6 @@
 "use client";
 
+import type { TCrmKnowledgeFile } from "@palaloe/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import {
@@ -19,6 +20,7 @@ export type KnowledgeEntry = {
   title: string;
   question: string;
   content: string;
+  files: TCrmKnowledgeFile[];
   isActive: boolean;
   chunkCount: number;
   vectorStatus: VectorStatus;
@@ -42,6 +44,7 @@ function toEntry(d: TKnowledgeDocumentResponse): KnowledgeEntry {
     title: d.title,
     question: d.question || d.title,
     content: d.content ?? "",
+    files: d.files ?? [],
     isActive: d.isActive,
     chunkCount: d.chunkCount ?? 0,
     vectorStatus:

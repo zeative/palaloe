@@ -160,12 +160,16 @@ export async function sendNative(
 
 /** "typing…" on the other side. Best effort: nothing waits for it. */
 export function typing(thread: TThread, lastInbound: string | null): void {
-  if (thread.platform !== "WHATSAPP") return;
-  const sent = isViaPhone(thread.channel)
-    ? Web.typing(from(thread), thread.externalId)
-    : lastInbound
-      ? Meta.whatsappTyping(from(thread), lastInbound)
-      : null;
+  let sent: Promise<void> | null = null;
+  if (thread.platform === "INSTAGRAM") {
+    sent = Meta.instagramTyping(from(thread), igsid(thread));
+  } else if (thread.platform !== "WHATSAPP") {
+    return;
+  } else if (isViaPhone(thread.channel)) {
+    sent = Web.typing(from(thread), thread.externalId);
+  } else if (lastInbound) {
+    sent = Meta.whatsappTyping(from(thread), lastInbound);
+  }
   sent?.catch(() => undefined);
 }
 

@@ -1,22 +1,32 @@
 import type {
   crmCreateKnowledgeSchema,
   crmUpdateKnowledgeSchema,
+  TCrmKnowledgeFile,
   TCrmKnowledgeFound,
   TCrmKnowledgeRead,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import * as Ai from "$pkg/ai";
+import * as Storage from "$pkg/storage";
 import * as Providers from "./ai-providers.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import type { TKnowledgeListQuery } from "./crm.validation";
 import * as KnowledgeIndexer from "./knowledge.indexer";
 import * as KnowledgeRepository from "./knowledge.repository";
 
-type TCreateInput = z.output<typeof crmCreateKnowledgeSchema>;
+type TCreateInput = Omit<z.output<typeof crmCreateKnowledgeSchema>, "files"> & {
+  files?: TCrmKnowledgeFile[];
+};
 type TUpdateInput = z.output<typeof crmUpdateKnowledgeSchema>;
 
 const NOT_FOUND = () => fail("Knowledge entry not found", 404);
+
+/** Sent to customers later on: only what was uploaded here. */
+const strangeFile = (files: TCrmKnowledgeFile[] = []) =>
+  files.some(({ url }) => !Storage.isOwnFile(url))
+    ? fail("Attach the file again: this one is not in your storage", 422)
+    : null;
 
 export async function list(
   query: TKnowledgeListQuery
@@ -36,12 +46,15 @@ export async function create(
   authorId: string,
   { sample = false } = {}
 ): Promise<Result<{ id: string }>> {
+  const strange = strangeFile(data.files);
+  if (strange) return strange;
   const doc = await KnowledgeRepository.create({
     type: data.type,
     title: data.title,
     // A document has no question; an FAQ's is required by the schema.
     question: data.type === "FAQ" ? data.question : null,
     content: data.content,
+    files: data.files,
     isActive: data.isActive,
     createdById: authorId,
     sample,
@@ -54,6 +67,8 @@ export async function update(
   id: string,
   data: TUpdateInput
 ): Promise<Result<{ id: string }>> {
+  const strange = strangeFile(data.files);
+  if (strange) return strange;
   const existing = await KnowledgeRepository.findById(id);
   if (!existing) return NOT_FOUND();
   if (existing.type === "FAQ" && data.question === null) {
@@ -69,6 +84,7 @@ export async function update(
     ...(data.question === undefined || existing.type !== "FAQ"
       ? {}
       : { question: data.question }),
+    ...(data.files ? { files: data.files } : {}),
     content,
     charLength: content.length,
     isActive,

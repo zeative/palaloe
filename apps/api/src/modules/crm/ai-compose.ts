@@ -1,4 +1,4 @@
-import type { TCrmMessageSource } from "@palaloe/contracts";
+import type { TCrmKnowledgeFile, TCrmMessageSource } from "@palaloe/contracts";
 import type { OwnTool } from "$generated/prisma/client/client";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
@@ -6,11 +6,14 @@ import {
   buildSystemPrompt,
   DEFAULT_PERSONA,
   historyMessages,
+  maxFiles,
   REPLY_SCHEMA,
   readReply,
   type TChatPlatform,
+  type TOfferedFile,
   type TPersona,
   type TReplyVerdict,
+  takesFile,
 } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
@@ -24,6 +27,7 @@ import {
 import type * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
+import * as KnowledgeRepository from "./knowledge.repository";
 import * as OwnTools from "./own-tools.service";
 import { isSample } from "./sample-id";
 
@@ -35,6 +39,8 @@ import { isSample } from "./sample-id";
  */
 
 const MAX_TOOL_ROUNDS = 4;
+/** Files the model is told of at once. */
+const MAX_OFFERED = 12;
 
 export type TAiSettings = {
   persona: TPersona;
@@ -89,6 +95,8 @@ export type TComposed = {
   text: string;
   verdict: TReplyVerdict;
   sources: TCrmMessageSource[];
+  /** What goes out after it. */
+  files: TCrmKnowledgeFile[];
   /** Set when the model asked for a person to take over. */
   escalation: { reason: string } | null;
   /** The best knowledge-base match, even one too weak to use. */
@@ -97,20 +105,35 @@ export type TComposed = {
   searchFailed: boolean;
 };
 
+/** Passages the second look adds to those of the first. */
+const MORE_IN_CONTEXT = 3;
+
 async function searchKnowledge(
   question: string,
   settings: TAiSettings,
-  withSample: boolean
+  withSample: boolean,
+  history: THistory
 ) {
   const nothing = { hits: [], topScore: null, failed: false };
   if (!settings.rag || !question) return nothing;
-  try {
-    const found = await KnowledgeIndexer.search(question, {
+  const look = (text: string, about: string[] = []) =>
+    KnowledgeIndexer.search(text, {
       topK: settings.ragTopK,
       minScore: settings.ragMinScore,
       withSample,
+      about,
     });
-    return { ...found, failed: false };
+  const wider = inContext(history, question);
+  try {
+    const [found, more] = await Promise.all([
+      look(question, talkedAbout(history)),
+      wider ? look(wider) : null,
+    ]);
+    const known = new Set(found.hits.map(({ content }) => content));
+    const added = (more?.hits ?? [])
+      .filter(({ content }) => !known.has(content))
+      .slice(0, MORE_IN_CONTEXT);
+    return { ...found, hits: [...found.hits, ...added], failed: false };
   } catch (error) {
     log.warn("The knowledge base could not be searched", {
       reason: Ai.describeError(error),
@@ -147,6 +170,70 @@ export function sourcesOf(
   ];
 }
 
+/** Answers looked back on, and the most entries they bring along. */
+const LOOK_BACK = 2;
+const MAX_ABOUT = 3;
+
+/** The entries the last answers came from: "can I see it?" names none of them. */
+export const talkedAbout = (
+  history: { sender: string; aiSources?: unknown }[]
+): string[] =>
+  [
+    ...new Set(
+      history
+        .filter(({ sender, aiSources }) => sender === "AI" && aiSources)
+        .slice(-LOOK_BACK)
+        .reverse()
+        .flatMap(({ aiSources }) => aiSources as TCrmMessageSource[])
+        .flatMap((source) =>
+          source.type === "knowledge" ? source.documentId : []
+        )
+    ),
+  ].slice(0, MAX_ABOUT);
+
+/** Longer than this, a message says by itself what it is about. */
+const SHORT_WORDS = 8;
+
+/**
+ * A short message together with what they wrote before our last reply: "when is
+ * it?", "Are you coming?", "yes, I am". Null when it stands on its own.
+ */
+export function inContext(
+  history: { sender: string; content: string }[],
+  question: string
+): string | null {
+  if (question.trim().split(/\s+/).length > SHORT_WORDS) return null;
+  const ours = history.findLastIndex(({ sender }) => sender !== "USER");
+  const end = history
+    .slice(0, Math.max(0, ours))
+    .findLastIndex(({ sender }) => sender === "USER");
+  if (end < 0) return null;
+  const start = history
+    .slice(0, end)
+    .findLastIndex(({ sender }) => sender !== "USER");
+  const before = history.slice(start + 1, end + 1).map((m) => m.content);
+  return [...before, question].filter(Boolean).join("\n");
+}
+
+/** What goes with the entries this is about, as far as the platform takes it. */
+async function filesFor(
+  hits: KnowledgeIndexer.TKnowledgeHit[],
+  history: THistory,
+  platform: TChatPlatform
+): Promise<TOfferedFile[]> {
+  const ids = [...new Set(hits.map(({ documentId }) => documentId))];
+  if (ids.length === 0) return [];
+  const sent = new Set(
+    history.flatMap(({ sender, mediaUrl }) =>
+      sender !== "USER" && mediaUrl ? mediaUrl : []
+    )
+  );
+  return (await KnowledgeRepository.filesOf(ids))
+    .filter(({ mimeType }) => takesFile(platform, mimeType))
+    .slice(0, MAX_OFFERED)
+    .map((file) => ({ ...file, isSent: sent.has(file.url) }));
+}
+
 export async function compose(input: {
   conversation: TConversationForSending;
   platform: TChatPlatform;
@@ -165,8 +252,13 @@ export async function compose(input: {
   const knowledge = await searchKnowledge(
     question,
     settings,
-    isSample(conversation.id)
+    isSample(conversation.id),
+    history
   );
+  // A draft is text for the composer: whoever sends it attaches things there.
+  const files = isDraft
+    ? []
+    : await filesFor(knowledge.hits, history, platform);
   // Whoever asked for the draft is the person it would be handed to, and nothing
   // comes of a draft until it is sent. A group is nobody to sell to.
   const own = OwnTools.offered(settings.own, {
@@ -201,6 +293,10 @@ export async function compose(input: {
         customerName: contact.isGroup ? null : contact.name || null,
         groupName: contact.isGroup ? contact.name : null,
         passages: knowledge.hits,
+        files,
+        isGreeted:
+          (Boolean(settings.welcomeMessage) && platform !== "EMAIL") ||
+          history.some(({ sender }) => sender !== "USER"),
         toolNames: tools.map((tool) => tool.function.name),
         ownTools: own,
         draft: input.draft,
@@ -249,6 +345,9 @@ export async function compose(input: {
     text: read.text,
     verdict: read.verdict,
     sources: sourcesOf(knowledge.hits, read.excerpts, ctx.used, ctx.usedOwn),
+    files: [...new Set(read.files)]
+      .flatMap((number) => files[number - 1] ?? [])
+      .slice(0, maxFiles(platform)),
     escalation: ctx.escalation,
     topScore: knowledge.topScore,
     searchFailed: knowledge.failed,

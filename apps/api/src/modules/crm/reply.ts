@@ -1,7 +1,11 @@
-import type { TCrmMessageSource } from "@palaloe/contracts";
+import {
+  CRM_UPLOAD_MEDIA,
+  type TCrmKnowledgeFile,
+  type TCrmMessageSource,
+} from "@palaloe/contracts";
 import type { CrmSender } from "$generated/prisma/client/client";
 import { log } from "$pkg/logger";
-import { splitForPlatform, type TAiPlatform } from "./ai-prompt";
+import { bubblesOf, splitForPlatform, type TAiPlatform } from "./ai-prompt";
 import * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as Email from "./email.service";
@@ -22,6 +26,40 @@ export const isAiPlatform = (platform: string): platform is TAiPlatform =>
 
 type TStored = Awaited<ReturnType<typeof ConversationRepository.updateMessage>>;
 
+/** One message: some text, a file, or in an email both. */
+type TPart = { text: string; file?: TCrmKnowledgeFile };
+
+/** How a reply is written by someone who is there, rather than thrown over. */
+type TPace = {
+  /** Something of ours went out just now: the first part waits as well. */
+  isFollowing?: boolean;
+  /** Asked before each part that waited: whether it is still ours to answer. */
+  goesOn: () => Promise<boolean>;
+};
+
+/** The time it takes to type a line, held short. Tests set `scale` to 0. */
+export const typingTime = { scale: 1 };
+const typingMs = ({ text, file }: TPart) =>
+  typingTime.scale * (file ? 1_200 : Math.min(3_500, 700 + text.length * 25));
+
+function partsOf(
+  text: string,
+  files: TCrmKnowledgeFile[],
+  platform: TAiPlatform,
+  isPaced: boolean
+): TPart[] {
+  const parts: TPart[] = (isPaced ? bubblesOf : splitForPlatform)(
+    text,
+    platform
+  ).map((part) => ({ text: part }));
+  if (platform !== "EMAIL") {
+    return [...parts, ...files.map((file) => ({ text: "", file }))];
+  }
+  // It is attached to what is written.
+  const last = parts.pop() ?? { text: "" };
+  return [...parts, { ...last, file: files[0] }];
+}
+
 /**
  * Sends it to the platform, one stored message per part. Resolves to why a part
  * did not go out, or null.
@@ -32,18 +70,37 @@ export async function send(
   {
     sender,
     sources = [],
+    files = [],
+    pace,
     stored,
   }: {
     sender: Exclude<CrmSender, "USER">;
     sources?: TCrmMessageSource[];
+    /** They go out after the text. */
+    files?: TCrmKnowledgeFile[];
+    /** Its parts one by one, with "typing…" in between. */
+    pace?: TPace;
     /** Each message as it came to be, sent or not. */
     stored?: TStored[];
   }
 ): Promise<string | null> {
   const { platform } = conversation;
   if (!isAiPlatform(platform)) return "Replies are not possible here";
-  const parts = splitForPlatform(text, platform);
+  const parts = partsOf(text, files, platform, Boolean(pace));
+  // One answer, however many messages: its sources close the last one with text.
+  const closing = parts.findLastIndex((part) => part.text);
+  const answers =
+    pace && (parts.length > 1 || pace.isFollowing)
+      ? await ConversationRepository.latestInboundExternalId(conversation.id)
+      : null;
   for (const [i, part] of parts.entries()) {
+    if (pace && (i > 0 || pace.isFollowing)) {
+      if (!isSample(conversation.id)) Outbound.typing(conversation, answers);
+      await Bun.sleep(typingMs(part));
+      // Someone took over in the middle of it: the rest is theirs to say.
+      if (!(await pace.goesOn())) return null;
+    }
+    const { file } = part;
     const now = new Date();
     const email =
       platform === "EMAIL" ? await Email.envelope(conversation, {}) : null;
@@ -51,12 +108,17 @@ export async function send(
       conversationId: conversation.id,
       sender,
       isAutomatic: sender === "AGENT",
-      content: part,
-      ...(email ? { email } : {}),
-      // One answer, however many messages: its sources close the last one.
-      ...(sources.length > 0 && i === parts.length - 1
-        ? { aiSources: sources }
+      content: part.text,
+      ...(file
+        ? {
+            mediaUrl: file.url,
+            mediaType: CRM_UPLOAD_MEDIA[file.mimeType].type,
+            mediaFilename: file.filename,
+            mediaMimeType: file.mimeType,
+          }
         : {}),
+      ...(email ? { email } : {}),
+      ...(sources.length > 0 && i === closing ? { aiSources: sources } : {}),
       deliveryStatus: "PENDING",
       createdAt: now,
     });
@@ -70,7 +132,19 @@ export async function send(
     try {
       const externalMessageId =
         email && !isSample(conversation.id)
-          ? await Email.deliver(conversation, email, part, {}, true)
+          ? await Email.deliver(
+              conversation,
+              email,
+              part.text,
+              file
+                ? {
+                    mediaUrl: file.url,
+                    mediaFilename: file.filename,
+                    mediaMimeType: file.mimeType,
+                  }
+                : {},
+              true
+            )
           : await deliver(conversation, platform, part);
       tell(
         await ConversationRepository.updateMessage(message.id, {
@@ -110,18 +184,25 @@ export async function send(
 function deliver(
   conversation: TConversationForSending,
   platform: TAiPlatform,
-  part: string
+  { text, file }: TPart
 ): Promise<string | null> {
   if (isSample(conversation.id)) return Promise.resolve(null);
   if (platform !== "TIKTOK_SHOP" && platform !== "TIKTOK") {
-    return Outbound.sendText(conversation, part);
+    return file
+      ? Outbound.sendMedia(
+          conversation,
+          { ...file, type: CRM_UPLOAD_MEDIA[file.mimeType].type },
+          text
+        )
+      : Outbound.sendText(conversation, text);
   }
   // Labelled as a bot reply on the marketplace.
   return MarketplaceService.send({
     platform,
     channelId: conversation.channelId,
     conversationExternalId: conversation.externalId,
-    text: part,
+    text,
+    image: file,
     byAi: true,
   });
 }
