@@ -1,6 +1,6 @@
 "use client";
 
-import type { TCrmConversationQueue } from "@palaloe/contracts";
+import type { TCrmChannel, TCrmConversationQueue } from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
@@ -34,7 +34,7 @@ import { useChannels } from "@/services/channels";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettled } from "@/hooks/use-settled";
 import { useMay } from "@/stores/auth";
-import { besideLogo } from "@/utils/account-tags";
+import { accountAddress } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
 import { ChatMenu } from "./chat-menu";
@@ -119,6 +119,8 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   );
   const isUnset = !!platform && !url.accountId && !url.chatId;
   const pick = isUnset ? entry?.accountId : undefined;
+  // On the first load the address changes without anyone here hearing of it.
+  const accountId = url.accountId ?? pick;
   useEffect(() => {
     if (!pick) return;
     const next = new URLSearchParams(window.location.search);
@@ -131,13 +133,13 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     ({ type, sample }) => type === platform && !sample,
   );
   const account =
-    own.find(({ id }) => id === url.accountId) ??
+    own.find(({ id }) => id === accountId) ??
     (own.length === 1 ? own[0] : undefined);
   const off = account && !account.canSend ? account : null;
 
   const query: TChatFilters = {
     platform,
-    channelId: url.accountId,
+    channelId: accountId,
     queue: url.queue === "all" ? undefined : url.queue,
     unread: url.unread || undefined,
     search: useSettled(search.trim()) || undefined,
@@ -156,7 +158,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   const isEmpty =
     url.queue === "all" &&
     !url.unread &&
-    !url.accountId &&
+    !accountId &&
     !query.search &&
     list.isSuccess &&
     !list.isPlaceholderData &&
@@ -190,7 +192,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
       >
         <ListHeader
           platform={platform}
-          accountId={url.accountId}
+          account={account}
           search={search}
           onSearchChange={setSearch}
           filters={filters}
@@ -206,7 +208,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           ) : null}
           <Queues
             platform={platform}
-            accountId={url.accountId}
+            accountId={accountId}
             value={url.queue}
             onChange={(queue) =>
               url.set({ queue: queue === "all" ? null : queue })
@@ -259,7 +261,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
                 <ConversationRow
                   chat={chat}
                   showChannel={!platform && mixed}
-                  showAccount={!url.accountId}
+                  showAccount={!accountId}
                   agentName={agentName}
                   active={showChat && chat.id === url.chatId}
                   onOpen={() => openChat(chat.id)}
@@ -506,17 +508,15 @@ const TITLE =
  */
 function ChannelTitle({
   platform,
-  accountId,
+  account,
 }: {
   platform?: TPlatform;
-  accountId?: string;
+  account?: TCrmChannel;
 }) {
-  const { data: accounts = [] } = useChannels();
   const entries = useChannelEntries();
   const meta = platform ? PLATFORM_META[platform] : null;
-  const account = accounts.find(({ id }) => id === accountId);
   const name =
-    (account && besideLogo(account.name)) ??
+    (account && accountAddress(account)) ??
     meta?.label ??
     (entries.length > 0 ? "All channels" : "Inbox");
   const title = (
@@ -531,7 +531,9 @@ function ChannelTitle({
           aria-hidden
         />
       ) : null}
-      <span className={TITLE}>{name}</span>
+      <span className={TITLE} title={name}>
+        {name}
+      </span>
     </>
   );
   return (
@@ -580,9 +582,9 @@ function ChannelTitle({
                   />
                   <span className="min-w-0 flex-1 truncate">
                     {entry.title}
-                    {entry.phone ? (
+                    {entry.address ? (
                       <span className="text-subtle-foreground ml-2 text-xs">
-                        {entry.phone}
+                        {entry.address}
                       </span>
                     ) : null}
                   </span>

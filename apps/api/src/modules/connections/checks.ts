@@ -162,7 +162,15 @@ const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
     "accountId",
     "This token can't open that WhatsApp account.",
     () => Meta.listNumbers(accountId, accessToken)
-  );
+  ).catch((error: Refused) => {
+    // The other ID on Meta's page: it opens, and has no numbers in it.
+    throw error.message.includes("nonexisting field (phone_numbers)")
+      ? new Refused(
+          "This is the ID of a number. Paste the Messaging account ID: Meta shows both.",
+          "accountId"
+        )
+      : error;
+  });
   if (all.length === 0) {
     throw new Refused(
       "This WhatsApp account has no number yet. Add one first.",

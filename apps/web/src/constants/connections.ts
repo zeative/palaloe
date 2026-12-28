@@ -136,7 +136,7 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
         label: "Access token",
         where: "Business settings, System users",
         url: META_PAGES.business,
-        hint: "System users in the menu: add one, assign your app and WhatsApp account, then generate a token that never expires, with whatsapp_business_messaging and whatsapp_business_management.",
+        hint: "Open System users in the menu. Add an Employee, assign your app, WhatsApp account and Messaging account, then generate a token that never expires, with whatsapp_business_messaging and whatsapp_business_management.",
       },
       phoneNumberId: { label: "Which number?" },
       pin: {

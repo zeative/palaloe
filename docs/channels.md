@@ -72,7 +72,7 @@ WhatsApp app.
 | App ID | [Your apps](https://developers.facebook.com/apps/). None yet? [Create one](https://developers.facebook.com/apps/create/), "Connect with customers through WhatsApp" |
 | App secret | The app, App settings, Basic |
 | Messaging account ID | The app, WhatsApp, API Setup. It used to be called WhatsApp Business Account ID |
-| Access token | [Business settings](https://business.facebook.com/latest/settings), System users: add one, assign it the app and the WhatsApp account, and generate a token with `whatsapp_business_messaging` and `whatsapp_business_management` |
+| Access token | [Business settings](https://business.facebook.com/latest/settings), System users: add an Employee, assign it the app, the WhatsApp account and the Messaging account (an Admin opens every account of the business), and generate a token with `whatsapp_business_messaging` and `whatsapp_business_management` |
 
 Palaloe does the rest:
 
