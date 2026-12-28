@@ -1,9 +1,13 @@
-import type { TCrmMessageSource } from "@palaloe/contracts";
+import {
+  CRM_AI_LANGUAGE_AUTO,
+  type TCrmMessageSource,
+} from "@palaloe/contracts";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
 import { compose, settingsFor } from "./ai-compose";
 import type { TReplyVerdict } from "./ai-prompt";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import { languageOf } from "./call-language";
 import * as Comments from "./comments.service";
 import * as ConversationRepository from "./conversation.repository";
 import {
@@ -18,6 +22,7 @@ import * as Reply from "./reply";
 import * as ReplyCheck from "./reply-check.service";
 import { textOf } from "./text-of";
 import * as VoiceNotes from "./voice-notes.service";
+import { isIndonesian } from "./word-search";
 
 /**
  * The AI's replies in the inbox.
@@ -42,6 +47,18 @@ const DEFAULT_ESCALATION_TEXT: Record<string, string> = {
   id: "Baik kak, aku sambungkan ke tim kami ya. Mohon ditunggu sebentar 🙏",
   en: "Sure, I'm passing you to our team. They'll be with you shortly 🙏",
 };
+
+/** Which of the two they would rather read. */
+function theirLanguage(
+  history: { sender: string; content: string }[],
+  phone: string | null
+) {
+  const said = history
+    .filter(({ sender }) => sender === "USER")
+    .map(({ content }) => content)
+    .join(" ");
+  return (isIndonesian(said) ?? languageOf(phone) === "id") ? "id" : "en";
+}
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const running = new Map<string, Promise<void>>();
@@ -235,7 +252,11 @@ export async function replyNow(conversationId: string): Promise<void> {
       }).catch(() => undefined);
     }
 
-    const language = settings.persona.language === "en" ? "en" : "id";
+    const { language: chosen } = settings.persona;
+    const language =
+      chosen === CRM_AI_LANGUAGE_AUTO
+        ? theirLanguage(history, conversation.contact.noWhatsapp)
+        : chosen;
     let answer = composed.text;
     if (composed.escalation) {
       answer =

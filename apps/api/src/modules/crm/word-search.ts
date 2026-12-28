@@ -8,14 +8,19 @@
  * contains the other, or shares most of its letter triples, counts in part.
  */
 
-const COMMON = new Set(
+const ENGLISH = new Set(
   (
     "a an and are as at be by can do does for from get have how i if in is it me my of on or our " +
-    "that the this to was we what when where which who will with you your " +
+    "that the this to was we what when where which who will with you your"
+  ).split(" ")
+);
+const INDONESIAN = new Set(
+  (
     "ada aja apa apakah atau bagaimana berapa bisa buat dan dari dengan di gak ga gan gimana ini itu " +
     "ka kah kak kakak kalau kalo ke lagi min mau nggak ngga nya pada saya sih sis sudah tidak untuk udah ya yang"
   ).split(" ")
 );
+const COMMON = new Set([...ENGLISH, ...INDONESIAN]);
 
 /** What Indonesian puts around a word, written neatly or as it is said. */
 const ENDINGS = /(nya|kan|lah|kah|an|in|ku|mu|i)$/;
@@ -32,6 +37,14 @@ function stemOf(word: string): string {
     if (without.length >= 4) stem = without;
   }
   return stem;
+}
+
+/** Whether someone writes Indonesian; null when they said too little to tell. */
+export function isIndonesian(text: string): boolean | null {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const theirs = words.filter((word) => INDONESIAN.has(word)).length;
+  const others = words.filter((word) => ENGLISH.has(word)).length;
+  return theirs === others ? null : theirs > others;
 }
 
 export function wordsOf(text: string): string[] {

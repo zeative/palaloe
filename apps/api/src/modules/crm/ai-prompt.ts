@@ -1,4 +1,5 @@
 import {
+  CRM_AI_LANGUAGE_AUTO,
   CRM_EMAIL_TEXT_MAX,
   CRM_PLATFORM_LABELS,
   nativeText,
@@ -63,7 +64,7 @@ export const DEFAULT_PERSONA: TPersona = {
     "Help customers with products, sizes, stock, prices, ordering, payment, delivery and the status of their orders.",
     "Answer briefly, warmly and clearly. Use emoji sparingly.",
   ].join("\n"),
-  language: "en",
+  language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
   knowledgeContext: null,
   forbiddenTopics: null,
@@ -104,6 +105,15 @@ type TPromptInput = {
 };
 
 function languageRule(persona: TPersona) {
+  if (persona.language === CRM_AI_LANGUAGE_AUTO) {
+    return [
+      "Reply in the language of the customer's last message, whatever language these instructions or the knowledge are in.",
+      "When it does not say, as with a picture, an emoji or an order number, stay in the language of the chat so far.",
+      persona.isFormal
+        ? "Keep a polite and formal tone (in Indonesian: 'Anda')."
+        : "Keep a friendly, casual tone (in Indonesian: 'kak').",
+    ].join(" ");
+  }
   if (persona.language === "en") {
     return persona.isFormal
       ? "Reply in English, in a polite and formal tone."
@@ -171,7 +181,9 @@ export function buildSystemPrompt(input: TPromptInput): string {
     [
       "## How to reply",
       languageRule(persona),
-      "If the customer writes in another language, answer in theirs.",
+      persona.language === CRM_AI_LANGUAGE_AUTO
+        ? ""
+        : "If the customer writes in another language, answer in theirs.",
       chatStyle(input.platform),
       ...(input.platform === "TIKTOK_SHOP" || input.platform === "SHOPEE"
         ? MARKETPLACE_RULES

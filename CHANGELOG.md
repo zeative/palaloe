@@ -2,6 +2,13 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.5 - 2026-12-28
+
+### New
+
+- **An agent can answer in the customer's language:** set its Language to Auto. New agents start
+  with it, and those you have stay as they are. What you wrote under Says goes out as you wrote it.
+
 ## 0.7.4 - 2026-12-28
 
 ### Better

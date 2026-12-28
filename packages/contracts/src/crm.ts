@@ -857,7 +857,9 @@ export type TCrmVectorStatus = (typeof CRM_VECTOR_STATUSES)[number];
 export const CRM_REPLY_GUARD_MODES = ["OFF", "SHADOW", "ACTIVE"] as const;
 export type TCrmReplyGuardMode = (typeof CRM_REPLY_GUARD_MODES)[number];
 
-export const CRM_AI_LANGUAGES = ["id", "en"] as const;
+/** The customer's own, whichever that is. */
+export const CRM_AI_LANGUAGE_AUTO = "auto";
+export const CRM_AI_LANGUAGES = [CRM_AI_LANGUAGE_AUTO, "id", "en"] as const;
 
 /**
  * What the AI may do while answering a customer. EXTERNAL tools run in
@@ -914,7 +916,7 @@ const crmAiAgentFields = {
 export const crmCreateAiAgentSchema = z.strictObject({
   ...crmAiAgentFields,
   agentType: crmAiAgentFields.agentType.default("CUSTOM"),
-  language: crmAiAgentFields.language.default("en"),
+  language: crmAiAgentFields.language.default(CRM_AI_LANGUAGE_AUTO),
   isFormal: crmAiAgentFields.isFormal.default(false),
   isActive: crmAiAgentFields.isActive.default(true),
 });

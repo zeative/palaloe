@@ -883,7 +883,7 @@ model CrmAiAgent {
   description         String?
   agentType           CrmAgentType @default(CUSTOM)
   systemPrompt        String
-  /// "id" or "en": the language replies are written in.
+  /// "id" or "en": the language replies are written in. "auto" is the customer's.
   language            String       @default("en")
   isFormal            Boolean      @default(false)
   welcomeMessage      String?

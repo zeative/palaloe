@@ -479,7 +479,7 @@ async function spoken(): Promise<string> {
   return (
     (await AiSettingsRepository.spokenLanguage()) ??
     languageOf(await AiSettingsRepository.ownNumber()) ??
-    DEFAULT_PERSONA.language
+    "en"
   );
 }
 
