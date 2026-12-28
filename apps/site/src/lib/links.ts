@@ -6,6 +6,7 @@ export const DOCS = {
   store: file("docs/store-connection.md"),
   logic: file("docs/custom-logic.md"),
   api: file("docs/api.md"),
+  apps: file("docs/mcp.md"),
   example: file("examples/custom-logic/server.mjs"),
   licence: file("LICENSE"),
   security: file("SECURITY.md"),

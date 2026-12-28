@@ -14,6 +14,8 @@ There are four doors:
 | [Webhooks](#webhooks) | Your system hears what happens | Settings, Webhooks |
 | [The API](api.md) | Your system reads and changes what is in Palaloe | Settings, API |
 
+And for an AI of your own, such as Claude or ChatGPT, that works in Palaloe: [AI apps](mcp.md).
+
 A service with the first three, whole and with nothing to install, is in
 [examples/custom-logic/server.mjs](../examples/custom-logic/server.mjs). Without a server of
 your own, a flow in n8n, Make or Zapier that starts with a webhook does as well.

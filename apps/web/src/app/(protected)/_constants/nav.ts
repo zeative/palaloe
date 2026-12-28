@@ -148,8 +148,8 @@ export const INBOX_AREA: TNavArea = {
 
 export const CHANNEL_AREAS: TNavArea[] = CHANNELS.map(channelArea);
 
-// The calendar, MCP keys and AI insights are turned off until the API serves
-// them: their pages are 404s, see their layouts.
+// The calendar and AI insights are turned off until the API serves them: their
+// pages are 404s, see their layouts.
 export const WORKSPACE_AREAS: TNavArea[] = [
   {
     id: "contacts",
@@ -441,6 +441,13 @@ export const SETTINGS_AREA: TNavArea = {
         icon: "solar:square-share-line-linear",
         iconOn: "solar:square-share-line-bold",
       },
+      // Everyone connects their own.
+      {
+        title: "MCP",
+        url: "/connected-apps",
+        icon: "solar:link-minimalistic-2-linear",
+        iconOn: "solar:link-minimalistic-2-bold",
+      },
     ),
     ...inGroup(
       "You",
@@ -484,8 +491,10 @@ export const openAreas = (areas: TNavArea[], may: TMay) =>
 
 /** Where someone starts, whose role may not open the inbox. */
 export const firstPage = (may: TMay): string =>
-  openAreas([INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA], may)[0]?.items[0]
-    ?.url ?? "/profile";
+  openAreas([INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA], may)
+    .flatMap(({ items }) => items)
+    // What everyone has is not what they came for.
+    .find(({ feature }) => feature)?.url ?? "/profile";
 
 /** The pages of an area under the names of their groups, in their order. */
 export function groupsOf(items: TNavItem[]) {

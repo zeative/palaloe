@@ -50,6 +50,8 @@ export const ACTIVITIES = {
   detector_off: "app",
   api_key_added: "app",
   api_key_removed: "app",
+  mcp_app_added: "app",
+  mcp_app_removed: "app",
   webhook_added: "app",
   webhook_changed: "app",
   webhook_removed: "app",

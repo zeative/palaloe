@@ -2,6 +2,22 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.11.0 - 2026-12-28
+
+### New
+
+- **Claude, ChatGPT and other AI apps work in Palaloe.** Paste the address under Settings, MCP into
+  yours, sign in, and ask: who still waits for an answer, read this chat and write a reply, remind
+  me tomorrow at ten, how did the month go, add this to the FAQs. Also for Claude Code, Cursor and
+  whatever else speaks MCP.
+- **It works as you,** with your role and never more. Let it only look, if you like. It deletes
+  nothing, and is told to show you a message before it goes to a customer.
+- Settings, MCP has the apps that are in, when they were last used, and shuts them out.
+
+### For your own systems
+
+- An API key opens the MCP server at `/mcp` as well.
+
 ## 0.10.0 - 2026-12-28
 
 ### New

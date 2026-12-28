@@ -26,25 +26,33 @@ import { PasskeyClosed, useCanPasskey } from "@/services/passkeys";
 import { type TApiError, leaveTo } from "@/utils/api";
 import { FormAlert, SubmitButton } from "../_components/form-parts";
 
-/** A full load, so every layout reads the new session. */
-const goIn = () => leaveTo("/inbox");
-
-export function LoginForm({ hasPasskeys }: { hasPasskeys: boolean }) {
+export function LoginForm({
+  hasPasskeys,
+  next,
+}: {
+  hasPasskeys: boolean;
+  /** Where they go once they are in. */
+  next: string;
+}) {
+  // A full load, so every layout reads the new session.
+  const goIn = () => leaveTo(next);
   const [ticket, setTicket] = useState<string | null>(null);
   const canPasskey = useCanPasskey() && hasPasskeys;
   return ticket ? (
-    <CodeForm ticket={ticket} onBack={() => setTicket(null)} />
+    <CodeForm ticket={ticket} onBack={() => setTicket(null)} goIn={goIn} />
   ) : (
-    <PasswordForm onHalfway={setTicket} canPasskey={canPasskey} />
+    <PasswordForm onHalfway={setTicket} canPasskey={canPasskey} goIn={goIn} />
   );
 }
 
 function PasswordForm({
   onHalfway,
   canPasskey,
+  goIn,
 }: {
   onHalfway: (ticket: string) => void;
   canPasskey: boolean;
+  goIn: () => void;
 }) {
   const form = useForm<TSignInRequest>({
     resolver: zodResolver(signInSchema),
@@ -139,7 +147,15 @@ function PasswordForm({
 const codeOnly = signInCodeSchema.pick({ code: true });
 
 /** After the password: the six digits, or a recovery code when the phone is gone. */
-function CodeForm({ ticket, onBack }: { ticket: string; onBack: () => void }) {
+function CodeForm({
+  ticket,
+  onBack,
+  goIn,
+}: {
+  ticket: string;
+  onBack: () => void;
+  goIn: () => void;
+}) {
   const [isRecovery, setRecovery] = useState(false);
   const form = useForm({
     resolver: zodResolver(codeOnly),

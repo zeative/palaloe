@@ -113,7 +113,7 @@ export async function list(query: TConversationListQuery, callerId: string) {
  * The last message of each chat. As part of the chats, Prisma would fetch every
  * message they have and drop all but one.
  */
-async function latestMessages(chats: string[]) {
+export async function latestMessages(chats: string[]) {
   const ids = await prisma.$queryRaw<{ id: string }[]>`
     SELECT latest.id FROM unnest(${chats}::text[]) AS chat (id)
     CROSS JOIN LATERAL (

@@ -65,7 +65,9 @@ policy page.
   is acted out, and never reaches a customer.
 - One shop per install, set up by whoever runs the server. A hosted SaaS needs
   many shops in one install, and channels connected from the app.
-- Screens for a calendar, MCP keys and insights exist, turned off: no API serves them.
+- Someone's own AI app (Claude, ChatGPT) works in Palaloe as them, over MCP, with their role and
+  never more. It deletes nothing (docs/mcp.md).
+- Screens for a calendar and insights exist, turned off: no API serves them.
 - Undecided: the hosted SaaS's pricing, plans and marketing site.
 
 ## Brand Commitments

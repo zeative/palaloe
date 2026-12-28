@@ -20,6 +20,7 @@ export * from "./domain";
 export * from "./fields";
 export * from "./labels";
 export * from "./links";
+export * from "./mcp";
 export * from "./native";
 export * from "./onboarding";
 export * from "./open";

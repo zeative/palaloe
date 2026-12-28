@@ -37,6 +37,8 @@ test.each([
   ["openapi", "/api-keys"],
   ["signature", "/webhooks#signing"],
   ["compliance", "/ai-chats#reply-check"],
+  ["mcp", "/connected-apps"],
+  ["chatgpt", "/connected-apps"],
 ])("%s leads to %s", (query, url) => expect(first(query)).toBe(url));
 
 test("nothing a role does not open", () => {

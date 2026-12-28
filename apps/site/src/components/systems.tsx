@@ -112,6 +112,31 @@ const DOORS: TDoor[] = [
       </Message>
     ),
   },
+  {
+    title: "Claude and ChatGPT work in it",
+    before: (
+      <Message by="team" isLarge>
+        Claude, who still waits for an answer?
+      </Message>
+    ),
+    wire: [
+      {
+        from: "you",
+        line: "list_chats",
+        body: '{ "isWaiting": true }',
+      },
+      {
+        from: "us",
+        line: "200",
+        body: '{ "contact": { "name": "Sari" },\n  "lastMessage": "I need it before Saturday" }',
+      },
+    ],
+    after: (
+      <Message by="them" isLarge className="[&>div]:bg-card">
+        Sari does. She got the wrong colour. Shall I send her this reply?
+      </Message>
+    ),
+  },
 ];
 
 /** What only one company needs, and how it stays with them. */
@@ -124,8 +149,8 @@ export function Systems() {
         <span className="block">Your rules stay yours.</span> Palaloe asks.
       </h2>
       <p className="type-lead text-muted-foreground mt-6 max-w-[38rem]">
-        A small service of your own, and four ways to talk to it. No fork, so
-        every update still goes in with one press.
+        Five ways to connect a small service of your own, or Claude and ChatGPT.
+        No fork, so every update still goes in with one press.
       </p>
       <div className="mt-12 grid grid-cols-1 gap-x-16 gap-y-8 md:mt-16 lg:grid-cols-[1fr_25rem]">
         <div
@@ -191,6 +216,7 @@ export function Systems() {
             {[
               [DOCS.logic, "How it is done"],
               [DOCS.api, "The API"],
+              [DOCS.apps, "AI apps"],
               [DOCS.example, "A service to start from"],
             ].map(([href, label]) => (
               <li key={href}>

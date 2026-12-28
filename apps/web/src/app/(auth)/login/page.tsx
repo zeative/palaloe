@@ -9,7 +9,16 @@ import { LoginForm } from "./form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function Page() {
+/** Where they were on their way to: an app that waits to be let in, or the inbox. */
+const nextOf = (next: string | string[] | undefined) =>
+  typeof next === "string" && next.startsWith("/connect?") ? next : "/inbox";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const next = nextOf((await searchParams).next);
   // Nobody could sign in to a new install: it starts with its owner.
   const status = await authStatus();
   if (status?.needsOwner) redirect("/setup");
@@ -19,7 +28,7 @@ export default async function Page() {
       title={`Sign in to ${name ?? APP_NAME}`}
       footer={<Link href="/forgot-password">Forgot your password?</Link>}
     >
-      <LoginForm hasPasskeys={status?.passkeys ?? false} />
+      <LoginForm hasPasskeys={status?.passkeys ?? false} next={next} />
     </AuthCard>
   );
 }
