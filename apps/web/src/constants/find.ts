@@ -100,9 +100,24 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
         "limit cost bill spend batas maksimal biaya tagihan boros",
       ],
       [
+        "reply-check",
+        "Reply check",
+        "compliance approve moderation filter forbidden before sending guard periksa saring larangan patuh",
+      ],
+    ],
+  },
+  "/ai-tools": {
+    words: "tool function action skill kemampuan alat fitur",
+    parts: [
+      [
+        "own-tools",
+        "Your own tools",
+        "custom logic function mcp n8n http service lookup membership integration integrasi logika sendiri",
+      ],
+      [
         "tools",
         "What the AI can do",
-        "tool order product stock hand over pesanan produk stok",
+        "order product stock hand over deal reminder pesanan produk stok",
       ],
     ],
   },
@@ -191,6 +206,21 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
     ],
   },
   "/updates": { words: "version upgrade new changelog versi perbarui baru" },
+  "/api-keys": {
+    words:
+      "keys token rest openapi developer integration sync import erp zapier make integrasi sinkron pengembang",
+  },
+  "/webhooks": {
+    words:
+      "webhook event callback notify developer integration n8n zapier make integrasi kejadian kabar",
+    parts: [
+      [
+        "signing",
+        "Signing key",
+        "signature secret verify hmac whsec tanda tangan rahasia",
+      ],
+    ],
+  },
   "/profile": { words: "name email me account nama akun saya" },
   "/profile/sign-in": {
     words: "login log in security masuk",

@@ -6,6 +6,7 @@ import { useAiProviders } from "@/services/ai-providers";
 import { useMay } from "@/stores/auth";
 import { AnswersOn } from "./answers-on";
 import { Defaults } from "./defaults";
+import { ReplyCheck } from "./reply-check";
 import { SearchedWith } from "./searched-with";
 
 /** The AI in the chats: where it answers, what it knows, and how much it says. */
@@ -16,6 +17,7 @@ export function ChatsView() {
   return (
     <Page narrow>
       <AnswersOn />
+      <ReplyCheck />
       {data ? (
         <SearchedWith
           data={data}

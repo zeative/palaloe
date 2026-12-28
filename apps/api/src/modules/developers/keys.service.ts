@@ -9,6 +9,7 @@ import {
   type TAccess,
   type TApiAccess,
   type TApiKey,
+  type TApiKeys,
   type TNewApiKey,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
@@ -16,6 +17,7 @@ import type { z } from "zod";
 import type { ApiKey } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
+import { apiAddress } from "$pkg/address";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 
@@ -44,10 +46,10 @@ const view = (row: ApiKey): TApiKey => ({
   usedAt: row.usedAt?.toISOString() ?? null,
 });
 
-export const list = async (): Promise<Result<TApiKey[]>> =>
-  ok(
-    (await prisma.apiKey.findMany({ orderBy: { createdAt: "asc" } })).map(view)
-  );
+export async function list(): Promise<Result<TApiKeys>> {
+  const rows = await prisma.apiKey.findMany({ orderBy: { createdAt: "asc" } });
+  return ok({ address: apiAddress(), keys: rows.map(view) });
+}
 
 export async function add(
   { name, access }: z.output<typeof apiKeySchema>,

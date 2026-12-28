@@ -3,6 +3,8 @@ export type ToolConfigItem = {
   enabled: boolean;
   accessLevel: "INTERNAL" | "EXTERNAL";
   description?: string;
+  /** False while what it needs is not connected. */
+  available?: boolean;
 };
 
 export type TAiGlobalConfigResponse = {

@@ -5,6 +5,7 @@ import {
   OPEN_BASE,
   type TActivityPage,
   type TApiKeyRequest,
+  type TApiKeys,
   type TDelivery,
   type TNewApiKey,
   type TOpenContact,
@@ -628,12 +629,9 @@ describe("the open API", () => {
   test("a key is seen once, does what it may, and is gone at once", async () => {
     const me = await shop("GET", "/me");
     expect(me.content).toMatchObject({ name: "Webshop", access: EVERYTHING });
-    const { content } = await owner<Record<string, unknown>[]>(
-      "GET",
-      developers.keys
-    );
+    const { content } = await owner<TApiKeys>("GET", developers.keys);
     expect(JSON.stringify(content)).not.toContain(key.key);
-    expect(content[0]).toMatchObject({ hint: key.key.slice(-4) });
+    expect(content.keys[0]).toMatchObject({ hint: key.key.slice(-4) });
 
     const reader = asking((await keyWith({ contacts: "view" })).key);
     expect((await reader("GET", "/contacts")).status).toBe(200);

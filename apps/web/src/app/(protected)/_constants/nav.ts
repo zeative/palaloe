@@ -276,6 +276,13 @@ export const WORKSPACE_AREAS: TNavArea[] = [
         iconOn: "solar:phone-bold",
       },
       {
+        title: "Tools",
+        url: "/ai-tools",
+        feature: "ai",
+        icon: "solar:widget-add-linear",
+        iconOn: "solar:widget-add-bold",
+      },
+      {
         title: "Models",
         url: "/ai-models",
         feature: "ai",
@@ -414,6 +421,25 @@ export const SETTINGS_AREA: TNavArea = {
         feature: "app",
         icon: "solar:refresh-circle-linear",
         iconOn: "solar:refresh-circle-bold",
+      },
+    ),
+    ...inGroup(
+      "Developers",
+      {
+        title: "API",
+        url: "/api-keys",
+        feature: "connections",
+        level: "edit",
+        icon: "solar:code-square-linear",
+        iconOn: "solar:code-square-bold",
+      },
+      {
+        title: "Webhooks",
+        url: "/webhooks",
+        feature: "connections",
+        level: "edit",
+        icon: "solar:square-share-line-linear",
+        iconOn: "solar:square-share-line-bold",
       },
     ),
     ...inGroup(

@@ -48,5 +48,11 @@ export type TApiKey = {
   /** Null: never. */
   usedAt: string | null;
 };
+/** Where they knock, and the keys there are. */
+export type TApiKeys = {
+  /** Null while this install does not know the address it is reached at. */
+  address: string | null;
+  keys: TApiKey[];
+};
 /** The one time the key itself is seen. */
 export type TNewApiKey = TApiKey & { key: string };

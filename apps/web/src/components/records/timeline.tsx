@@ -307,7 +307,9 @@ function useNames() {
         ? nameOf(doer.userId)
         : doer.by === "ai"
           ? "The AI"
-          : "An automation",
+          : doer.by === "api"
+            ? (doer.name ?? "The API")
+            : "An automation",
   };
 }
 
