@@ -21,6 +21,7 @@ import {
   type TTimelinePage,
 } from "@palaloe/contracts";
 import * as AiReply from "$modules/crm/ai-reply";
+import { typingTime } from "$modules/crm/reply";
 import * as Tasks from "$modules/crm/tasks.service";
 import { prisma } from "$pkg/prisma";
 import { openAiSays, stubFetch } from "../stub-fetch";
@@ -36,6 +37,7 @@ import {
 /** What is known of customers beside their chats. */
 
 useDatabase();
+typingTime.scale = 0;
 
 const { crm } = apiUrl;
 let owner: ReturnType<typeof as>;

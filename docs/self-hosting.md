@@ -243,7 +243,9 @@ picked. The layout stays as it is.
   what they showed for a while: WhatsApp asks again for an address it has not seen, such as
   `https://chat.example.com/?1`.
 - **Sign-in page:** a picture behind the form.
-- **GitHub button:** the one to Palaloe can go. The source code stays in the menu.
+- **GitHub links:** the star and "Source code" in the menu can go. If you changed Palaloe
+  for yourself, the AGPL asks you to offer your source to whoever uses it, so keep them or
+  link to yours.
 
 The name is also in the emails about passwords, and in WhatsApp's list of linked devices.
 

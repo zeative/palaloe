@@ -700,20 +700,18 @@ export const CRM_UPLOAD_MEDIA = {
   { ext: string; type: TCrmOutboundMediaType; maxBytes: number }
 >;
 export type TCrmUploadMediaType = keyof typeof CRM_UPLOAD_MEDIA;
+const CRM_UPLOAD_TYPES = Object.keys(CRM_UPLOAD_MEDIA) as [
+  TCrmUploadMediaType,
+  ...TCrmUploadMediaType[],
+];
 
 export const crmUploadSchema = z
   .strictObject({
     fileName: z.string().trim().min(1).max(255),
-    contentType: z.enum(
-      Object.keys(CRM_UPLOAD_MEDIA) as [
-        TCrmUploadMediaType,
-        ...TCrmUploadMediaType[],
-      ],
-      {
-        message:
-          "Attach a JPG or PNG image, an MP4 video, an audio file, a PDF, Word or Excel file, or plain text",
-      }
-    ),
+    contentType: z.enum(CRM_UPLOAD_TYPES, {
+      message:
+        "Attach a JPG or PNG image, an MP4 video, an audio file, a PDF, Word or Excel file, or plain text",
+    }),
     size: z.number().int().positive(),
   })
   .superRefine((value, ctx) => {
@@ -967,11 +965,26 @@ const knowledgeContent = z
   .min(1)
   .max(CRM_AI_LIMITS.knowledgeContent);
 
+export const CRM_KNOWLEDGE_FILES_MAX = 5;
+/** A photo or a file that goes with what was written, for the AI to send. */
+export const crmKnowledgeFileSchema = z.strictObject({
+  url: fileUrlSchema,
+  /** What it is, in the shop's words: the AI picks it by this. */
+  name: z.string().trim().min(1, "Say what it is").max(120),
+  filename: z.string().trim().min(1).max(255),
+  mimeType: z.enum(CRM_UPLOAD_TYPES),
+});
+export type TCrmKnowledgeFile = z.infer<typeof crmKnowledgeFileSchema>;
+const knowledgeFiles = z
+  .array(crmKnowledgeFileSchema)
+  .max(CRM_KNOWLEDGE_FILES_MAX, `At most ${CRM_KNOWLEDGE_FILES_MAX} files`);
+
 export const crmCreateKnowledgeSchema = z
   .strictObject({
     type: z.enum(CRM_KNOWLEDGE_TYPES),
     title: knowledgeTitle,
     content: knowledgeContent,
+    files: knowledgeFiles.default([]),
     question: optionalText(CRM_AI_LIMITS.knowledgeQuestion),
     isActive: z.boolean().default(true),
   })
@@ -1022,6 +1035,7 @@ export const crmUpdateKnowledgeSchema = z
   .strictObject({
     title: knowledgeTitle,
     content: knowledgeContent,
+    files: knowledgeFiles,
     question: optionalText(CRM_AI_LIMITS.knowledgeQuestion),
     isActive: z.boolean(),
   })

@@ -67,7 +67,8 @@ By hand, on a server with a domain, or on Dokploy or Coolify:
 ### An AI you can check
 
 Answers from your FAQs, [documents, photos and price lists](docs/knowledge.md) and store, with
-its source under each one. It drafts for you, answers by itself, or picks up the phone.
+its source under each one. It drafts for you, answers by itself like someone at the shop
+would, sends the poster along, or picks up the phone.
 
 </td>
 <td width="50%" valign="top">

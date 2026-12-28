@@ -17,7 +17,17 @@ export type TDocumentText = {
   title: string;
   question: string | null;
   content: string;
+  /** What can be sent with it: found by what it is called. */
+  files?: unknown;
 };
+
+/** "Files: Webinar poster, Price list", or nothing. */
+export function filesLine({ files }: Pick<TDocumentText, "files">): string {
+  const names = (Array.isArray(files) ? files : []).map(
+    ({ name }: { name: string }) => name
+  );
+  return names.length > 0 ? `Files: ${names.join(", ")}` : "";
+}
 
 /** Splits a piece longer than `max` at sentence ends, then at spaces. */
 function splitLong(text: string, max: number): string[] {
@@ -153,7 +163,13 @@ function tableChunks(lines: string[], max: number): string[] {
 export function documentChunks(doc: TDocumentText): string[] {
   if (doc.type === "FAQ") {
     const heading = `Q: ${doc.question ?? doc.title}\nA:`;
-    return chunkText(doc.content).map((chunk) => `${heading} ${chunk}`);
+    const answers = chunkText(doc.content).map(
+      (chunk) => `${heading} ${chunk}`
+    );
+    const last = answers.pop();
+    return last === undefined
+      ? []
+      : [...answers, [last, filesLine(doc)].filter(Boolean).join("\n")];
   }
   const chunks: string[] = [];
   // Short sections side by side are one passage: a line alone says little.
@@ -194,5 +210,8 @@ export function documentChunks(doc: TDocumentText): string[] {
     }
   }
   flush();
+  // On its own: "send me the poster" is asked in none of the text's words.
+  const files = filesLine(doc);
+  if (files && chunks.length > 0) chunks.push(headed([], files));
   return chunks;
 }

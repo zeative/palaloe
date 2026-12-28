@@ -1,5 +1,6 @@
 import {
   CRM_AI_LANGUAGE_AUTO,
+  type TCrmKnowledgeFile,
   type TCrmMessageSource,
 } from "@palaloe/contracts";
 import * as Ai from "$pkg/ai";
@@ -20,6 +21,7 @@ import * as OwnTools from "./own-tools.service";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
 import * as ReplyCheck from "./reply-check.service";
+import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
 import * as VoiceNotes from "./voice-notes.service";
 import { isIndonesian } from "./word-search";
@@ -209,10 +211,14 @@ export async function replyNow(conversationId: string): Promise<void> {
   }
 
   Realtime.publish(platform, "ai_typing_start", { conversationId });
-  if (platform === "WHATSAPP") {
+  if (platform === "WHATSAPP" || platform === "INSTAGRAM") {
     const lastInbound =
       await ConversationRepository.latestInboundExternalId(conversationId);
-    if (lastInbound) Outbound.markRead(conversation, lastInbound);
+    if (lastInbound && !isSample(conversationId)) {
+      Outbound.markRead(conversation, lastInbound);
+      // It is read, and now someone is writing.
+      Outbound.typing(conversation, lastInbound);
+    }
   }
 
   try {
@@ -263,7 +269,9 @@ export async function replyNow(conversationId: string): Promise<void> {
         settings.escalationMessage ??
         (answer || (DEFAULT_ESCALATION_TEXT[language] as string));
     }
-    if (!answer) answer = settings.fallbackMessage ?? "";
+    // What the shop wrote for a handover says nothing of a file.
+    const files = composed.escalation ? [] : composed.files;
+    if (!answer && files.length === 0) answer = settings.fallbackMessage ?? "";
 
     // The company's own say on it. What the shop wrote itself needs none.
     let heldBack: string | null = null;
@@ -297,7 +305,7 @@ export async function replyNow(conversationId: string): Promise<void> {
       await escalate(current, heldBack);
       return;
     }
-    if (!answer) {
+    if (!answer && files.length === 0) {
       // Nothing to say must not mean silence.
       await escalate(current, "The AI could not write an answer");
       return;
@@ -305,10 +313,16 @@ export async function replyNow(conversationId: string): Promise<void> {
 
     // The agent's greeting opens a thread the shop has never answered.
     const firstReply = !history.some((m) => m.sender !== "USER");
-    if (firstReply && settings.welcomeMessage) {
-      if (!(await send(current, settings.welcomeMessage))) return;
-    }
-    if (!(await send(current, answer, composed.sources))) return;
+    // An email opens with its own; two of them would be one too many.
+    const welcome =
+      firstReply && platform !== "EMAIL" ? settings.welcomeMessage : null;
+    if (welcome && !(await send(current, welcome))) return;
+    const isOut = await send(current, answer, {
+      sources: composed.sources,
+      files,
+      isFollowing: Boolean(welcome),
+    });
+    if (!isOut) return;
     if (composed.escalation) {
       await escalate(current, composed.escalation.reason);
     }
@@ -327,11 +341,24 @@ export async function replyNow(conversationId: string): Promise<void> {
 async function send(
   conversation: TConversationForSending,
   text: string,
-  sources: TCrmMessageSource[] = []
+  {
+    isFollowing,
+    ...rest
+  }: {
+    sources?: TCrmMessageSource[];
+    files?: TCrmKnowledgeFile[];
+    isFollowing?: boolean;
+  } = {}
 ): Promise<boolean> {
   const trouble = await Reply.send(conversation, text, {
     sender: "AI",
-    sources,
+    ...rest,
+    pace: {
+      isFollowing,
+      goesOn: async () =>
+        (await ConversationRepository.findForSending(conversation.id))
+          ?.status === "AI_HANDLED",
+    },
   });
   if (trouble === null) return true;
   // A person has to follow up on a reply that did not arrive.

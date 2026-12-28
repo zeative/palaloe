@@ -2,6 +2,28 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.9.0 - 2026-12-28
+
+### New
+
+- **The AI sends photos and files.** Put them on a FAQ or a document, under "The AI can send", and
+  say what each one is. It sends the webinar's poster with what it says of the webinar, and when
+  someone asks to see it. WhatsApp, email and Instagram take photos, videos, sound and PDFs; TikTok
+  and TikTok Shop photos.
+
+### Better
+
+- **The AI writes like someone at the shop.** It answers first and briefly, goes along with how the
+  customer writes, reacts to a problem before it solves it, and leaves out what makes a reply sound
+  like a form letter.
+- Two things to say are two messages, with "typing…" in between, on Instagram too.
+- **It remembers what you are talking about.** "What time does it start?" or "can I see it?" is
+  looked up with what was said before.
+- It hands a chat over once it has asked what your team needs to know, and answers what someone only
+  wants to know by itself.
+- An email no longer gets the greeting as a mail of its own.
+- Switching GitHub off under Settings, Appearance takes "Source code" out of the menus as well.
+
 ## 0.8.0 - 2026-12-28
 
 ### New

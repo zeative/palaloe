@@ -20,6 +20,7 @@ import {
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { REPOSITORY } from "@/constants/brand";
 import { useAuth } from "@/stores/auth";
+import { useSite } from "@/stores/site";
 import { signOut } from "@/services/account";
 import LogoutDialog from "./logout-dialog";
 
@@ -35,6 +36,7 @@ const THEME_OPTIONS: {
 
 /** Your picture at the foot of the rail: profile, appearance, sign out. */
 export function AccountMenu() {
+  const { showGithub } = useSite().shown;
   const { user } = useAuth();
   const { preference, setTheme } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -107,12 +109,14 @@ export function AccountMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuItem asChild>
-            <a href={REPOSITORY} target="_blank" rel="noreferrer">
-              <Icon icon="solar:code-linear" className="size-4" aria-hidden />
-              Source code
-            </a>
-          </DropdownMenuItem>
+          {showGithub ? (
+            <DropdownMenuItem asChild>
+              <a href={REPOSITORY} target="_blank" rel="noreferrer">
+                <Icon icon="solar:code-linear" className="size-4" aria-hidden />
+                Source code
+              </a>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setLogoutOpen(true)}>
             <Icon icon="solar:logout-2-linear" className="size-4" aria-hidden />

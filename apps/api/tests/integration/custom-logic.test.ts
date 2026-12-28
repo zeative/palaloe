@@ -25,6 +25,7 @@ import {
   type TWebhookEvent,
 } from "@palaloe/contracts";
 import * as AiReply from "$modules/crm/ai-reply";
+import { typingTime } from "$modules/crm/reply";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import { prisma } from "$pkg/prisma";
 import * as Service from "$pkg/service";
@@ -41,6 +42,7 @@ import {
 /** The four doors to a company's own systems: tools, the reply check, webhooks, the API. */
 
 useDatabase();
+typingTime.scale = 0;
 
 const { crm, developers } = apiUrl;
 const SARI = "6281234567890";

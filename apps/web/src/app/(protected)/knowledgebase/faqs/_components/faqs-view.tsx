@@ -17,6 +17,7 @@ import {
 } from "../../_components/actions";
 import { useKnowledgeList, type KnowledgeEntry } from "../../_components/api";
 import { FaqDialog } from "../../_components/faq-dialog";
+import { FileThumb } from "../../_components/knowledge-files";
 import {
   EntryMenu,
   EntryStatus,
@@ -72,6 +73,13 @@ function Exchange({
       >
         {entry.content}
       </p>
+      {entry.files.length > 0 ? (
+        <span className="relative z-10 flex gap-1.5 self-end">
+          {entry.files.map((file) => (
+            <FileThumb key={file.url} file={file} className="size-11" />
+          ))}
+        </span>
+      ) : null}
       {settled ? null : (
         <span className="self-end pr-1 text-xs [&_*]:text-xs">
           <EntryStatus status={entry.vectorStatus} />

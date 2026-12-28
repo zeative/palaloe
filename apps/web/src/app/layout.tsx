@@ -110,7 +110,10 @@ export default async function RootLayout({
       <body
         className={`${fontInter.variable} ${fontInterRest.variable} ${fontFigtree.variable} font-sans antialiased`}
       >
-        <SiteProvider appearance={look} stars={repositoryStars()}>
+        <SiteProvider
+          appearance={look}
+          stars={look.showGithub ? repositoryStars() : null}
+        >
           <Providers>{children}</Providers>
         </SiteProvider>
       </body>

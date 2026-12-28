@@ -34,6 +34,7 @@ import { signOut } from "@/services/account";
 import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
 import { useUpdates } from "@/services/updates";
 import { useAuth, useMay } from "@/stores/auth";
+import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 
 const itemsOf = (id: string) =>
@@ -50,6 +51,7 @@ const PROFILE = "/profile";
 
 /** Everything the tab bar has no room for, by name. A phone's page. */
 export function Menu() {
+  const { showGithub } = useSite().shown;
   const { user } = useAuth();
   const may = useMay();
   const { preference, setTheme } = useTheme();
@@ -154,16 +156,23 @@ export function Menu() {
       ))}
 
       <Group>
-        <li>
-          <a href={REPOSITORY} target="_blank" rel="noreferrer" className={ROW}>
-            <Label icon="tabler:brand-github">Source code</Label>
-            <Icon
-              icon="solar:arrow-right-up-linear"
-              className="text-subtle-foreground size-4"
-              aria-hidden
-            />
-          </a>
-        </li>
+        {showGithub ? (
+          <li>
+            <a
+              href={REPOSITORY}
+              target="_blank"
+              rel="noreferrer"
+              className={ROW}
+            >
+              <Label icon="tabler:brand-github">Source code</Label>
+              <Icon
+                icon="solar:arrow-right-up-linear"
+                className="text-subtle-foreground size-4"
+                aria-hidden
+              />
+            </a>
+          </li>
+        ) : null}
         <li>
           <button
             type="button"

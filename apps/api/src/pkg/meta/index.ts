@@ -766,6 +766,18 @@ export async function instagramUserProfile(
   };
 }
 
+/** "typing…" in their Instagram, until the message or for a little while. */
+export async function instagramTyping(
+  from: string,
+  igsid: string
+): Promise<void> {
+  const { accountId, token, at } = instagramCredentials(from);
+  await graphRequest(at(`${accountId}/messages`), token, {
+    method: "POST",
+    body: { recipient: { id: igsid }, sender_action: "typing_on" },
+  });
+}
+
 /** Reacts to a message; an empty emoji removes our reaction. */
 export async function instagramSendReaction(
   from: string,

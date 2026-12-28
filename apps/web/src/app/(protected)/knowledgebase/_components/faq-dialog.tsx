@@ -24,6 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -31,6 +32,7 @@ import {
   updateKnowledgeDocument,
 } from "@/services/knowledge-document";
 import { KB_KEY, errorMessage, fieldErrors, type KnowledgeEntry } from "./api";
+import { KnowledgeFiles, useKnowledgeFiles } from "./knowledge-files";
 
 const schema = z.object({
   question: z
@@ -62,6 +64,7 @@ export function FaqDialog({
   const queryClient = useQueryClient();
   const isEdit = !!entry;
   const [saving, setSaving] = useState(false);
+  const files = useKnowledgeFiles(entry?.files ?? []);
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -78,6 +81,10 @@ export function FaqDialog({
   const { dirtyFields } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
+    if (files.isNameless) {
+      toast.error("Say what each file is, so the AI knows when to send it");
+      return;
+    }
     setSaving(true);
     try {
       const question = values.question.trim();
@@ -88,6 +95,7 @@ export function FaqDialog({
           content: values.answer,
           type: "FAQ",
           question,
+          files: files.value,
           isActive: values.isActive,
         });
         id = res.content?.id ?? "";
@@ -97,6 +105,7 @@ export function FaqDialog({
           title?: string;
           question?: string;
           content?: string;
+          files?: KnowledgeEntry["files"];
           isActive?: boolean;
         } = {};
         if (dirtyFields.question) {
@@ -104,6 +113,7 @@ export function FaqDialog({
           patch.question = question;
         }
         if (dirtyFields.answer) patch.content = values.answer;
+        if (files.isDirty) patch.files = files.value;
         if (dirtyFields.isActive) patch.isActive = values.isActive;
         if (Object.keys(patch).length === 0) {
           onOpenChange(false);
@@ -179,6 +189,13 @@ export function FaqDialog({
               )}
             />
 
+            <div className="flex flex-col gap-2">
+              <Label asChild>
+                <span>The AI can send</span>
+              </Label>
+              <KnowledgeFiles files={files} disabled={saving} />
+            </div>
+
             <DialogFooter className="items-center">
               <FormField
                 control={form.control}
@@ -205,7 +222,7 @@ export function FaqDialog({
               <Button
                 type="submit"
                 size="sm"
-                disabled={saving}
+                disabled={saving || files.isUploading}
                 isLoading={saving}
               >
                 {isEdit ? "Save" : "Add"}

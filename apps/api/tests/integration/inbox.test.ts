@@ -12,6 +12,7 @@ import {
 } from "@palaloe/contracts";
 import * as AiReply from "$modules/crm/ai-reply";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
+import { typingTime } from "$modules/crm/reply";
 import { prisma } from "$pkg/prisma";
 import { openAiSays, stubFetch, type TCall } from "../stub-fetch";
 import {
@@ -23,6 +24,7 @@ import {
 } from "./harness";
 
 useDatabase();
+typingTime.scale = 0;
 
 const { crm } = apiUrl;
 let call: Awaited<ReturnType<typeof signIn>>["call"];
@@ -92,8 +94,13 @@ function outside(...replies: unknown[]) {
   });
 }
 
-const says = (reply: string, excerpts: number[] = [], verdict = "answer") => ({
-  content: JSON.stringify({ verdict, reply, excerpts }),
+const says = (
+  reply: string,
+  excerpts: number[] = [],
+  verdict = "answer",
+  files: number[] = []
+) => ({
+  content: JSON.stringify({ verdict, reply, excerpts, files }),
 });
 
 const sentToMeta = (calls: TCall[]) =>
@@ -218,6 +225,102 @@ describe("the AI", () => {
         score: 1,
       },
     ]);
+  });
+
+  const messagesOf = async (id: string) =>
+    (await call<TCrmConversation>("GET", crm.conversationById(id))).content
+      .messages;
+
+  test("two things to say are two messages, and the first is typed at once", async () => {
+    const calls = outside(says("Yes, free above Rp500,000.\n\nWhere to?", [1]));
+    await addFaq("Is shipping free?", "Free above Rp500,000.");
+    const chat = await chatWithAi("How much is shipping?");
+    await AiReply.replyNow(chat.id);
+    expect(sentToMeta(calls)).toEqual([
+      "Yes, free above Rp500,000.",
+      "Where to?",
+    ]);
+    const typing = calls.filter(
+      ({ body }) => (body as { typing_indicator?: object })?.typing_indicator
+    );
+    expect(typing).toHaveLength(2);
+    // The sources stand under the last of them.
+    const [, first, second] = await messagesOf(chat.id);
+    expect(first?.aiSources).toBeNull();
+    expect(second?.aiSources).toHaveLength(1);
+  });
+
+  test("a person who steps in between two messages has the chat", async () => {
+    const calls = outside(says("Yes.\n\nWhere to?"));
+    const chat = await chatWithAi("How much is shipping?");
+    typingTime.scale = 0.2;
+    const reply = AiReply.replyNow(chat.id);
+    while (sentToMeta(calls).length === 0) await Bun.sleep(2);
+    await prisma.crmConversation.update({
+      where: { id: chat.id },
+      data: { status: "AGENT_HANDLED" },
+    });
+    await reply;
+    typingTime.scale = 0;
+    expect(sentToMeta(calls)).toEqual(["Yes."]);
+  });
+
+  test("it sends the photo that goes with what it knows, once", async () => {
+    const poster = {
+      url: "https://files.test/attachments/01POSTER.jpg",
+      name: "Webinar poster",
+      filename: "IMG_1.jpg",
+      mimeType: "image/jpeg",
+    };
+    const calls = outside(
+      says("The shipping webinar is on 5 January.", [1]),
+      says("Here it is.", [], "answer", [1]),
+      says("Nothing else.", [], "answer", [2, 9])
+    );
+    const id = await addFaq("The shipping webinar?", "On 5 January, 19.00.");
+    const strange = await call("PUT", `${crm.knowledge}/${id}`, {
+      files: [{ ...poster, url: "https://elsewhere.test/x.jpg" }],
+    });
+    expect(strange.status).toBe(422);
+    const saved = await call<{ files: object[] }>(
+      "PUT",
+      `${crm.knowledge}/${id}`,
+      { files: [poster] }
+    );
+    expect(saved.content.files).toEqual([poster]);
+    await KnowledgeIndexer.indexDocument(id);
+
+    const chat = await chatWithAi("Any news on the shipping webinar?");
+    await AiReply.replyNow(chat.id);
+    const prompts = () =>
+      calls
+        .filter((c) => c.url.pathname.endsWith("/responses"))
+        .map((c) => JSON.stringify(c.body));
+    expect(prompts()[0]).toContain("1. Webinar poster (photo");
+
+    // Nothing in this names the webinar: it is what they were talking about.
+    await receiveWhatsapp({ from: "6281234567890", text: "Can I see it?" });
+    await AiReply.replyNow(chat.id);
+    const pictures = calls.flatMap(
+      ({ body }) => (body as { image?: { link: string } })?.image?.link ?? []
+    );
+    expect(pictures).toEqual([poster.url]);
+    const messages = await messagesOf(chat.id);
+    expect(messages.at(-1)).toMatchObject({
+      sender: "AI",
+      content: "",
+      mediaUrl: poster.url,
+      mediaType: "image",
+      mediaFilename: "IMG_1.jpg",
+      deliveryStatus: "SENT",
+    });
+    expect(messages.at(-2)?.content).toBe("Here it is.");
+
+    // A number that is not on the list sends nothing.
+    await receiveWhatsapp({ from: "6281234567890", text: "Anything else?" });
+    await AiReply.replyNow(chat.id);
+    expect(prompts()[2]).toContain("sent in this chat already");
+    expect((await messagesOf(chat.id)).at(-1)?.content).toBe("Nothing else.");
   });
 
   test("it looks an order up by the chat's own number", async () => {

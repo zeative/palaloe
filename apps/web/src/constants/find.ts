@@ -196,7 +196,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
         "Sign-in page picture",
         "login background gambar latar masuk",
       ],
-      ["github", "GitHub button", "star source hide tombol sembunyikan"],
+      ["github", "GitHub links", "star source hide tombol sembunyikan"],
     ],
   },
   "/domain": { words: "address url https ssl domain alamat" },
