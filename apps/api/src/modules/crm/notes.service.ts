@@ -40,7 +40,8 @@ export async function add(
   subject: TNoteSubject,
   id: string,
   data: z.output<typeof noteSchema>,
-  authorId: string
+  /** Null: one of the company's own systems. */
+  authorId: string | null
 ): Promise<Result<TNote>> {
   if (!(await isThere(subject, id))) return NOT_FOUND();
   const about = { [KEY[subject]]: id };

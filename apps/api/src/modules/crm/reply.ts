@@ -20,6 +20,8 @@ export const isAiPlatform = (platform: string): platform is TAiPlatform =>
   platform === "TIKTOK_SHOP" ||
   platform === "EMAIL";
 
+type TStored = Awaited<ReturnType<typeof ConversationRepository.updateMessage>>;
+
 /**
  * Sends it to the platform, one stored message per part. Resolves to why a part
  * did not go out, or null.
@@ -30,7 +32,13 @@ export async function send(
   {
     sender,
     sources = [],
-  }: { sender: Exclude<CrmSender, "USER">; sources?: TCrmMessageSource[] }
+    stored,
+  }: {
+    sender: Exclude<CrmSender, "USER">;
+    sources?: TCrmMessageSource[];
+    /** Each message as it came to be, sent or not. */
+    stored?: TStored[];
+  }
 ): Promise<string | null> {
   const { platform } = conversation;
   if (!isAiPlatform(platform)) return "Replies are not possible here";
@@ -52,11 +60,13 @@ export async function send(
       deliveryStatus: "PENDING",
       createdAt: now,
     });
-    const tell = (row: typeof message) =>
+    const tell = (row: TStored) => {
+      stored?.push(row);
       Realtime.publish(platform, "message_sent", {
         conversationId: conversation.id,
         message: row,
       });
+    };
     try {
       const externalMessageId =
         email && !isSample(conversation.id)

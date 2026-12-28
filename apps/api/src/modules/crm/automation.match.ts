@@ -18,6 +18,8 @@ export type TOccasion = {
   tags: string[];
   /** The ones they were just given. */
   newTags?: string[];
+  /** On Instagram: whether they follow us, and we them. */
+  follows?: { us: boolean; them: boolean };
   /** Where their deal was moved to. */
   dealStageId?: string | null;
   at: Date;
@@ -73,6 +75,12 @@ function holds(one: TAutomationCondition, what: TOccasion): boolean {
       return one.values.some((tag) =>
         (what.newTags ?? what.tags).includes(tag)
       );
+    case "follows": {
+      const { us, them } = what.follows ?? { us: false, them: false };
+      return one.values.some((who) =>
+        who === "us" ? us : who === "them" ? them : us && them
+      );
+    }
     case "deal-stage":
       return one.values.includes(what.dealStageId ?? "");
     case "hours":

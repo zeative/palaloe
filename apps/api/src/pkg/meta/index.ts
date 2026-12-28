@@ -687,7 +687,8 @@ export async function instagramSendAttachment(
 }
 
 /**
- * Name and username of someone who messaged the account (User Profile API,
+ * Name and username of someone who messaged the account, and who of us two follows
+ * the other (User Profile API,
  * `GET graph.instagram.com/{version}/{igsid}`). Only allowed once they have
  * sent us a message; the picture's address stops working within days.
  */
@@ -698,10 +699,12 @@ export async function instagramUserProfile(
   name: string | null;
   username: string | null;
   picture: string | null;
+  /** They follow us, and we follow them. */
+  follows: { us: boolean; them: boolean };
 }> {
   const { token } = instagramCredentials(from);
   const json = await graphRequest(
-    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username,profile_pic`,
+    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username,profile_pic,is_user_follow_business,is_business_follow_user`,
     token,
     { method: "GET" }
   );
@@ -713,6 +716,10 @@ export async function instagramUserProfile(
       typeof json.profile_pic === "string" && json.profile_pic
         ? json.profile_pic
         : null,
+    follows: {
+      us: json.is_user_follow_business === true,
+      them: json.is_business_follow_user === true,
+    },
   };
 }
 

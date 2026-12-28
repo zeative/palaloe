@@ -1,4 +1,5 @@
 import type { TCrmMessageSource } from "@palaloe/contracts";
+import type { OwnTool } from "$generated/prisma/client/client";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
 import {
@@ -23,6 +24,7 @@ import {
 import type * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
+import * as OwnTools from "./own-tools.service";
 import { isSample } from "./sample-id";
 
 /**
@@ -48,6 +50,8 @@ export type TAiSettings = {
   ragMinScore: number;
   historySize: number;
   tools: Ai.TTool[];
+  /** What the company's own service has to offer. */
+  own: OwnTool[];
 };
 
 /** The channel's agent over the AI defaults. */
@@ -73,6 +77,7 @@ export async function settingsFor(
     ragMinScore: config.ragMinScore,
     historySize: config.maxHistoryMessages,
     tools: customerTools(mergeToolConfigs(config.toolConfigs)),
+    own: await OwnTools.active(),
   };
 }
 
@@ -118,7 +123,8 @@ async function searchKnowledge(
 export function sourcesOf(
   passages: KnowledgeIndexer.TKnowledgeHit[],
   used: number[],
-  tools: TToolContext["used"]
+  tools: TToolContext["used"],
+  own: ReadonlySet<string> = new Set()
 ): TCrmMessageSource[] {
   const documents = new Map<string, TCrmMessageSource & { score: number }>();
   for (const number of used) {
@@ -137,6 +143,7 @@ export function sourcesOf(
   return [
     ...documents.values(),
     ...[...tools].map((name) => ({ type: "tool" as const, name })),
+    ...[...own].map((name) => ({ type: "own-tool" as const, name })),
   ];
 }
 
@@ -162,10 +169,17 @@ export async function compose(input: {
   );
   // Whoever asked for the draft is the person it would be handed to, and nothing
   // comes of a draft until it is sent. A group is nobody to sell to.
-  const tools = without(settings.tools, {
-    handOver: isDraft,
-    writes: isDraft || contact.isGroup,
+  const own = OwnTools.offered(settings.own, {
+    isDraft,
+    isGroup: contact.isGroup,
   });
+  const tools = [
+    ...without(settings.tools, {
+      handOver: isDraft,
+      writes: isDraft || contact.isGroup,
+    }),
+    ...own.map(OwnTools.asTool),
+  ];
 
   const ctx: TToolContext = {
     platform,
@@ -174,6 +188,9 @@ export async function compose(input: {
     assignedTo: conversation.assignedTo,
     escalation: null,
     used: new Set(),
+    own,
+    usedOwn: new Set(),
+    chat: OwnTools.chatOf(conversation),
   };
   const messages: Ai.TChatMessage[] = [
     {
@@ -185,6 +202,7 @@ export async function compose(input: {
         groupName: contact.isGroup ? contact.name : null,
         passages: knowledge.hits,
         toolNames: tools.map((tool) => tool.function.name),
+        ownTools: own,
         draft: input.draft,
         now: new Date(),
       }),
@@ -230,7 +248,7 @@ export async function compose(input: {
   return {
     text: read.text,
     verdict: read.verdict,
-    sources: sourcesOf(knowledge.hits, read.excerpts, ctx.used),
+    sources: sourcesOf(knowledge.hits, read.excerpts, ctx.used, ctx.usedOwn),
     escalation: ctx.escalation,
     topScore: knowledge.topScore,
     searchFailed: knowledge.failed,

@@ -12,6 +12,8 @@ import { ulid } from "ulid";
 import type { z } from "zod";
 import type { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import * as Webhooks from "$modules/developers/webhooks.service";
+import * as Shapes from "$modules/open/shapes";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import { PERSON } from "./deals.service";
@@ -102,6 +104,15 @@ const read = (id: string) =>
 const isGone = (error: unknown) => isObject(error) && error.code === "P2003";
 const GONE = () => fail("Something in it was deleted. Load it again.", 409);
 
+/** The company's own systems hear of it. */
+const tell = (event: "task.created" | "task.done", id: string, doer: TDoer) =>
+  Webhooks.tell(event, doer, async () => {
+    const task = await Shapes.task(id);
+    if (!task) return null;
+    const contact = task.contactId && (await Shapes.contact(task.contactId));
+    return { task, contact: contact || null };
+  });
+
 /** A task for a deal is one for whoever the deal is with. */
 const contactOf = async (dealId: string | null | undefined) =>
   dealId
@@ -132,6 +143,7 @@ export async function add(
     });
     const row = await read(id);
     Events.changed(row);
+    tell("task.created", id, doer);
     return ok(view(row));
   } catch (error) {
     if (isGone(error)) return GONE();
@@ -139,10 +151,11 @@ export async function add(
   }
 }
 
+/** `userId`: who ticks it off; null when it was one of the company's own systems. */
 export async function change(
   id: string,
   { isDone, ...data }: z.output<typeof changeTaskSchema>,
-  userId: string
+  userId: string | null
 ): Promise<Result<TTask>> {
   const before = await prisma.crmTask.findUnique({ where: { id } });
   if (!before) return NOT_FOUND();
@@ -162,6 +175,7 @@ export async function change(
     });
     const row = await read(id);
     Events.changed(row);
+    if (isDone && !before.doneAt) tell("task.done", id, Events.doerNow());
     return ok(view(row));
   } catch (error) {
     if (isGone(error)) return GONE();

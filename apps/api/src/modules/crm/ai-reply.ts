@@ -10,9 +10,12 @@ import {
   replyBlocker,
   type TConversationForSending,
 } from "./conversation.service";
+import * as Events from "./events.service";
 import * as Outbound from "./outbound";
+import * as OwnTools from "./own-tools.service";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
+import * as ReplyCheck from "./reply-check.service";
 import { textOf } from "./text-of";
 import * as VoiceNotes from "./voice-notes.service";
 
@@ -232,11 +235,35 @@ export async function replyNow(conversationId: string): Promise<void> {
       }).catch(() => undefined);
     }
 
+    const language = settings.persona.language === "en" ? "en" : "id";
+    let answer = composed.text;
+    if (composed.escalation) {
+      answer =
+        settings.escalationMessage ??
+        (answer || (DEFAULT_ESCALATION_TEXT[language] as string));
+    }
+    if (!answer) answer = settings.fallbackMessage ?? "";
+
+    // The company's own say on it. What the shop wrote itself needs none.
+    let heldBack: string | null = null;
+    if (!silenced && answer && answer === composed.text) {
+      const looked = await ReplyCheck.look({
+        reply: answer,
+        question,
+        agent: settings.persona.name,
+        sources: composed.sources,
+        contactId: conversation.contact.id,
+        chat: OwnTools.chatOf(conversation),
+        history,
+      });
+      if (looked.send) answer = looked.text;
+      else heldBack = looked.reason;
+    }
+
     // Make sure nobody stepped in while the model was thinking.
     const current = await stillOurs(conversationId, lastSeen.id);
     if (!current) return;
 
-    const language = settings.persona.language === "en" ? "en" : "id";
     if (silenced) {
       // The guard keeps an unsupported answer from going out; a person takes it.
       await escalate(
@@ -245,14 +272,10 @@ export async function replyNow(conversationId: string): Promise<void> {
       );
       return;
     }
-
-    let answer = composed.text;
-    if (composed.escalation) {
-      answer =
-        settings.escalationMessage ??
-        (answer || (DEFAULT_ESCALATION_TEXT[language] as string));
+    if (heldBack !== null) {
+      await escalate(current, heldBack);
+      return;
     }
-    if (!answer) answer = settings.fallbackMessage ?? "";
     if (!answer) {
       // Nothing to say must not mean silence.
       await escalate(current, "The AI could not write an answer");
@@ -313,7 +336,8 @@ export async function escalate(
   };
   const { assignedTo } = await ConversationRepository.update(
     conversation.id,
-    handover
+    handover,
+    Events.AI
   );
   Realtime.publish(conversation.platform, "conversation_updated", {
     conversationId: conversation.id,

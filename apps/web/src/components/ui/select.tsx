@@ -128,6 +128,9 @@ const SelectItem = React.forwardRef<
     ref={ref}
     className={cn(
       "focus:bg-accent focus:text-accent-foreground touch:min-h-11 touch:px-3 touch:pr-9 relative flex w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      // Radix takes no class on the text itself, so what is inside it (a code
+      // and a name, a logo and a name) gets its room from here.
+      "[&>span:last-child]:flex [&>span:last-child]:min-w-0 [&>span:last-child]:items-center [&>span:last-child]:gap-2",
       className,
     )}
     {...props}

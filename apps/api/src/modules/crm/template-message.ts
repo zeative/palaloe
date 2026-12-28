@@ -191,9 +191,13 @@ export function sendComponents(
 export function inboxText(
   template: TTemplateParts,
   values: Record<string, string>,
-  campaignName: string
+  /** Null for one that went to one person only. */
+  campaignName: string | null
 ): string {
-  const lines = [`[📢 BROADCAST: ${campaignName.replace(/[[\]]/g, "")}]`, ""];
+  const lines =
+    campaignName === null
+      ? []
+      : [`[📢 BROADCAST: ${campaignName.replace(/[[\]]/g, "")}]`, ""];
   if (isMediaHeader(template.headerType)) {
     lines.push(`[Media Header: ${template.headerType}]`, "");
   } else if (template.headerType === "TEXT" && template.headerText) {

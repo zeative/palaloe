@@ -1,4 +1,4 @@
-import { apiPaths, apiUrl } from "@palaloe/contracts";
+import { apiPaths, apiUrl, OPEN_BASE } from "@palaloe/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -13,8 +13,10 @@ import appearanceRoutes from "$modules/appearance/routes";
 import authRoutes from "$modules/auth/routes";
 import connectionRoutes from "$modules/connections/routes";
 import crmRoutes, { realtimeTicket } from "$modules/crm/crm.routes";
+import developerRoutes from "$modules/developers/routes";
 import domainRoutes from "$modules/domain/routes";
 import onboardingRoutes from "$modules/onboarding/routes";
+import openRoutes from "$modules/open/routes";
 import teamRoutes from "$modules/team/routes";
 import updateRoutes from "$modules/updates/routes";
 import { webAddress } from "$pkg/address";
@@ -79,6 +81,8 @@ export function createApp() {
   app.route(apiPaths.domain.base, domainRoutes);
   app.route(apiPaths.updates.base, updateRoutes);
   app.route(apiPaths.crm.base, crmRoutes);
+  app.route(apiPaths.developers.base, developerRoutes);
+  app.route(OPEN_BASE, openRoutes);
   // Issues the live inbox's socket ticket. The WebSocket upgrade on the same
   // path is taken in index.ts, before it gets here.
   app.get(apiPaths.site.realtime, signedIn, may("inbox"), realtimeTicket);

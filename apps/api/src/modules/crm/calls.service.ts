@@ -9,6 +9,8 @@ import {
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import * as Connections from "$modules/connections/service";
+import * as Webhooks from "$modules/developers/webhooks.service";
+import * as Shapes from "$modules/open/shapes";
 import type { TTool } from "$pkg/ai";
 import { accountsOf, whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
@@ -30,8 +32,10 @@ import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { MESSAGE_SELECT } from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
+import * as Events from "./events.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
 import * as Outbound from "./outbound";
+import * as OwnTools from "./own-tools.service";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
@@ -399,8 +403,13 @@ async function brief(one: TLive): Promise<void> {
     const knowledge = settings.rag
       ? await KnowledgeIndexer.everything(BY_HEART, isSample(conversation.id))
       : "";
+    const own = OwnTools.offered(settings.own, {
+      isDraft: false,
+      isGroup: conversation.contact.isGroup,
+    });
     const tools = [
       ...settings.tools,
+      ...own.map(OwnTools.asTool),
       ...(knowledge === null ? [SEARCH] : []),
       HANG_UP,
     ];
@@ -418,6 +427,9 @@ async function brief(one: TLive): Promise<void> {
       assignedTo: conversation.assignedTo,
       escalation: null,
       used: new Set(),
+      own,
+      usedOwn: new Set(),
+      chat: OwnTools.chatOf(conversation, true),
     };
     const voice = await Voice.open(
       speaker,
@@ -426,6 +438,7 @@ async function brief(one: TLive): Promise<void> {
           persona: settings.persona,
           customerName: conversation.contact.name || null,
           toolNames: tools.map((tool) => tool.function.name),
+          ownTools: own,
           about: isTheirs ? null : (one.about ?? ""),
           language: spoken.language,
           isOnly: spoken.hears.length === 1,
@@ -547,6 +560,19 @@ async function end(one: TLive, outcome: TCallOutcome): Promise<void> {
       messageId: call.id,
       updates: { native: message.native },
     });
+    Webhooks.tell(
+      "call.ended",
+      call.by === "ai"
+        ? Events.AI
+        : call.by
+          ? { by: "team", userId: call.by.userId }
+          : { by: "customer" },
+      async () => {
+        const by = call.by && call.by !== "ai" ? call.by.userId : null;
+        const told = await Shapes.call(call.id, by);
+        return told && { call: told };
+      }
+    );
     // A call nobody took is something waiting, like a message.
     if (call.direction === "in" && outcome === "missed") {
       const updated = await ConversationRepository.update(call.conversationId, {

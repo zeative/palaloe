@@ -31,15 +31,27 @@ export async function getById(id: string): Promise<Result<unknown>> {
   return ok(contact);
 }
 
+/** What the company's own system calls them, which only the open API sets. */
+type TOwnId = { externalId?: string | null };
+type TContactRow = Awaited<ReturnType<typeof ContactRepository.create>>;
+
 /** 409 when another contact is already reached that way. */
 async function findHandleConflict(
-  data: {
+  data: TOwnId & {
     noWhatsapp?: string | null;
     instagramUsername?: string | null;
     email?: string | null;
   },
   exceptId?: string
 ): Promise<Failure | null> {
+  if (data.externalId) {
+    const owner = await ContactRepository.findByExternalId(data.externalId);
+    if (owner && owner.id !== exceptId) {
+      return fail(`${owner.name} already has this externalId`, 409, [
+        { field: "externalId", message: "Already used by another contact" },
+      ]);
+    }
+  }
   if (data.email) {
     const owner = await ContactRepository.findByEmail(data.email);
     if (owner && owner.id !== exceptId) {
@@ -72,9 +84,11 @@ async function findHandleConflict(
   return null;
 }
 
+/** `keepsAll`: each way to reach them, and not only the one for their channel. */
 export async function create(
-  data: TCrmCreateContactRequest
-): Promise<Result<unknown>> {
+  data: TCrmCreateContactRequest & TOwnId,
+  { keepsAll = false } = {}
+): Promise<Result<TContactRow>> {
   const conflict = await findHandleConflict(data);
   if (conflict) return conflict;
   const fields = await Fields.filled("contact", {}, data.fields);
@@ -83,13 +97,15 @@ export async function create(
     name: data.name,
     category: data.category,
     ...(data.stageId ? { stageId: data.stageId } : {}),
-    noWhatsapp: data.category === "WHATSAPP" ? data.noWhatsapp : null,
+    noWhatsapp:
+      keepsAll || data.category === "WHATSAPP" ? data.noWhatsapp : null,
     instagramUsername:
-      data.category === "INSTAGRAM" ? data.instagramUsername : null,
+      keepsAll || data.category === "INSTAGRAM" ? data.instagramUsername : null,
     email: data.email ?? null,
     tags: data.tags ?? [],
     companyId: data.companyId,
     ownerId: data.ownerId,
+    externalId: data.externalId,
     fields: fields.data,
   });
   return ok(contact);
@@ -97,8 +113,8 @@ export async function create(
 
 export async function update(
   id: string,
-  data: TCrmUpdateContactRequest
-): Promise<Result<unknown>> {
+  data: TCrmUpdateContactRequest & TOwnId
+): Promise<Result<TContactRow>> {
   const existing = await ContactRepository.findRowById(id);
   if (!existing) return NOT_FOUND();
   const conflict = await findHandleConflict(data, id);
@@ -113,6 +129,7 @@ export async function update(
   if (data.tags !== undefined) changes.tags = data.tags;
   if (data.companyId !== undefined) changes.companyId = data.companyId;
   if (data.ownerId !== undefined) changes.ownerId = data.ownerId;
+  if (data.externalId !== undefined) changes.externalId = data.externalId;
   if (data.fields !== undefined) {
     const fields = await Fields.filled("contact", existing.fields, data.fields);
     if (!fields.ok) return fields;

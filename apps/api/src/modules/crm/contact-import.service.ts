@@ -170,8 +170,8 @@ export async function importRows({
     }
   }
   const stageId = await firstStage();
-  const { count } = await prisma.crmContact.createMany({
-    data: fresh.map(({ name, phone, instagram, email, tags, ...more }) => ({
+  const made = fresh.map(
+    ({ name, phone, instagram, email, tags, ...more }) => ({
       id: ulid(),
       name,
       category: phone
@@ -186,9 +186,14 @@ export async function importRows({
       tags,
       companyId: more.companyId,
       fields: more.fields,
-    })),
+    })
+  );
+  const { count } = await prisma.crmContact.createMany({
+    data: made,
     skipDuplicates: true,
   });
+  // One that someone else added meanwhile is not there under this id.
+  ContactRepository.tellNew(made.map(({ id }) => id));
   result.added = count;
   result.kept += fresh.length - count;
   return ok(result);

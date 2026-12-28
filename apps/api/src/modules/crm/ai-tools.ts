@@ -3,11 +3,13 @@ import {
   type TCrmAiTool,
   type TCrmAiToolConfig,
 } from "@palaloe/contracts";
+import type { OwnTool } from "$generated/prisma/client/client";
 import type { TTool } from "$pkg/ai";
 import * as Store from "$pkg/store";
 import type { TChatPlatform } from "./ai-prompt";
 import * as Deals from "./deals.service";
 import * as Events from "./events.service";
+import * as OwnTools from "./own-tools.service";
 import * as Tasks from "./tasks.service";
 
 /**
@@ -32,6 +34,10 @@ export type TToolContext = {
   escalation: { reason: string } | null;
   /** Lookups that found something, for the reply's sources. */
   used: Set<TCrmAiTool>;
+  /** The company's own (own-tools.service.ts), and which of them answered. */
+  own: OwnTool[];
+  usedOwn: Set<string>;
+  chat: OwnTools.TToolChat;
 };
 
 type TToolSpec = {
@@ -360,7 +366,8 @@ export async function runTool(
   ctx: TToolContext
 ): Promise<string> {
   const spec = (TOOL_CATALOG as Record<string, TToolSpec | undefined>)[name];
-  if (!spec) return JSON.stringify({ error: `Unknown tool ${name}` });
+  const own = spec ? undefined : ctx.own.find(({ key }) => key === name);
+  if (!spec && !own) return JSON.stringify({ error: `Unknown tool ${name}` });
   let args: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(rawArguments || "{}");
@@ -370,8 +377,17 @@ export async function runTool(
   } catch {
     return JSON.stringify({ error: "The arguments were not valid JSON" });
   }
+  if (own) {
+    const said = await OwnTools.run(own, args, ctx);
+    if (said.isFine) ctx.usedOwn.add(own.name);
+    if (said.handOver) ctx.escalation = { reason: said.handOver };
+    return said.answer;
+  }
   try {
-    return JSON.stringify(await spec.run(args, ctx)).slice(0, 8000);
+    return JSON.stringify(await (spec as TToolSpec).run(args, ctx)).slice(
+      0,
+      8000
+    );
   } catch {
     return JSON.stringify({ error: "The lookup failed; try again later" });
   }

@@ -25,7 +25,9 @@ import {
 import * as Realtime from "$modules/crm/realtime";
 import { scheduleReminders, stopReminders } from "$modules/crm/tasks.service";
 import { syncAll as syncTemplates } from "$modules/crm/template.service";
+import * as Webhooks from "$modules/developers/webhooks.service";
 import * as Domain from "$modules/domain/service";
+import * as Once from "$modules/open/once";
 import { ensureOwner } from "$modules/team/service";
 import * as Updates from "$modules/updates/service";
 import { env } from "$pkg/config";
@@ -87,6 +89,11 @@ scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);
 scheduleKnowledgeIndexer();
 onShutdown("knowledge indexer", stopKnowledgeIndexer);
+// Stopped after everything below, whose last words it still has to pass on.
+Webhooks.schedule();
+onShutdown("webhooks", Webhooks.stop);
+Once.schedule();
+onShutdown("answers of the open API", Once.stop);
 scheduleReminders();
 onShutdown("reminders", stopReminders);
 scheduleAiHousekeeping();

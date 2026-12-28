@@ -1,10 +1,15 @@
 import type { TFieldValues } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type { CrmPlatform, Prisma } from "$generated/prisma/client/client";
+import * as Webhooks from "$modules/developers/webhooks.service";
+import * as Shapes from "$modules/open/shapes";
+import { requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import type { TContactListQuery } from "./crm.validation";
+import * as Events from "./events.service";
 import { firstStage } from "./labels.service";
 import type { TMarketplace } from "./marketplace.repository";
+import { isSample } from "./sample-id";
 
 /** What a contact row exposes; the platform IDs stay on the server. */
 export const CONTACT_SELECT = {
@@ -120,6 +125,11 @@ export async function findByInstagramId(instagramId: string) {
   return prisma.crmContact.findUnique({ where: { instagramId } });
 }
 
+/** The one a system of the company's own calls that. */
+export async function findByExternalId(externalId: string) {
+  return prisma.crmContact.findUnique({ where: { externalId } });
+}
+
 /** The contact behind the ID a marketplace, or TikTok, has for them. */
 export async function findByMarketplaceBuyer(
   platform: TMarketplace,
@@ -172,29 +182,99 @@ export async function create(data: {
   tags?: string[];
   companyId?: string | null;
   ownerId?: string | null;
+  externalId?: string | null;
   fields?: TFieldValues;
 }) {
   const stageId =
     data.stageId === undefined && !data.isGroup
       ? await firstStage()
       : data.stageId;
-  return prisma.crmContact.create({
+  const row = await prisma.crmContact.create({
     data: { id: ulid(), ...data, stageId },
     select: CONTACT_SELECT,
   });
+  tellNew([row.id]);
+  return row;
 }
 
+/** They are here from now on. Whoever wrote to us did that themselves. */
+export function tellNew(ids: string[]) {
+  const { who, via } = requestContext.getStore() ?? {};
+  const by: Shapes.TBy = who || via ? Events.doerNow() : { by: "customer" };
+  for (const id of ids) {
+    if (isSample(id)) continue;
+    Webhooks.tell("contact.created", by, async () => {
+      const contact = await Shapes.contact(id);
+      return contact && { contact };
+    });
+  }
+}
+
+/** What of someone is news to others: not that they wrote, nor their picture. */
+const TOLD = {
+  externalId: "externalId",
+  name: "name",
+  noWhatsapp: "phone",
+  email: "email",
+  instagramUsername: "instagram",
+  stageId: "stage",
+  tags: "tags",
+  companyId: "company",
+  ownerId: "owner",
+  fields: "fields",
+} as const satisfies Partial<
+  Record<keyof Prisma.CrmContactUncheckedUpdateInput, string>
+>;
+const TOLD_KEYS = Object.keys(TOLD) as (keyof typeof TOLD)[];
+const select = Object.fromEntries(
+  TOLD_KEYS.map((key) => [key, true])
+) as Record<keyof typeof TOLD, true>;
+
+/** `doer` when it is not whoever asked for it. */
 export async function update(
   id: string,
-  data: Prisma.CrmContactUncheckedUpdateInput
+  data: Prisma.CrmContactUncheckedUpdateInput,
+  doer: Shapes.TBy = Events.doerNow()
 ) {
-  return prisma.crmContact.update({
+  const before =
+    TOLD_KEYS.some((key) => data[key] !== undefined) &&
+    !isSample(id) &&
+    (await Webhooks.wants("contact.updated"))
+      ? await prisma.crmContact.findUnique({ where: { id }, select })
+      : null;
+  const now = await prisma.crmContact.update({
     where: { id },
     data,
     select: CONTACT_SELECT,
   });
+  if (before) {
+    Webhooks.tell("contact.updated", doer, async () => {
+      const after = await prisma.crmContact.findUnique({
+        where: { id },
+        select,
+      });
+      const changed = TOLD_KEYS.filter(
+        (key) => JSON.stringify(before[key]) !== JSON.stringify(after?.[key])
+      ).map((key) => TOLD[key]);
+      const contact = changed.length > 0 ? await Shapes.contact(id) : null;
+      return contact && { contact, changed };
+    });
+  }
+  return now;
 }
 
 export async function remove(id: string) {
-  return prisma.crmContact.delete({ where: { id }, select: { id: true } });
+  const contact = (await Webhooks.wants("contact.deleted"))
+    ? await Shapes.contact(id)
+    : null;
+  const row = await prisma.crmContact.delete({
+    where: { id },
+    select: { id: true },
+  });
+  if (contact && !isSample(id)) {
+    Webhooks.tell("contact.deleted", Events.doerNow(), async () => ({
+      contact,
+    }));
+  }
+  return row;
 }

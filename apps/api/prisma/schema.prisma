@@ -363,6 +363,8 @@ model CrmContact {
   ownerId             String?
   /// The team's own fields, by CrmField.id: TFieldValues in the contracts.
   fields              Json        @default("{}")
+  /// What one of the company's own systems calls them (the open API).
+  externalId          String?     @unique
   /// Our own address of the picture below; it changes when the picture does.
   avatarUrl           String?
   /// When the platform was last asked for it.
@@ -477,6 +479,8 @@ model CrmDeal {
   ownerId     String?
   /// Nobody on the team made it: the AI or an automation did.
   isAutomatic Boolean   @default(false)
+  /// What one of the company's own systems calls it (the open API).
+  externalId  String?   @unique
   /// By CrmField.id: TFieldValues in the contracts.
   fields      Json      @default("{}")
   createdAt   DateTime  @default(now())
@@ -555,9 +559,9 @@ model CrmNote {
 model CrmEvent {
   id        String   @id
   at        DateTime @default(now())
-  /// team, ai or automation.
+  /// team, ai, automation or api.
   by        String
-  /// User.id, when it was someone on the team.
+  /// User.id, when it was someone on the team; ApiKey.id for the API.
   userId    String?
   contactId String?
   dealId    String?
@@ -971,6 +975,114 @@ model Connection {
   tokenAt       DateTime  @default(now())
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+/// Something the AI can ask of the company's own service (contracts, tools.ts).
+model OwnTool {
+  id           String   @id
+  /// What the AI and the service call it.
+  key          String   @unique
+  name         String
+  when         String
+  url          String
+  /// Encrypted ($pkg/secrets), like every key below.
+  encryptedKey String?
+  /// TToolInput[].
+  inputs       Json     @default("[]")
+  /// It changes something there.
+  isAction     Boolean  @default(false)
+  isOn         Boolean  @default(true)
+  runs         Int      @default(0)
+  /// Why the last time failed.
+  problem      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// Who looks at the AI's answers before they go out: a single row, id "own".
+model ReplyCheck {
+  id           String   @id
+  url          String
+  encryptedKey String?
+  /// One of WHEN_SILENT.
+  whenSilent   String   @default("hand")
+  isOn         Boolean  @default(true)
+  problem      String?
+  updatedAt    DateTime @updatedAt
+}
+
+/// One of the company's own systems that is told what happens (contracts, webhooks.ts).
+model Webhook {
+  id           String   @id
+  url          String
+  encryptedKey String?
+  /// Of WEBHOOK_EVENTS.
+  events       String[]
+  isOn         Boolean  @default(true)
+  /// Why the last one did not arrive.
+  problem      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  deliveries WebhookDelivery[]
+}
+
+/// One event on its way to one of them. Kept for a week.
+model WebhookDelivery {
+  id        String    @id
+  webhookId String
+  /// The same for everyone who is told of it.
+  eventId   String
+  event     String
+  at        DateTime  @default(now())
+  /// As it is sent, to the letter: the signature is over it.
+  body      String
+  /// waiting, done or failed.
+  state     String    @default("waiting")
+  attempts  Int       @default(0)
+  status    Int?
+  problem   String?
+  nextAt    DateTime? @default(now())
+
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([state, nextAt])
+  @@index([webhookId, id])
+  @@index([at])
+}
+
+/// What proves that a request is from here: a single row, id "own".
+model SigningKey {
+  id           String @id
+  encryptedKey String
+}
+
+/// Lets one of the company's own systems in (contracts, api-keys.ts).
+model ApiKey {
+  id        String    @id
+  name      String
+  /// The key itself is seen once and never stored.
+  hash      String    @unique
+  hint      String
+  /// { contacts: "edit", … }: a level for each of API_FEATURES.
+  access    Json
+  /// User.id; no foreign key.
+  createdBy String?
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+}
+
+/// What was answered to a request with an Idempotency-Key, for a day: asked again, it
+/// is answered the same and nothing happens twice.
+model ApiOnce {
+  /// ApiKey.id and the key of the request.
+  id     String   @id
+  at     DateTime @default(now())
+  /// Null while it is being done.
+  status Int?
+  answer Json?
+
+  @@index([at])
 }
 
 /// How new versions get here: a single row, id "own".
