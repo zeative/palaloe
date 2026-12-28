@@ -14,11 +14,13 @@ import type {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { deviceOf } from "$lib/device";
+import { escaped } from "$lib/html";
 import { fail, ok, type Result } from "$lib/result";
 import { createBucket } from "$lib/throttle";
 import { createTickets } from "$lib/tickets";
 import * as Activity from "$modules/activity/service";
 import { webAddress } from "$pkg/address";
+import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import { isPasswordResetConfigured, sendMail } from "$pkg/mailer";
 import { prisma } from "$pkg/prisma";
@@ -232,24 +234,25 @@ export async function updateProfile(
     await Activity.note("email_changed", {
       note: `${caller.email} to ${data.email}`,
     });
-    tellOldAddress(caller.email, data.email);
+    tellOldAddress(caller.email, data.email).catch((error) =>
+      log.error("The old address was not told of the new one", { error })
+    );
   }
   return ok(Sessions.userView(user));
 }
 
 /** Whoever had the account until now hears of it, in case it was not them. */
-function tellOldAddress(before: string, now: string) {
+async function tellOldAddress(before: string, now: string) {
   if (!isPasswordResetConfigured()) return;
-  const what = `Your Palaloe account is signed in to with ${now} from now on, instead of this address.`;
-  const ifNot = "If that was not you, tell the owner of your shop's Palaloe.";
-  sendMail({
+  const name = await installName();
+  const what = `Your ${name} account is signed in to with ${now} from now on, instead of this address.`;
+  const ifNot = `If that was not you, tell the owner of ${name}.`;
+  await sendMail({
     to: before,
-    subject: "Your Palaloe email was changed",
+    subject: `Your ${name} email was changed`,
     text: `${what}\n\n${ifNot}`,
-    html: `<p>${what.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p><p>${ifNot}</p>`,
-  }).catch((error) =>
-    log.error("The old address was not told of the new one", { error })
-  );
+    html: `<p>${escaped(what)}</p><p>${escaped(ifNot)}</p>`,
+  });
 }
 
 export async function changePassword(
@@ -285,12 +288,15 @@ export async function requestReset(email: string): Promise<void> {
   }
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return;
-  const link = await newResetLink(user.id);
+  const [link, name] = await Promise.all([
+    newResetLink(user.id),
+    installName(),
+  ]);
   await sendMail({
     to: user.email,
-    subject: "Reset your Palaloe password",
+    subject: `Reset your ${name} password`,
     text: `Choose a new password here:\n${link}\n\nThe link works once, for 30 minutes. If you did not ask for it, ignore this email.`,
-    html: `<p>Choose a new password for your Palaloe account.</p><p><a href="${link}">Choose a new password</a></p><p>The link works once, for 30 minutes. If you did not ask for it, ignore this email.</p>`,
+    html: `<p>Choose a new password for your ${escaped(name)} account.</p><p><a href="${link}">Choose a new password</a></p><p>The link works once, for 30 minutes. If you did not ask for it, ignore this email.</p>`,
   });
 }
 

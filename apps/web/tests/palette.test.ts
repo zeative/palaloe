@@ -14,7 +14,7 @@ const tokens = (css: string, selector: ":root" | ".dark") => {
   ) as Record<string, string>;
 };
 const look = (accent: string) =>
-  appearanceCss({ accent, tone: "paper", corners: "soft" });
+  appearanceCss({ accent, tone: "paper", tint: null, corners: "soft" });
 
 test("Palaloe as it comes adds no rules", () => {
   expect(look(DEFAULT_ACCENT)).toBe("");
@@ -63,11 +63,21 @@ describe("any accent keeps its text readable", () => {
 });
 
 describe("moods", () => {
-  for (const tone of APPEARANCE_TONES.filter((t) => t !== "paper")) {
-    test(`${tone} sets the same tokens in light and dark`, () => {
+  const moods = [
+    ...APPEARANCE_TONES.filter((t) => t !== "paper").map((tone) => ({
+      tone,
+      tint: null,
+    })),
+    // Whatever colour they bring, the ground stays a quiet one.
+    ...["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#000000"].map(
+      (tint) => ({ tone: "paper" as const, tint }),
+    ),
+  ];
+  for (const mood of moods) {
+    test(`${mood.tint ?? mood.tone} sets the same tokens in light and dark`, () => {
       const css = appearanceCss({
         accent: DEFAULT_ACCENT,
-        tone,
+        ...mood,
         corners: "soft",
       });
       const light = tokens(css, ":root");

@@ -180,12 +180,23 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   "/appearance": {
     words: "look theme brand tampilan tema",
     parts: [
-      ["logo", "Logo", "picture icon favicon gambar ikon"],
+      ["logo", "Logo and tab icon", "picture favicon icon gambar ikon tab"],
       ["name", "Name of the app", "brand title nama merek"],
       ["accent", "Colour", "color accent warna"],
       ["mood", "Mood", "background ground warm cool latar suasana"],
       ["corners", "Corners", "round radius sudut"],
       ["starts-in", "Dark or light", "dark light mode gelap terang"],
+      [
+        "link",
+        "Shared link",
+        "og image preview title description whatsapp share gambar tautan judul deskripsi bagikan",
+      ],
+      [
+        "sign-in",
+        "Sign-in page picture",
+        "login background gambar latar masuk",
+      ],
+      ["github", "GitHub button", "star source hide tombol sembunyikan"],
     ],
   },
   "/domain": { words: "address url https ssl domain alamat" },

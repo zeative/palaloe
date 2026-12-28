@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   apiUrl,
+  BRAND_PICTURE_MAX_BYTES,
   DEFAULT_APPEARANCE,
   DEFAULT_CALL_SETTINGS,
   type TAiProviders,
@@ -15,6 +16,7 @@ import {
 import * as Providers from "$modules/crm/ai-providers.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import { prisma } from "$pkg/prisma";
+import { fakeMailServer } from "../fake-mail-server";
 import { openAiSays, stubFetch } from "../stub-fetch";
 import {
   addPerson,
@@ -487,23 +489,98 @@ describe("how the install looks", () => {
     ).toBe(400);
   });
 
-  test("a logo is a PNG, served as one, and can go again", async () => {
-    expect((await app.request(appearance.logo)).status).toBe(404);
+  test("what a link says, a mood of their own, and no GitHub button", async () => {
+    const { content } = await owner<TAppearance>("PUT", appearance.root, {
+      linkTitle: " Senja ",
+      linkText: "Chat with us",
+      tint: "#3451B2",
+      showGithub: false,
+    });
+    expect(content).toMatchObject({
+      linkTitle: "Senja",
+      linkText: "Chat with us",
+      tint: "#3451b2",
+      showGithub: false,
+    });
+    expect(
+      (await owner<TAppearance>("PUT", appearance.root, { linkTitle: "" }))
+        .content.linkTitle
+    ).toBeNull();
+  });
+
+  test("a picture is a PNG or a JPEG, served as one, and can go again", async () => {
+    const logo = appearance.picture("logo");
+    expect((await app.request(logo)).status).toBe(404);
     const svg = Buffer.from("<svg onload=alert(1)>").toString("base64");
-    expect((await owner("PUT", appearance.logo, { png: svg })).status).toBe(
-      422
-    );
-    const { content } = await owner<TAppearance>("PUT", appearance.logo, {
-      png: PIXEL,
+    expect((await owner("PUT", logo, { picture: svg })).status).toBe(422);
+    const { content } = await owner<TAppearance>("PUT", logo, {
+      picture: PIXEL,
     });
     expect(content.logo).toBeTruthy();
-    const served = await app.request(appearance.logo);
+    // Each has a place of its own.
+    expect(content.preview).toBeNull();
+    const served = await app.request(logo);
     expect(served.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await served.arrayBuffer()).toString("base64")).toBe(
       PIXEL
     );
-    const gone = await owner<TAppearance>("DELETE", appearance.logo);
+    const gone = await owner<TAppearance>("DELETE", logo);
     expect(gone.content.logo).toBeNull();
+
+    const preview = appearance.picture("preview");
+    const jpeg = (bytes: number) => {
+      const file = Buffer.alloc(bytes);
+      file.set([0xff, 0xd8, 0xff, 0xe0]);
+      return { picture: file.toString("base64") };
+    };
+    expect((await owner("PUT", preview, jpeg(100))).status).toBe(200);
+    expect((await app.request(preview)).headers.get("content-type")).toBe(
+      "image/jpeg"
+    );
+    const { status, body } = await owner(
+      "PUT",
+      preview,
+      jpeg(BRAND_PICTURE_MAX_BYTES.preview + 1)
+    );
+    expect(status).toBe(422);
+    expect(body.message).toBe("The picture is too large");
+  });
+
+  test("its emails go by its own name", async () => {
+    const server = fakeMailServer();
+    try {
+      await owner("PUT", appearance.root, { name: "Senja & <Co>" });
+      const { status } = await owner("PUT", apiUrl.connections.byId("email"), {
+        values: {
+          host: "127.0.0.1",
+          port: server.port,
+          from: "hello@senja.test",
+        },
+      });
+      expect(status).toBe(200);
+      expect(server.mails[0]).toContain("Subject: Senja & <Co> can send email");
+      await as()("POST", apiUrl.auth.forgotPassword, {
+        email: "maya@shop.test",
+      });
+      for (let i = 0; i < 100 && server.mails.length < 2; i++)
+        await Bun.sleep(20);
+      expect(server.mails[1]).toContain("Reset your Senja & <Co> password");
+      expect(server.mails[1]).toContain("your Senja &amp; &lt;Co&gt; account");
+      expect(server.mails.join()).not.toContain("Palaloe");
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("there are no other pictures, and only the owner sets them", async () => {
+    const other = appearance.picture("name" as "logo");
+    expect((await app.request(other)).status).toBe(404);
+    expect((await owner("PUT", other, { picture: PIXEL })).status).toBe(404);
+    expect((await owner("DELETE", other)).status).toBe(404);
+    expect(
+      (await admin("PUT", appearance.picture("icon"), { picture: PIXEL }))
+        .status
+    ).toBe(403);
   });
 });
 

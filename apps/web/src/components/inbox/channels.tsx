@@ -98,7 +98,7 @@ export function replyLock(
   if (account && !account.canSend && platform !== "SHOPEE")
     return <Disconnected account={account} />;
   if (platform === "SHOPEE")
-    return "Shopee hasn't opened its reply API to Palaloe yet. Answer this buyer in Seller Centre.";
+    return "Shopee hasn't opened its reply API yet. Answer this buyer in Seller Centre.";
   // Written to because of a comment: one message, until they answer.
   if (platform === "TIKTOK" && !lastInboundAt)
     return "TikTok opens replies once they write back.";

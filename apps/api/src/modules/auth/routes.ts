@@ -16,7 +16,7 @@ import { askProof, callerOf, isProven, proven, signedIn } from "$lib/access";
 import { bodyOf, idOf, send, withBody } from "$lib/http";
 import { ok } from "$lib/result";
 import { throttleGuesses } from "$lib/throttle";
-import * as Appearance from "$modules/appearance/service";
+import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import * as Passkeys from "./passkeys";
 import * as Auth from "./service";
@@ -120,11 +120,7 @@ router.delete(paths.deviceById, signedIn, async (c) =>
 router.post(paths.passkeyNew, signedIn, proven, async (c) =>
   send(
     c,
-    await Passkeys.startAdding(
-      callerOf(c),
-      originOf(c),
-      await Appearance.installName()
-    )
+    await Passkeys.startAdding(callerOf(c), originOf(c), await installName())
   )
 );
 router.post(
@@ -146,10 +142,7 @@ router.delete(paths.passkeyById, signedIn, proven, async (c) =>
 
 router.post(paths.twoStep, signedIn, proven, async (c) => {
   c.header("Cache-Control", "no-store");
-  return send(
-    c,
-    await TwoStep.start(callerOf(c), await Appearance.installName())
-  );
+  return send(c, await TwoStep.start(callerOf(c), await installName()));
 });
 router.put(
   paths.twoStep,

@@ -6,6 +6,8 @@
  * one side and silently 404 on the other.
  */
 
+import type { TBrandPicture } from "./appearance";
+
 export const apiPaths = {
   auth: {
     base: "/auth",
@@ -88,7 +90,7 @@ export const apiPaths = {
   appearance: {
     base: "/appearance",
     root: "/",
-    logo: "/logo",
+    picture: "/pictures/:picture",
   },
   /** Keys for the outside services, the owner's to paste and take away. */
   connections: {
@@ -363,7 +365,8 @@ export const apiUrl = {
   },
   appearance: {
     root: apiPaths.appearance.base,
-    logo: join(apiPaths.appearance.base, apiPaths.appearance.logo),
+    picture: (picture: TBrandPicture) =>
+      `${apiPaths.appearance.base}/pictures/${picture}`,
   },
   connections: {
     root: apiPaths.connections.base,

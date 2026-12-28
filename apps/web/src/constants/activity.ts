@@ -93,7 +93,7 @@ const SAYS: Record<
     more: about || null,
   }),
   reply_check_removed: () => ({ text: "turned off the reply check" }),
-  update_asked: ({ note }) => ({ text: "updated Palaloe", more: note }),
+  update_asked: ({ note }) => ({ text: "updated the app", more: note }),
 };
 
 export const saysOf = ({ kind, about, note }: TActivity): TSaid =>

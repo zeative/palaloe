@@ -5,6 +5,7 @@ import path from "node:path";
 import { apiUrl } from "@palaloe/contracts";
 import { Client } from "pg";
 import { env } from "$pkg/config";
+import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 
@@ -146,7 +147,7 @@ async function launch(): Promise<TRunning> {
   await prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS ${SCHEMA}`);
   mkdirSync(FOLDER, { recursive: true });
   stopLeftover();
-  const own = await ownUser();
+  const [own, name] = await Promise.all([ownUser(), installName()]);
 
   const port = freePort();
   const password = randomBytes(24).toString("hex");
@@ -161,8 +162,8 @@ async function launch(): Promise<TRunning> {
       APP_PORT: String(port),
       APP_BASIC_AUTH: `palaloe:${password}`,
       APP_STATICS_REQUIRE_AUTH: "true",
-      // What the phone lists under its linked devices.
-      APP_OS: "Palaloe",
+      // What the phone lists under its linked devices, from when it is linked.
+      APP_OS: name,
       // Its own dashboard, which it would download.
       APP_UI_ENABLED: "false",
       DB_URI: databaseUrl(own?.user, own?.password),

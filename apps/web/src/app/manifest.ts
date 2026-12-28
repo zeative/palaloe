@@ -1,4 +1,5 @@
-import { APP_NAME, APP_TAGLINE, logoUrl } from "@/constants/brand";
+import { linkSays } from "@/components/link-card";
+import { APP_NAME, pictureUrl } from "@/constants/brand";
 import { appearance } from "@/server/site";
 import type { MetadataRoute } from "next";
 
@@ -7,27 +8,36 @@ import type { MetadataRoute } from "next";
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const { name: own, logo } = await appearance();
-  const name = own ?? APP_NAME;
+  const look = await appearance();
+  const { icon, logo } = look;
+  const name = look.name ?? APP_NAME;
   return {
     name,
     short_name: name,
-    description: APP_TAGLINE,
+    description: linkSays(look).text,
     start_url: "/dashboard",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",
-    icons: logo
-      ? [{ src: logoUrl(logo), sizes: "any", type: "image/png" }]
-      : [
-          { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+    icons: icon
+      ? [
           {
-            src: "/brand/icon-maskable-512.png",
+            src: pictureUrl("icon", icon),
             sizes: "512x512",
             type: "image/png",
-            purpose: "maskable",
           },
-        ],
+        ]
+      : logo
+        ? [{ src: pictureUrl("logo", logo), sizes: "any", type: "image/png" }]
+        : [
+            { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+            {
+              src: "/brand/icon-maskable-512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
   };
 }

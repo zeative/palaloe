@@ -3,7 +3,8 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Providers } from "@/components/providers";
 import { ThemeScript } from "@/components/theme";
-import { APP_NAME, APP_TAGLINE, logoUrl } from "@/constants/brand";
+import { isPlain, linkCardVersion, linkSays } from "@/components/link-card";
+import { APP_NAME, pictureUrl } from "@/constants/brand";
 import { originOf } from "@/server/origin";
 import { appearance, repositoryStars } from "@/server/site";
 import { SiteProvider } from "@/stores/site";
@@ -36,17 +37,21 @@ const fontFigtree = localFont({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { name: own, logo } = await appearance();
-  const name = own ?? APP_NAME;
+  const look = await appearance();
+  const name = look.name ?? APP_NAME;
+  const link = linkSays(look);
+  const icon = look.icon
+    ? pictureUrl("icon", look.icon)
+    : look.logo && pictureUrl("logo", look.logo);
   const { isSafe, host } = originOf(await headers());
   return {
     // Absolute, because link previews are fetched from elsewhere.
     metadataBase: new URL(`${isSafe ? "https" : "http"}://${host}`),
     title: { default: name, template: `%s · ${name}` },
-    description: APP_TAGLINE,
+    description: link.text,
     applicationName: name,
-    icons: logo
-      ? { icon: logoUrl(logo), apple: logoUrl(logo) }
+    icons: icon
+      ? { icon, apple: icon }
       : {
           icon: [
             { url: "/favicon.ico", sizes: "48x48" },
@@ -54,7 +59,23 @@ export async function generateMetadata(): Promise<Metadata> {
           ],
           apple: "/brand/apple-icon.png",
         },
-    openGraph: { siteName: name, type: "website" },
+    // The same for every page: whoever gets a link sees the sign-in page.
+    openGraph: {
+      siteName: name,
+      type: "website",
+      title: link.title,
+      description: link.text,
+      images: {
+        url: look.preview
+          ? pictureUrl("preview", look.preview)
+          : isPlain(look)
+            ? "/brand/link-preview.png"
+            : `/brand/card?v=${linkCardVersion(look)}`,
+        width: 1200,
+        height: 630,
+        alt: link.title,
+      },
+    },
     twitter: { card: "summary_large_image" },
   };
 }

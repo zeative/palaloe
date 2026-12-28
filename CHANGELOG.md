@@ -2,12 +2,28 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
-## 0.7.5 - 2026-12-28
+## 0.8.0 - 2026-12-28
 
 ### New
 
+All of it under Settings, Appearance:
+
+- **What a shared link shows is yours:** its picture, title and description. Until you bring a
+  picture it has your own name, logo and colours on it, no longer Palaloe's.
+- A logo for the dark theme, and an icon of its own for the browser's tab and a phone's home screen.
+- A picture behind the sign-in form.
+- A mood from any colour you like.
+- The GitHub button can go. The source code stays in the menu.
+
+And for the AI:
+
 - **An agent can answer in the customer's language:** set its Language to Auto. New agents start
   with it, and those you have stay as they are. What you wrote under Says goes out as you wrote it.
+
+### Better
+
+- Your name instead of Palaloe's in the emails about passwords, in the privacy policy, in the
+  activity log, and where a phone lists its linked devices (numbers you link from now on).
 
 ## 0.7.4 - 2026-12-28
 
