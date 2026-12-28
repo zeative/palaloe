@@ -140,25 +140,42 @@ router.post(paths.revoke, async (c) => {
 
 // --- Whoever is signed in ---------------------------------------------------------------------
 
-router.post(paths.ask, signedIn, withBody(mcpAskSchema), async (c) =>
+/** Each question may have us look something up elsewhere. */
+const ask = createBucket(30, 60_000);
+const paced: MiddlewareHandler = async (c, next) => {
+  const wait = ask(callerOf(c).id);
+  if (wait > 0) {
+    c.header("Retry-After", String(wait));
+    return refuse(c, 429, `Too much at once. Wait ${wait} seconds`);
+  }
+  await next();
+};
+
+router.post(paths.ask, signedIn, paced, withBody(mcpAskSchema), async (c) =>
   send(
     c,
     await Grants.asked(bodyOf(c, mcpAskSchema), originOf(c), callerOf(c).access)
   )
 );
-router.post(paths.answer, signedIn, withBody(mcpAnswerSchema), async (c) => {
-  const answer = bodyOf(c, mcpAnswerSchema);
-  const caller = callerOf(c);
-  // To say no, nobody has to show who they are.
-  if (answer.level && !isProven(caller)) return askProof(c);
-  return send(
-    c,
-    await Grants.answer(answer, originOf(c), {
-      id: caller.id,
-      name: caller.fullName,
-    })
-  );
-});
+router.post(
+  paths.answer,
+  signedIn,
+  paced,
+  withBody(mcpAnswerSchema),
+  async (c) => {
+    const answer = bodyOf(c, mcpAnswerSchema);
+    const caller = callerOf(c);
+    // To say no, nobody has to show who they are.
+    if (answer.level && !isProven(caller)) return askProof(c);
+    return send(
+      c,
+      await Grants.answer(answer, originOf(c), {
+        id: caller.id,
+        name: caller.fullName,
+      })
+    );
+  }
+);
 
 const seesOf = (c: Context) => {
   const { id, access } = callerOf(c);

@@ -1270,7 +1270,24 @@ export type TCrmEmail = {
   hasOriginal: boolean;
   /** The mailbox could not confirm that it comes from who it says. */
   isForged?: boolean;
+  /** The mailbox confirmed it. Neither of the two: it said nothing of it. */
+  isConfirmed?: boolean;
+  /** Who really sent it, when it says to answer someone else: a form on a website. */
+  sentBy?: string;
 };
+
+/** Whether the customer wrote it, as far as anyone knows. */
+export const isGenuineEmail = ({ isForged, sentBy }: TCrmEmail) =>
+  !isForged && !sentBy;
+
+/**
+ * Who gets the answer to one as well. Anyone can put a third person on a mail in
+ * somebody's name, so those only stay when it is known who wrote it.
+ */
+export const copiesOf = (email: TCrmEmail, sender: TCrmSender): string[] =>
+  sender !== "USER" || (email.isConfirmed && isGenuineEmail(email))
+    ? email.cc
+    : [];
 
 export type TCrmMessage = {
   id: string;

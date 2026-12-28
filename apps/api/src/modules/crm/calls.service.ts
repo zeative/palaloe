@@ -25,7 +25,8 @@ import * as WebCalls from "$pkg/whatsapp-web/calls";
 import { settingsFor } from "./ai-compose";
 import { buildCallPrompt } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
-import { escalate } from "./ai-reply";
+import { escalate, tooMany } from "./ai-reply";
+import * as AiSpent from "./ai-spent";
 import { runTool, type TToolContext } from "./ai-tools";
 import * as Automations from "./automation.engine";
 import { languagesOf } from "./call-language";
@@ -56,6 +57,8 @@ import { announceMessage, touchConversation } from "./webhook.service";
 const RING_MS = 60_000;
 /** Time for someone on the team to be quicker than the AI. */
 const AI_WAITS_MS = 4_000;
+/** By then it is no question any more. */
+const AI_CALL_MINUTES = 30;
 /** A browser that lost its connection gets this long to come back. */
 const RETURN_MS = 12_000;
 /** How far a person's sound may fall behind before it skips ahead. */
@@ -225,8 +228,17 @@ export async function rings(input: {
   );
   if (channel.calls === "AI") {
     after(one, AI_WAITS_MS, () => {
-      if (one.call.state !== "ringing" || one.call.by) return;
-      answerAs(one, "ai").catch((error) =>
+      const pickUp = async () => {
+        // It goes on ringing for the team.
+        const enough = await tooMany(conversation.id);
+        if (enough) {
+          log.warn("The AI lets a call ring", { reason: enough });
+          return;
+        }
+        if (one.call.state !== "ringing" || one.call.by) return;
+        await answerAs(one, "ai");
+      };
+      pickUp().catch((error) =>
         log.error("The AI could not pick up", { error })
       );
     });
@@ -429,6 +441,7 @@ async function brief(one: TLive): Promise<void> {
       contactId: conversation.contactId,
       assignedTo: conversation.assignedTo,
       escalation: null,
+      offered: new Set(tools.map((tool) => tool.function.name)),
       used: new Set(),
       own,
       usedOwn: new Set(),
@@ -500,10 +513,28 @@ async function brief(one: TLive): Promise<void> {
     );
     // Taken over, or over, while it was being told.
     if (one.talker !== talker) voice.close();
-    else talker.voice = voice;
+    else {
+      talker.voice = voice;
+      countMinutes(one, talker);
+    }
   } catch (error) {
     await giveUp(error instanceof Error ? error.message : "Unknown error");
   }
+}
+
+/**
+ * A minute on the phone is paid for like an answer in a chat, and counts as one. Who
+ * goes on for half an hour is somebody for the team.
+ */
+function countMinutes(one: TLive, talker: TTalker, minutes = 0) {
+  if (one.talker !== talker || one.call.outcome) return;
+  if (minutes < AI_CALL_MINUTES) {
+    AiSpent.note(one.call.conversationId);
+    after(one, 60_000, () => countMinutes(one, talker, minutes + 1));
+    return;
+  }
+  log.warn("The AI ended a call that went on for too long", { minutes });
+  void end(one, "answered");
 }
 
 async function lookUp(

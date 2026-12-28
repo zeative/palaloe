@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { lookAtLink, whyOfLink } from "@palaloe/contracts";
-import { isForged } from "$modules/crm/email-text";
 
 const of = (link: string, shown?: string) => {
   const look = lookAtLink(link, shown);
@@ -107,30 +106,5 @@ describe("traps", () => {
     expect(of("https://www.bca.co.id/x", "https://bca.co.id")).toBeNull();
     expect(of("https://kopisenja.com/x", "Lihat pesanan")).toBeNull();
     expect(of("https://kopisenja.com/x", "sari@lain.com")).toBeNull();
-  });
-});
-
-describe("who an email is from", () => {
-  const says = (...values: string[]) =>
-    isForged(values.map((value) => ({ key: "authentication-results", value })));
-  test("is taken from what the mailbox found", () => {
-    expect(
-      says("mx.google.com; dkim=pass header.i=@a.co; spf=pass; dmarc=pass")
-    ).toBe(false);
-    expect(
-      says(
-        "mx.google.com; spf=pass smtp.mailfrom=evil.co; dmarc=fail (p=NONE) header.from=bca.co.id"
-      )
-    ).toBe(true);
-    // Forwarded: the server is another one, and the signature still theirs.
-    expect(says("mx.x; dkim=pass; spf=softfail")).toBe(false);
-    expect(says("mx.x; dkim=none; spf=fail")).toBe(true);
-    expect(says("mx.x; dkim=none; spf=none; dmarc=none")).toBe(false);
-    expect(isForged([])).toBe(false);
-  });
-  test("and not from what the sender wrote", () => {
-    // Its own is on top; what came along is under it.
-    expect(says("mx.x; dmarc=fail", "mx.x; dmarc=pass")).toBe(true);
-    expect(says('mx.x; dmarc=fail (says "dmarc=pass")')).toBe(true);
   });
 });

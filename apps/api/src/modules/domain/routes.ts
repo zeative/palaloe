@@ -1,6 +1,6 @@
 import { apiPaths, domainSchema, foundAddressSchema } from "@palaloe/contracts";
 import { Hono } from "hono";
-import { may, signedIn } from "$lib/access";
+import { may, ownerOnly, signedIn } from "$lib/access";
 import { bodyOf, send, withBody } from "$lib/http";
 import * as Domain from "./service";
 
@@ -25,6 +25,11 @@ router.get(paths.plain, (c) => {
 
 router.use(signedIn, may("app"));
 router.get(paths.root, async (c) => send(c, await Domain.current()));
+/**
+ * Every link in an email leads to it, a new password for the owner among them, and so
+ * do the platforms: whoever decides on it could have both. So that is the owner alone.
+ */
+router.use(ownerOnly);
 router.put(paths.root, withBody(domainSchema), async (c) =>
   send(c, await Domain.set(bodyOf(c, domainSchema)))
 );

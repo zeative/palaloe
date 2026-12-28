@@ -242,7 +242,7 @@ export async function sendMessage(
     quoted && quoted.conversationId === conversationId ? quoted : null;
   const email =
     conversation.platform === "EMAIL"
-      ? await Email.envelope(conversation, data, quote?.email)
+      ? await Email.envelope(conversation, data, quote)
       : null;
 
   const now = new Date();

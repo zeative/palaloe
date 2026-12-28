@@ -9,6 +9,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 import { fieldErrors } from "$lib/http";
 import type { Failure } from "$lib/result";
+import { storable } from "$lib/storable";
 import { createBucket } from "$lib/throttle";
 import * as Files from "$modules/crm/files.service";
 import * as Keys from "$modules/developers/keys.service";
@@ -95,7 +96,7 @@ async function answer(
   endpoint: TEndpoint
 ): Promise<Response | TAnswer> {
   const { query, body, run, tell, makes, answers } = endpoint;
-  const asked = query?.safeParse(c.req.query());
+  const asked = query?.safeParse(storable(c.req.query()));
   if (asked && !asked.success) return invalid(c, asked.error);
   let given: unknown;
   if (body) {
@@ -105,7 +106,7 @@ async function answer(
     } catch {
       return refuse(c, 400, "The body is not valid JSON");
     }
-    const read = body.safeParse(raw);
+    const read = body.safeParse(storable(raw));
     if (!read.success) return invalid(c, read.error);
     given = read.data;
   }

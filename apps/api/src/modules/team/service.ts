@@ -192,6 +192,8 @@ export async function remove(
       where: { assignedTo: id },
       data: { assignedTo: null },
     }),
+    // They know what these are, so they would still come in with them.
+    prisma.apiKey.deleteMany({ where: { createdBy: id } }),
     prisma.user.delete({ where: { id } }),
   ]);
   await Activity.note("member_removed", { about: member.fullName });

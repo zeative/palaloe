@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { apiUrl } from "@palaloe/contracts";
+import { apiUrl, FULL_ACCESS } from "@palaloe/contracts";
 import * as CrmRealtime from "$modules/crm/realtime";
 import { clearTickets, mintTicket } from "$modules/crm/realtime-ticket";
 import { env } from "$pkg/config";
@@ -193,6 +193,7 @@ describe("CRM live inbox socket", () => {
   const session = {
     sessionId: "01J00000000000000000000000",
     userId: "u1",
+    access: FULL_ACCESS,
     sessionExpiresAt: Date.now() + 60_000,
   };
 

@@ -676,6 +676,7 @@ export const TOOLS: readonly TTool[] = [
     async run({ range }, guest) {
       const all = await Analytics.overview(range, {
         deals: may(guest, "deals"),
+        chats: may(guest, "inbox"),
       });
       if (!all.ok) return all;
       // What is drawn there, stroke by stroke, says nothing in words.

@@ -19,6 +19,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import { useOnboarding } from "@/services/onboarding";
+import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { FILL } from "@/utils/colours";
 import { money, nf, plural } from "@/utils/format";
@@ -310,6 +311,7 @@ function Loading() {
 }
 
 export default function Container() {
+  const may = useMay();
   const [range, setRange] = useState<TCrmAnalyticsRange>("7");
   const { data, isError, isFetching, isPlaceholderData, refetch } =
     useDashboardOverview(range);
@@ -332,6 +334,8 @@ export default function Container() {
     );
 
   const compares = (data?.platforms.length ?? 0) > 1;
+  // Who they are is in the inbox.
+  const seesChats = may("inbox");
   return (
     <Page
       busy={isFetching && !!data}
@@ -363,12 +367,14 @@ export default function Container() {
             <div
               className={cn(
                 "mt-8 grid gap-x-14 gap-y-9 lg:grid-cols-2",
-                compares
-                  ? "xl:grid-cols-[minmax(0,1fr)_16rem_25rem]"
-                  : "xl:grid-cols-[minmax(0,1fr)_25rem]",
+                !seesChats
+                  ? "xl:grid-cols-[minmax(0,1fr)_25rem]"
+                  : compares
+                    ? "xl:grid-cols-[minmax(0,1fr)_16rem_25rem]"
+                    : "xl:grid-cols-[minmax(0,1fr)_25rem]",
               )}
             >
-              <Waiting data={data} />
+              {seesChats ? <Waiting data={data} /> : null}
               {compares ? <Channels platforms={data.platforms} /> : null}
               <BusyHours hours={data.hours} />
             </div>

@@ -11,6 +11,7 @@ import type {
   CrmSender,
 } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import { storable } from "$lib/storable";
 import * as Activity from "$modules/activity/service";
 import { apiAddress, webAddress } from "$pkg/address";
 import { keysOf } from "$pkg/connections";
@@ -799,7 +800,7 @@ async function handleShopeePayload(payload: TJson): Promise<boolean> {
 /** Called after the controller answered Shopee: never throws. */
 export async function handleShopeePush(rawBody: string) {
   try {
-    const payload = JSON.parse(rawBody) as unknown;
+    const payload = storable(JSON.parse(rawBody)) as unknown;
     if (isObject(payload)) await handleShopeePayload(payload);
   } catch (error) {
     log.error("Shopee push not processed", {
@@ -846,7 +847,7 @@ const parseJson = (value: unknown): TJson => {
   if (isObject(value)) return value;
   if (typeof value !== "string") return {};
   try {
-    const parsed = JSON.parse(value) as unknown;
+    const parsed = storable(JSON.parse(value)) as unknown;
     return isObject(parsed) ? parsed : {};
   } catch {
     return {};
@@ -1009,7 +1010,7 @@ async function handleTiktokMessage(shopId: string, data: TJson) {
 /** Called after the controller answered TikTok: never throws. */
 export async function handleTiktokWebhook(rawBody: string) {
   try {
-    const payload = JSON.parse(rawBody) as unknown;
+    const payload = storable(JSON.parse(rawBody)) as unknown;
     if (!isObject(payload)) return;
     const type = Number(payload.type);
     const shopId = String(payload.shop_id ?? "");

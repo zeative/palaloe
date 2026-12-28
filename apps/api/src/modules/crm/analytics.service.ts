@@ -63,7 +63,7 @@ function customerName(
 /** Everything the dashboard shows, in one response. */
 export async function overview(
   range: TCrmAnalyticsRange,
-  { deals: withDeals }: { deals: boolean } = { deals: true }
+  { deals: withDeals, chats: withChats }: { deals: boolean; chats: boolean }
 ): Promise<Result<TCrmOverview>> {
   const now = new Date();
   const since = rangeStart(range, now);
@@ -96,7 +96,8 @@ export async function overview(
     ConversationRepository.countActiveByPlatform(since),
     ConversationRepository.messageCountsByStep(since, stepMs / 1000),
     ConversationRepository.incomingByHour(hoursSince),
-    ConversationRepository.listByStatus("ESCALATED", 5),
+    // Who they are and what they want is in the inbox.
+    withChats ? ConversationRepository.listByStatus("ESCALATED", 5) : [],
     ConversationRepository.any(),
     withDeals ? Deals.totals(before, since) : null,
   ]);

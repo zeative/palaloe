@@ -81,7 +81,12 @@ const answer = (id: string, body: object) =>
 
 test("an answer goes on in the thread it belongs to", async () => {
   await arrives(
-    { Subject: "Tanya kopi", "Message-ID": "<1@p>", Cc: "bos@pelanggan.com" },
+    {
+      Subject: "Tanya kopi",
+      "Message-ID": "<1@p>",
+      Cc: "bos@pelanggan.com",
+      "Authentication-Results": "mx.test; dmarc=pass header.from=pelanggan.com",
+    },
     "Masih ada?"
   );
   const [chat] = await chats();

@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { readUpTo } from "$lib/read-up-to";
 import { prisma } from "$pkg/prisma";
 import { decrypt, encrypt } from "$pkg/secrets";
 
@@ -117,17 +118,11 @@ export const signatureOf = (
 // --- Asking -------------------------------------------------------------------------
 
 async function textOf(response: Response): Promise<string> {
-  if (!response.body) return "";
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for await (const part of response.body) {
-    size += part.length;
-    if (size > MAX_ANSWER) {
-      throw new ServiceError("It answered with too much", response.status);
-    }
-    parts.push(part);
+  const { bytes, isWhole } = await readUpTo(response, MAX_ANSWER);
+  if (!isWhole) {
+    throw new ServiceError("It answered with too much", response.status);
   }
-  return new TextDecoder().decode(Buffer.concat(parts));
+  return new TextDecoder().decode(bytes);
 }
 
 /** Whatever it answers, a refusal too. Throws a ServiceError when nothing comes back. */

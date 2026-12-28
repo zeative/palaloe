@@ -1,4 +1,5 @@
 import {
+  OWNER,
   type TDomain,
   type TDomainRequest,
   type TFoundAddress,
@@ -6,7 +7,7 @@ import {
 } from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useMay } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 
 const KEY = ["domain"];
@@ -60,11 +61,11 @@ const isNews = ({ from, address, isReached }: TDomain) =>
  */
 export function useNoteAddress() {
   const { data: domain } = useDomain();
-  const mayChange = useMay()("app", "edit");
+  const isOwner = useAuth().user.role === OWNER;
   const client = useQueryClient();
   const isTold = useRef(false);
   useEffect(() => {
-    if (!domain || !mayChange || isTold.current || !isNews(domain)) return;
+    if (!domain || !isOwner || isTold.current || !isNews(domain)) return;
     isTold.current = true;
     // Asked again the next time the app is opened.
     tell()
@@ -76,7 +77,7 @@ export function useNoteAddress() {
         client.setQueryData(KEY, known);
       })
       .catch(() => undefined);
-  }, [domain, mayChange, client]);
+  }, [domain, isOwner, client]);
 }
 
 async function tell(isChosen?: boolean) {

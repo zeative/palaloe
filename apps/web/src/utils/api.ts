@@ -3,6 +3,7 @@ import {
   type TFieldError,
   type TResponse,
 } from "@palaloe/contracts";
+import { forgetCached } from "@/components/analytics/cached-query";
 import { confirmItsYou } from "@/stores/proof";
 
 /** The API as the browser reaches it: this app's own server adds the session. */
@@ -17,6 +18,7 @@ let leaving = false;
 export function leaveTo(path: string) {
   if (leaving) return;
   leaving = true;
+  if (path === "/login") forgetCached();
   window.location.assign(path);
 }
 

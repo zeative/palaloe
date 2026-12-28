@@ -13,6 +13,13 @@ const asNumber = (value: unknown): number | null => {
   return typeof number === "number" && Number.isFinite(number) ? number : null;
 };
 
+/** Three letters, or it is not one, and nobody could write a price in it. */
+const asCurrency = (value: unknown): string => {
+  const code = asString(value)?.trim().toUpperCase() ?? "";
+  if (code === "RP") return "IDR";
+  return /^[A-Z]{3}$/.test(code) ? code : "IDR";
+};
+
 /** The first number on a card; a phone writes it in many ways. */
 const phoneOn = (vcard: string | null) =>
   /^(?:item\d+\.)?TEL[^:\r\n]*:(.+)$/im.exec(vcard ?? "")?.[1]?.trim() ?? null;
@@ -69,7 +76,7 @@ export function fromEngine(payload: TJson): TShownNative | null {
       ? null
       : {
           amount: thousandths / 1000,
-          currency: asString(currency) ?? "IDR",
+          currency: asCurrency(currency),
         };
   };
   if (isObject(product)) {
@@ -125,7 +132,7 @@ export function fromMeta(type: string, message: TJson): TShownNative | null {
           price:
             amount === null
               ? null
-              : { amount, currency: asString(item.currency) ?? "IDR" },
+              : { amount, currency: asCurrency(item.currency) },
         };
       });
     const priced = items.filter(({ price }) => price);

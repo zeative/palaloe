@@ -82,6 +82,8 @@ own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
 - **`chat.from` is who is writing**, as the platform itself says: a number on WhatsApp, a
   username on Instagram, an address by email. `arguments` is what someone typed. Decide by the
   first what they may know, or a customer reads another one's data by guessing a number.
+  An email is only as sure as your mailbox is of it: what it calls forged never gets here, and
+  the answer goes to that address alone, but ask twice before you cancel or pay by it.
 - **`"handOver": "why"`** in your answer gives the chat to a person, who sees why.
 - **"It changes something there"** is for tools that book, cancel or pay. The AI does not use
   them for a draft, which someone may never send. It may still ask twice: let `id`, or what is

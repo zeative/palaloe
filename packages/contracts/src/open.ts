@@ -102,6 +102,11 @@ export const openMessageSchema = shape(
     from: z.enum(["customer", "ai", "team", "automation"]),
     author: z.string().nullable().describe("In a group: who of them wrote it"),
     text: z.string(),
+    isDoubtful: z
+      .boolean()
+      .describe(
+        "An email that may not be from them: its sender could not be confirmed, or it was sent by someone else"
+      ),
     file: z
       .object({
         type: z.string().describe("image, video, audio, document, sticker"),

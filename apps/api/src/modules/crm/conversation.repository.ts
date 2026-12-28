@@ -10,6 +10,7 @@ import {
   Prisma,
 } from "$generated/prisma/client/client";
 import { nextId } from "$lib/id";
+import { storable } from "$lib/storable";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import * as Shapes from "$modules/open/shapes";
 import { prisma } from "$pkg/prisma";
@@ -331,9 +332,16 @@ export async function latestInboundExternalId(conversationId: string) {
 }
 
 /** The email last written there, by anyone: a reply goes on from it. */
-export async function latestEmail(conversationId: string) {
+export async function latestEmail(
+  conversationId: string,
+  { byPeople = false } = {}
+) {
   return prisma.crmMessage.findFirst({
-    where: { conversationId, email: { not: Prisma.AnyNull } },
+    where: {
+      conversationId,
+      email: { not: Prisma.AnyNull },
+      ...(byPeople ? { sender: { not: "AI" }, isAutomatic: false } : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { email: true, sender: true },
   });
@@ -377,6 +385,7 @@ export async function recentMessages(conversationId: string, take: number) {
       scan: true,
       aiSources: true,
       isDeleted: true,
+      email: true,
       createdAt: true,
     },
   });
@@ -387,7 +396,7 @@ export async function createMessage(
   data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">
 ) {
   const row = await prisma.crmMessage.create({
-    data: { id: nextId(), ...data },
+    data: { id: nextId(), ...storable(data) },
     select: MESSAGE_SELECT,
   });
   if (row.sender === "USER") tellOf("message.received", row);

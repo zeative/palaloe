@@ -23,6 +23,15 @@ export function writeCached<T>(key: string, data: T) {
   } catch {}
 }
 
+/** Whoever signs in here next is not shown the numbers of the one before. */
+export function forgetCached() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {}
+}
+
 const noSubscription = () => () => {};
 
 /** False during SSR and hydration, true afterwards — gate browser-only reads with it. */

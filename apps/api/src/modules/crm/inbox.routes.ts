@@ -77,6 +77,7 @@ router.get(
       c,
       await Analytics.overview(range, {
         deals: can(callerOf(c).access, "deals"),
+        chats: can(callerOf(c).access, "inbox"),
       })
     )
   )

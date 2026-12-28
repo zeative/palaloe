@@ -1,3 +1,4 @@
+import type { TAccess } from "@palaloe/contracts";
 import { createTickets } from "$lib/tickets";
 
 /**
@@ -25,6 +26,8 @@ export type TTicketSession = {
   sessionExpiresAt: number;
   /** Whose it is. */
   userId: string;
+  /** What their role opens, looked up again while the socket lives. */
+  access: TAccess;
 };
 
 const tickets = createTickets<TTicketSession>(TICKET_TTL_MS, MAX_OPEN_TICKETS);

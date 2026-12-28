@@ -1,5 +1,7 @@
 import {
   CRM_AI_LANGUAGE_AUTO,
+  isGenuineEmail,
+  type TCrmEmail,
   type TCrmKnowledgeFile,
   type TCrmMessageSource,
 } from "@palaloe/contracts";
@@ -9,6 +11,7 @@ import { phoneOf } from "$pkg/whatsapp-web";
 import { compose, settingsFor } from "./ai-compose";
 import type { TReplyVerdict } from "./ai-prompt";
 import * as AiSettingsRepository from "./ai-settings.repository";
+import * as AiSpent from "./ai-spent";
 import { languageOf } from "./call-language";
 import * as Comments from "./comments.service";
 import * as ConversationRepository from "./conversation.repository";
@@ -176,10 +179,9 @@ async function stillOurs(conversationId: string, lastSeenId: string) {
     // The others go on talking.
     return conversation.channel.answersGroups ? conversation : null;
   }
-  const [latest] = await ConversationRepository.recentMessages(
-    conversationId,
-    1
-  );
+  const latest = theirs(
+    await ConversationRepository.recentMessages(conversationId, MAX_PENDING)
+  ).at(-1);
   if (latest && latest.id !== lastSeenId) return null;
   return conversation;
 }
@@ -188,22 +190,25 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * Why the AI has answered enough for now; null while it has not. Every answer costs
- * the shop, and a customer can write as often as they like.
+ * the shop, sent or not, and a customer can write as often as they like.
  */
-async function tooMany(conversationId: string): Promise<string | null> {
+export async function tooMany(conversationId: string): Promise<string | null> {
   const { maxRepliesPerChat, maxRepliesPerDay } =
     await AiSettingsRepository.getConfig();
   const since = new Date(Date.now() - DAY_MS);
   if (
     maxRepliesPerChat > 0 &&
-    (await ConversationRepository.aiRepliesSince(since, conversationId)) >=
+    (await ConversationRepository.aiRepliesSince(since, conversationId)) +
+      AiSpent.since(since, conversationId) >=
       maxRepliesPerChat
   ) {
     return `The AI answered here ${maxRepliesPerChat} times in a day, which is its limit`;
   }
   if (
     maxRepliesPerDay > 0 &&
-    (await ConversationRepository.aiRepliesSince(since)) >= maxRepliesPerDay
+    (await ConversationRepository.aiRepliesSince(since)) +
+      AiSpent.since(since) >=
+      maxRepliesPerDay
   ) {
     return `The AI gave ${maxRepliesPerDay} answers in a day, which is its limit`;
   }
@@ -213,6 +218,19 @@ async function tooMany(conversationId: string): Promise<string | null> {
 type THistory = Awaited<
   ReturnType<typeof ConversationRepository.recentMessages>
 >;
+
+/**
+ * What the customer is known to have written, and our side of it. An email that may be
+ * from someone else is for a person to read: the AI would take it at its word, now or
+ * with the next one that is really theirs.
+ */
+const theirs = (history: THistory): THistory =>
+  history.filter(
+    ({ sender, email }) =>
+      sender !== "USER" ||
+      !email ||
+      isGenuineEmail(email as unknown as TCrmEmail)
+  );
 
 /** Answers the thread now, without waiting for the customer to finish. */
 export async function replyNow(conversationId: string): Promise<void> {
@@ -226,9 +244,11 @@ export async function replyNow(conversationId: string): Promise<void> {
   if (replyBlocker(conversation)) return;
 
   const settings = await settingsFor(conversation);
-  const recent = await ConversationRepository.recentMessages(
-    conversationId,
-    settings.historySize + MAX_PENDING
+  const recent = theirs(
+    await ConversationRepository.recentMessages(
+      conversationId,
+      settings.historySize + MAX_PENDING
+    )
   );
   if (!contact.isGroup) {
     const lastReplyAt = recent.findLastIndex((m) => m.sender !== "USER");
@@ -283,6 +303,8 @@ async function answer(
     }
   }
 
+  let isPaid = false;
+  let isSent = false;
   try {
     await VoiceNotes.hear(history);
     const question = pending
@@ -293,6 +315,7 @@ async function answer(
       .join("\n");
     const guardMode = channel.replyGuardMode;
 
+    isPaid = true;
     const composed = await compose({
       conversation,
       platform,
@@ -395,6 +418,7 @@ async function answer(
         : null;
     const isSplit = settings.persona.splitsReplies;
     const opening = isSplit ? welcome : null;
+    isSent = true;
     if (opening && !(await send(current, opening, { isSplit }))) return;
     const text = opening
       ? answer
@@ -418,6 +442,7 @@ async function answer(
     const current = await stillOurs(conversationId, lastSeen.id);
     if (current) await giveUp(current, `The AI could not answer: ${reason}`);
   } finally {
+    if (isPaid && !isSent) AiSpent.note(conversationId);
     Realtime.publish(platform, "ai_typing_stop", { conversationId });
   }
 }

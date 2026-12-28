@@ -2,6 +2,7 @@ import { beforeAll, beforeEach } from "bun:test";
 import { createHmac } from "node:crypto";
 import { apiUrl, type TResponse, type TSession } from "@palaloe/contracts";
 import * as Connections from "$modules/connections/service";
+import * as AiSpent from "$modules/crm/ai-spent";
 import { syncChannels } from "$modules/crm/channel.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import * as Roles from "$modules/team/roles.service";
@@ -40,6 +41,7 @@ export function useDatabase() {
     await prisma.$executeRawUnsafe(`TRUNCATE ${list} CASCADE`);
     await Roles.ensureDefaults();
     KnowledgeIndexer.invalidateIndex();
+    AiSpent.forget();
     await Connections.load();
     await syncChannels();
   });
