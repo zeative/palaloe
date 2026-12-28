@@ -10,6 +10,7 @@ import {
   type TNewApiKey,
   type TOpenContact,
   type TOpenDeal,
+  type TOpenError,
   type TOpenEvent,
   type TOpenList,
   type TOpenMessage,
@@ -835,6 +836,26 @@ describe("the open API", () => {
     });
     expect(paid.status).toBe(200);
     expect(paid.content).toMatchObject({ id: made.content.id, status: "won" });
+    // Only what is new, by the shop's own ID: the rest stays.
+    const back = await shop<TOpenDeal>("POST", "/deals", {
+      externalId: "INV-1",
+      status: "open",
+    });
+    expect(back.status).toBe(200);
+    expect(back.content).toMatchObject({
+      id: made.content.id,
+      name: "Linen shirt",
+      amount: 289_000,
+      status: "open",
+    });
+    await shop("POST", "/deals", { externalId: "INV-1", status: "won" });
+    const nameless = await shop<TOpenError>("POST", "/deals", {
+      externalId: "INV-9",
+      status: "won",
+    });
+    expect(nameless.status).toBe(400);
+    expect(nameless.content.error).toContain("INV-9 yet");
+    expect(nameless.content.fields[0]?.field).toBe("name");
     const late = await shop<TOpenDeal>("POST", "/deals", {
       name: "From last year",
       externalId: "INV-0",
@@ -868,6 +889,9 @@ describe("the open API", () => {
   });
 
   test("tasks and notes", async () => {
+    expect((await shop<TOpenError>("POST", "/tasks", {})).content.error).toBe(
+      "title: This is missing"
+    );
     const { content: contact } = await shop<TOpenContact>("POST", "/contacts", {
       phone: SARI,
     });

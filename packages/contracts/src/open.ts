@@ -357,9 +357,11 @@ const dealChanges = {
 };
 export const openChangeDealSchema = z.strictObject(dealChanges).partial();
 export const openSaveDealSchema = z
-  .strictObject(dealChanges)
-  .partial()
-  .required({ name: true });
+  .strictObject({
+    ...dealChanges,
+    name: dealChanges.name.describe("Only a new one has to have it"),
+  })
+  .partial();
 export const openDealsQuerySchema = z.object({
   externalId: ownId.optional(),
   contactId: z.string().max(64).optional(),

@@ -35,6 +35,9 @@ export function send<T>(
   return answer(c, status, result.data ?? null, message);
 }
 
+/** What Zod says by itself of something left out, in words for a programmer. */
+const LEFT_OUT = /^Invalid input: expected .+, received undefined$/;
+
 /** A Zod failure as field errors: `buttons.0.url`, or `body` for the whole. */
 export function fieldErrors(error: z.ZodError): TFieldError[] {
   return error.issues.flatMap((issue) => {
@@ -45,7 +48,10 @@ export function fieldErrors(error: z.ZodError): TFieldError[] {
         message: "This field is not accepted",
       }));
     }
-    return [{ field: at || "body", message: issue.message }];
+    const message = LEFT_OUT.test(issue.message)
+      ? "This is missing"
+      : issue.message;
+    return [{ field: at || "body", message }];
   });
 }
 
