@@ -10,6 +10,7 @@ import { Hero } from "@/components/hero";
 import { Host } from "@/components/host";
 import { Safe } from "@/components/safe";
 import { Screens } from "@/components/screens";
+import { Systems } from "@/components/systems";
 import { Yours } from "@/components/yours";
 
 export default function Page() {
@@ -31,6 +32,7 @@ export default function Page() {
           <Deals />
           <Call />
           <Automations />
+          <Systems />
           <Safe />
           <Screens />
         </div>

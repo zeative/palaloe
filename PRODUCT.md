@@ -58,6 +58,8 @@ policy page.
 - It leaves out what is an ERP's: quotes, invoices, stock, HR.
 - The AI answers from the knowledge base and from the shop's own store, through
   two endpoints the shop serves. It shows its sources and can be corrected.
+- What only one company needs stays out of Palaloe: its own service answers the AI's
+  tools, looks at replies, hears webhooks and uses the open API (docs/custom-logic.md).
 - A new install starts with its owner's account and a guide, Get started, whose
   steps tick themselves off. A sample shop can be opened in an empty inbox; it
   is acted out, and never reaches a customer.
