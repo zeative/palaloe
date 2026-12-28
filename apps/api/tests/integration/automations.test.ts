@@ -127,6 +127,60 @@ describe("Instagram comments", () => {
     });
   };
 
+  test("whoever we follow and who follows us gets a person, not the AI", async () => {
+    let isMutual = true;
+    instagram(({ url }) =>
+      url.pathname.endsWith(`/${SARI}`)
+        ? {
+            name: "Sari",
+            username: "sari.w",
+            is_user_follow_business: true,
+            is_business_follow_user: isMutual,
+          }
+        : undefined
+    );
+    await prisma.crmChannel.update({
+      where: { id: channelId },
+      data: { chatbotEnabled: true },
+    });
+    await save({
+      trigger: "message",
+      conditions: [{ field: "follows", is: true, values: ["both"] }],
+      actions: [{ type: "hand", to: "TEAM" }],
+    });
+    const write = async (mid: string) => {
+      const body = JSON.stringify({
+        object: "instagram",
+        entry: [
+          {
+            id: ACCOUNT,
+            messaging: [
+              {
+                sender: { id: SARI },
+                recipient: { id: ACCOUNT },
+                timestamp: Date.now(),
+                message: { mid, text: "Hey!" },
+              },
+            ],
+          },
+        ],
+      });
+      const signature = createHmac("sha256", "secret")
+        .update(body)
+        .digest("hex");
+      await app.request(crm.metaWebhook, {
+        method: "POST",
+        headers: { "X-Hub-Signature-256": `sha256=${signature}` },
+        body,
+      });
+      return (await chats())[0]?.status;
+    };
+    expect(await write("m1")).toBe("AGENT_HANDLED");
+    await prisma.crmConversation.updateMany({ data: { status: "AI_HANDLED" } });
+    isMutual = false;
+    expect(await write("m2")).toBe("AI_HANDLED");
+  });
+
   test("the word gets the message, once, and sorts who wrote it", async () => {
     const asked = instagram();
     expect((await price()).status).toBe(201);

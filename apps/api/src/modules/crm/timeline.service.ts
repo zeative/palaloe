@@ -62,18 +62,35 @@ async function notes(where: Prisma.CrmNoteWhereInput, before?: Date) {
   );
 }
 
+/** What the company's own systems are called, of the keys in these. */
+async function keyNames(rows: { by: string; userId: string | null }[]) {
+  const ids = rows.flatMap(({ by, userId }) =>
+    by === "api" && userId ? userId : []
+  );
+  const keys =
+    ids.length > 0
+      ? await prisma.apiKey.findMany({ where: { id: { in: ids } } })
+      : [];
+  return new Map(keys.map(({ id, name }) => [id, name]));
+}
+
 async function events(where: Prisma.CrmEventWhereInput, before?: Date) {
   const rows = await prisma.crmEvent.findMany({
     where: { ...where, at: { lt: before } },
     orderBy: { at: "desc" },
     take: PAGE + 1,
   });
+  const names = await keyNames(rows);
   return rows.map(
     ({ id, at, by, userId, what }): TTimelineEntry => ({
       id,
       at: at.toISOString(),
       kind: "event",
-      doer: (by === "team" ? { by, userId } : { by }) as TDoer,
+      doer: (by === "team"
+        ? { by, userId }
+        : by === "api"
+          ? { by, name: names.get(userId ?? "") ?? null }
+          : { by }) as TDoer,
       ...(what as THappened),
     })
   );

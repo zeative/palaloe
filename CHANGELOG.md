@@ -2,6 +2,32 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.0 - 2026-12-28
+
+### New
+
+- **Your own rules, without changing Palaloe.** What only your company knows stays in a service
+  of your own, and Palaloe talks to it in the four ways below. There is a guide, and a service
+  to start from.
+- **Tools for the AI.** It asks your system whether someone is a member, looks up a payment, or
+  books a meeting, in chats and on calls. You say when to use it and what to ask for first, and
+  try it before it is saved. Your system is told who is really writing. Under AI, Tools.
+- **A check on every reply.** Your system sees each answer of the AI before the customer does,
+  and lets it go, changes it, or keeps it back for a person. Calls are not checked. Under AI,
+  Chats.
+- **Webhooks.** Contacts, messages, chats, calls, deals and tasks, told as they happen. Each is
+  signed, and sent again for almost two days when your side is down. Under Settings, Webhooks.
+- **An API.** Keep your members in step, turn orders into deals, send "your parcel is on its
+  way" as an approved WhatsApp template. A key has a level for each part. Under Settings, API.
+- **Automations know who follows whom on Instagram,** so friends of the shop can go straight to
+  the team and never hear from the AI.
+
+### Better
+
+- What the AI can do has a page of its own, AI, Tools, and is turned on and off at once. It was
+  at the foot of AI, Chats.
+- A code and a name no longer run into each other in a dropdown, such as the currencies.
+
 ## 0.6.0 - 2026-12-28
 
 ### New

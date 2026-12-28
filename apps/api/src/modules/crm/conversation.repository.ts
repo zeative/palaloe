@@ -2,6 +2,7 @@ import {
   CRM_PLATFORMS,
   type TCrmConversationCounts,
   type TCrmConversationQueue,
+  type TShownNative,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import {
@@ -9,9 +10,13 @@ import {
   type CrmPlatform,
   Prisma,
 } from "$generated/prisma/client/client";
+import * as Webhooks from "$modules/developers/webhooks.service";
+import * as Shapes from "$modules/open/shapes";
 import { prisma } from "$pkg/prisma";
 import { CONTACT_SELECT } from "./contact.repository";
 import type { TConversationListQuery } from "./crm.validation";
+import * as Events from "./events.service";
+import { isSample } from "./sample-id";
 
 /** Messages the conversation view opens with, oldest first. */
 export const CONVERSATION_HISTORY_LIMIT = 100;
@@ -245,11 +250,63 @@ export async function create(data: {
   return prisma.crmConversation.create({ data: { id: ulid(), ...data } });
 }
 
+/** `doer` when it is not whoever asked for it. */
 export async function update(
   id: string,
-  data: Prisma.CrmConversationUncheckedUpdateInput
+  data: Prisma.CrmConversationUncheckedUpdateInput,
+  doer: Shapes.TBy = Events.doerNow()
 ) {
-  return prisma.crmConversation.update({ where: { id }, data });
+  const before =
+    ("status" in data || "assignedTo" in data) &&
+    (await Webhooks.wants("chat.updated"))
+      ? await prisma.crmConversation.findUnique({ where: { id } })
+      : null;
+  const now = await prisma.crmConversation.update({ where: { id }, data });
+  if (
+    before &&
+    !isSample(id) &&
+    (before.status !== now.status || before.assignedTo !== now.assignedTo)
+  ) {
+    Webhooks.tell("chat.updated", doer, () => aboutChat(id));
+  }
+  return now;
+}
+
+/** A chat and whom it is with, for whoever is told of it. */
+async function aboutChat(id: string) {
+  const chat = await Shapes.chat(id);
+  return chat && { chat, contact: await Shapes.contact(chat.contactId) };
+}
+
+type TStored = Awaited<ReturnType<typeof updateMessage>>;
+/** An old mailbox brings years of mail along: that is no news. */
+const NEWS_MS = 24 * 60 * 60_000;
+function tellOf(
+  event: "message.received" | "message.sent" | "message.failed",
+  row: TStored
+) {
+  // A call says so when it is over.
+  const isCall = (row.native as TShownNative | null)?.type === "call";
+  const isOld = Date.now() - row.createdAt.getTime() > NEWS_MS;
+  if (isCall || isOld || isSample(row.conversationId)) return;
+  // What follows from someone's doing by itself is not theirs.
+  const now = Events.doerNow();
+  const by: Shapes.TBy =
+    row.sender === "USER"
+      ? { by: "customer" }
+      : row.sender === "AI"
+        ? Events.AI
+        : row.senderUserId
+          ? { by: "team", userId: row.senderUserId }
+          : row.isAutomatic
+            ? now.by === "api"
+              ? now
+              : Events.AUTOMATION
+            : { by: "team", userId: null };
+  Webhooks.tell(event, by, async () => {
+    const about = await aboutChat(row.conversationId);
+    return about && { message: Shapes.message(row), ...about };
+  });
 }
 
 export async function clearMessages(conversationId: string) {
@@ -324,21 +381,28 @@ export async function recentMessages(conversationId: string, take: number) {
 export async function createMessage(
   data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">
 ) {
-  return prisma.crmMessage.create({
+  const row = await prisma.crmMessage.create({
     data: { id: ulid(), ...data },
     select: MESSAGE_SELECT,
   });
+  if (row.sender === "USER") tellOf("message.received", row);
+  // Written on the phone, or by a campaign: it is out already.
+  else if (row.deliveryStatus === "SENT") tellOf("message.sent", row);
+  return row;
 }
 
 export async function updateMessage(
   id: string,
   data: Prisma.CrmMessageUncheckedUpdateInput
 ) {
-  return prisma.crmMessage.update({
+  const row = await prisma.crmMessage.update({
     where: { id },
     data,
     select: MESSAGE_SELECT,
   });
+  if (data.deliveryStatus === "SENT") tellOf("message.sent", row);
+  if (data.deliveryStatus === "FAILED") tellOf("message.failed", row);
+  return row;
 }
 
 // ---------------------------------------------------------------------------

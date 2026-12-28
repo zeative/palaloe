@@ -102,6 +102,21 @@ export const apiPaths = {
     /** Whether mail from a mailbox is trusted: `?address=`. */
     mailTrust: "/mailbox/trust",
   },
+  /** For a company's own systems: keys to the open API, and who is told what. */
+  developers: {
+    base: "/developers",
+    keys: "/keys",
+    keyById: "/keys/:id",
+    webhooks: "/webhooks",
+    webhookById: "/webhooks/:id",
+    /** POST sends it something, to see that it arrives. */
+    webhookTest: "/webhooks/:id/test",
+    deliveries: "/webhooks/:id/deliveries",
+    /** POST tries one again now. */
+    deliveryById: "/deliveries/:id",
+    /** What proves a request is from here. POST makes another one. */
+    signing: "/signing",
+  },
   crm: {
     base: "/crm",
     channels: "/channels",
@@ -245,6 +260,14 @@ export const apiPaths = {
     aiAgentById: "/ai/agents/:id",
     aiConfig: "/ai/config",
     aiConfigTools: "/ai/config/tools",
+    /** What the AI can ask of the company's own service. */
+    ownTools: "/ai/tools",
+    /** POST asks it once, before it is saved. */
+    ownToolTry: "/ai/tools/try",
+    ownToolById: "/ai/tools/:id",
+    /** Who looks at an answer before it goes out. */
+    replyCheck: "/ai/reply-check",
+    replyCheckTry: "/ai/reply-check/try",
     /** Whose models the AI runs on, each with a key of the owner's. */
     aiProviders: "/ai/providers",
     aiProviderTest: "/ai/providers/test",
@@ -351,6 +374,19 @@ export const apiUrl = {
       `${apiPaths.connections.base}${apiPaths.connections.links}/${id}`,
     mailTrust: (address: string) =>
       `${apiPaths.connections.base}${apiPaths.connections.mailTrust}?address=${encodeURIComponent(address)}`,
+  },
+  developers: {
+    keys: join(apiPaths.developers.base, apiPaths.developers.keys),
+    keyById: (id: string) => `${apiPaths.developers.base}/keys/${id}`,
+    webhooks: join(apiPaths.developers.base, apiPaths.developers.webhooks),
+    webhookById: (id: string) => `${apiPaths.developers.base}/webhooks/${id}`,
+    webhookTest: (id: string) =>
+      `${apiPaths.developers.base}/webhooks/${id}/test`,
+    deliveries: (id: string) =>
+      `${apiPaths.developers.base}/webhooks/${id}/deliveries`,
+    deliveryById: (id: string) =>
+      `${apiPaths.developers.base}/deliveries/${id}`,
+    signing: join(apiPaths.developers.base, apiPaths.developers.signing),
   },
   crm: {
     channels: join(apiPaths.crm.base, apiPaths.crm.channels),
@@ -509,6 +545,12 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.aiAgents}/${id}`,
     aiConfig: join(apiPaths.crm.base, apiPaths.crm.aiConfig),
     aiConfigTools: join(apiPaths.crm.base, apiPaths.crm.aiConfigTools),
+    ownTools: join(apiPaths.crm.base, apiPaths.crm.ownTools),
+    ownToolTry: join(apiPaths.crm.base, apiPaths.crm.ownToolTry),
+    ownToolById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.ownTools}/${id}`,
+    replyCheck: join(apiPaths.crm.base, apiPaths.crm.replyCheck),
+    replyCheckTry: join(apiPaths.crm.base, apiPaths.crm.replyCheckTry),
     aiProviders: join(apiPaths.crm.base, apiPaths.crm.aiProviders),
     aiProviderTest: join(apiPaths.crm.base, apiPaths.crm.aiProviderTest),
     aiEmbeddings: join(apiPaths.crm.base, apiPaths.crm.aiEmbeddings),

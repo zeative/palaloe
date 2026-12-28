@@ -35,7 +35,11 @@ export async function note(
   { about, note: words, who }: TNote = {}
 ): Promise<void> {
   const context = requestContext.getStore();
-  const by = who === undefined ? context?.who : who;
+  const via = context?.via && {
+    id: undefined,
+    name: `${context.via.name} (API)`,
+  };
+  const by = who === undefined ? (context?.who ?? via) : who;
   try {
     await prisma.activity.create({
       data: {

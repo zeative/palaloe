@@ -1228,7 +1228,9 @@ export type TCrmMessageSource =
       /** How well it matched the question, 0..1. */
       score: number;
     }
-  | { type: "tool"; name: TCrmAiTool };
+  | { type: "tool"; name: TCrmAiTool }
+  /** One of the company's own, by what it was called then. */
+  | { type: "own-tool"; name: string };
 
 export type TCrmEmail = {
   subject: string;

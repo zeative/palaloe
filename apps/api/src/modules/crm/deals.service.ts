@@ -13,18 +13,22 @@ import {
   type TDealThen,
   type TDoer,
   type TFieldValues,
+  type TWebhookEvent,
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type { z } from "zod";
 import type { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
+import * as Webhooks from "$modules/developers/webhooks.service";
+import * as Shapes from "$modules/open/shapes";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Stages from "./deal-stages.service";
 import * as Events from "./events.service";
 import * as Fields from "./fields.service";
 import { isObject } from "./read";
+import { isSample } from "./sample-id";
 
 /** Sales on their way: the board, the list, and moving one along. */
 
@@ -239,6 +243,21 @@ const turned = (deal: TDeal, turn: TDealTurn) =>
     log.error("The automations did not run", { error })
   );
 
+/** The company's own systems hear of it, whoever's doing it was. */
+const tell = (
+  event: Extract<TWebhookEvent, `deal.${string}`>,
+  id: string,
+  doer: TDoer
+) => {
+  if (isSample(id)) return;
+  Webhooks.tell(event, doer, async () => {
+    const deal = await Shapes.deal(id);
+    if (!deal) return null;
+    const contact = deal.contactId && (await Shapes.contact(deal.contactId));
+    return { deal, contact: contact || null };
+  });
+};
+
 /** Someone, a company or a stage in it that was thrown away meanwhile. */
 const isGone = (error: unknown) => isObject(error) && error.code === "P2003";
 const GONE = () => fail("Something in it was deleted. Load it again.", 409);
@@ -250,7 +269,11 @@ type TMaking = {
 };
 
 export async function add(
-  { fields, closeOn, ...data }: z.output<typeof addDealSchema>,
+  {
+    fields,
+    closeOn,
+    ...data
+  }: z.output<typeof addDealSchema> & { externalId?: string | null },
   { isQuiet = false, doer = Events.doerNow() }: TMaking = {}
 ): Promise<Result<TDeal>> {
   const values = await Fields.filled("deal", {}, fields);
@@ -296,6 +319,7 @@ export async function add(
     doer
   );
   Events.changed(row);
+  tell("deal.created", id, doer);
   if (!isQuiet) turned(deal, "deal-stage");
   return ok(deal);
 }
@@ -308,7 +332,7 @@ export async function change(
     status,
     lostReason,
     ...data
-  }: z.output<typeof changeDealSchema>,
+  }: z.output<typeof changeDealSchema> & { externalId?: string | null },
   { isQuiet = false, doer = Events.doerNow() }: TMaking = {}
 ): Promise<Result<TDeal>> {
   const before = await prisma.crmDeal.findUnique({ where: { id } });
@@ -382,6 +406,15 @@ export async function change(
   if (before.contactId && before.contactId !== row.contactId) {
     Events.changed({ contactId: before.contactId });
   }
+  tell(
+    !isTurned || next === "open"
+      ? "deal.updated"
+      : next === "won"
+        ? "deal.won"
+        : "deal.lost",
+    id,
+    doer
+  );
   if (!isQuiet && isTurned && next !== "open") {
     turned(deal, next === "won" ? "deal-won" : "deal-lost");
   } else if (!isQuiet && isMoved) {
@@ -393,7 +426,13 @@ export async function change(
 export async function remove(id: string): Promise<Result<null>> {
   const row = await prisma.crmDeal.findUnique({ where: { id } });
   if (!row) return NOT_FOUND();
+  const deal = (await Webhooks.wants("deal.deleted"))
+    ? await Shapes.deal(id)
+    : null;
   await prisma.crmDeal.deleteMany({ where: { id } });
+  if (deal && !isSample(id)) {
+    Webhooks.tell("deal.deleted", Events.doerNow(), async () => ({ deal }));
+  }
   await Activity.note("deal_deleted", { about: row.name });
   Events.changed(row);
   return ok(null);

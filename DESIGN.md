@@ -20,6 +20,7 @@ Where things live, under `apps/web/`:
 | Automations                                   | `src/components/automations`: how each part looks is in `parts.tsx`, one editor for all of them                     |
 | Stages and tags, shown and picked             | `src/components/labels.tsx`; their colours, and those of accounts, in `src/utils/colours.ts`                        |
 | Contacts, companies, deals, tasks             | `src/components/records`: their page, the line of time, what is edited where it stands                              |
+| A company's own service                       | `src/components/service.tsx`: its address and key, and what came back when it was tried                              |
 | Lists of the shop's own words                 | `src/components/word-list.tsx`: stages, tags, fields, changed and ordered where they stand                          |
 | Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
 | Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
@@ -295,6 +296,18 @@ One sentence in three parts, *when, if, then*, and the same three wherever it is
 - **Nothing is explained.** The one line of help is a rule nobody could guess and that
   looks like a fault: TikTok holds a message back.
 - **The same list, filtered,** is a channel's Comments page. There is no second editor.
+
+### The company's own service
+
+Tools, the reply check and webhooks all ask for the same thing in the same two fields
+(`ServiceFields`): where it is, and a key it may want to see.
+
+- **Tried where it is set up.** "Try it" shows what came back as it came, with its status and
+  how long it took (`Tried`). Whoever wrote the service reads it like their own log.
+- **How it goes is on its line:** how often it was used, or the red cross and why it failed. A
+  webhook's page has the last ones sent, each with its text and "Send again".
+- **A developer's word stands beside a person's:** "Won", and `deal.won` at the end of the line.
+- **A key is shown once,** in a dialog a slip outside does not close.
 
 ### Contacts, companies and deals
 

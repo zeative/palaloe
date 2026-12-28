@@ -79,6 +79,20 @@ const SAYS: Record<
   detector_off: ({ about }) => ({ text: `turned off ${about}` }),
   domain_set: ({ about }) => ({ text: `set the domain to ${about}` }),
   domain_removed: ({ about }) => ({ text: `removed the domain ${about}` }),
+  api_key_added: ({ about }) => ({ text: `made the API key ${about}` }),
+  api_key_removed: ({ about }) => ({ text: `deleted the API key ${about}` }),
+  webhook_added: ({ about }) => ({ text: `added a webhook to ${about}` }),
+  webhook_changed: ({ about }) => ({ text: `changed the webhook to ${about}` }),
+  webhook_removed: ({ about }) => ({ text: `deleted the webhook to ${about}` }),
+  signing_key_changed: () => ({ text: "made a new signing key" }),
+  tool_added: ({ about }) => ({ text: `gave the AI the tool ${about}` }),
+  tool_changed: ({ about }) => ({ text: `changed the AI's tool ${about}` }),
+  tool_removed: ({ about }) => ({ text: `deleted the AI's tool ${about}` }),
+  reply_check_set: ({ about }) => ({
+    text: "set the reply check",
+    more: about || null,
+  }),
+  reply_check_removed: () => ({ text: "turned off the reply check" }),
   update_asked: ({ note }) => ({ text: "updated Palaloe", more: note }),
 };
 
@@ -92,4 +106,7 @@ export const STANDS_OUT: ReadonlySet<TActivityKind> = new Set([
   "two_step_off",
   "malware_check_off",
   "link_check_off",
+  "api_key_added",
+  "webhook_added",
+  "reply_check_removed",
 ]);

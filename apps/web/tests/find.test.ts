@@ -30,6 +30,11 @@ test.each([
   ["perusahaan", "/companies"],
   ["mata uang", "/deal-stages#currency"],
   ["custom field", "/fields"],
+  ["custom logic", "/ai-tools#own-tools"],
+  ["webhook", "/webhooks"],
+  ["openapi", "/api-keys"],
+  ["signature", "/webhooks#signing"],
+  ["compliance", "/ai-chats#reply-check"],
 ])("%s leads to %s", (query, url) => expect(first(query)).toBe(url));
 
 test("nothing a role does not open", () => {

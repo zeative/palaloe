@@ -19,11 +19,17 @@ export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
       {sources.map((source) => {
         const isKnowledge = source.type === "knowledge";
         const icon = !isKnowledge
-          ? "solar:shop-2-linear"
+          ? source.type === "tool"
+            ? "solar:shop-2-linear"
+            : "solar:plug-circle-linear"
           : source.kind === "FAQ"
             ? "solar:question-circle-linear"
             : "solar:book-2-linear";
-        const label = isKnowledge ? source.title : TOOL_LABEL[source.name];
+        const label = isKnowledge
+          ? source.title
+          : source.type === "tool"
+            ? TOOL_LABEL[source.name]
+            : source.name;
         const body = (
           <>
             <Icon icon={icon} className="size-3.5 shrink-0" aria-hidden />

@@ -4,6 +4,7 @@ import type {
   TAutomationTrigger,
 } from "@palaloe/contracts";
 import { log } from "$pkg/logger";
+import * as Meta from "$pkg/meta";
 import { prisma } from "$pkg/prisma";
 import * as AiReply from "./ai-reply";
 import { addressed, chosen, type TOccasion, writer } from "./automation.match";
@@ -73,8 +74,14 @@ export async function run(
   const all = await AutomationRepository.activeFor(
     also ? [what.trigger, also] : [what.trigger]
   );
+  const isAboutFollows = all.some(({ conditions }) =>
+    conditions.some(({ field }) => field === "follows")
+  );
   const picked = chosen(all, {
     ...what,
+    ...(isAboutFollows && conversationId
+      ? { follows: await followsIn(conversationId) }
+      : {}),
     stageId: known?.stageId ?? null,
     tags: known?.tags ?? [],
     at: new Date(),
@@ -192,6 +199,26 @@ export async function run(
   return { wrote };
 }
 
+/** Who follows whom on Instagram, asked of it now; nothing where nobody does. */
+async function followsIn(
+  conversationId: string
+): Promise<TOccasion["follows"]> {
+  const chat = await ConversationRepository.findForSending(conversationId);
+  if (chat?.platform !== "INSTAGRAM" || !chat.contact.instagramId) {
+    return undefined;
+  }
+  try {
+    const { follows } = await Meta.instagramUserProfile(
+      chat.channel.externalChannelId,
+      chat.contact.instagramId
+    );
+    return follows;
+  } catch (error) {
+    log.warn("Instagram did not say who follows whom", { error });
+    return undefined;
+  }
+}
+
 const DAY_MS = 24 * 60 * 60_000;
 /** Nine in the morning, that many days from now; by the end of today for none. */
 export function dueIn(days: number, now = new Date()) {
@@ -222,7 +249,11 @@ async function sort(
   if (!isNews) return false;
   const { stageId, tags } = contact;
   Object.assign(contact, changes);
-  const { category } = await ContactRepository.update(contact.id, changes);
+  const { category } = await ContactRepository.update(
+    contact.id,
+    changes,
+    Events.AUTOMATION
+  );
   await Events.sorted(
     contact.id,
     { stageId, tags },
@@ -249,10 +280,14 @@ async function handOver(
   if (isAi && (await openStatusFor(chat.channelId)) !== "AI_HANDLED") {
     throw new Error("AI replies are off for this account");
   }
-  const { status, assignedTo } = await ConversationRepository.update(chat.id, {
-    status: isAi ? "AI_HANDLED" : "AGENT_HANDLED",
-    ...(isAi || to === "TEAM" ? {} : { assignedTo: to }),
-  });
+  const { status, assignedTo } = await ConversationRepository.update(
+    chat.id,
+    {
+      status: isAi ? "AI_HANDLED" : "AGENT_HANDLED",
+      ...(isAi || to === "TEAM" ? {} : { assignedTo: to }),
+    },
+    Events.AUTOMATION
+  );
   if (status === chat.status && assignedTo === chat.assignedTo) return false;
   Realtime.publish(chat.platform, "conversation_updated", {
     conversationId: chat.id,

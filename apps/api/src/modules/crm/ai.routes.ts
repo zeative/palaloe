@@ -14,11 +14,17 @@ import {
   crmUpdateAiAgentSchema,
   crmUpdateAiConfigSchema,
   crmUpdateKnowledgeSchema,
+  ownToolSchema,
+  ownToolSwitchSchema,
+  replyCheckSchema,
+  replyCheckSwitchSchema,
   testAiModelSchema,
+  tryReplyCheckSchema,
+  tryToolSchema,
   tryVoiceSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
-import { callerOf } from "$lib/access";
+import { callerOf, proven } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
 import * as Providers from "./ai-providers.service";
 import * as Settings from "./ai-settings.service";
@@ -27,6 +33,8 @@ import {
   knowledgeListQuerySchema,
 } from "./crm.validation";
 import * as Knowledge from "./knowledge.service";
+import * as OwnTools from "./own-tools.service";
+import * as ReplyCheck from "./reply-check.service";
 
 /** Who the AI answers as, on which channels, and what it knows. */
 
@@ -99,6 +107,54 @@ router.put(paths.aiConfig, withBody(crmUpdateAiConfigSchema), async (c) =>
     await Settings.updateConfig(bodyOf(c, crmUpdateAiConfigSchema)),
     "Settings saved"
   )
+);
+
+// `proven`: what is known of customers goes to these addresses from then on.
+router.get(paths.ownTools, async (c) => send(c, await OwnTools.list()));
+router.post(paths.ownTools, proven, withBody(ownToolSchema), async (c) =>
+  send(c, await OwnTools.add(bodyOf(c, ownToolSchema)), "Saved", 201)
+);
+// Before /:id, or "try" would be read as one.
+router.post(paths.ownToolTry, proven, withBody(tryToolSchema), async (c) =>
+  send(c, await OwnTools.tryOut(bodyOf(c, tryToolSchema)))
+);
+router.put(paths.ownToolById, proven, withBody(ownToolSchema), async (c) =>
+  send(c, await OwnTools.change(idOf(c), bodyOf(c, ownToolSchema)), "Saved")
+);
+router.patch(paths.ownToolById, withBody(ownToolSwitchSchema), async (c) =>
+  send(
+    c,
+    await OwnTools.turn(idOf(c), bodyOf(c, ownToolSwitchSchema).isOn),
+    "Saved"
+  )
+);
+router.delete(paths.ownToolById, async (c) =>
+  send(c, await OwnTools.remove(idOf(c)), "Deleted")
+);
+
+router.get(paths.replyCheck, async (c) => send(c, await ReplyCheck.get()));
+router.put(paths.replyCheck, proven, withBody(replyCheckSchema), async (c) =>
+  send(c, await ReplyCheck.set(bodyOf(c, replyCheckSchema)), "Saved")
+);
+router.patch(
+  paths.replyCheck,
+  proven,
+  withBody(replyCheckSwitchSchema),
+  async (c) =>
+    send(
+      c,
+      await ReplyCheck.turn(bodyOf(c, replyCheckSwitchSchema).isOn),
+      "Saved"
+    )
+);
+router.delete(paths.replyCheck, proven, async (c) =>
+  send(c, await ReplyCheck.remove(), "Deleted")
+);
+router.post(
+  paths.replyCheckTry,
+  proven,
+  withBody(tryReplyCheckSchema),
+  async (c) => send(c, await ReplyCheck.tryOut(bodyOf(c, tryReplyCheckSchema)))
 );
 
 // Which providers are connected is no secret; how their keys end is.

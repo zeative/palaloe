@@ -82,3 +82,6 @@ international digits.
 WhatsApp, by the number WhatsApp itself reports, and never by an order number
 alone. Return only what that person may know: no payment details, no other
 people's data.
+
+More than products and orders, such as a membership or a booking, is a
+[tool of your own](custom-logic.md#tools-for-the-ai).

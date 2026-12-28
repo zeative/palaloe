@@ -38,7 +38,10 @@ export type TNote = {
 
 /** Whose doing it was. */
 export type TDoer =
-  { by: "team"; userId: string | null } | { by: "ai" | "automation" };
+  | { by: "team"; userId: string | null }
+  | { by: "ai" | "automation" }
+  /** One of the company's own systems: what its key is called. */
+  | { by: "api"; name: string | null };
 
 /** A stage as it was called then. */
 export type TStageThen = { name: string; colour: TColour | null };

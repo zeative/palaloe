@@ -153,23 +153,27 @@ export async function touchConversation(inbound: TInbound) {
     }
   } else {
     const later = (a: Date | null, b: Date) => (a && a > b ? a : b);
-    conversation = await ConversationRepository.update(conversation.id, {
-      lastMessageAt: later(conversation.lastMessageAt, inbound.at),
-      ...(inbound.refreshExternalId &&
-      conversation.externalId !== inbound.externalId
-        ? { externalId: inbound.externalId }
-        : {}),
-      ...(isCustomer
-        ? { lastInboundAt: later(conversation.lastInboundAt, inbound.at) }
-        : {}),
-      // A customer writing again reopens a closed thread.
-      ...(isCustomer && conversation.status === "RESOLVED"
-        ? {
-            status: await opensWith(),
-            escalationResolved: false,
-          }
-        : {}),
-    });
+    conversation = await ConversationRepository.update(
+      conversation.id,
+      {
+        lastMessageAt: later(conversation.lastMessageAt, inbound.at),
+        ...(inbound.refreshExternalId &&
+        conversation.externalId !== inbound.externalId
+          ? { externalId: inbound.externalId }
+          : {}),
+        ...(isCustomer
+          ? { lastInboundAt: later(conversation.lastInboundAt, inbound.at) }
+          : {}),
+        // A customer writing again reopens a closed thread.
+        ...(isCustomer && conversation.status === "RESOLVED"
+          ? {
+              status: await opensWith(),
+              escalationResolved: false,
+            }
+          : {}),
+      },
+      { by: isCustomer ? "customer" : "automation" }
+    );
   }
   await Promise.all([
     ChannelRepository.touch(inbound.channelId, inbound.at),

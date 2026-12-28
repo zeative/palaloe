@@ -5,6 +5,7 @@ import {
   COMMENT_MESSAGE_MAX,
   COMMENT_REPLY_MAX,
   CRM_TEXT_MAX,
+  FOLLOWS,
   NAME_SLOT,
   TASK_TITLE_MAX,
   TRIGGER_TAKES,
@@ -39,7 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { logoOf } from "@/constants/platforms";
 import { useAutomationActions, usePosts } from "@/services/automations";
-import { isOffered, useChannels } from "@/services/channels";
+import { isOffered, useAddedChannels, useChannels } from "@/services/channels";
 import { useDealStages } from "@/services/deals";
 import { useStages } from "@/services/labels";
 import { cn } from "@/utils/classname";
@@ -49,6 +50,7 @@ import {
   CONDITIONS,
   DAYS,
   DealStageBadge,
+  FOLLOW_LABEL,
   PostPicture,
   type TDraft,
   TRIGGERS,
@@ -85,6 +87,7 @@ export function AutomationEditor({
   const dealStages = useDealStages();
   const team = useTeam();
   const takes = TRIGGER_TAKES[trigger];
+  const added = useAddedChannels();
 
   const pick = (next: TDraft["trigger"]) =>
     setDraft((now) => ({
@@ -267,6 +270,16 @@ export function AutomationEditor({
                           label: <DealStageBadge id={id} />,
                         }))}
                       />
+                    ) : one.field === "follows" ? (
+                      <Pills
+                        label="Who follows whom"
+                        value={one.values}
+                        onChange={(values) => change({ ...one, values })}
+                        options={FOLLOWS.map((who) => ({
+                          value: who,
+                          label: FOLLOW_LABEL[who],
+                        }))}
+                      />
                     ) : (
                       <Hours value={one} onChange={change} />
                     )}
@@ -277,7 +290,9 @@ export function AutomationEditor({
                 label="Condition"
                 looks={CONDITIONS}
                 options={takes.conditions.filter(
-                  (field) => !conditions.some((one) => one.field === field),
+                  (field) =>
+                    !conditions.some((one) => one.field === field) &&
+                    (field !== "follows" || added.includes("instagram")),
                 )}
                 onPick={(field) =>
                   setConditions([...conditions, newCondition(field)])

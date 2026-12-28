@@ -28,6 +28,10 @@ export const COMMENT_MESSAGE_MAX = 1000;
 /** In a message: the first name of whoever gets it, or nothing. */
 export const NAME_SLOT = "{name}";
 
+/** The customer follows us, we follow them, or both. */
+export const FOLLOWS = ["us", "them", "both"] as const;
+export type TFollows = (typeof FOLLOWS)[number];
+
 const id = z.string().min(1).max(64);
 /** False: the other way around. */
 const is = z.boolean();
@@ -62,6 +66,12 @@ export const automationConditionSchema = z.discriminatedUnion("field", [
   z.strictObject({ field: z.literal("account"), is, values: some(id) }),
   z.strictObject({ field: z.literal("stage"), is, values: some(id) }),
   z.strictObject({ field: z.literal("tag"), is, values: some(tagNameSchema) }),
+  /** On Instagram: who follows whom. Elsewhere nobody does. */
+  z.strictObject({
+    field: z.literal("follows"),
+    is,
+    values: some(z.enum(FOLLOWS)),
+  }),
   /** Which stage of the deals it was moved to. */
   z.strictObject({ field: z.literal("deal-stage"), is, values: some(id) }),
   /** Past midnight when it ends before it starts. */
@@ -132,8 +142,14 @@ export const TRIGGER_TAKES: Record<TAutomationTrigger, TTakes> = {
     conditions: ["words", "post", "account", "hours", "stage", "tag"],
     actions: ["message", "comment", "deal", "task", "stage", "tag", "untag"],
   },
-  "first-message": { ...CHAT, conditions: ["words", ...CHAT.conditions] },
-  message: { ...CHAT, conditions: ["words", ...CHAT.conditions] },
+  "first-message": {
+    ...CHAT,
+    conditions: ["words", ...CHAT.conditions, "follows"],
+  },
+  message: {
+    ...CHAT,
+    conditions: ["words", ...CHAT.conditions, "follows"],
+  },
   "missed-call": CHAT,
   stage: { ...CHAT, conditions: ["stage", "tag", "account"] },
   tag: { ...CHAT, conditions: ["tag", "stage", "account"] },

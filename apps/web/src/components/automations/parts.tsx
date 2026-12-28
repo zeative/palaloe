@@ -7,6 +7,7 @@ import type {
   TAutomationCondition,
   TAutomationTrigger,
   TConditionField,
+  TFollows,
   TPost,
 } from "@palaloe/contracts";
 import { useState } from "react";
@@ -76,12 +77,24 @@ export const CONDITIONS: Record<
     is: "any of",
     not: "none of",
   },
+  follows: {
+    icon: "tabler:brand-instagram",
+    label: "Instagram follow",
+    is: "is",
+    not: "isn't",
+  },
   "deal-stage": {
     icon: "solar:round-arrow-right-linear",
     label: "Deal stage",
     is: "is",
     not: "isn't",
   },
+};
+
+export const FOLLOW_LABEL: Record<TFollows, string> = {
+  us: "They follow us",
+  them: "We follow them",
+  both: "We follow each other",
 };
 
 export const ACTIONS: Record<TActionType, TLook> = {
@@ -234,6 +247,15 @@ export function ConditionLine({
         one.values.map((tag) => <TagBadge key={tag} name={tag} />)
       ) : one.field === "deal-stage" ? (
         one.values.map((id) => <DealStageBadge key={id} id={id} />)
+      ) : one.field === "follows" ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon
+            icon="tabler:brand-instagram"
+            className="size-3.5 shrink-0"
+            aria-hidden
+          />
+          {one.values.map((who) => FOLLOW_LABEL[who]).join(" or ")}
+        </span>
       ) : (
         <span className="tabular-nums">
           {one.from}–{one.to}

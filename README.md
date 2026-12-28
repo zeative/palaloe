@@ -17,7 +17,7 @@ that come out of them, with an AI you can check and automations that are yours.
 [![Self-hosted](https://img.shields.io/badge/self--hosted-docker%20compose-f5be2e?labelColor=1a1a18)](docs/self-hosting.md)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-f5be2e?labelColor=1a1a18)](CONTRIBUTING.md)
 
-[Website](https://palaloe.kejaa.id) · [Quick start](#quick-start) · [Features](#features) · [Channels](#channels) · [Self-hosting](docs/self-hosting.md) · [Contributing](#contributing)
+[Website](https://palaloe.kejaa.id) · [Quick start](#quick-start) · [Features](#features) · [Channels](#channels) · [Custom logic](docs/custom-logic.md) · [Self-hosting](docs/self-hosting.md) · [Contributing](#contributing)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-dark.webp">
@@ -134,6 +134,21 @@ Who wrote, who answered, who is still waiting, and what was sold.
 </td>
 </tr>
 </table>
+
+### Your own rules, without a fork
+
+What only your company knows stays in a service of yours, and Palaloe talks to it over HTTP.
+Update it whenever you like, and Palaloe with one press.
+
+| | |
+|---|---|
+| **Tools for the AI** | "Am I a member?" It asks your system, and knows who is asking |
+| **A check on every reply** | Your system lets an answer go, changes it, or keeps it back for a person |
+| **Webhooks** | Contacts, messages, chats, calls, deals and tasks, signed and tried again |
+| **An API** | Keep members in step, turn orders into deals, send "your parcel is on its way" |
+
+How: [Custom logic](docs/custom-logic.md), [the API](docs/api.md), and
+[a service to start from](examples/custom-logic/server.mjs).
 
 ### At home on a phone
 

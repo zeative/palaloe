@@ -169,7 +169,7 @@ const glyph = (icon: string) => (
 /** The pages of the AI with nothing listed under them. */
 const SETTINGS =
   WORKSPACE_AREAS.find(({ id }) => id === "ai")?.items.filter(({ url }) =>
-    ["/ai-chats", "/ai-calls", "/ai-models"].includes(url),
+    ["/ai-chats", "/ai-calls", "/ai-tools", "/ai-models"].includes(url),
   ) ?? [];
 
 export function AiTree() {

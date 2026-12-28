@@ -75,6 +75,16 @@ export type TAiPlatform =
 /** The platforms it can write for: a draft is sent by a person. */
 export type TChatPlatform = TAiPlatform | "SHOPEE";
 
+type TOwnToolLine = { key: string; when: string };
+/** What it is for is the shop's business too, whatever else the shop sells. */
+const ownToolLines = (tools: TOwnToolLine[]) =>
+  tools.length === 0
+    ? []
+    : [
+        ...tools.map(({ key, when }) => `- ${key}: ${when.trim()}`),
+        `What ${tools.length === 1 ? "this one is" : "these are"} for is part of what you help with. Ask the customer for what is missing before you use one, and never make a value up.`,
+      ];
+
 type TPromptInput = {
   persona: TPersona;
   platform: TChatPlatform;
@@ -83,6 +93,8 @@ type TPromptInput = {
   groupName?: string | null;
   passages: TKnowledgeHit[];
   toolNames: string[];
+  /** Of those, what the company's own service does. */
+  ownTools?: TOwnToolLine[];
   /**
    * Set when a member of the team asked for a draft: what they have typed so
    * far, or "". Undefined when the reply goes straight to the customer.
@@ -205,6 +217,7 @@ export function buildSystemPrompt(input: TPromptInput): string {
         "- Use escalate_to_human when the customer asks for a person, complains, wants a refund, exchange or cancellation, or needs something you cannot do."
       );
     }
+    lines.push(...ownToolLines(input.ownTools ?? []));
     sections.push(lines.join("\n"));
   }
 
@@ -257,6 +270,7 @@ export function buildCallPrompt(input: {
   persona: TPersona;
   customerName: string | null;
   toolNames: string[];
+  ownTools?: TOwnToolLine[];
   /** What we call about; null when they called. */
   about: string | null;
   /** What it speaks, and whether nothing else is spoken. */
@@ -304,6 +318,9 @@ export function buildCallPrompt(input: {
       .filter(Boolean)
       .join("\n"),
   ];
+  if (input.ownTools?.length) {
+    sections.push(["## Tools", ...ownToolLines(input.ownTools)].join("\n"));
+  }
   if (about) sections.push(`## Why you are calling\n${about}`);
   if (persona.knowledgeContext?.trim()) {
     sections.push(`## Shop facts\n${persona.knowledgeContext.trim()}`);

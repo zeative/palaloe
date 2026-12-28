@@ -1,13 +1,12 @@
 "use client";
 
 import { parseModelRef } from "@palaloe/contracts";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { RefreshFailed, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
@@ -15,13 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Form,
   FormControl,
@@ -34,10 +26,7 @@ import {
   getAiGlobalConfig,
   updateAiGlobalConfig,
 } from "@/services/ai-global-config";
-import type {
-  TAiGlobalConfigResponse,
-  ToolConfigItem,
-} from "@/services/ai-global-config/types";
+import type { TAiGlobalConfigResponse } from "@/services/ai-global-config/types";
 import { useAiProviders } from "@/services/ai-providers";
 import { cn } from "@/utils/classname";
 
@@ -65,7 +54,6 @@ const schema = z.object({
   maxRepliesPerChat: limit,
   maxRepliesPerDay: limit,
   autoTitleEnabled: z.boolean(),
-  toolConfigs: z.array(z.custom<ToolConfigItem>()),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -80,7 +68,6 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
   maxRepliesPerChat: c.maxRepliesPerChat,
   maxRepliesPerDay: c.maxRepliesPerDay,
   autoTitleEnabled: c.autoTitleEnabled,
-  toolConfigs: c.toolConfigs ?? [],
 });
 
 const errorMessage = (err: unknown) =>
@@ -207,69 +194,9 @@ function SliderRow({
   );
 }
 
-/** What each tool does, for a person: its own description is written for the model. */
-const TOOL_NAME: Record<string, string> = {
-  search_products: "Find products and prices",
-  check_order: "Look up the customer's orders",
-  save_deal: "Write down a deal",
-  remind_team: "Remind the team",
-  escalate_to_human: "Hand over to a person",
-};
-
-function ToolRows({
-  tools,
-  onChange,
-}: {
-  tools: ToolConfigItem[];
-  onChange: (next: ToolConfigItem[]) => void;
-}) {
-  const patch = (name: string, change: Partial<ToolConfigItem>) =>
-    onChange(tools.map((t) => (t.name === name ? { ...t, ...change } : t)));
-
-  return tools.map((tool) => {
-    const label = TOOL_NAME[tool.name] ?? tool.name.replaceAll("_", " ");
-    return (
-      <div
-        key={tool.name}
-        className="flex min-h-8 items-center justify-between gap-4 border-b py-2 first:pt-0 last:border-b-0 last:pb-0"
-      >
-        <span className="text-sm">{label}</span>
-        <div className="flex items-center gap-3">
-          <Select
-            value={tool.accessLevel}
-            disabled={!tool.enabled}
-            onValueChange={(val) =>
-              patch(tool.name, {
-                accessLevel: val as ToolConfigItem["accessLevel"],
-              })
-            }
-          >
-            <SelectTrigger
-              className="h-8 w-32"
-              aria-label={`Who can use it: ${label}`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="EXTERNAL">For everyone</SelectItem>
-              <SelectItem value="INTERNAL">Team only</SelectItem>
-            </SelectContent>
-          </Select>
-          <Switch
-            checked={tool.enabled}
-            onCheckedChange={(enabled) => patch(tool.name, { enabled })}
-            aria-label={label}
-          />
-        </div>
-      </div>
-    );
-  });
-}
-
 function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
   const queryClient = useQueryClient();
   const save = useMutation({ mutationFn: updateAiGlobalConfig });
-  const [confirmExposed, setConfirmExposed] = useState<string[] | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -289,11 +216,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const [ragEnabled, watchedTools] = useWatch({
-    control: form.control,
-    name: ["ragEnabled", "toolConfigs"],
-  });
-  const tools = watchedTools ?? [];
+  const ragEnabled = useWatch({ control: form.control, name: "ragEnabled" });
   const { data: providers } = useAiProviders();
   // Claude's models set their own.
   const hasCreativity =
@@ -317,19 +240,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
     });
   };
 
-  const onSave = form.handleSubmit((values) => {
-    // Opening a tool to customers changes what strangers can trigger, so it gets a second look.
-    const before = new Map((data.toolConfigs ?? []).map((t) => [t.name, t]));
-    const exposed = values.toolConfigs
-      .filter((t) => t.enabled && t.accessLevel === "EXTERNAL")
-      .filter((t) => {
-        const prev = before.get(t.name);
-        return !prev || !prev.enabled || prev.accessLevel !== "EXTERNAL";
-      })
-      .map((t) => t.name);
-    if (exposed.length) setConfirmExposed(exposed);
-    else submit(values);
-  });
+  const onSave = form.handleSubmit(submit);
 
   return (
     <>
@@ -410,17 +321,6 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             />
           </Section>
 
-          {tools.length > 0 ? (
-            <Section id="tools" title="What it can do">
-              <ToolRows
-                tools={tools}
-                onChange={(next) =>
-                  form.setValue("toolConfigs", next, { shouldDirty: true })
-                }
-              />
-            </Section>
-          ) : null}
-
           <SaveBar
             show={isDirty}
             saving={save.isPending}
@@ -428,27 +328,6 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
           />
         </form>
       </Form>
-
-      <ConfirmDialog
-        open={!!confirmExposed}
-        onOpenChange={(open) => !open && setConfirmExposed(null)}
-        title="Open this to customers?"
-        description={
-          <>
-            Anyone who writes to you can have the AI do it:{" "}
-            {confirmExposed
-              ?.map((name) => TOOL_NAME[name]?.toLowerCase() ?? name)
-              .join(", ")}
-            .
-          </>
-        }
-        cancelLabel="Keep editing"
-        confirmLabel="Save"
-        onConfirm={() => {
-          setConfirmExposed(null);
-          submit(form.getValues());
-        }}
-      />
     </>
   );
 }

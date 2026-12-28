@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "border-input bg-background shadow-key hover:border-subtle-foreground/45 placeholder:text-subtle-foreground focus-visible:border-subtle-foreground focus-visible:ring-ring/8 touch:h-11 flex h-9 w-full items-center justify-between rounded-md border px-3 py-1.5 text-sm transition-[border-color,box-shadow] duration-(--duration-fast) focus:outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:overflow-hidden [&>span]:whitespace-nowrap",
+      "border-input bg-background shadow-key hover:border-subtle-foreground/45 placeholder:text-subtle-foreground focus-visible:border-subtle-foreground focus-visible:ring-ring/8 touch:h-11 flex h-9 w-full items-center justify-between rounded-md border px-3 py-1.5 text-left text-sm transition-[border-color,box-shadow] duration-(--duration-fast) focus:outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:overflow-hidden [&>span]:whitespace-nowrap",
       className,
     )}
     {...props}
@@ -128,6 +128,9 @@ const SelectItem = React.forwardRef<
     ref={ref}
     className={cn(
       "focus:bg-accent focus:text-accent-foreground touch:min-h-11 touch:px-3 touch:pr-9 relative flex w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      // Radix takes no class on the text itself, so what is inside it (a code
+      // and a name, a logo and a name) gets its room from here.
+      "[&>span:last-child]:flex [&>span:last-child]:min-w-0 [&>span:last-child]:items-center [&>span:last-child]:gap-2",
       className,
     )}
     {...props}

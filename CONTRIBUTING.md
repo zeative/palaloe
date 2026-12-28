@@ -20,6 +20,9 @@ something that cannot be merged.
 - **What matters is written down.** Something that changes who may do what, takes data out
   or connects an account ends with `Activity.note(…)`, and has its words in
   `apps/web/src/constants/activity.ts`.
+- **The open API is a promise** (`contracts/open.ts`, `modules/open`): programs we never see
+  depend on it. Add to it; never rename or take away. Something new that happens to a
+  contact, chat, deal or task is told with `Webhooks.tell(…)`, where it is stored.
 - **Never log** message texts, tokens or request bodies.
 - **The web app** never holds a token. The browser calls `/api/proxy`, which
   adds the session from an httpOnly cookie.

@@ -19,8 +19,9 @@
 }
 
 (app) {
-	# What browsers and platforms need of the API: the live inbox, and messages.
-	@api path /ws /crm/webhooks/*
+	# What browsers, platforms and the company's own systems need of the API: the live
+	# inbox, messages, and the open API.
+	@api path /ws /crm/webhooks/* /v1 /v1/*
 	reverse_proxy @api palaloe-api:8000 {
 		header_up X-Forwarded-For {client_ip}
 	}

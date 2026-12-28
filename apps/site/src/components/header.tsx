@@ -8,6 +8,7 @@ const PLACES = [
   ["#ai", "AI"],
   ["#deals", "Deals"],
   ["#automations", "Automations"],
+  ["#systems", "Your systems"],
   ["#security", "Security"],
   ["#inside", "Inside"],
   ["#host", "Self-hosting"],

@@ -23,7 +23,10 @@ export const FEATURE_META: Record<TFeature, { label: string; icon: string }> = {
   dashboard: { label: "Dashboard", icon: "solar:chart-2-linear" },
   ai: { label: "Agents, model and voice", icon: "solar:sparkles-linear" },
   knowledge: { label: "Documents and FAQs", icon: "solar:book-2-linear" },
-  connections: { label: "Connections", icon: "solar:plug-circle-linear" },
+  connections: {
+    label: "Connections, API and webhooks",
+    icon: "solar:plug-circle-linear",
+  },
   team: { label: "Team", icon: "solar:users-group-rounded-linear" },
   app: {
     label: "Appearance, domain, security, updates",

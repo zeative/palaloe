@@ -80,6 +80,21 @@ describe("conditions", () => {
   });
 });
 
+test("who follows whom on Instagram", () => {
+  const follows = (is: boolean, ...values: ("us" | "them" | "both")[]) => ({
+    conditions: [{ field: "follows" as const, is, values }],
+  });
+  const friends = what({ follows: { us: true, them: true } });
+  const fan = what({ follows: { us: true, them: false } });
+  expect(isFor(follows(true, "both"), friends)).toBe(true);
+  expect(isFor(follows(true, "both"), fan)).toBe(false);
+  expect(isFor(follows(true, "us"), fan)).toBe(true);
+  expect(isFor(follows(true, "them"), fan)).toBe(false);
+  expect(isFor(follows(false, "both"), fan)).toBe(true);
+  // Elsewhere nobody follows anyone.
+  expect(isFor(follows(true, "us", "them", "both"), what())).toBe(false);
+});
+
 describe("hours", () => {
   const office = {
     field: "hours" as const,

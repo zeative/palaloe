@@ -17,9 +17,17 @@ type TAbout = {
 
 /** Whoever asked for it; the server itself is an automation. */
 export function doerNow(): TDoer {
-  const who = requestContext.getStore()?.who;
+  const { who, via } = requestContext.getStore() ?? {};
+  if (via) return { by: "api", name: via.name };
   return who ? { by: "team", userId: who.id } : { by: "automation" };
 }
+/** Which row it is of its kind: a person, or an API key. */
+const idOf = (doer: TDoer) =>
+  doer.by === "team"
+    ? doer.userId
+    : doer.by === "api"
+      ? (requestContext.getStore()?.via?.id ?? null)
+      : null;
 export const AI: TDoer = { by: "ai" };
 export const AUTOMATION: TDoer = { by: "automation" };
 
@@ -34,7 +42,7 @@ export async function happened(
       data: {
         id: ulid(),
         by: doer.by,
-        userId: doer.by === "team" ? doer.userId : null,
+        userId: idOf(doer),
         contactId,
         dealId,
         what,
