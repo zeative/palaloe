@@ -16,8 +16,8 @@ const isBusy = (data: TUpdates | undefined) =>
   data?.work?.state === "asked" || data?.work?.state === "running";
 
 /**
- * Which version this is, and what is out. Its page looks more often: the
- * updater may have started since.
+ * Which version this is, and what is out. To ask is enough to have it looked
+ * up. Its page asks more often: the updater may have started since.
  */
 export function useUpdates({ everyMs = HOUR_MS }: { everyMs?: number } = {}) {
   const may = useMay();
@@ -25,8 +25,9 @@ export function useUpdates({ everyMs = HOUR_MS }: { everyMs?: number } = {}) {
     queryKey: KEY,
     queryFn: () => request<TUpdates>("get", updates.root),
     enabled: may("app"),
-    staleTime: HOUR_MS,
-    refetchInterval: ({ state }) => (isBusy(state.data) ? 4_000 : everyMs),
+    staleTime: everyMs,
+    refetchInterval: ({ state: { data } }) =>
+      data?.isLooking ? 1_500 : isBusy(data) ? 4_000 : everyMs,
   });
 }
 

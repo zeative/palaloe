@@ -20,7 +20,8 @@ import { version as own } from "../../../../../package.json";
 
 /**
  * New versions. The changelog says which there are: this reads the one on
- * GitHub twice a day, and tells nobody anything by doing so.
+ * GitHub every hour, and when somebody opens Palaloe, so that nobody has to ask
+ * for it. It tells nobody anything by doing so.
  *
  * Putting one in place is not ours to do, since a program cannot replace the
  * container it runs in. The updater beside it can (compose.yaml and
@@ -29,12 +30,16 @@ import { version as own } from "../../../../../package.json";
  */
 
 const ID = "own";
+/** Leads to the newest release, which is made once its images can be fetched. */
+const NEWEST = "https://github.com/zeative/palaloe/releases/latest";
 /** The same file in two places, should one not be there. */
 const CHANGELOGS = [
   "https://raw.githubusercontent.com/zeative/palaloe/main/CHANGELOG.md",
   "https://palaloe.kejaa.id/CHANGELOG.md",
 ];
-const LOOK_MS = 12 * 60 * 60_000;
+const LOOK_MS = 60 * 60_000;
+/** Somebody is watching: what was found longer ago than this is looked up again. */
+const FRESH_MS = 60_000;
 const TICK_MS = 10 * 60_000;
 const SOON_MS = 20_000;
 /** The updater asks every 15 seconds; after this it is not there. */
@@ -47,6 +52,9 @@ const NIGHT_HOUR = 3;
 export const VERSION: string = own;
 
 let outside: { releases: TRelease[]; at: number } | null = null;
+/** The last try, whatever came of it. */
+let lookedAt = 0;
+let looking: Promise<boolean> | null = null;
 let heardAt = 0;
 let timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -75,6 +83,8 @@ const isThere = () => Date.now() - heardAt < GONE_MS;
 
 export async function get(): Promise<Result<TUpdates>> {
   const row = await settings();
+  // Nobody waits for GitHub: the page asks again while this goes on.
+  if (row.isWatched && Date.now() - lookedAt > FRESH_MS) void look();
   const newest = latest();
   const work = workOf(row);
   return ok({
@@ -83,6 +93,7 @@ export async function get(): Promise<Result<TUpdates>> {
     isNew: newest !== null && isNewer(newest, VERSION),
     releases: releases(),
     checkedAt: outside ? new Date(outside.at).toISOString() : null,
+    isLooking: looking !== null,
     isWatched: row.isWatched,
     isAutomatic: row.isAutomatic,
     // It is busy with this very update, and asks again once that is done.
@@ -92,14 +103,42 @@ export async function get(): Promise<Result<TUpdates>> {
   });
 }
 
-async function look(): Promise<boolean> {
+/** The version that is out, or null when GitHub does not say. */
+async function released(): Promise<string | null> {
+  try {
+    const { headers } = await fetch(NEWEST, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+    });
+    const to = headers.get("location") ?? "";
+    return /\/tag\/v(\d+\.\d+\.\d+)$/.exec(to)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** One at a time: whoever asks meanwhile gets the same answer. */
+function look(): Promise<boolean> {
+  looking ??= read().finally(() => {
+    lookedAt = Date.now();
+    looking = null;
+  });
+  return looking;
+}
+
+async function read(): Promise<boolean> {
+  const out = await released();
   for (const url of CHANGELOGS) {
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) continue;
-      const found = parseChangelog((await response.text()).slice(0, 500_000));
+      // It is written before the images are there: until then it is not news.
+      const found = parseChangelog(
+        (await response.text()).slice(0, 500_000)
+      ).filter(({ version }) => !out || !isNewer(version, out));
       if (found.length === 0) continue;
       outside = { releases: found, at: Date.now() };
       return true;
@@ -124,8 +163,10 @@ export async function change(
     create: { id: ID, ...data },
     update: data,
   });
-  if (data.isWatched === false) outside = null;
-  else if (data.isWatched) await look();
+  if (data.isWatched === false) {
+    await looking;
+    outside = null;
+  } else if (data.isWatched) await look();
   return get();
 }
 
@@ -254,5 +295,6 @@ export function stop() {
 /** For tests: as after a start. */
 export function forget() {
   outside = null;
+  lookedAt = 0;
   heardAt = 0;
 }
