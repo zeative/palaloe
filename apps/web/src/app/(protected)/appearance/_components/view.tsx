@@ -143,11 +143,11 @@ export function AppearanceView({ host }: { host: string }) {
           <Section id="sign-in" title="Sign-in page">
             <SignInPicture look={shown} change={change} />
           </Section>
-          <Section id="github" title="GitHub button">
+          <Section id="github" title="GitHub links">
             <Switch
               checked={draft.showGithub}
               onCheckedChange={(showGithub) => change({ showGithub })}
-              aria-label="Show the button to GitHub"
+              aria-label="Show the links to GitHub"
             />
           </Section>
           <Section

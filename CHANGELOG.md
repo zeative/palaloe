@@ -22,6 +22,7 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 - It hands a chat over once it has asked what your team needs to know, and answers what someone only
   wants to know by itself.
 - An email no longer gets the greeting as a mail of its own.
+- Switching GitHub off under Settings, Appearance takes "Source code" out of the menus as well.
 
 ## 0.8.0 - 2026-12-28
 

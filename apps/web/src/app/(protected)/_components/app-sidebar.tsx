@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { AccountTag } from "@/components/account-tag";
 import { AppMark } from "@/components/app-mark";
 import { useFind } from "@/components/find";
-import { shortCount } from "@/components/github-star";
+import { starsOf } from "@/components/github-star";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import {
   isSilent,
@@ -395,7 +395,7 @@ export function AppSidebar() {
               </TooltipTrigger>
               <TooltipContent side="right">
                 Open source on GitHub
-                {stars === null ? "" : ` · ${shortCount(stars)} stars`}
+                {stars === null ? "" : ` · ${starsOf(stars)}`}
               </TooltipContent>
             </Tooltip>
           ) : null}

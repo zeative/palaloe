@@ -6,14 +6,18 @@ import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 
 /** "842", "1.2k", "34k". */
-export const shortCount = (count: number) =>
+const shortCount = (count: number) =>
   count < 1000
     ? String(count)
     : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, "")}k`;
 
+/** "1 star", "842 stars", "1.2k stars". */
+export const starsOf = (count: number) =>
+  `${shortCount(count)} ${count === 1 ? "star" : "stars"}`;
+
 /**
  * That this is open source, and how many liked it enough to say so. An owner can
- * leave it out (Appearance): the source code stays in the menu.
+ * leave it out (Appearance), along with "Source code" in the menus.
  */
 export function GithubStar({ className }: { className?: string }) {
   const { stars, shown } = useSite();
@@ -26,7 +30,7 @@ export function GithubStar({ className }: { className?: string }) {
       aria-label={
         stars === null
           ? "Open source on GitHub"
-          : `Open source on GitHub, ${stars} stars`
+          : `Open source on GitHub, ${starsOf(stars)}`
       }
       className={cn(
         "border-input hover:border-subtle-foreground/50 focus-visible:ring-ring/50 inline-flex h-8 shrink-0 items-center gap-2 rounded-full border pr-3 pl-2.5 text-sm font-medium transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
