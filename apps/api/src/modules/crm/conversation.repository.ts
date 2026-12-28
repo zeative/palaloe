@@ -289,6 +289,8 @@ function tellOf(
   const isCall = (row.native as TShownNative | null)?.type === "call";
   const isOld = Date.now() - row.createdAt.getTime() > NEWS_MS;
   if (isCall || isOld || isSample(row.conversationId)) return;
+  // What follows from someone's doing by itself is not theirs.
+  const now = Events.doerNow();
   const by: Shapes.TBy =
     row.sender === "USER"
       ? { by: "customer" }
@@ -297,7 +299,9 @@ function tellOf(
         : row.senderUserId
           ? { by: "team", userId: row.senderUserId }
           : row.isAutomatic
-            ? Events.doerNow()
+            ? now.by === "api"
+              ? now
+              : Events.AUTOMATION
             : { by: "team", userId: null };
   Webhooks.tell(event, by, async () => {
     const about = await aboutChat(row.conversationId);

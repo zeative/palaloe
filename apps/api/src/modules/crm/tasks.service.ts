@@ -20,6 +20,7 @@ import { PERSON } from "./deals.service";
 import * as Events from "./events.service";
 import { isObject } from "./read";
 import * as Realtime from "./realtime";
+import { isSample } from "./sample-id";
 
 /** What someone has to do, and reminding them of it. */
 
@@ -107,7 +108,7 @@ const GONE = () => fail("Something in it was deleted. Load it again.", 409);
 /** The company's own systems hear of it. */
 const tell = (event: "task.created" | "task.done", id: string, doer: TDoer) =>
   Webhooks.tell(event, doer, async () => {
-    const task = await Shapes.task(id);
+    const task = isSample(id) ? null : await Shapes.task(id);
     if (!task) return null;
     const contact = task.contactId && (await Shapes.contact(task.contactId));
     return { task, contact: contact || null };

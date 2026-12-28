@@ -171,6 +171,24 @@ export async function wants(event: TWebhookEvent): Promise<boolean> {
   }
 }
 
+/** An import brings a thousand contacts at once: the database has other work too. */
+const LOOKING_AT_ONCE = 2;
+let looking = 0;
+const queue: (() => void)[] = [];
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  if (looking >= LOOKING_AT_ONCE) {
+    await new Promise<void>((go) => queue.push(go));
+  } else looking++;
+  try {
+    return await run();
+  } finally {
+    // Whoever is next takes this place.
+    const next = queue.shift();
+    if (next) next();
+    else looking--;
+  }
+}
+
 /** Those being written down now: a test waits for them, and so does the end. */
 const writing = new Set<Promise<void>>();
 
@@ -189,8 +207,10 @@ export function tell(
       events.includes(event)
     );
     if (to.length === 0) return;
-    const data = await about();
-    if (data) await write(to, event, { at, by, data });
+    await inTurn(async () => {
+      const data = await about();
+      if (data) await write(to, event, { at, by, data });
+    });
   })().catch((error) =>
     log.error("A webhook was not told of something", { event, error })
   );

@@ -80,7 +80,8 @@ describe("tools", () => {
         isRequired: false,
       },
     ].map((one) => toolInputSchema.parse(one));
-    expect(inputsAsJson(inputs)).toEqual({
+    const schema: unknown = inputsAsJson(inputs);
+    expect(schema).toEqual({
       type: "object",
       properties: {
         day: { type: "string", description: "When to come" },

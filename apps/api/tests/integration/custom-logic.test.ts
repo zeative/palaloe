@@ -482,6 +482,41 @@ describe("what the company's systems are told", () => {
     });
   });
 
+  test("a file full of people is told one by one", async () => {
+    const calls = world();
+    await add(["contact.created"]);
+    await owner("POST", crm.contactsImport, {
+      rows: Array.from({ length: 60 }, (_, i) => ({
+        name: `Person ${i}`,
+        phone: `62812000000${String(i).padStart(2, "0")}`,
+      })),
+    });
+    await Webhooks.settled();
+    const all = told(calls);
+    expect(new Set(all.map(({ id }) => id)).size).toBe(60);
+    expect(all[0]?.by).toEqual({ type: "team", name: "maya@shop.test" });
+  });
+
+  test("what an automation writes is not whoever set it off", async () => {
+    const calls = world();
+    await receiveWhatsapp({ from: SARI, text: "Halo", name: "Sari" });
+    await add(["message.sent"]);
+    await owner("POST", crm.automations, {
+      trigger: "tag",
+      conditions: [],
+      actions: [{ type: "message", text: "Welcome!" }],
+    });
+    const { id, name } = await prisma.crmContact.findFirstOrThrow();
+    await owner("PUT", crm.contactById(id), { name, tags: ["vip"] });
+    for (let i = 0; i < 100 && told(calls).length === 0; i++) {
+      await Bun.sleep(20);
+    }
+    expect(told(calls)[0]).toMatchObject({
+      by: { type: "automation", name: null },
+      data: { message: { from: "automation", text: "Welcome!" } },
+    });
+  });
+
   test("one that is down is told later, in the same words", async () => {
     let isUp = false;
     const calls = world({

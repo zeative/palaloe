@@ -18,6 +18,7 @@ import { canKeepSecrets } from "$pkg/secrets";
 import * as Service from "$pkg/service";
 import * as OwnTools from "./own-tools.service";
 import { isObject } from "./read";
+import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
 
 /**
@@ -164,7 +165,7 @@ export async function look(input: {
         })),
       customer: await Shapes.contact(input.contactId),
       chat: input.chat,
-      isTest: false,
+      isTest: isSample(input.contactId),
     });
     return read(text, reply);
   } catch (error) {
