@@ -161,7 +161,7 @@ export function openapi() {
       title: "Palaloe",
       version: VERSION,
       description:
-        "Everything goes by the names the shop uses. Make a key under Settings, API keys.",
+        "Everything goes by the names the shop uses. Make a key under Settings, API.",
     },
     servers: [{ url: OPEN_BASE }],
     security: [{ key: [] }],

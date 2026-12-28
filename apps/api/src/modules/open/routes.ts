@@ -64,7 +64,7 @@ const withKey: MiddlewareHandler = async (c, next) => {
     return refuse(
       c,
       401,
-      "Send a key as Authorization: Bearer plk_… You make one under Settings, API keys"
+      "Send a key as Authorization: Bearer plk_… You make one under Settings, API"
     );
   }
   const wait = take(key.id);
