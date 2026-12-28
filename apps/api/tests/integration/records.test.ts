@@ -23,7 +23,7 @@ import {
 import * as AiReply from "$modules/crm/ai-reply";
 import * as Tasks from "$modules/crm/tasks.service";
 import { prisma } from "$pkg/prisma";
-import { stubFetch } from "../stub-fetch";
+import { openAiSays, stubFetch } from "../stub-fetch";
 import {
   addPerson,
   app,
@@ -533,8 +533,8 @@ describe("what happens by itself", () => {
 describe("the AI", () => {
   const model = (...replies: unknown[]) =>
     stubFetch(({ url }) =>
-      url.pathname.endsWith("/chat/completions")
-        ? { choices: [{ message: replies.shift(), finish_reason: "stop" }] }
+      url.pathname.endsWith("/responses")
+        ? openAiSays(replies.shift())
         : url.pathname.endsWith("/embeddings")
           ? { data: [{ index: 0, embedding: new Array(512).fill(0.1) }] }
           : { messages: [{ id: `wamid.${Math.random()}` }], success: true }
@@ -650,9 +650,7 @@ describe("the AI", () => {
       ],
       note: "Buys for the hotel's staff.",
     });
-    const asked = calls.find(({ url }) =>
-      url.pathname.endsWith("/completions")
-    );
+    const asked = calls.find(({ url }) => url.pathname.endsWith("/responses"));
     expect(JSON.stringify(asked?.body)).toContain(`${size.id}: Size`);
     expect(await prisma.crmDeal.count()).toBe(0);
     expect(await prisma.crmCompany.count()).toBe(0);

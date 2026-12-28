@@ -15,7 +15,7 @@ import {
 import * as Providers from "$modules/crm/ai-providers.service";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import { prisma } from "$pkg/prisma";
-import { stubFetch } from "../stub-fetch";
+import { openAiSays, stubFetch } from "../stub-fetch";
 import {
   addPerson,
   app,
@@ -445,9 +445,9 @@ describe("knowledge", () => {
   });
 
   test("a photo is written out by the model that answers", async () => {
-    const calls = stubFetch(() => ({
-      choices: [{ message: { content: "## Harga\n\nSyal Rp 129.000" } }],
-    }));
+    const calls = stubFetch(() =>
+      openAiSays({ content: "## Harga\n\nSyal Rp 129.000" })
+    );
     const picture = "data:image/jpeg;base64,AAAA";
     const { content } = await owner<TCrmKnowledgeRead>(
       "POST",

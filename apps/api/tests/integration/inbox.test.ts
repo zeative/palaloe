@@ -13,7 +13,7 @@ import {
 import * as AiReply from "$modules/crm/ai-reply";
 import * as KnowledgeIndexer from "$modules/crm/knowledge.indexer";
 import { prisma } from "$pkg/prisma";
-import { stubFetch, type TCall } from "../stub-fetch";
+import { openAiSays, stubFetch, type TCall } from "../stub-fetch";
 import {
   addPerson,
   app,
@@ -64,10 +64,10 @@ function outside(...replies: unknown[]) {
         })),
       };
     }
-    if (url.pathname.endsWith("/chat/completions")) {
+    if (url.pathname.endsWith("/responses")) {
       const message = replies.shift();
       if (!message) throw new Error("The model was asked once too often");
-      return { choices: [{ message, finish_reason: "stop" }] };
+      return openAiSays(message);
     }
     if (url.pathname === "/api/customer") {
       return {
@@ -252,10 +252,8 @@ describe("the AI", () => {
     const calls = stubFetch(({ url }) => {
       if (url.pathname.endsWith("/audio/transcriptions"))
         return { text: " Kak, ongkir ke Medan berapa? " };
-      if (url.pathname.endsWith("/chat/completions"))
-        return {
-          choices: [{ message: says("Rp20.000 kak."), finish_reason: "stop" }],
-        };
+      if (url.pathname.endsWith("/responses"))
+        return openAiSays(says("Rp20.000 kak."));
       if (url.pathname.endsWith("/embeddings"))
         return { data: [{ index: 0, embedding: embedding("shipping") }] };
       if (url.pathname.endsWith("/media-voice"))
@@ -301,10 +299,9 @@ describe("the AI", () => {
     });
     await AiReply.replyNow(chat!.id);
     expect(sentToMeta(calls)).toEqual(["Rp20.000 kak."]);
-    const asked = calls.findLast((c) =>
-      c.url.pathname.endsWith("/chat/completions")
-    )?.body as { messages: { content: string }[] };
-    expect(asked.messages.at(-1)?.content).toBe(
+    const asked = calls.findLast((c) => c.url.pathname.endsWith("/responses"))
+      ?.body as { input: { content: string }[] };
+    expect(asked.input.at(-1)?.content).toBe(
       "[voice note] Kak, ongkir ke Medan berapa?"
     );
     expect(
@@ -335,7 +332,7 @@ describe("the AI", () => {
     expect(sentToMeta(calls)).toHaveLength(1);
 
     const asked = () =>
-      calls.filter((c) => c.url.pathname.endsWith("/chat/completions")).length;
+      calls.filter((c) => c.url.pathname.endsWith("/responses")).length;
     const before = asked();
     const again = async (text: string) => {
       await receiveWhatsapp({ from: "6281234567890", text });
@@ -389,17 +386,13 @@ describe("the AI", () => {
     expect(content.sources).toHaveLength(1);
     expect(sentToMeta(calls)).toEqual([]);
 
-    const asked = calls.find((c) =>
-      c.url.pathname.endsWith("/chat/completions")
-    );
-    const { messages, tools } = asked!.body as {
-      messages: { content: string }[];
-      tools: { function: { name: string } }[];
+    const asked = calls.find((c) => c.url.pathname.endsWith("/responses"));
+    const { input, tools } = asked!.body as {
+      input: { content: string }[];
+      tools: { name: string }[];
     };
-    expect(messages[0]?.content).toContain("Hi Sari,");
-    expect(tools.map((t) => t.function.name)).not.toContain(
-      "escalate_to_human"
-    );
+    expect(input[0]?.content).toContain("Hi Sari,");
+    expect(tools.map(({ name }) => name)).not.toContain("escalate_to_human");
     const after = await call<TCrmConversation>(
       "GET",
       crm.conversationById(chat!.id)

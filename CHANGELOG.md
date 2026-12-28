@@ -2,6 +2,19 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.3 - 2026-12-28
+
+### Fixed
+
+- **OpenAI's newer models answer chats.** GPT-6.1 Terra, GPT-6 Luna and those like them use tools,
+  such as looking up an order, only over OpenAI's newer API. Palaloe asked over the old one, so
+  they passed the test and then handed every chat to your team.
+- The test of a model now gives it a tool as well, as a chat does.
+- OpenAI is asked not to store what is sent to it.
+- Models made for calls alone, such as `gpt-live`, are off the list for chats.
+- With `OPENAI_API_KEY` on the server and no model chosen, Palaloe uses `gpt-6-luna`: OpenAI turns
+  `gpt-4.1-mini` off on 14 January 2027.
+
 ## 0.7.2 - 2026-12-28
 
 ### Better

@@ -7,7 +7,7 @@ import {
   searchWords,
 } from "$modules/crm/word-search";
 import * as Ai from "$pkg/ai";
-import { stubFetch, type TCall } from "../stub-fetch";
+import { openAiSays, stubFetch, type TCall } from "../stub-fetch";
 
 /** Talking to each AI provider, without one. */
 
@@ -250,6 +250,220 @@ describe("OpenAI's API and those like it", () => {
     );
     const error = await Ai.listModels(to("openrouter")).catch((e) => e);
     expect(Ai.describeError(error)).toBe("OpenRouter refused the API key");
+  });
+});
+
+describe("OpenAI itself", () => {
+  const openAi = to("openai", "https://api.openai.com/v1");
+  const search = {
+    type: "function" as const,
+    function: {
+      name: "search_products",
+      description: "Finds products",
+      parameters: { type: "object", properties: { q: { type: "string" } } },
+    },
+  };
+
+  test("is asked over the API where its newer models use tools", async () => {
+    const calls = stubFetch(() => openAiSays({ content: "{}" }));
+    const { content } = await Ai.chat(openAi, {
+      ...ask("gpt-a1"),
+      tools: [search],
+    });
+    expect(content).toBe("{}");
+    expect(calls[0]?.url.href).toBe("https://api.openai.com/v1/responses");
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer secret-key");
+    const body = bodyOf(calls[0]) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      input: [
+        { role: "system", content: "Be brief." },
+        { role: "user", content: "Hi" },
+      ],
+      temperature: 0.4,
+      store: false,
+      text: {
+        format: { type: "json_schema", name: "customer_reply", strict: true },
+      },
+      tools: [{ type: "function", name: "search_products", strict: false }],
+    });
+    // It thinks within the same limit.
+    expect(Number(body.max_output_tokens)).toBeGreaterThan(1000);
+    expect(body).not.toHaveProperty("reasoning");
+  });
+
+  test("what it thought goes back along with its tool call", async () => {
+    const output = [
+      { type: "reasoning", id: "rs_1", encrypted_content: "xyz", summary: [] },
+      {
+        type: "message",
+        phase: "commentary",
+        content: [{ type: "output_text", text: "Let me look." }],
+      },
+      {
+        type: "function_call",
+        id: "fc_1",
+        call_id: "c1",
+        name: "search_products",
+        arguments: '{"q":"M"}',
+      },
+    ];
+    const calls = stubFetch(() => ({ status: "completed", output }));
+    const first = await Ai.chat(openAi, { ...ask("gpt-a2"), tools: [search] });
+    expect(first.toolCalls).toEqual([
+      {
+        id: "c1",
+        type: "function",
+        function: { name: "search_products", arguments: '{"q":"M"}' },
+      },
+    ]);
+    await Ai.chat(openAi, {
+      ...ask("gpt-a2"),
+      messages: [
+        { role: "user", content: "M?" },
+        {
+          role: "assistant",
+          content: first.content,
+          tool_calls: first.toolCalls,
+          raw: first.raw,
+        },
+        { role: "tool", tool_call_id: "c1", content: "[]" },
+      ],
+    });
+    expect((bodyOf(calls[1]) as { input: unknown[] }).input).toEqual([
+      { role: "user", content: "M?" },
+      ...output,
+      { type: "function_call_output", call_id: "c1", output: "[]" },
+    ]);
+  });
+
+  test("what it said on the way is no part of the answer", async () => {
+    const said = (phase: string, text: string) => ({
+      type: "message",
+      phase,
+      content: [{ type: "output_text", text }],
+    });
+    stubFetch(() => ({
+      status: "completed",
+      output: [
+        said("commentary", "One moment."),
+        said("final_answer", '{"verdict":"answer"}'),
+      ],
+    }));
+    const { content } = await Ai.chat(openAi, ask("gpt-a3"));
+    expect(content).toBe('{"verdict":"answer"}');
+  });
+
+  test("a model that thinks refuses a temperature, and is not sent one again", async () => {
+    const calls = stubFetch(({ body }) =>
+      "temperature" in (body as Record<string, unknown>)
+        ? refuse(400, "Unsupported parameter: 'temperature' is not supported")
+        : openAiSays({ content: "Yes" })
+    );
+    await Ai.chat(openAi, ask("gpt-a4"));
+    await Ai.chat(openAi, ask("gpt-a4"));
+    expect(calls).toHaveLength(3);
+  });
+
+  test("on a call it thinks as little as it can", async () => {
+    const calls = stubFetch(({ body }) => {
+      const { reasoning } = body as { reasoning?: { effort: string } };
+      return reasoning?.effort === "low"
+        ? openAiSays({ content: "Yes" })
+        : refuse(
+            400,
+            `Unsupported value: '${reasoning?.effort}' for reasoning`
+          );
+    });
+    await Ai.chat(openAi, { ...ask("gpt-a5"), thinking: "off" });
+    expect(calls).toHaveLength(3);
+  });
+
+  const events = (...list: unknown[]) =>
+    new Response(list.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), {
+      headers: { "content-type": "text/event-stream; charset=utf-8" },
+    });
+  const delta = (text: string) => ({
+    type: "response.output_text.delta",
+    delta: text,
+  });
+
+  test("is heard while it writes", async () => {
+    const calls = stubFetch(() =>
+      events(
+        { type: "response.created", response: { status: "in_progress" } },
+        delta("Halo"),
+        delta(" kak"),
+        {
+          type: "response.completed",
+          response: {
+            ...openAiSays({ content: "Halo kak" }),
+            usage: { input_tokens: 3, output_tokens: 2 },
+          },
+        }
+      )
+    );
+    const heard: string[] = [];
+    const answer = await Ai.chat(openAi, {
+      ...ask("gpt-a6"),
+      onText: (piece) => heard.push(piece),
+    });
+    expect(bodyOf(calls[0])).toMatchObject({ stream: true });
+    expect(heard).toEqual(["Halo", " kak"]);
+    expect(answer).toMatchObject({
+      content: "Halo kak",
+      finishReason: "stop",
+      usage: { promptTokens: 3, completionTokens: 2 },
+    });
+  });
+
+  test("an answer that breaks off is no answer", async () => {
+    const hear = (model: string) =>
+      Ai.chat(openAi, { ...ask(model), onText: () => {} }).then(
+        () => "answered",
+        Ai.describeError
+      );
+    stubFetch(() =>
+      events(delta("Ha"), {
+        type: "response.failed",
+        response: {
+          status: "failed",
+          error: { code: "server_error", message: "Something went wrong" },
+        },
+      })
+    );
+    expect(await hear("gpt-a7")).toBe("OpenAI: Something went wrong");
+    stubFetch(() => events(delta("Ha")));
+    expect(await hear("gpt-a8")).toBe("OpenAI: Its answer broke off");
+  });
+
+  test("a gateway that passes on where to ask instead is asked there", async () => {
+    const calls = stubFetch(({ url }) =>
+      url.pathname.endsWith("/responses")
+        ? openAiSays({ content: "Yes" })
+        : refuse(
+            400,
+            "Function tools with reasoning_effort are not supported in /v1/chat/completions. Please use /v1/responses instead."
+          )
+    );
+    const { content } = await Ai.chat(to("openai"), {
+      ...ask("gpt-a9"),
+      tools: [search],
+    });
+    expect(content).toBe("Yes");
+    expect(calls.map(({ url }) => url.pathname)).toEqual([
+      "/v1/chat/completions",
+      "/v1/responses",
+    ]);
+  });
+
+  test("a model for calls alone is not on the list for chats", async () => {
+    stubFetch(() => ({
+      data: ["gpt-live-1.2", "gpt-6.1-terra", "deliver-1"].map((id) => ({
+        id,
+      })),
+    }));
+    const { models } = await Ai.listModels(openAi);
+    expect(models.map(({ id }) => id)).toEqual(["deliver-1", "gpt-6.1-terra"]);
   });
 });
 

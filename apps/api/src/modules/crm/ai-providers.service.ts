@@ -56,7 +56,7 @@ import { languageOf, languagesOf, wordsIn } from "./call-language";
 
 const CACHE_MS = 15_000;
 /** What an install that only sets OPENAI_API_KEY runs on. */
-const SERVER_DEFAULT = modelRef("openai", "gpt-4.1-mini");
+const SERVER_DEFAULT = modelRef("openai", "gpt-6-luna");
 
 type TKnown = {
   id: TProvider;
@@ -667,6 +667,22 @@ export async function test(ref: string): Promise<Result<TAiModelTest>> {
           content: "You are a friendly shop assistant. Answer in one sentence.",
         },
         { role: "user", content: "Hi! Are you there?" },
+      ],
+      // As in a chat: some models answer, but not when given a tool.
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "check_order",
+            description:
+              "Looks up an order, once the customer gave its number.",
+            parameters: {
+              type: "object",
+              properties: { number: { type: "string" } },
+              required: ["number"],
+            },
+          },
+        },
       ],
       maxTokens: 200,
     });
