@@ -2,6 +2,13 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## Unreleased
+
+### Better
+
+- The API changes a deal by its `externalId` and what is new alone, such as
+  `"status": "won"`; the name need not come along.
+
 ## 0.7.0 - 2026-12-28
 
 ### New

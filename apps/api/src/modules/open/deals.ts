@@ -104,9 +104,7 @@ export async function change(
 type TSaved = { deal: TOpenDeal; isNew: boolean };
 
 /** With an externalId that is known, the deal that has it; without, a new one. */
-export async function save(
-  input: TChange & { name: string }
-): Promise<Result<TSaved>> {
+export async function save(input: TChange): Promise<Result<TSaved>> {
   const existing = input.externalId
     ? await prisma.crmDeal.findUnique({
         where: { externalId: input.externalId },
@@ -116,16 +114,20 @@ export async function save(
     const deal = await change(existing.id, input);
     return deal.ok ? ok({ deal: deal.data, isNew: false }) : deal;
   }
+  const { name } = input;
+  if (!name) {
+    const message = input.externalId
+      ? `There is no deal with externalId ${input.externalId} yet, and a new one needs a name`
+      : "A new deal needs a name";
+    return fail(message, 400, [{ field: "name", message }]);
+  }
   const changes = await changesOf(input);
   if (!changes.ok) return changes;
   const { status, lostReason, ...data } = changes.data;
   const isOver = status === "won" || status === "lost";
   try {
     // One that is over already never was at a stage for an automation to see.
-    const made = await Deals.add(
-      { ...data, name: input.name },
-      { isQuiet: isOver }
-    );
+    const made = await Deals.add({ ...data, name }, { isQuiet: isOver });
     if (!made.ok) return made;
     const { id } = made.data;
     if (isOver) {
