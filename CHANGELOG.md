@@ -2,6 +2,15 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.4 - 2026-12-28
+
+### Fixed
+
+- **What you send on Instagram is in the chat once.** With a new Meta app it showed twice, though
+  your customer got one: Meta tells of a message under another ID than the one it gave when
+  sending it. Those that are there twice become one with this update.
+- Reacting to what a customer wrote on Instagram works, and so does quoting your own message.
+
 ## 0.7.3 - 2026-12-28
 
 ### Fixed

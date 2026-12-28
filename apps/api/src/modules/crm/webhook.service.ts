@@ -12,6 +12,7 @@ import type {
 import * as Connections from "$modules/connections/service";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import { storedId } from "$pkg/meta/instagram-id";
 import { isUniqueViolation } from "$pkg/prisma";
 import * as Automations from "./automation.engine";
 import * as BroadcastService from "./broadcast.service";
@@ -577,6 +578,11 @@ const INSTAGRAM_MEDIA: Record<string, string> = {
 
 const ECHO_RETRY_MS = 3_000;
 
+function asInstagramId(value: unknown): string | null {
+  const id = asString(value);
+  return id && storedId(id);
+}
+
 export async function upsertInstagramContact(accountId: string, igsid: string) {
   const existing = await ContactRepository.findByInstagramId(igsid);
   if (existing) {
@@ -654,7 +660,7 @@ async function handleInstagramMessage(
   event: TJson,
   message: TJson
 ) {
-  const mid = asString(message.mid);
+  const mid = asInstagramId(message.mid);
   if (!mid) return;
 
   if (message.is_deleted === true) {
@@ -730,7 +736,7 @@ async function handleInstagramMessage(
     ...(mediaType && mediaUrl
       ? { mediaType, mediaUrl, ...(isFile ? { mediaId: mediaUrl } : {}) }
       : {}),
-    ...(await quoteOf(conversation.id, asString(replyTo.mid))),
+    ...(await quoteOf(conversation.id, asInstagramId(replyTo.mid))),
   });
   if (stored) {
     const row =
@@ -759,7 +765,7 @@ async function handleInstagramReaction(event: TJson, reaction: TJson) {
   const removed = asString(reaction.action) === "unreact";
   await applyReaction(
     "INSTAGRAM",
-    asString(reaction.mid),
+    asInstagramId(reaction.mid),
     contact.id,
     removed ? "" : (asString(reaction.emoji) ?? ""),
     contact.name
