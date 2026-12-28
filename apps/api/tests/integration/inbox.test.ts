@@ -387,14 +387,12 @@ describe("the AI", () => {
     expect(sentToMeta(calls)).toEqual([]);
 
     const asked = calls.find((c) => c.url.pathname.endsWith("/responses"));
-    const { messages, tools } = asked!.body as {
-      messages: { content: string }[];
-      tools: { function: { name: string } }[];
+    const { input, tools } = asked!.body as {
+      input: { content: string }[];
+      tools: { name: string }[];
     };
-    expect(messages[0]?.content).toContain("Hi Sari,");
-    expect(tools.map((t) => t.function.name)).not.toContain(
-      "escalate_to_human"
-    );
+    expect(input[0]?.content).toContain("Hi Sari,");
+    expect(tools.map(({ name }) => name)).not.toContain("escalate_to_human");
     const after = await call<TCrmConversation>(
       "GET",
       crm.conversationById(chat!.id)
