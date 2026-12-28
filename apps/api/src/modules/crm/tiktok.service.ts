@@ -1,4 +1,5 @@
 import type { CrmMarketplaceShop } from "$generated/prisma/client/client";
+import { storable } from "$lib/storable";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Tiktok from "$pkg/tiktok";
@@ -16,7 +17,7 @@ type TJson = Record<string, unknown>;
 /** Called after TikTok was answered: never throws. */
 export async function handle(raw: string): Promise<void> {
   try {
-    const event = JSON.parse(raw) as unknown;
+    const event = storable(JSON.parse(raw)) as unknown;
     if (!isObject(event)) return;
     const shop = await MarketplaceRepository.findByShop(
       "TIKTOK",

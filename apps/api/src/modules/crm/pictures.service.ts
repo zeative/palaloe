@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { apiUrl, isViaPhone } from "@palaloe/contracts";
 import type { CrmPlatform } from "$generated/prisma/client/client";
+import { readUpTo } from "$lib/read-up-to";
 import { isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
@@ -199,15 +200,29 @@ async function look({ place, find, isNew }: TWanted): Promise<boolean> {
   return true;
 }
 
+const MAX_TURNS = 3;
+/** Follows a platform to where it keeps them, and nowhere without HTTPS. */
+async function fetched(url: string): Promise<Response> {
+  const signal = AbortSignal.timeout(15_000);
+  let at = url;
+  for (let turn = 0; turn <= MAX_TURNS; turn++) {
+    if (!at.startsWith("https://")) break;
+    const response = await fetch(at, { redirect: "manual", signal });
+    if (response.ok) return response;
+    const next = response.headers.get("location");
+    if (response.status < 300 || response.status >= 400 || !next) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    at = new URL(next, at).href;
+  }
+  throw new Error("Not a safe address");
+}
+
 /** Drawn anew as well, so what is kept and shown is a picture and nothing else. */
 export async function small(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (!url.startsWith("https://")) throw new Error("Not a safe address");
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  if (Number(response.headers.get("content-length")) > MAX_BYTES) {
-    throw new Error("Too big");
-  }
-  const image = new Bun.Image(await response.arrayBuffer(), {
+  const { bytes, isWhole } = await readUpTo(await fetched(url), MAX_BYTES);
+  if (!isWhole) throw new Error("Too big");
+  const image = new Bun.Image(bytes, {
     maxPixels: MAX_PIXELS,
   });
   return new Uint8Array(

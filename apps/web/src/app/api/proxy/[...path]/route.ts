@@ -28,6 +28,23 @@ const RESPONSE_HEADERS = [
   "x-request-id",
 ];
 
+/** As the API reads it: "/auth/%73ession" is "/auth/session" there. */
+const spelledOut = (path: string) => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Data and files, never a page: opened by itself, nothing in it runs. The browser's own
+ * viewer draws a PDF, a video and a sound, which this would stop.
+ */
+const ALONE = "frame-ancestors 'none'";
+const NOTHING_RUNS = `default-src 'none'; style-src 'unsafe-inline'; sandbox; ${ALONE}`;
+const DRAWN = /^(application\/pdf|video\/|audio\/)/;
+
 const pick = (from: Headers, names: string[]) =>
   Object.fromEntries(
     names.flatMap((name) => {
@@ -58,7 +75,9 @@ async function forward(request: NextRequest) {
     request.method === "PUT" && path.startsWith(apiUrl.crm.file(""));
   const refused = isFile ? null : tooLarge(request);
   if (refused) return refused;
-  if (WITH_TOKEN.includes(path)) return answer(404, "Not found");
+  const plain = spelledOut(path);
+  if (plain === null || WITH_TOKEN.includes(plain))
+    return answer(404, "Not found");
 
   let response: Response;
   try {
@@ -81,11 +100,11 @@ async function forward(request: NextRequest) {
     status: response.status,
     headers: {
       ...pick(response.headers, RESPONSE_HEADERS),
-      // Data and files, never a page: opened by itself, nothing in it runs. A
-      // PDF is drawn by the browser's own viewer, which this would stop.
-      ...(response.headers.get("content-type") === "application/pdf"
-        ? {}
-        : { "Content-Security-Policy": "default-src 'none'; sandbox" }),
+      "Content-Security-Policy": DRAWN.test(
+        response.headers.get("content-type") ?? "",
+      )
+        ? ALONE
+        : NOTHING_RUNS,
     },
   });
   if (response.status === 401) dropSession(passedOn);

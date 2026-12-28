@@ -3,6 +3,7 @@ import type { Context, Handler, MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 import type { Result } from "./result";
+import { storable } from "./storable";
 
 /** The one place a JSON answer is built, so every endpoint has one shape. */
 function answer<T>(
@@ -71,7 +72,7 @@ export function withBody(schema: z.ZodType): MiddlewareHandler {
     } catch {
       return refuse(c, 400, "The request body is not valid JSON");
     }
-    const parsed = schema.safeParse(raw);
+    const parsed = schema.safeParse(storable(raw));
     if (!parsed.success) return invalid(c, parsed.error);
     c.set(BODY, parsed.data);
     await next();
@@ -95,7 +96,7 @@ export function withQuery<S extends z.ZodType>(
   handle: (c: Context, query: z.output<S>) => Response | Promise<Response>
 ): Handler {
   return (c) => {
-    const parsed = schema.safeParse(c.req.query());
+    const parsed = schema.safeParse(storable(c.req.query()));
     return parsed.success ? handle(c, parsed.data) : invalid(c, parsed.error);
   };
 }

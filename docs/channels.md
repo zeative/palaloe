@@ -174,8 +174,14 @@ A mailbox of your own: customers write to it, and you and the AI answer from the
 Fastmail want an app password, which each field links to. The servers are found by the
 address; when they are not, it asks.
 
-- **Each customer is one chat.** An answer goes out under the mail it answers, to the same
-  people. Another subject starts a new thread.
+- **Each customer is one chat.** An answer goes out under the mail it answers. Another subject
+  starts a new thread. Whoever was in Cc stays there when your mailbox confirmed who wrote, and
+  the composer shows them before you send. The AI answers the customer alone.
+- **A form on your website** writes as itself and asks to answer whoever filled it in. It lands
+  in that customer's chat with "Sent by" under it, for a person: anyone can fill in somebody
+  else's address.
+- **"Sender not confirmed"** is under a mail your mailbox could not tie to the address it comes
+  from. Those are for a person too, and the AI goes by nothing in them.
 - **What you answer elsewhere,** in Gmail itself say, shows up here within minutes, and what
   you answer here is in the mailbox's folder of sent mail.
 - **Newsletters and notifications** are left out, unless you switch them on for the mailbox.

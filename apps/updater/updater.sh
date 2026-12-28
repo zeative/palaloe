@@ -6,6 +6,8 @@
 # is something to do. When there is: the new images, a copy of the database, and the
 # old ones back if the new do not start.
 set -u
+# Every customer is in a copy of the database.
+umask 077
 API=http://palaloe-api:8000/updates/updater
 # What the services are called where it was installed.
 API_SERVICE=${API_SERVICE:-api}

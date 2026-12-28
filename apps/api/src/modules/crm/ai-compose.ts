@@ -284,6 +284,7 @@ export async function compose(input: {
     contactId: contact.id,
     assignedTo: conversation.assignedTo,
     escalation: null,
+    offered: new Set(tools.map((tool) => tool.function.name)),
     used: new Set(),
     own,
     usedOwn: new Set(),

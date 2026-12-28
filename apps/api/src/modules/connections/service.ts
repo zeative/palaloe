@@ -188,10 +188,12 @@ function keysAt(id: string): TKeys | null {
  * it was meant to go: with a new address it has to be typed again, or anyone
  * at this screen could have it sent to a server of theirs.
  */
-const ADDRESS: Partial<Record<TConnection, string>> = {
-  store: "url",
-  storage: "endpoint",
-  email: "host",
+const ADDRESS: Partial<Record<TConnection, string[]>> = {
+  store: ["url"],
+  storage: ["endpoint"],
+  email: ["host"],
+  // Its servers are found by the address when none are named.
+  mailbox: ["address", "imap", "smtp"],
 };
 
 /** What an account on the same app still has to say for itself. */
@@ -210,11 +212,11 @@ function merge(
   const errors: TFieldError[] = Object.keys(sent)
     .filter((name) => !(name in fields))
     .map((field) => ({ field, message: "This field is not accepted" }));
-  const at = ADDRESS[id];
   const same = (a = "", b = "") =>
     a.trim().replace(/\/+$/, "") === b.trim().replace(/\/+$/, "");
-  const moved =
-    at !== undefined && sent[at] !== undefined && !same(sent[at], stored[at]);
+  const moved = (ADDRESS[id] ?? []).some(
+    (at) => sent[at] !== undefined && !same(sent[at], stored[at])
+  );
 
   const values: Record<string, string> = {};
   for (const [name, field] of Object.entries(fields)) {
@@ -222,7 +224,7 @@ function merge(
     if (typed === undefined || (field.secret && !typed.trim())) {
       const kept = field.secret && moved ? undefined : stored[name];
       if (kept) values[name] = kept;
-      else if (!field.optional) {
+      else if (!field.optional || (id === "mailbox" && moved && stored[name])) {
         errors.push({
           field: name,
           message:

@@ -46,7 +46,8 @@ export function AiFill({
   const isOff = useAiOff();
   const read = useFillContact();
   const [isOpen, setIsOpen] = useState(false);
-  if (isOff || !may("contacts", "edit")) return null;
+  // It says what is in their chat.
+  if (isOff || !may("contacts", "edit") || !may("inbox")) return null;
   return (
     <>
       <Button

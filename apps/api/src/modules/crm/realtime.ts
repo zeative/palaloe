@@ -1,8 +1,11 @@
 import {
   apiPaths,
   CALL_FRAME,
+  can,
+  type TAccess,
   type TCall,
   type TCompanyRef,
+  type TFeature,
   type TFieldValues,
   type TTask,
 } from "@palaloe/contracts";
@@ -146,6 +149,11 @@ export function publish<E extends keyof TCrmRealtimeEvents>(
   }
 }
 
+/** What someone needs to see, to be told of it. The others name nothing but ids. */
+const FOR: Partial<Record<keyof TRecordEvents, TFeature>> = {
+  task_due: "tasks",
+};
+
 /** The same for what is of no platform; with `userId`, to that person only. */
 export function tell<E extends keyof TRecordEvents>(
   event: E,
@@ -155,8 +163,11 @@ export function tell<E extends keyof TRecordEvents>(
   if (sockets.size === 0) return;
   try {
     const message = frame(`crm:${event}`, data);
+    const feature = FOR[event];
     for (const ws of sockets) {
-      if (!userId || ws.data.userId === userId) ws.send(message);
+      if (userId && ws.data.userId !== userId) continue;
+      if (feature && !can(ws.data.access, feature)) continue;
+      ws.send(message);
     }
   } catch (error) {
     log.error("Realtime publish failed", { event, error });
@@ -194,7 +205,7 @@ export function upgrade(req: Request, server: TUpgrader): Response | undefined {
  * the session again.
  */
 async function checkSessions() {
-  let live: Set<string>;
+  let live: Map<string, TAccess>;
   try {
     live = await Sessions.stillLive(
       [...sockets].map((ws) => ws.data.sessionId)
@@ -205,9 +216,9 @@ async function checkSessions() {
     return;
   }
   for (const ws of sockets) {
-    if (!live.has(ws.data.sessionId)) {
-      ws.close(WS_CLOSE_UNAUTHENTICATED, "Session over");
-    }
+    const access = live.get(ws.data.sessionId);
+    if (access) ws.data.access = access;
+    else ws.close(WS_CLOSE_UNAUTHENTICATED, "Session over");
   }
 }
 

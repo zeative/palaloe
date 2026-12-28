@@ -143,8 +143,20 @@ const TURNS = /[\u202A-\u202E\u2066-\u2069]/;
 /** Nobody types more, and a pattern over more than that takes its time. */
 const LONGEST_NAME = 4_096;
 
+/**
+ * What nobody sees in a name, and a browser or a computer takes out of it as it saves
+ * the file: "invoice.js" with a mark behind it is still a program.
+ */
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}\u2800]/gu;
+
 function baseOf(name: string): string {
-  const base = name.slice(-LONGEST_NAME).split(/[\\/]/).at(-1) ?? "";
+  const base =
+    name
+      .slice(-LONGEST_NAME)
+      .replace(UNSEEN, "")
+      .split(/[\\/]/)
+      .filter((part) => part.trim())
+      .at(-1) ?? "";
   // By hand: as a pattern this takes the square of a long run of spaces.
   let end = base.length;
   while (end > 0 && /[.\s]/.test(base[end - 1] as string)) end--;

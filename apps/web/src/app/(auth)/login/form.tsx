@@ -7,8 +7,9 @@ import {
 } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { forgetCached } from "@/components/analytics/cached-query";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,8 @@ export function LoginForm({
 }) {
   // A full load, so every layout reads the new session.
   const goIn = () => leaveTo(next);
+  // A session that ran out leads here as well.
+  useEffect(forgetCached, []);
   const [ticket, setTicket] = useState<string | null>(null);
   const canPasskey = useCanPasskey() && hasPasskeys;
   return ticket ? (

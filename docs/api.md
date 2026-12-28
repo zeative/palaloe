@@ -4,7 +4,8 @@ For a company's own systems: to keep contacts in step, turn orders into deals, w
 customer. The other way around, Palaloe [tells you what happens](custom-logic.md#webhooks).
 
 Make a key under **Settings, API**. It has a level for contacts, deals, tasks and the inbox,
-and is shown once.
+and is shown once. It never does more than whoever made it may, and is over once they are off the
+team, so make those of a system that has to go on with an account that stays.
 
 ```sh
 curl https://inbox.example.com/v1/me -H "Authorization: Bearer plk_…"

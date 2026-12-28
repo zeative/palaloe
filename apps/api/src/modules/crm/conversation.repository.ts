@@ -10,6 +10,7 @@ import {
   Prisma,
 } from "$generated/prisma/client/client";
 import { nextId } from "$lib/id";
+import { storable } from "$lib/storable";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import * as Shapes from "$modules/open/shapes";
 import { prisma } from "$pkg/prisma";
@@ -377,6 +378,7 @@ export async function recentMessages(conversationId: string, take: number) {
       scan: true,
       aiSources: true,
       isDeleted: true,
+      email: true,
       createdAt: true,
     },
   });
@@ -387,7 +389,7 @@ export async function createMessage(
   data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">
 ) {
   const row = await prisma.crmMessage.create({
-    data: { id: nextId(), ...data },
+    data: { id: nextId(), ...storable(data) },
     select: MESSAGE_SELECT,
   });
   if (row.sender === "USER") tellOf("message.received", row);

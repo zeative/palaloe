@@ -2,6 +2,7 @@ import {
   fieldValueOf,
   numberIn,
   type TContactFill,
+  type TCrmEmail,
   type TField,
   type TFieldValues,
 } from "@palaloe/contracts";
@@ -151,9 +152,9 @@ export async function read(
   const model = await Providers.resolve(null);
   if (!model) return fail(Providers.NOT_READY, 422);
   const chat = await ConversationRepository.latestOf(contactId);
-  const history = chat
-    ? await ConversationRepository.recentMessages(chat.id, MESSAGES)
-    : [];
+  const history = (
+    chat ? await ConversationRepository.recentMessages(chat.id, MESSAGES) : []
+  ).filter(({ email }) => !(email as TCrmEmail | null)?.isForged);
   if (history.length === 0) return fail("There is no chat to read yet", 422);
 
   const values = contact.fields as TFieldValues;

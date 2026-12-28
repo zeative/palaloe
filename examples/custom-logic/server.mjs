@@ -16,6 +16,14 @@ import { createServer } from "node:http";
 
 const { SIGNING_KEY = "", PORT = "4000" } = process.env;
 
+// Without it, anyone could sign what they send.
+if (!SIGNING_KEY.startsWith("whsec_")) {
+  console.error("Set SIGNING_KEY. It is under Settings, Webhooks.");
+  process.exit(1);
+}
+/** More than Palaloe ever sends. */
+const MAX_BODY = 1024 * 1024;
+
 /** Stands in for the company's own database. */
 const MEMBERS = {
   "A-102": { phone: "6281234567890", plan: "Gold", until: "2027-03-01" },
@@ -75,7 +83,7 @@ function isFromPalaloe(headers, body) {
   return ours.length === theirs.length && timingSafeEqual(ours, theirs);
 }
 
-createServer(async (request, response) => {
+async function handle(request, response) {
   const answer = (status, data) => {
     response.writeHead(status, { "Content-Type": "application/json" });
     response.end(JSON.stringify(data));
@@ -83,9 +91,21 @@ createServer(async (request, response) => {
   const route = request.method === "POST" && routes[request.url ?? ""];
   if (!route) return answer(404, { error: "Nothing here" });
   let body = "";
-  for await (const part of request) body += part;
+  for await (const part of request) {
+    body += part;
+    if (body.length > MAX_BODY) return answer(413, { error: "Too much" });
+  }
   if (!isFromPalaloe(request.headers, body)) {
     return answer(401, { error: "The signature does not fit" });
   }
   answer(200, route(JSON.parse(body)));
+}
+
+createServer((request, response) => {
+  // One that breaks off, or that is no JSON, is no reason to stop.
+  handle(request, response).catch((error) => {
+    console.error(error.message);
+    if (!response.headersSent) response.writeHead(400);
+    response.end();
+  });
 }).listen(Number(PORT), () => console.log(`Listening on ${PORT}`));

@@ -348,6 +348,7 @@ export async function found({
     update: row,
   });
   setFound({ origin: at, isWhole });
+  await Activity.note("domain_set", { about: host });
   log.info("Found the address this is opened at", { host });
   await Connections.moved(before);
   return current();

@@ -81,9 +81,12 @@ main() {
   if [ -z "${IS_NEW:-}" ] && [ -n "$(docker compose ps -q db 2>/dev/null </dev/null)" ]; then
     copy=before-$VERSION-$(date +%Y%m%d-%H%M).sql.gz
     say "Copying the database to $copy…"
+    # Every customer is in it: for whoever runs this, and nobody else on the server.
     (umask 077 && docker compose exec -T db pg_dump -U palaloe palaloe </dev/null >"$copy.part") ||
       stop "The database could not be copied, so nothing was changed."
-    gzip -c "$copy.part" >"$copy" && rm "$copy.part"
+    (umask 077 && gzip -c "$copy.part" >"$copy") && rm "$copy.part"
+    # Those from before were open to all.
+    chmod 600 before-*.sql.gz 2>/dev/null || true
   fi
 
   say "Downloading…"

@@ -32,6 +32,8 @@ export type TToolContext = {
   assignedTo: string | null;
   /** Set by escalate_to_human; the reply engine acts on it. */
   escalation: { reason: string } | null;
+  /** What it was offered. A model can name others, and those stay shut. */
+  offered: ReadonlySet<string>;
   /** Lookups that found something, for the reply's sources. */
   used: Set<TCrmAiTool>;
   /** The company's own (own-tools.service.ts), and which of them answered. */
@@ -373,8 +375,13 @@ export async function runTool(
   rawArguments: string,
   ctx: TToolContext
 ): Promise<string> {
-  const spec = (TOOL_CATALOG as Record<string, TToolSpec | undefined>)[name];
-  const own = spec ? undefined : ctx.own.find(({ key }) => key === name);
+  const spec =
+    ctx.offered.has(name) && Object.hasOwn(TOOL_CATALOG, name)
+      ? TOOL_CATALOG[name as TCrmAiTool]
+      : undefined;
+  const own = ctx.offered.has(name)
+    ? ctx.own.find(({ key }) => key === name)
+    : undefined;
   if (!spec && !own) return JSON.stringify({ error: `Unknown tool ${name}` });
   let args: Record<string, unknown> = {};
   try {
@@ -385,7 +392,7 @@ export async function runTool(
   } catch {
     return JSON.stringify({ error: "The arguments were not valid JSON" });
   }
-  if (own) {
+  if (!spec && own) {
     const said = await OwnTools.run(own, args, ctx);
     if (said.isFine) ctx.usedOwn.add(own.name);
     if (said.handOver) ctx.escalation = { reason: said.handOver };

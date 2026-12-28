@@ -1,6 +1,6 @@
 "use client";
 
-import { type TDomain, domainSchema } from "@palaloe/contracts";
+import { OWNER, type TDomain, domainSchema } from "@palaloe/contracts";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyButton } from "@/components/copy";
@@ -15,11 +15,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { CONNECTION_GUIDE } from "@/constants/connections";
 import { useDomain, useDomainActions } from "@/services/domain";
-import { useCanEdit } from "@/stores/auth";
+import { CanEditProvider, useAuth, useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
-/** Where the whole install is opened, and how to give it another name. */
+/** Every link in an email leads to it, so what it is is for the owner alone. */
 export function DomainView() {
+  const { user } = useAuth();
+  return (
+    <CanEditProvider value={user.role === OWNER}>
+      <Address />
+    </CanEditProvider>
+  );
+}
+
+/** Where the whole install is opened, and how to give it another name. */
+function Address() {
   const canEdit = useCanEdit();
   const { data: domain, isError, refetch } = useDomain();
   const [changing, setChanging] = useState(false);

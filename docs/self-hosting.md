@@ -76,7 +76,7 @@ Emails, and the services that deliver messages, have to know where the install i
 do not have to say: opening it over HTTPS as the owner is enough. Settings, Domain shows
 the address it found, and whether messages can get in there.
 
-When it changes, open the new one. WhatsApp is told by itself; Instagram and the
+When it changes, open the new one, as the owner: nobody else sets it. WhatsApp is told by itself; Instagram and the
 marketplaces have to be given it by hand, which the same page lists.
 
 ### Behind a proxy of your own

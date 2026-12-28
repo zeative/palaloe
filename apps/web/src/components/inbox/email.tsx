@@ -3,6 +3,7 @@
 import {
   type TCrmEmail,
   type TLinkFound,
+  copiesOf,
   lookAtLink,
   whyOfLink,
 } from "@palaloe/contracts";
@@ -83,6 +84,7 @@ export function EmailFoot({
     !onUnfold &&
     !email.hasOriginal &&
     !email.isForged &&
+    !email.sentBy &&
     email.cc.length === 0
   )
     return null;
@@ -99,6 +101,19 @@ export function EmailFoot({
             aria-hidden
           />
           Sender not confirmed
+        </span>
+      ) : null}
+      {email.sentBy ? (
+        <span
+          title="It asks to answer this customer, but someone else sent it"
+          className="text-warning flex min-w-0 items-center gap-1 font-medium"
+        >
+          <Icon
+            icon="solar:letter-opened-linear"
+            className="size-3.5 shrink-0"
+            aria-hidden
+          />
+          <span className="truncate">Sent by {email.sentBy}</span>
         </span>
       ) : null}
       {onUnfold ? (
@@ -131,6 +146,44 @@ export function EmailFoot({
   );
 }
 
+const LEADS_OUT = /^(https?:|mailto:|tel:)/i;
+const LINKS = "a[href], area[href]";
+
+/**
+ * The email with its links where they can be seen: nothing in it says what the others
+ * are relative to, and one in a drawing is written like any other. What leads nowhere
+ * outside is no link.
+ */
+function plainly(html: string): string {
+  const page = new DOMParser().parseFromString(html, "text/html");
+  for (const one of page.querySelectorAll(
+    "base, meta[http-equiv], link, script, iframe, object, embed, portal",
+  )) {
+    one.remove();
+  }
+  for (const link of page.querySelectorAll("*")) {
+    const drawn = link.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+    const isLink = /^(a|area)$/i.test(link.localName);
+    if (isLink && drawn && !link.hasAttribute("href")) {
+      link.setAttribute("href", drawn);
+    }
+    if (isLink) {
+      link.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
+      link.removeAttribute("xlink:href");
+    }
+    // They change what a link leads to after it was looked at.
+    if (/^(set|animate.*)$/i.test(link.localName)) link.remove();
+  }
+  for (const link of page.querySelectorAll(LINKS)) {
+    const href = (link.getAttribute("href") ?? "").trim();
+    if (href.startsWith("#")) continue;
+    if (URL.canParse(href) && LEADS_OUT.test(new URL(href).protocol)) {
+      link.setAttribute("href", new URL(href).href);
+    } else link.removeAttribute("href");
+  }
+  return page.documentElement.outerHTML;
+}
+
 /**
  * Takes the way out of links that look like a trap, and writes beside them where they
  * would have gone. In the frame nothing can ask first, so there it does not open.
@@ -138,9 +191,7 @@ export function EmailFoot({
 function withoutTraps(html: string, found: Map<string, TLinkFound>): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   let isChanged = false;
-  for (const link of page.querySelectorAll<HTMLElement>(
-    "a[href], area[href]",
-  )) {
+  for (const link of page.querySelectorAll<HTMLElement>(LINKS)) {
     const href = link.getAttribute("href") ?? "";
     const known = found.get(href)?.look;
     const look =
@@ -151,7 +202,7 @@ function withoutTraps(html: string, found: Map<string, TLinkFound>): string {
     if (!look || look.reason === "other") continue;
     isChanged = true;
     link.removeAttribute("href");
-    link.title = `${whyOfLink(look)}: ${look.host}`;
+    link.setAttribute("title", `${whyOfLink(look)}: ${look.host}`);
     const mark = page.createElement("span");
     mark.textContent = ` ⚠ ${look.host}`;
     mark.setAttribute(
@@ -190,7 +241,8 @@ function Original({
   subject: string;
   onClose: () => void;
 }) {
-  const { data, isError, refetch } = useOriginal(id);
+  const { data: sent, isError, refetch } = useOriginal(id);
+  const data = useMemo(() => sent && plainly(sent), [sent]);
   const { data: checks } = useChecks();
   const links = useMemo(() => (data ? linksIn(data) : []), [data]);
   const found = useLinksFound(links);
@@ -256,10 +308,10 @@ export type TEnvelope = { subject: string; cc: string };
 
 /** What an answer goes out with, going on from the last email there. */
 export function envelopeOf(messages: TChatMessage[]): TEnvelope {
-  const last = messages.findLast(({ email }) => email)?.email;
+  const last = messages.findLast(({ email }) => email);
   return {
-    subject: last ? `Re: ${bare(last.subject)}`.trim() : "",
-    cc: last?.cc.join(", ") ?? "",
+    subject: last?.email ? `Re: ${bare(last.email.subject)}`.trim() : "",
+    cc: last?.email ? copiesOf(last.email, last.sender).join(", ") : "",
   };
 }
 

@@ -19,10 +19,17 @@ const nextConfig: NextConfig = {
   ],
   headers: async () => [
     {
-      source: "/:path*",
+      // What comes through the proxy has a stricter one of its own, and this one would
+      // be put in its place.
+      source: "/((?!api/proxy/).*)",
       headers: [
         // Nobody else's page may show this one in a frame.
         { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+      ],
+    },
+    {
+      source: "/:path*",
+      headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],

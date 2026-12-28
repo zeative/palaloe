@@ -198,13 +198,25 @@ export async function send(
 // --- Reading ------------------------------------------------------------------
 
 /** How far a folder has been read. IMAP numbers start over with `validity`. */
-type TUpTo = { validity: string; uid: number };
+type TUpTo = { validity: string; uid: number; trying?: TTrying<number> };
 export type TReadUpTo = {
   inbox?: TUpTo;
   sent?: TUpTo;
   /** At a service: the last one that came in. */
-  service?: { at: string };
+  service?: { at: string; trying?: TTrying<string> };
 };
+/**
+ * The one being taken in, and how many times that was begun. Written down first: one
+ * that brings this server down would otherwise be the first thing it reads again.
+ */
+type TTrying<T> = { id: T; times: number };
+const TRIES = 3;
+const timesOf = <T>(trying: TTrying<T> | undefined, id: T) =>
+  trying?.id === id ? trying.times : 0;
+const passedOver = () =>
+  log.error("A mail was passed over: it could not be taken in", {
+    tries: TRIES,
+  });
 
 export type TArrived = {
   raw: Uint8Array;
@@ -285,6 +297,7 @@ function visit(
   let failures = 0;
   /** Of the last answer: what is asked for overlaps a little. */
   let done = new Set<string>();
+  let trying: TTrying<string> | undefined;
 
   const isOurs = (to: string[]) =>
     to.includes(keys.address) ||
@@ -299,15 +312,21 @@ function visit(
       upTo = last
         ? new Date(last.at)
         : new Date(Date.now() - FIRST_DAYS * 24 * 60 * 60_000);
+      trying = last?.trying;
     }
     const all = await service.since(keys, upTo);
     done = new Set(all.map(({ id }) => id).filter((id) => done.has(id)));
     for (const { id, at, to } of all) {
       if (done.has(id)) continue;
       if (isStopped) return;
-      if (isOurs(to)) {
+      const times = timesOf(trying, id);
+      if (times >= TRIES) passedOver();
+      else if (isOurs(to)) {
+        const raw = await service.raw(keys, id);
+        trying = { id, times: times + 1 };
+        await reader.keep({ service: { at: upTo.toISOString(), trying } });
         await reader.take({
-          raw: await service.raw(keys, id),
+          raw,
           receivedAt: at,
           isSeen: false,
           isOurs: false,
@@ -420,6 +439,12 @@ function follow(keys: TOwnKeys, reader: TReader): TWatched {
       // "n:*" always names the last one, even when that is before n.
       for (const uid of uids.filter((one) => one >= from)) {
         if (isStopped) return;
+        const times = timesOf(upTo[which]?.trying, uid);
+        if (times >= TRIES) {
+          passedOver();
+          await reachedAt(which, { validity, uid });
+          continue;
+        }
         const mail = await to.fetchOne(
           uid,
           { source: { maxLength: MAX_BYTES }, flags: true, internalDate: true },
@@ -427,6 +452,11 @@ function follow(keys: TOwnKeys, reader: TReader): TWatched {
         );
         // False: deleted again in the meantime.
         if (mail !== false && mail.source) {
+          await reachedAt(which, {
+            validity,
+            uid: uid - 1,
+            trying: { id: uid, times: times + 1 },
+          });
           await reader.take({
             raw: mail.source,
             receivedAt: new Date(mail.internalDate ?? Date.now()),

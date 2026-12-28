@@ -22,7 +22,7 @@ import {
   timelineQuerySchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
-import { callerOf } from "$lib/access";
+import { callerOf, refuseRole } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
 import { ok } from "$lib/result";
 import * as Companies from "./companies.service";
@@ -85,8 +85,11 @@ router.delete(paths.noteById, async (c) => {
   return send(c, await Notes.remove(idOf(c), id, role === OWNER), "Deleted");
 });
 
+/** It says what is in their chat, so that has to be open to them as well. */
 router.post(paths.contactFill, async (c) =>
-  send(c, await ContactFill.read(idOf(c)))
+  can(callerOf(c).access, "inbox")
+    ? send(c, await ContactFill.read(idOf(c)))
+    : refuseRole(c)
 );
 
 // --- Companies ----------------------------------------------------------------------

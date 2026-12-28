@@ -120,7 +120,10 @@ export async function send(
     const quote = i === 0 ? quoted : undefined;
     const now = new Date();
     const email =
-      platform === "EMAIL" ? await Email.envelope(conversation, {}) : null;
+      // To the customer alone: nobody looked at whom they would like to have it too.
+      platform === "EMAIL"
+        ? await Email.envelope(conversation, { cc: [] })
+        : null;
     const message = await ConversationRepository.createMessage({
       conversationId: conversation.id,
       sender,

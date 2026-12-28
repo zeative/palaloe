@@ -320,6 +320,8 @@ export async function onMessage(chat: {
   at: Date;
   /** Their first one ever here. */
   isFirst: boolean;
+  /** Not for the AI: it is not sure that they wrote it. */
+  isForPeople?: boolean;
 }): Promise<void> {
   let wrote = false;
   if (Date.now() - chat.at.getTime() < FRESH_MS) {
@@ -338,7 +340,7 @@ export async function onMessage(chat: {
       log.error("The automations did not run", { error });
     }
   }
-  if (wrote) return;
+  if (wrote || chat.isForPeople) return;
   const now = await ConversationRepository.statusOf(chat.id);
   if (now === "AI_HANDLED") AiReply.schedule(chat.id);
 }

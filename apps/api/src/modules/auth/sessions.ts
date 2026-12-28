@@ -127,19 +127,18 @@ export const endAll = (userId: string, keep?: string) =>
 
 /**
  * The given sessions that are still live and may still see the inbox, for
- * sockets opened with them.
+ * sockets opened with them, and what their role opens now.
  */
-export async function stillLive(ids: string[]): Promise<Set<string>> {
+export async function stillLive(ids: string[]): Promise<Map<string, TAccess>> {
   const rows = await prisma.session.findMany({
     where: { id: { in: ids }, expiresAt: { gt: new Date() } },
     select: { id: true, user: { select: { teamRole: true } } },
   });
-  return new Set(
-    rows
-      .filter(({ user: { teamRole } }) =>
-        can(accessOf(teamRole.id, teamRole.access), "inbox")
-      )
-      .map((row) => row.id)
+  return new Map(
+    rows.flatMap(({ id, user: { teamRole } }) => {
+      const access = accessOf(teamRole.id, teamRole.access);
+      return can(access, "inbox") ? [[id, access] as const] : [];
+    })
   );
 }
 

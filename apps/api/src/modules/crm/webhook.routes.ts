@@ -1,6 +1,7 @@
 import { apiPaths } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
 import { refuse } from "$lib/http";
+import { storable } from "$lib/storable";
 import * as Connections from "$modules/connections/service";
 import * as Domain from "$modules/domain/service";
 import { log } from "$pkg/logger";
@@ -58,7 +59,7 @@ router.post(paths.metaWebhook, async (c) => {
   }
   let payload: unknown;
   try {
-    payload = JSON.parse(raw);
+    payload = storable(JSON.parse(raw));
   } catch {
     return refuse(c, 400, "The request body is not valid JSON");
   }
@@ -127,7 +128,7 @@ router.post(paths.whatsappWebWebhook, async (c) => {
   if (!WhatsappWeb.isRunning()) return c.body(null, 404);
   if (!WhatsappWeb.isGenuine(raw, c.req.raw.headers)) return c.body(null, 401);
   try {
-    await WhatsappWebService.handle(JSON.parse(raw));
+    await WhatsappWebService.handle(storable(JSON.parse(raw)));
   } catch (error) {
     log.error("A WhatsApp event was not processed", { error });
     return c.body(null, 500);

@@ -11,12 +11,19 @@ import { Icon } from "@/components/icon";
 import { cn } from "@/utils/classname";
 import { ContactAvatar } from "./contact-avatar";
 
-const money = (price: { amount: number; currency: string }) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: price.currency,
-    maximumFractionDigits: price.amount % 1 ? 2 : 0,
-  }).format(price.amount);
+const money = (price: { amount: number; currency: string }) => {
+  const maximumFractionDigits = price.amount % 1 ? 2 : 0;
+  try {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: price.currency,
+      maximumFractionDigits,
+    }).format(price.amount);
+  } catch {
+    // The customer's app says what the currency is, and may say anything.
+    return `${price.currency} ${price.amount.toLocaleString("id-ID", { maximumFractionDigits })}`;
+  }
+};
 
 const PANEL = "bg-background/70 dark:bg-background/40 rounded-xl";
 

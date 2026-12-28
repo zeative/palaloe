@@ -1,7 +1,9 @@
 import {
   DEFAULT_CURRENCY,
+  isGenuineEmail,
   openChannelOf,
   type TCallRecord,
+  type TCrmEmail,
   type TDoer,
   type TFieldSubject,
   type TFieldValues,
@@ -148,6 +150,7 @@ type TMessageRow = {
   isAutomatic: boolean;
   content: string;
   authorName: string | null;
+  email?: unknown;
   native?: unknown;
   mediaType: string | null;
   mediaFilename: string | null;
@@ -170,6 +173,10 @@ export const message = (row: TMessageRow): TOpenMessage => ({
   author: row.authorName,
   // A place, a poll or a contact has words for it.
   text: row.mediaType ? row.content : textOf(row),
+  isDoubtful:
+    row.sender === "USER" &&
+    Boolean(row.email) &&
+    !isGenuineEmail(row.email as TCrmEmail),
   file: row.mediaType
     ? {
         type: row.mediaType,

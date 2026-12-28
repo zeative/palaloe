@@ -681,3 +681,21 @@ test("in a process of its own it says the same", async () => {
     reason: "large",
   });
 });
+
+test("a name says what it is with marks in it that nobody sees", () => {
+  const code = Buffer.from("new ActiveXObject('WScript.Shell').Run('calc')");
+  const plain = scan(code, { name: "Invoice.js" });
+  expect(plain.verdict).not.toBe("clean");
+  for (const name of [
+    "Invoice.js\u200b",
+    "Invoice.js\u0001",
+    "Invoice.j\u0001s",
+    "Invoice.js\u00ad",
+    "Invoice.js\u3164",
+    "Invoice.js\ufe0f",
+    "Invoice.js/",
+    "Invoice.\u2060js. ",
+  ]) {
+    expect(scan(code, { name })).toEqual(plain);
+  }
+});

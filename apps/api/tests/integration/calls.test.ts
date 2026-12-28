@@ -19,6 +19,7 @@ import {
   type TPage,
 } from "@palaloe/contracts";
 import type { ServerWebSocket } from "bun";
+import * as AiSpent from "$modules/crm/ai-spent";
 import * as Calls from "$modules/crm/calls.service";
 import * as Realtime from "$modules/crm/realtime";
 import * as Ai from "$pkg/ai";
@@ -339,6 +340,26 @@ describe("the AI on the phone", () => {
   afterEach(async () => {
     (await import("$modules/crm/ai-providers.service")).forget();
   });
+
+  test("past its limit for the day it lets the phone ring for the team", async () => {
+    await owner("PUT", crm.aiConfig, { maxRepliesPerDay: 2 });
+    await setCalls("AI");
+    await rings("C1");
+    const call = await until(async () =>
+      (await now()).find(({ state }) => state === "active")
+    );
+    expect(call.by).toBe("ai");
+    await until(() => told.length > 0);
+    await owner("POST", crm.callEnd(call.id));
+    // A minute on the phone is one answer, and here is the other.
+    AiSpent.note(call.conversationId);
+
+    await rings("C2");
+    await Bun.sleep(5_000);
+    const [second] = await now();
+    expect(second).toMatchObject({ state: "ringing", by: null });
+    await owner("POST", crm.callEnd(second?.id as string));
+  }, 20_000);
 
   const write = (content: string) =>
     prisma.crmKnowledgeDocument.create({

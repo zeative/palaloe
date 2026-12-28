@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   isAutomatic,
+  returned,
+  senderOf,
   textOfHtml,
   withoutHistory,
 } from "$modules/crm/email-text";
@@ -66,4 +68,129 @@ test("mail nobody wrote is told apart", () => {
   expect(
     isAutomatic(new Map([["auto-submitted", "auto-replied"]]), "a@b.co")
   ).toBe(true);
+});
+
+describe("who an email is from", () => {
+  const from = (address: string, ...values: string[]) =>
+    senderOf(
+      values.map((value) => ({ key: "authentication-results", value })),
+      address
+    );
+  const says = (...values: string[]) => from("sari@bca.co.id", ...values);
+
+  test("is taken from what the mailbox found", () => {
+    expect(
+      says(
+        "mx.google.com; dkim=pass header.i=@bca.co.id; spf=pass; dmarc=pass (p=NONE) header.from=bca.co.id"
+      )
+    ).toBe("confirmed");
+    // Microsoft does not name itself first, and guesses without a policy.
+    expect(
+      says(
+        "spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=bca.co.id; dkim=none; dmarc=bestguesspass action=none header.from=bca.co.id;compauth=pass"
+      )
+    ).toBe("confirmed");
+    expect(
+      says(
+        "mx.google.com; spf=pass smtp.mailfrom=evil.co; dmarc=fail (p=NONE) header.from=bca.co.id"
+      )
+    ).toBe("forged");
+    expect(says("mx.x; dkim=none; spf=fail")).toBe("forged");
+    expect(says("mx.x; dkim=none; spf=none; dmarc=none")).toBe("forged");
+  });
+
+  test("a pass is for whoever it names", () => {
+    // Forwarded: the server is another one, and the signature still theirs.
+    expect(says("mx.x; dkim=pass header.d=bca.co.id; spf=softfail")).toBe(
+      "confirmed"
+    );
+    expect(says("mx.x; spf=pass smtp.mailfrom=x@mail.bca.co.id")).toBe(
+      "confirmed"
+    );
+    expect(
+      says(
+        "mx.google.com; dkim=pass header.i=@evil.test; spf=pass (google.com: domain of x@evil.test designates 1.2.3.4) smtp.mailfrom=x@evil.test"
+      )
+    ).toBe("forged");
+    expect(says("mx.x; dmarc=pass header.from=evil.test")).toBe("forged");
+    expect(says("mx.x; spf=pass smtp.mailfrom=notbca.co.id")).toBe("forged");
+  });
+
+  test("and nothing said is nothing known", () => {
+    expect(says()).toBe("unknown");
+    expect(says("mx.x; dkim=pass; spf=softfail")).toBe("unknown");
+    expect(says("mx.x; none")).toBe("unknown");
+    expect(senderOf([], undefined)).toBe("forged");
+  });
+
+  test("not from what the sender wrote", () => {
+    // Its own is on top; what came along is under it.
+    expect(says("mx.x; dmarc=fail", "mx.x; dmarc=pass")).toBe("forged");
+    expect(says('mx.x; dmarc=fail (says "dmarc=pass")')).toBe("forged");
+    for (const name of [
+      '"a; dmarc=pass b"@evil.test',
+      '"a); dmarc=pass ("@evil.test',
+    ]) {
+      expect(
+        says(
+          `mx.x; spf=pass (domain of ${name} designates 1.2.3.4) smtp.mailfrom=${name}; dkim=none; dmarc=none`
+        )
+      ).toBe("forged");
+    }
+  });
+});
+
+describe("a mail made to keep us busy", () => {
+  const SIZE = 1024 * 1024;
+  const fill = (unit: string) => unit.repeat(Math.ceil(SIZE / unit.length));
+  /** Far over what it takes, and far under what the square of it would. */
+  const LONG_MS = 2_000;
+  const quick = (run: () => unknown) => {
+    const at = performance.now();
+    run();
+    expect(performance.now() - at).toBeLessThan(LONG_MS);
+  };
+
+  test.each([
+    "<",
+    "<!--",
+    "<title>",
+    "<style>",
+    "<li ",
+    "</td ",
+    "<p>x</p>",
+    "&",
+    " ",
+    "<!-- --",
+    "</style",
+    "<style></style",
+  ])("a layout of %j", (unit) => {
+    quick(() => textOfHtml(fill(unit)));
+    quick(() => textOfHtml(`${fill(unit)}>`));
+  });
+
+  test.each([
+    "\n>",
+    "\n> ",
+    "on wrote wrote wrote wrote\n",
+    `on ${"a".repeat(190)} \n`,
+    " ",
+    "\n",
+    "-",
+    "_",
+    "from: a\n",
+  ])("a text of %j", (unit) => {
+    quick(() => withoutHistory(`a${fill(unit)}\nx`));
+    quick(() => withoutHistory(`a${fill(unit)}`));
+  });
+
+  test("a notice that it came back", () => {
+    const mail = (text: string) =>
+      ({ headers: [], attachments: [], text }) as never;
+    const from = "mailer-daemon@evil.test";
+    quick(() =>
+      returned(mail(`message-id: <a@b>\ndiagnostic-code:${fill("\n")}`), from)
+    );
+    quick(() => returned(mail(fill("message-id: ")), from));
+  });
 });

@@ -3,6 +3,7 @@ import { resolve4, resolve6 } from "node:dns/promises";
 import { isIP } from "node:net";
 import { z } from "zod";
 import { isPublic } from "$lib/dns";
+import { readUpTo } from "$lib/read-up-to";
 import { log } from "$pkg/logger";
 import { sign } from "$pkg/secrets";
 
@@ -168,9 +169,12 @@ async function published(id: string): Promise<TClient | null> {
       redirect: "manual",
       signal: AbortSignal.timeout(LOOK_MS),
     });
-    const said = response.ok ? await response.text() : "";
-    if (!said || said.length > MAX_DOCUMENT) return null;
-    const read = documentSchema.safeParse(JSON.parse(said));
+    if (!response.ok) return null;
+    const { bytes, isWhole } = await readUpTo(response, MAX_DOCUMENT);
+    if (!isWhole) return null;
+    const read = documentSchema.safeParse(
+      JSON.parse(new TextDecoder().decode(bytes))
+    );
     // Or one could pass itself off as another.
     if (!read.success || read.data.client_id !== id) return null;
     const client = {

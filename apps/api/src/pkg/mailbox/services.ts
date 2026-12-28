@@ -1,4 +1,5 @@
 import type { TMailService } from "@palaloe/contracts";
+import { readUpTo } from "$lib/read-up-to";
 import type { TConnectionKeys } from "$pkg/connections";
 
 /**
@@ -97,9 +98,8 @@ async function ask(
 async function fetched(service: string, url: string): Promise<Uint8Array> {
   const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new ServiceError(`${service} did not hand over a mail`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
   // Cut like the mailbox does with one this long: its text comes first.
-  return bytes.subarray(0, MAX_BYTES);
+  return (await readUpTo(res, MAX_BYTES)).bytes;
 }
 
 const missing = (service: string, address: string) =>

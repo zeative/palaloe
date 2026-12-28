@@ -4,8 +4,10 @@ import {
   API_KEY_PREFIX,
   API_KEYS_MAX,
   type apiKeySchema,
+  can,
   isKeyWithin,
   LEVELS,
+  accessOf as roleAccessOf,
   type TAccess,
   type TApiAccess,
   type TApiKey,
@@ -36,6 +38,19 @@ function accessOf(stored: unknown): TApiAccess {
     ])
   ) as TApiAccess;
 }
+
+/** The lower of the two. */
+const within = (theirs: TApiAccess, mine: TAccess): TApiAccess =>
+  Object.fromEntries(
+    API_FEATURES.map((feature) => [
+      feature,
+      LEVELS.findLast(
+        (level) =>
+          LEVELS.indexOf(level) <= LEVELS.indexOf(theirs[feature]) &&
+          can(mine, feature, level)
+      ) ?? "none",
+    ])
+  ) as TApiAccess;
 
 const view = (row: ApiKey): TApiKey => ({
   id: row.id,
@@ -89,14 +104,31 @@ export async function remove(id: string): Promise<Result<null>> {
 const NOTE_EVERY_MS = 60_000;
 
 export type TKeyCaller = { id: string; name: string; access: TApiAccess };
+/**
+ * Whose key it is, and what it may do now: never more than whoever made it. They know
+ * it by heart, so it is over once they are off the team.
+ */
 export async function find(key: string): Promise<TKeyCaller | null> {
   if (!key.startsWith(API_KEY_PREFIX)) return null;
   const row = await prisma.apiKey.findUnique({ where: { hash: hashOf(key) } });
   if (!row) return null;
+  const maker = row.createdBy
+    ? await prisma.user.findUnique({
+        where: { id: row.createdBy },
+        select: { teamRole: true },
+      })
+    : null;
+  if (row.createdBy && !maker) return null;
   if (Date.now() - (row.usedAt?.getTime() ?? 0) > NOTE_EVERY_MS) {
     prisma.apiKey
       .updateMany({ where: { id: row.id }, data: { usedAt: new Date() } })
       .catch((error) => log.warn("A key's use was not noted", { error }));
   }
-  return { id: row.id, name: row.name, access: accessOf(row.access) };
+  const access = accessOf(row.access);
+  const role = maker?.teamRole;
+  return {
+    id: row.id,
+    name: row.name,
+    access: role ? within(access, roleAccessOf(role.id, role.access)) : access,
+  };
 }

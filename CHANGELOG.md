@@ -2,6 +2,53 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.11.1 - 2026-12-29
+
+**Update now if a mailbox is connected, and soon if none is.** We went through Palaloe looking for
+ways to misuse it. Nobody got in without an account, but an email from a stranger could do more
+than it should. All of it is closed here.
+
+### Security
+
+- **Email.** A stranger could write in a customer's name and get a copy of the answer, or send one
+  mail that stopped Palaloe for a while. Now a mail that asks to answer someone else says who sent
+  it and waits for a person, the AI goes by nothing that may not be from the customer, and it
+  answers the customer alone. Long and odd mails are read in no time, and one that cannot be taken
+  in does not hold up the others.
+- **Only the owner sets the domain,** since every link in an email leads there.
+- **An API key is over once whoever made it is off the team,** and never does more than they may.
+- A tool of the AI that is switched off stays off, whatever the AI tries.
+- **The limits of a day count everything the AI was asked:** answers that were held back or came
+  too late, and each minute on the phone. Past them it lets the phone ring for your team, and it
+  ends a call after half an hour.
+- A role without the inbox no longer finds chats by way of "Fill in" or the dashboard, and what is
+  due is only told to who may see tasks.
+- A mailbox's password has to be typed again before it goes to another server.
+- Files whose name hides what they are behind marks nobody sees are recognised.
+- Links in the original of an email are checked in drawings as well, and lead where they say.
+- What the dashboard last showed is gone from the browser once you sign out.
+- `install.sh` and the updater keep copies of the database for themselves alone. The next update
+  closes those from before.
+
+### Good to know
+
+- What comes in from a form on your website is now for a person, not for the AI: anyone can fill in
+  somebody else's address. Those who are in Cc only stay there by themselves when your mailbox
+  confirmed who wrote; you can always add them.
+- Emails from a domain that neither names its servers nor signs its mail are marked "Sender not
+  confirmed".
+
+### For your own systems
+
+- A message has `isDoubtful`: an email that may not be from the customer.
+- `examples/custom-logic/server.mjs` does not start without its key. Look at yours, if you began
+  with that one: an empty `SIGNING_KEY` lets anyone sign.
+
+### Fixed
+
+- A chat opens again when a product in it has a currency that does not exist.
+- A message with characters the database refuses comes in without them.
+
 ## 0.11.0 - 2026-12-28
 
 ### New
