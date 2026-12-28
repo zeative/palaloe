@@ -4,7 +4,7 @@ import type {
   TConnectionQuestion,
   TMailService,
 } from "@palaloe/contracts";
-import type { TConnectionKeys } from "$pkg/connections";
+import { isInstagramLogin, type TConnectionKeys } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import * as Servers from "$pkg/mailbox/servers";
@@ -114,17 +114,18 @@ async function register(numberId: string, pin: string, token: string) {
 const ASLEEP = new Set(["PENDING", "DISCONNECTED"]);
 
 const WRONG_APP = "This isn't the secret of that app ID.";
-const NEEDS = [
-  "whatsapp_business_messaging",
-  "whatsapp_business_management",
-] as const;
+const NEEDS = {
+  whatsapp: ["whatsapp_business_messaging", "whatsapp_business_management"],
+  instagram: ["instagram_basic", "instagram_manage_messages"],
+};
 
-const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
-  const appId = given(values.appId);
-  const appSecret = given(values.appSecret);
-  const accessToken = given(values.accessToken);
-  const accountId = given(values.accountId);
-
+/** The keys belong together, and the token may do what it is for. */
+async function rightToken(
+  appId: string,
+  appSecret: string,
+  accessToken: string,
+  needs: string[]
+) {
   const token = await asking("appSecret", WRONG_APP, () =>
     Meta.inspectToken(appId, appSecret, accessToken)
   );
@@ -140,13 +141,22 @@ const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
       "accessToken"
     );
   }
-  const missing = NEEDS.filter((scope) => !token.scopes.includes(scope));
+  const missing = needs.filter((scope) => !token.scopes.includes(scope));
   if (missing.length > 0) {
     throw new Refused(
       `Generate the token again with ${missing.join(" and ")} ticked`,
       "accessToken"
     );
   }
+  return token;
+}
+
+const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
+  const appId = given(values.appId);
+  const appSecret = given(values.appSecret);
+  const accessToken = given(values.accessToken);
+  const accountId = given(values.accountId);
+  const token = await rightToken(appId, appSecret, accessToken, NEEDS.whatsapp);
 
   const all = await asking(
     "accountId",
@@ -209,7 +219,93 @@ const whatsapp: TCheck<"whatsapp"> = async (values, { account, taken }) => {
   };
 };
 
-const instagram: TCheck<"instagram"> = async (values, about) => {
+/** Nothing is lost when this fails: it is tried again once the webhook is there. */
+export async function listenOrSay(
+  keys: TConnectionKeys["instagram"]
+): Promise<string | null> {
+  try {
+    // A token without comments still gets its messages.
+    await Meta.listenToInstagram(keys, { comments: true }).catch(() =>
+      Meta.listenToInstagram(keys)
+    );
+    return null;
+  } catch (error) {
+    log.warn("Instagram's messages are not sent here yet", { error });
+    return "Instagram isn't sending messages here yet. Set the webhook, then check again.";
+  }
+}
+
+/** Meta gives a new app only its Unified login; an older one may be on Instagram Login. */
+const instagram: TCheck<"instagram"> = (values, about) =>
+  isInstagramLogin(given(values.accessToken))
+    ? withInstagramLogin(values, about)
+    : withUnifiedLogin(values, about);
+
+const withUnifiedLogin: TCheck<"instagram"> = async (values, about) => {
+  const appId = given(values.appId);
+  const appSecret = given(values.appSecret);
+  const accessToken = given(values.accessToken);
+  const token = await rightToken(
+    appId,
+    appSecret,
+    accessToken,
+    NEEDS.instagram
+  );
+  const all = await asking(
+    "accessToken",
+    "This token can't say which accounts it opens.",
+    () => Meta.instagramAccounts(accessToken)
+  );
+  if (all.length === 0) {
+    throw new Refused(
+      "This token opens no Instagram account. Generate it again, and choose yours on the way.",
+      "accessToken"
+    );
+  }
+  const accounts = all.filter(({ id }) =>
+    about.account ? id === about.account : !about.taken.includes(id)
+  );
+  const names = all.map(({ id, username }) => `@${username ?? id}`).join(", ");
+  if (accounts.length === 0) {
+    throw new Refused(
+      about.account
+        ? `This token is for ${names}. Add that one as another account.`
+        : `Connected already: ${names}`,
+      "accessToken"
+    );
+  }
+  const account =
+    accounts.length === 1
+      ? accounts[0]
+      : accounts.find(({ id }) => id === values.instagramId);
+  if (!account) {
+    return {
+      ask: {
+        field: "instagramId",
+        options: accounts.map(({ id, username }) => ({
+          value: id,
+          label: username ? `@${username}` : id,
+        })),
+      },
+    };
+  }
+  const keys: TConnectionKeys["instagram"] = {
+    accountId: account.id,
+    accessToken,
+    username: account.username ?? undefined,
+    appId,
+    appSecret,
+    login: "unified",
+  };
+  return {
+    keys,
+    name: account.username ? `@${account.username}` : null,
+    expiresAt: token.expiresAt,
+    problem: await listenOrSay(keys),
+  };
+};
+
+const withInstagramLogin: TCheck<"instagram"> = async (values, about) => {
   const appId = given(values.appId);
   const appSecret = given(values.appSecret);
   const accessToken = given(values.accessToken);
@@ -229,29 +325,22 @@ const instagram: TCheck<"instagram"> = async (values, about) => {
       "accessToken"
     );
   }
-  let problem: string | null = null;
-  try {
-    // A token without comments still gets its messages.
-    await Meta.listenToInstagram(account.id, accessToken, {
-      comments: true,
-    }).catch(() => Meta.listenToInstagram(account.id, accessToken));
-  } catch (error) {
-    // Its webhook may have to be there first, so the keys are kept.
-    log.warn("Instagram's messages are not sent here yet", { error });
-    problem =
-      "Instagram isn't sending messages here yet. Set the webhook, then check again.";
+  // Its webhooks may be signed with this one, which only such an app has.
+  if (!values.instagramAppSecret) {
+    return { ask: { field: "instagramAppSecret", options: [] } };
   }
+  const keys: TConnectionKeys["instagram"] = {
+    accountId: account.id,
+    accessToken,
+    username: account.username ?? undefined,
+    appId,
+    appSecret,
+    instagramAppSecret: values.instagramAppSecret,
+  };
   return {
-    keys: {
-      accountId: account.id,
-      accessToken,
-      username: account.username ?? undefined,
-      appId,
-      appSecret,
-      instagramAppSecret: values.instagramAppSecret,
-    },
+    keys,
     name: account.username ? `@${account.username}` : null,
-    problem,
+    problem: await listenOrSay(keys),
   };
 };
 

@@ -87,7 +87,7 @@ export const META_PAGES = {
     "WHATSAPP_BUSINESS_MESSAGING",
     "whatsapp-business",
   ),
-  /** Instagram > API setup with Instagram login */
+  /** Instagram > API setup with Unified login, or with Instagram login in an older app */
   instagramSetup: inUseCase(
     "API-Setup",
     "INSTAGRAM_BUSINESS",
@@ -161,17 +161,18 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
     gives: "Direct messages",
     fields: {
       ...APP_FIELDS,
-      instagramAppSecret: {
-        label: "Instagram app secret",
-        where: "Instagram, API setup",
-        url: META_PAGES.instagramSetup,
-        hint: "At the top of that page.",
-      },
       accessToken: {
         label: "Access token",
         where: "Instagram, API setup",
         url: META_PAGES.instagramSetup,
-        hint: "Add your account there, then Generate token.",
+        hint: "Add your account there, say yes in Instagram, then Generate token.",
+      },
+      instagramId: { label: "Which account?" },
+      instagramAppSecret: {
+        label: "Instagram app secret",
+        where: "Instagram, API setup",
+        url: META_PAGES.instagramSetup,
+        hint: "Your app is an older one, which has this at the top of that page.",
       },
     },
   },

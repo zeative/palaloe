@@ -27,7 +27,7 @@ import { useTeam } from "@/components/inbox/handler";
 import { useSortContact, useStages, useTags } from "@/services/labels";
 import { PROXY_PREFIX, getParams } from "@/utils/api";
 
-import { useGetContacts, useOpenChat } from "../_api";
+import { useGetContacts } from "../_api";
 import type { ContactRow } from "../_types/contact";
 import DialogContacts, { type IContactsRef } from "./dialogs";
 import { PeopleOrCompanies } from "./people-or-companies";
@@ -79,7 +79,6 @@ export default function Container({
   const sortContact = useSortContact();
   const stages = useStages();
   const tags = useTags();
-  const openChat = useOpenChat();
 
   const [searchInput, setSearchInput] = useState(searchValue);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -320,7 +319,6 @@ export default function Container({
             highlightId={highlightId}
             onOpen={(c) => router.push(`/contacts/${c.id}`)}
             onDelete={(c) => dialogRef.current?.openDialogDelete(c)}
-            onChat={(c) => openChat.mutate(c.id)}
             onStage={(contact, stageId) => void moveTo(contact, stageId)}
           />
           <Pager

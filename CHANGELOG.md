@@ -2,6 +2,23 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.2 - 2026-12-28
+
+### Better
+
+- **Message asks from which account** when someone can be reached from several: the chats they
+  have on any platform, your mailboxes, and your numbers linked by QR code. With one there is
+  nothing to choose.
+- The letters on an icon, which tell two accounts on one platform apart, are large enough to
+  read.
+
+### Fixed
+
+- **Instagram connects with a new Meta app.** Meta gives new apps only its "Unified
+  login", and Palaloe still asked for the Instagram app secret of the old way, which such an app
+  does not have. It now takes the App ID, the App secret and an access token, and sets the
+  webhook itself. What is connected the old way goes on working.
+
 ## 0.7.1 - 2026-12-28
 
 ### Better

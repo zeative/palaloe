@@ -1,4 +1,8 @@
-import { type TCrmCreateContactRequest, apiUrl } from "@palaloe/contracts";
+import {
+  type TCrmContactChatRequest,
+  type TCrmCreateContactRequest,
+  apiUrl,
+} from "@palaloe/contracts";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -40,12 +44,17 @@ export const useDeleteContact = () => {
   });
 };
 
-/** Goes to their chat, which is opened first where one may write first. */
+/**
+ * Goes to their chat on that account, which is opened first where one may write
+ * first. Without an account it is the chat they were in last.
+ */
 export const useOpenChat = () => {
   const router = useRouter();
   return useMutation({
-    mutationFn: (id: string) =>
-      request<{ id: string }>("post", apiUrl.crm.contactChat(id)),
+    mutationFn: ({ id, channelId }: { id: string } & TCrmContactChatRequest) =>
+      request<{ id: string }>("post", apiUrl.crm.contactChat(id), {
+        channelId,
+      }),
     onSuccess: ({ id }) => router.push(`/inbox?chat=${id}`),
     onError: (error) => toast.error((error as unknown as TApiError).message),
   });

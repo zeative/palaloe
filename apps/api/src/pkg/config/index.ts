@@ -152,10 +152,10 @@ export const envSchema = z
     CLAMAV_HOST: optional.pipe(z.string().default("clamav:3310")),
     /** The Instagram professional account ID (`entry.id` in its webhooks). */
     INSTAGRAM_ACCOUNT_ID: optional,
-    /** An Instagram User access token with instagram_business_manage_messages. */
+    /** Of a system user (Unified login, "EA…") or of the account (Instagram Login, "IG…"). */
     INSTAGRAM_ACCESS_TOKEN: optional,
     INSTAGRAM_USERNAME: optional,
-    /** Instagram app secret, when Instagram webhooks are not signed with META_APP_SECRET. */
+    /** Instagram Login only: when its webhooks are not signed with META_APP_SECRET. */
     INSTAGRAM_APP_SECRET: optional,
 
     /**

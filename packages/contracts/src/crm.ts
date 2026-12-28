@@ -345,6 +345,12 @@ export type TCrmImportResult = {
   invalid: number;
 };
 
+/** Which account to write to them from; left out, where they were last. */
+export const crmContactChatSchema = z.strictObject({
+  channelId: z.string().max(64).optional(),
+});
+export type TCrmContactChatRequest = z.input<typeof crmContactChatSchema>;
+
 export const crmPhoneContactsSchema = z.strictObject({
   channelId: z.string().max(64),
 });
@@ -1203,6 +1209,8 @@ export type TCrmContact = {
   /** The team's own fields, by their id. */
   fields: TFieldValues;
   avatarUrl: string | null;
+  /** The accounts they have a chat on, the latest first. Left out inside a chat. */
+  channelIds?: string[];
   lastUpdated: string;
   createdAt: string;
   updatedAt: string;

@@ -188,16 +188,22 @@ export async function update(
 }
 
 /**
- * Their chat, to write to them. A number linked by its QR code can write first,
- * and so can a mailbox; everyone else waits for the customer, or sends a template.
+ * Their chat, to write to them: on that account, or the one they were in last. A
+ * number linked by its QR code can write first, and so can a mailbox; everyone
+ * else waits for the customer, or sends a template.
  */
-export async function openChat(id: string): Promise<Result<{ id: string }>> {
+export async function openChat(
+  id: string,
+  channelId?: string
+): Promise<Result<{ id: string }>> {
   const contact = await ContactRepository.findRowById(id);
   if (!contact) return NOT_FOUND();
-  const latest = await ConversationRepository.latestOf(id);
-  if (latest) return ok({ id: latest.id });
+  const there = channelId
+    ? await ConversationRepository.findByChannelAndContact(channelId, id)
+    : await ConversationRepository.latestOf(id);
+  if (there) return ok({ id: there.id });
   const channels = (await AiSettingsRepository.listChannels()).filter(
-    (one) => !whyNot(one)
+    (one) => !whyNot(one) && (!channelId || one.id === channelId)
   );
   const phone = contact.noWhatsapp && channels.find(isViaPhone);
   const mailbox =

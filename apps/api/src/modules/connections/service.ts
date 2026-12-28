@@ -39,7 +39,13 @@ import * as Meta from "$pkg/meta/setup";
 import { prisma } from "$pkg/prisma";
 import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
 import * as WhatsappWeb from "$pkg/whatsapp-web";
-import { CHECKS, Refused, type TCheck, type TPassed } from "./checks";
+import {
+  CHECKS,
+  listenOrSay,
+  Refused,
+  type TCheck,
+  type TPassed,
+} from "./checks";
 
 /**
  * The keys the owner pastes in the app. Each set is checked with its service,
@@ -310,7 +316,7 @@ export async function connect(
   await apply();
   log.info("A connection was made", { connection: service });
   await noteAccount("account_connected", id, passed.name);
-  if (service === "whatsapp") await deliverHere(id);
+  await deliverHere(id);
   return ok({ connections: current(), ask: null, id });
 }
 
@@ -385,56 +391,79 @@ export async function rename(id: string, keys: TKeys) {
 }
 
 /**
- * Points WhatsApp's webhook here, so nobody has to fill in Meta's form. An app
- * whose messages already go somewhere else is left alone: that may be a system
+ * Points Meta's webhook here, so nobody has to fill in its form. An app whose
+ * messages already go somewhere else is left alone: that may be a system
  * someone relies on, and there is one address per app. Whatever stops it, the
- * keys are kept, and the owner is shown the form.
+ * keys are kept, and the owner is shown the form, which is all there is for an
+ * app with Instagram Login.
  */
 export async function deliverHere(id: string, before: string | null = null) {
-  const { appId, appSecret } = keysAt(id) ?? {};
+  const { service } = parseConnectionId(id);
+  if (service !== "whatsapp" && service !== "instagram") return;
+  const { appId, appSecret, login } = keysAt(id) ?? {};
+  if (service === "instagram" && !login) return;
   const url = webhookUrl();
   const verifyToken = metaVerifyToken();
   if (!appId || !appSecret || !url || !verifyToken) return;
   if (!isReachable(apiAddress())) return;
   let problem: string | null = null;
   try {
-    const now = await Meta.whatsappCallback(appId, appSecret);
+    const now = await Meta.callbackOf(service, appId, appSecret);
     if (now && now.url !== url && now.url !== before) {
       problem = `This app's messages go to ${new URL(now.url).host}. Change its webhook to get them here.`;
     } else {
-      const isWhole = Meta.WHATSAPP_FIELDS.every((field) =>
+      const isWhole = Meta.EVENTS[service].fields.every((field) =>
         now?.fields.includes(field)
       );
       if (now?.url !== url || !isWhole) {
-        await Meta.setWhatsappCallback(appId, appSecret, { url, verifyToken });
+        await Meta.setCallback(service, appId, appSecret, { url, verifyToken });
       }
       await heardFrom([id]);
+      await listenAgain(id);
       return;
     }
   } catch (error) {
-    log.warn("WhatsApp's webhook has to be set by hand", { error });
+    log.warn("Meta's webhook has to be set by hand", { service, error });
   }
   await prisma.connection.updateMany({
     where: { id },
-    data: { problem, heardAt: null },
+    // What else is wrong with an Instagram account stays so.
+    data: {
+      heardAt: null,
+      ...(problem || service === "whatsapp" ? { problem } : {}),
+    },
   });
   await load();
 }
 
+/** What an Instagram account lacked was its webhook, and that is there now. */
+async function listenAgain(id: string) {
+  const { service, account } = parseConnectionId(id);
+  if (service !== "instagram" || !account) return;
+  const state = stateOf(id);
+  if (!state?.problem || state.stopped) return;
+  const keys = accountOf("instagram", account);
+  if (keys && (await listenOrSay(keys)) === null) await noteProblem(id, null);
+}
+
 /**
- * This install is reached at another address now. WhatsApp is told; Instagram's
- * form can only be filled in by hand, so its accounts ask for that again.
+ * This install is reached at another address now, and Meta is told. The form of
+ * an app with Instagram Login can only be filled in by hand, so those accounts
+ * ask for that again.
  */
 export async function moved(baseBefore: string | null): Promise<void> {
   const url = webhookUrl();
   const before = baseBefore && `${baseBefore}${apiUrl.crm.metaWebhook}`;
   if (!url || url === before || !isReachable(url)) return;
-  for (const { id, source } of accountsOf("whatsapp")) {
+  const instagram = accountsOf("instagram");
+  const told = instagram.filter(({ keys }) => keys.login);
+  for (const { id, source } of [...accountsOf("whatsapp"), ...told]) {
     if (source === "app") await deliverHere(id, before);
   }
   if (before) {
+    const others = instagram.filter(({ keys }) => !keys.login);
     await prisma.connection.updateMany({
-      where: { id: { startsWith: "instagram:" } },
+      where: { id: { in: others.map(({ id }) => id) } },
       data: { heardAt: null },
     });
   }
@@ -514,6 +543,12 @@ export async function heardFrom(ids: string[]) {
     data: { problem: null },
   });
   await load();
+  // Meta is at the door: it is not kept waiting for a question back.
+  for (const id of first) {
+    void listenAgain(id).catch((error) =>
+      log.warn("An Instagram account was not tried again", { error })
+    );
+  }
 }
 
 /** Someone filled in Meta's webhook form, for one of the accounts that wait. */
@@ -534,7 +569,7 @@ const isDue = (row: Pick<Connection, "expiresAt" | "tokenAt">) =>
   (row.expiresAt === null ||
     row.expiresAt.getTime() - Date.now() < RENEW_BEFORE);
 
-/** Instagram's tokens last 60 days. Those pasted in the app are kept alive. */
+/** Instagram Login's tokens last 60 days. Those pasted in the app are kept alive. */
 export async function renewInstagram(): Promise<void> {
   const rows = await prisma.connection.findMany({
     where: { id: { startsWith: "instagram:" } },
@@ -544,7 +579,8 @@ export async function renewInstagram(): Promise<void> {
 
 async function renew(row: Connection) {
   const keys = keysAt(row.id);
-  if (!keys?.accessToken) return;
+  // The Unified login's last as long as its configuration at Meta says.
+  if (!keys?.accessToken || keys.login) return;
   // Unless the owner pasted another one meanwhile.
   const where = { id: row.id, encryptedKeys: row.encryptedKeys };
   try {

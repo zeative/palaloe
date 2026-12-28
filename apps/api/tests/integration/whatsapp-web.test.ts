@@ -987,11 +987,14 @@ describe("the contacts on a linked phone", () => {
       });
     const { content: contact } = await add();
     // With no such number, only a template may go first.
-    expect((await owner("POST", crm.contactChat(contact.id))).status).toBe(422);
+    expect((await owner("POST", crm.contactChat(contact.id), {})).status).toBe(
+      422
+    );
     await link();
     const { status, content } = await owner<{ id: string }>(
       "POST",
-      crm.contactChat(contact.id)
+      crm.contactChat(contact.id),
+      {}
     );
     expect(status).toBe(200);
     await owner("POST", crm.conversationMessages(content.id), {
@@ -1004,7 +1007,8 @@ describe("the contacts on a linked phone", () => {
     // The same chat the next time.
     const again = await owner<{ id: string }>(
       "POST",
-      crm.contactChat(contact.id)
+      crm.contactChat(contact.id),
+      {}
     );
     expect(again.content.id).toBe(content.id);
   });

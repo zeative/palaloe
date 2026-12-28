@@ -25,12 +25,12 @@ import { FILL } from "@/utils/colours";
 const PILL =
   "text-2xs inline-flex h-4 min-w-5 shrink-0 items-center justify-center rounded-[5px] px-1 leading-none font-bold tracking-[0.01em] text-[#1a1a19] uppercase";
 
-/** On a logo it is a speck in the corner: which one it is, and no more. */
+/** On a logo it is small, and in the corner: to be read, and not in the way. */
 const SIZE = {
   normal: "",
-  mini: "h-[11px] min-w-3 rounded-[3px] px-[2.5px] text-[7.5px] leading-none",
+  mini: "h-[13px] min-w-4 rounded-[4px] px-[3px] text-[9px] leading-none",
   micro:
-    "h-2 min-w-[9px] rounded-[2px] px-[1.5px] pt-px text-[6px] leading-none tracking-normal",
+    "h-[11px] min-w-[14px] rounded-[3px] px-[2.5px] text-[8px] leading-none tracking-normal",
 };
 
 /**

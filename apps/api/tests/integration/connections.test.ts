@@ -14,6 +14,7 @@ import {
 import * as Connections from "$modules/connections/service";
 import { env } from "$pkg/config";
 import { accountOf, accountsOf } from "$pkg/connections";
+import { instagramSendText } from "$pkg/meta";
 import { prisma } from "$pkg/prisma";
 import { stubFetch, type TCall } from "../stub-fetch";
 import { addPerson, app, as, signIn, useDatabase } from "./harness";
@@ -515,6 +516,20 @@ describe("Instagram's token", () => {
       data: { tokenAt: new Date(Date.now() - days * 24 * 60 * 60_000) },
     });
 
+  test("an older app has a secret of its own for it, which is asked for", async () => {
+    instagram();
+    const { instagramAppSecret, ...rest } = KEYS;
+    const first = await connect("instagram", rest);
+    expect(first.content.ask).toEqual({
+      field: "instagramAppSecret",
+      options: [],
+    });
+    const then = await connect("instagram", { ...rest, instagramAppSecret });
+    expect(then.content.id).toBe("instagram:4001");
+    // Its webhook can only be set at Meta.
+    expect((await seen("instagram")).heard).toBe(false);
+  });
+
   test("tells whose it is, and is renewed before it ends", async () => {
     let renewals = 0;
     instagram(() => {
@@ -558,6 +573,196 @@ describe("Instagram's token", () => {
     );
     await Connections.renewInstagram();
     expect((await seen("instagram")).problem).toContain("Paste a new one");
+  });
+});
+
+describe("Instagram with Meta's Unified login", () => {
+  const KEYS = { appId: "9001", appSecret: SECRET, accessToken: "EAAG-one-1" };
+  const KOPI = { id: "4001", username: "toko.kopi" };
+  const TEH = { id: "4002", username: "toko.teh" };
+  const unified = (
+    over: {
+      accounts?: object[];
+      scopes?: string[];
+      callback?: string;
+      expires?: number;
+      listen?: () => unknown;
+    } = {}
+  ) =>
+    stubFetch(({ url, method }) => {
+      const path = url.pathname.replace(/^\/v[\d.]+/, "");
+      // Nothing of it is Instagram's own address.
+      if (url.host !== "graph.facebook.com") throw new Error(url.href);
+      if (path === "/debug_token") {
+        return {
+          data: {
+            app_id: "9001",
+            is_valid: true,
+            expires_at: over.expires ?? 0,
+            scopes: over.scopes ?? [
+              "instagram_basic",
+              "instagram_manage_messages",
+            ],
+          },
+        };
+      }
+      if (path === "/me/assigned_instagram_accounts")
+        return { data: over.accounts ?? [KOPI] };
+      if (path.endsWith("/subscribed_apps"))
+        return over.listen?.() ?? { success: true };
+      if (path === "/9001/subscriptions") {
+        if (method === "POST") return { success: true };
+        const fields = ["messages", "message_reactions", "comments"];
+        return {
+          data: over.callback
+            ? [
+                {
+                  object: "instagram",
+                  callback_url: over.callback,
+                  active: true,
+                  fields,
+                },
+              ]
+            : [],
+        };
+      }
+      throw new Error(`${method} ${url.href}`);
+    });
+  const address = env as { API_PUBLIC_URL?: string };
+  const here = "https://api.shop.test/crm/webhooks/meta";
+  beforeEach(() => {
+    address.API_PUBLIC_URL = "https://api.shop.test";
+  });
+  afterEach(() => {
+    address.API_PUBLIC_URL = undefined;
+  });
+  const told = (calls: TCall[]) =>
+    calls.filter(
+      ({ url, method }) =>
+        url.pathname.endsWith("/9001/subscriptions") && method === "POST"
+    );
+
+  test("asks for no Instagram app secret, and sets the webhook itself", async () => {
+    const calls = unified();
+    const { status, body } = await connect("instagram", KEYS);
+    expect(status).toBe(200);
+    expect(body.content?.ask).toBeNull();
+    expect(told(calls)[0]?.body).toMatchObject({
+      object: "instagram",
+      callback_url: here,
+      verify_token: "test-verify-token",
+      fields: "messages,message_reactions,comments",
+    });
+    const listened = calls.find(({ url }) =>
+      url.pathname.endsWith("/4001/subscribed_apps")
+    );
+    expect(listened?.url.searchParams.get("subscribed_fields")).toBe(
+      "messages,message_reactions,comments"
+    );
+    expect(await seen("instagram")).toMatchObject({
+      name: "@toko.kopi",
+      problem: null,
+      heard: true,
+      expiresAt: null,
+    });
+
+    const sent = stubFetch(() => ({ message_id: "mid.1" }));
+    await instagramSendText("4001", "sari", "Halo");
+    expect(sent[0]?.url.href).toBe(
+      `https://graph.facebook.com/${env.META_GRAPH_API_VERSION}/4001/messages`
+    );
+    expect(sent[0]?.headers.get("authorization")).toBe("Bearer EAAG-one-1");
+  });
+
+  test("a webhook that is right already is left as it is", async () => {
+    const calls = unified({ callback: here });
+    await connect("instagram", KEYS);
+    expect(told(calls)).toHaveLength(0);
+    expect((await seen("instagram")).heard).toBe(true);
+  });
+
+  test("a token for several accounts asks which, and one that is there is not", async () => {
+    unified({ accounts: [KOPI, TEH] });
+    const which = await connect("instagram", KEYS);
+    expect(which.content.ask).toEqual({
+      field: "instagramId",
+      options: [
+        { value: "4001", label: "@toko.kopi" },
+        { value: "4002", label: "@toko.teh" },
+      ],
+    });
+    const chosen = await connect("instagram", { ...KEYS, instagramId: "4002" });
+    expect(chosen.content.id).toBe("instagram:4002");
+    const rest = await connect("instagram", KEYS);
+    expect(rest.content.id).toBe("instagram:4001");
+    const none = await connect("instagram", KEYS);
+    expect(none.status).toBe(422);
+    expect(none.body.message).toContain("@toko.kopi, @toko.teh");
+  });
+
+  test("says what the token lacks", async () => {
+    unified({ scopes: ["instagram_basic"] });
+    const few = await connect("instagram", KEYS);
+    expect(few.body.errors[0]?.field).toBe("accessToken");
+    expect(few.body.message).toContain("instagram_manage_messages");
+    unified({ accounts: [] });
+    const none = await connect("instagram", KEYS);
+    expect(none.body.message).toContain("opens no Instagram account");
+  });
+
+  test("one that could not be followed yet is tried again after the webhook", async () => {
+    let isThere = false;
+    unified({
+      listen: () =>
+        isThere
+          ? undefined
+          : Response.json(
+              { error: { message: "No webhook" } },
+              { status: 400 }
+            ),
+      callback: "https://bot.elsewhere.test/hook",
+    });
+    await connect("instagram", KEYS);
+    const one = await seen("instagram");
+    expect(one).toMatchObject({ on: true, heard: false });
+    expect(one.problem).toContain("bot.elsewhere.test");
+    // The owner changes it at Meta, and Meta comes by.
+    isThere = true;
+    await Connections.metaCameBy();
+    for (let i = 0; i < 100 && (await seen("instagram")).problem; i++)
+      await Bun.sleep(5);
+    expect(await seen("instagram")).toMatchObject({
+      heard: true,
+      problem: null,
+    });
+  });
+
+  test("its token is not Instagram's to renew, and says when it ends", async () => {
+    const ends = Math.floor(Date.now() / 1000) + 5 * 86_400;
+    const calls = unified({ expires: ends });
+    await connect("instagram", KEYS);
+    await prisma.connection.update({
+      where: { id: "instagram:4001" },
+      data: { tokenAt: new Date(Date.now() - 40 * 24 * 60 * 60_000) },
+    });
+    const before = calls.length;
+    await Connections.renewInstagram();
+    expect(calls).toHaveLength(before);
+    expect((await seen("instagram")).expiresAt).toBe(
+      new Date(ends * 1000).toISOString()
+    );
+  });
+
+  test("a new address of ours is passed on", async () => {
+    unified({ callback: here });
+    await connect("instagram", KEYS);
+    address.API_PUBLIC_URL = "https://inbox.kopisenja.com";
+    const calls = unified({ callback: here });
+    await Connections.moved("https://api.shop.test");
+    expect(told(calls)[0]?.body).toMatchObject({
+      callback_url: "https://inbox.kopisenja.com/crm/webhooks/meta",
+    });
+    expect((await seen("instagram")).heard).toBe(true);
   });
 });
 

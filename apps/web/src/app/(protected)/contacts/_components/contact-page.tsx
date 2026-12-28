@@ -28,15 +28,14 @@ import {
 } from "@/components/records/record-page";
 import { TasksOf } from "@/components/records/tasks";
 import { Timeline } from "@/components/records/timeline";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useChangeContact, useContact } from "@/services/contacts";
 import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { money } from "@/utils/format";
-import { useOpenChat } from "../_api";
 import { ChannelLogo } from "./contact-shared";
 import ConfirmDeleteContact from "./dialogs/confirm-delete";
+import { MessageButton } from "./message-from";
 
 const BACK = { href: "/contacts", label: "Contacts" };
 
@@ -68,7 +67,6 @@ export function ContactPage({ id }: { id: string }) {
 
 function Contact({ contact }: { contact: TCrmContact }) {
   const router = useRouter();
-  const openChat = useOpenChat();
   const canEdit = useCanEdit();
   const may = useMay();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -82,14 +80,9 @@ function Contact({ contact }: { contact: TCrmContact }) {
         <>
           <AiFill inBar contact={contact} />
           {may("inbox", "edit") ? (
-            <Button
-              size="sm"
-              isLoading={openChat.isPending}
-              onClick={() => openChat.mutate(id)}
-            >
-              <Icon icon="solar:chat-round-dots-linear" aria-hidden />
+            <MessageButton contact={contact} size="sm">
               Message
-            </Button>
+            </MessageButton>
           ) : null}
           <RowMenu label="More actions">
             <DropdownMenuItem

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import {
   apiUrl,
   type TCrmChannel,
+  type TCrmContact,
   type TCrmConversation,
   type TCrmMessage,
   type TPage,
@@ -226,11 +227,54 @@ test("someone can be written to first", async () => {
   expect(again.status).toBe(409);
   const chat = await owner<{ id: string }>(
     "POST",
-    apiUrl.crm.contactChat(made.content.id)
+    apiUrl.crm.contactChat(made.content.id),
+    {}
   );
   await answer(chat.content.id, { content: "Halo", subject: "Penawaran" });
   expect(sent[0]).toMatchObject({
     to: "rina@pelanggan.com",
     subject: "Penawaran",
   });
+});
+
+test("which of our mailboxes someone is written to from can be said", async () => {
+  const ORDERS = "order@kopisenja.com";
+  await Connections.keep(`mailbox:${ORDERS}`, {
+    keys: {
+      address: ORDERS,
+      password: "x",
+      imap: "imap.test:993",
+      smtp: "smtp.test:465",
+    },
+    name: ORDERS,
+  });
+  await Connections.apply();
+  const { entries } = (
+    await owner<TPage<TCrmChannel>>("GET", apiUrl.crm.channels)
+  ).content;
+  const idOf = (address: string) =>
+    entries.find(({ externalChannelId }) => externalChannelId === address)
+      ?.id as string;
+  // Sari wrote to one of them.
+  await arrives({ Subject: "Tanya kopi", "Message-ID": "<1@p>" }, "Ada?");
+  const [first] = await chats();
+  const id = first?.contact?.id as string;
+  const their = async () =>
+    (await owner<TCrmContact>("GET", apiUrl.crm.contactById(id))).content
+      .channelIds;
+  expect(await their()).toEqual([idOf(SHOP)]);
+  const open = (channelId?: string) =>
+    owner<{ id: string }>("POST", apiUrl.crm.contactChat(id), { channelId });
+  expect((await open()).content.id).toBe(first?.id as string);
+  expect((await open(idOf(SHOP))).content.id).toBe(first?.id as string);
+
+  const { content: other } = await open(idOf(ORDERS));
+  expect(other.id).not.toBe(first?.id);
+  expect((await thread(other.id)).channelId).toBe(idOf(ORDERS));
+  expect((await open(idOf(ORDERS))).content.id).toBe(other.id);
+  expect(new Set(await their())).toEqual(new Set([idOf(SHOP), idOf(ORDERS)]));
+  // In the list as well, which the menu goes by.
+  const list = await owner<TPage<TCrmContact>>("GET", apiUrl.crm.contacts);
+  expect(list.content.entries[0]?.channelIds).toHaveLength(2);
+  expect((await open("nowhere")).status).toBe(422);
 });

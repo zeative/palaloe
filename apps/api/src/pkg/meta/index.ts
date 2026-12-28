@@ -7,7 +7,9 @@ import { accountOf, metaSecrets, metaVerifyToken } from "$pkg/connections";
  * Meta's messaging APIs for Palaloe inbox, over plain fetch:
  *
  * - WhatsApp Cloud API: `POST graph.facebook.com/{version}/{phone-number-id}/messages`
- * - Instagram API with Instagram Login: `POST graph.instagram.com/{version}/{ig-id}/messages`
+ * - Instagram API: `POST {host}/{version}/{ig-id}/messages`. With Unified login, which
+ *   new apps have, the host is graph.facebook.com; with Instagram Login, which older ones
+ *   may be on, graph.instagram.com. Everything after it is the same.
  *
  * There can be several numbers and accounts, so every call says which one it is
  * `from`. One that is not connected throws a named error instead of reaching
@@ -46,8 +48,16 @@ export function whatsappCredentials(from: string) {
 function instagramCredentials(from: string) {
   const keys = accountOf("instagram", from);
   if (!keys) throw new Error("This Instagram account is not connected");
-  return { accountId: keys.accountId, token: keys.accessToken };
+  return {
+    accountId: keys.accountId,
+    token: keys.accessToken,
+    /** Where that token is taken. */
+    at: (path: string) => instagramUrl(keys.login, path),
+  };
 }
+
+export const instagramUrl = (login: "unified" | undefined, path: string) =>
+  `${login ? FACEBOOK_GRAPH : INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${path}`;
 
 export async function graphRequest(
   url: string,
@@ -585,10 +595,6 @@ export async function metaUploadSample(
 // Instagram
 // ---------------------------------------------------------------------------
 
-function instagramMessagesUrl(accountId: string) {
-  return `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${accountId}/messages`;
-}
-
 /** Sends a DM to an Instagram-scoped user ID; resolves to its `mid`. */
 export async function instagramSendText(
   from: string,
@@ -596,8 +602,8 @@ export async function instagramSendText(
   text: string,
   replyToMessageId?: string | null
 ): Promise<string | null> {
-  const { accountId, token } = instagramCredentials(from);
-  const json = await graphRequest(instagramMessagesUrl(accountId), token, {
+  const { accountId, token, at } = instagramCredentials(from);
+  const json = await graphRequest(at(`${accountId}/messages`), token, {
     method: "POST",
     body: {
       recipient: { id: igsid },
@@ -614,8 +620,8 @@ export async function instagramAnswerComment(
   commentId: string,
   text: string
 ): Promise<{ igsid: string | null; messageId: string | null }> {
-  const { accountId, token } = instagramCredentials(from);
-  const json = await graphRequest(instagramMessagesUrl(accountId), token, {
+  const { accountId, token, at } = instagramCredentials(from);
+  const json = await graphRequest(at(`${accountId}/messages`), token, {
     method: "POST",
     body: { recipient: { comment_id: commentId }, message: { text } },
   });
@@ -629,12 +635,11 @@ export async function instagramReplyToComment(
   commentId: string,
   message: string
 ): Promise<void> {
-  const { token } = instagramCredentials(from);
-  await graphRequest(
-    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(commentId)}/replies`,
-    token,
-    { method: "POST", body: { message } }
-  );
+  const { token, at } = instagramCredentials(from);
+  await graphRequest(at(`${encodeURIComponent(commentId)}/replies`), token, {
+    method: "POST",
+    body: { message },
+  });
 }
 
 /** The latest posts, or the one with that ID. */
@@ -642,13 +647,13 @@ export async function instagramPosts(
   from: string,
   id?: string
 ): Promise<Omit<TPost, "channelId">[]> {
-  const { accountId, token } = instagramCredentials(from);
+  const { accountId, token, at } = instagramCredentials(from);
   const query = new URLSearchParams({
     fields: "id,caption,media_type,media_url,thumbnail_url,permalink",
     ...(id ? {} : { limit: "24" }),
   });
   const json = await graphRequest(
-    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${id ? encodeURIComponent(id) : `${accountId}/media`}?${query}`,
+    at(`${id ? encodeURIComponent(id) : `${accountId}/media`}?${query}`),
     token,
     { method: "GET" }
   );
@@ -675,8 +680,8 @@ export async function instagramSendAttachment(
   type: TInstagramAttachmentType,
   url: string
 ): Promise<string | null> {
-  const { accountId, token } = instagramCredentials(from);
-  const json = await graphRequest(instagramMessagesUrl(accountId), token, {
+  const { accountId, token, at } = instagramCredentials(from);
+  const json = await graphRequest(at(`${accountId}/messages`), token, {
     method: "POST",
     body: {
       recipient: { id: igsid },
@@ -688,9 +693,8 @@ export async function instagramSendAttachment(
 
 /**
  * Name and username of someone who messaged the account, and who of us two follows
- * the other (User Profile API,
- * `GET graph.instagram.com/{version}/{igsid}`). Only allowed once they have
- * sent us a message; the picture's address stops working within days.
+ * the other (User Profile API, `GET {host}/{version}/{igsid}`). Only allowed once
+ * they have sent us a message; the picture's address stops working within days.
  */
 export async function instagramUserProfile(
   from: string,
@@ -702,9 +706,11 @@ export async function instagramUserProfile(
   /** They follow us, and we follow them. */
   follows: { us: boolean; them: boolean };
 }> {
-  const { token } = instagramCredentials(from);
+  const { token, at } = instagramCredentials(from);
   const json = await graphRequest(
-    `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${encodeURIComponent(igsid)}?fields=name,username,profile_pic,is_user_follow_business,is_business_follow_user`,
+    at(
+      `${encodeURIComponent(igsid)}?fields=name,username,profile_pic,is_user_follow_business,is_business_follow_user`
+    ),
     token,
     { method: "GET" }
   );
@@ -730,8 +736,8 @@ export async function instagramSendReaction(
   messageId: string,
   emoji: string
 ): Promise<void> {
-  const { accountId, token } = instagramCredentials(from);
-  await graphRequest(instagramMessagesUrl(accountId), token, {
+  const { accountId, token, at } = instagramCredentials(from);
+  await graphRequest(at(`${accountId}/messages`), token, {
     method: "POST",
     body: {
       recipient: { id: igsid },

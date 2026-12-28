@@ -132,7 +132,7 @@ function RailLink({
           <AccountTag
             accountId={accountId}
             size="micro"
-            className="absolute right-[3px] bottom-[5px]"
+            className="absolute right-0 bottom-0.5"
           />
           {area.id === INBOX_AREA.id ? (
             <WaitingCount

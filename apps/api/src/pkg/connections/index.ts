@@ -45,6 +45,13 @@ export type TConnectionKeys = {
     username?: string;
     appId?: string;
     appSecret?: string;
+    /**
+     * Whose the token is. With Meta's Unified login, the only one a new app gets:
+     * a system user's. Left out: the account's own, from the Instagram Login of an
+     * older app. Each is taken at another address.
+     */
+    login?: "unified";
+    /** Instagram Login's: what it may sign its webhooks with. */
     instagramAppSecret?: string;
   };
   mailbox: {
@@ -143,6 +150,9 @@ export function parseConnectionId(id: string): {
     : { service: id.slice(0, at), account: id.slice(at + 1) };
 }
 
+/** Instagram's own tokens begin with "IG", everything else of Meta's with "EA". */
+export const isInstagramLogin = (token: string) => !token.startsWith("EA");
+
 const fromEnvironment: {
   [K in TConnection]: () => TConnectionKeys[K] | null;
 } = {
@@ -165,6 +175,9 @@ const fromEnvironment: {
           username: env.INSTAGRAM_USERNAME,
           appId: env.META_APP_ID,
           appSecret: env.META_APP_SECRET,
+          login: isInstagramLogin(env.INSTAGRAM_ACCESS_TOKEN)
+            ? undefined
+            : "unified",
           instagramAppSecret: env.INSTAGRAM_APP_SECRET,
         }
       : null,
@@ -309,9 +322,9 @@ export function whyNot(channel: {
 // --- What Meta's webhook is checked with ------------------------------------
 
 /**
- * Every secret Meta may sign with. WhatsApp signs with the app's secret, an
- * Instagram Login app with that or with its own Instagram app secret, and every
- * account can be on another app.
+ * Every secret Meta may sign with. WhatsApp and the Unified login sign with the
+ * app's secret, an Instagram Login app with that or with its own Instagram app
+ * secret, and every account can be on another app.
  */
 export function metaSecrets(): string[] {
   return [

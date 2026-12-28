@@ -272,7 +272,7 @@ function Channels() {
                 <AccountTag
                   accountId={accountId}
                   size="mini"
-                  className="absolute right-1.5 bottom-1.5"
+                  className="absolute right-1 bottom-1"
                 />
               </span>
               <span className="w-full truncate">{title}</span>
