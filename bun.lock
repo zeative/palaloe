@@ -10,7 +10,7 @@
     },
     "apps/api": {
       "name": "@palaloe/api",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.25.0",
         "@evan/opus": "1.0.3",
@@ -38,7 +38,7 @@
     },
     "apps/site": {
       "name": "@palaloe/site",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@palaloe/contracts": "workspace:*",
         "clsx": "^2.1.1",
@@ -63,7 +63,7 @@
     },
     "apps/web": {
       "name": "@palaloe/web",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@hookform/resolvers": "^5.2.2",
         "@iconify/react": "^6.0.2",
@@ -123,7 +123,7 @@
     },
     "packages/contracts": {
       "name": "@palaloe/contracts",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "zod": "catalog:",
       },
