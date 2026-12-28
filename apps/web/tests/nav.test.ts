@@ -69,6 +69,7 @@ test("the rail has what a role opens", () => {
   // Your own pages are there whatever the role.
   const [settings] = openAreas([SETTINGS_AREA], roleMay("TRAINER"));
   expect(settings?.items.map(({ title }) => title)).toEqual([
+    "MCP",
     "Profile",
     "Sign-in",
     "Notifications",

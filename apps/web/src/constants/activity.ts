@@ -81,6 +81,8 @@ const SAYS: Record<
   domain_removed: ({ about }) => ({ text: `removed the domain ${about}` }),
   api_key_added: ({ about }) => ({ text: `made the API key ${about}` }),
   api_key_removed: ({ about }) => ({ text: `deleted the API key ${about}` }),
+  mcp_app_added: ({ about, note }) => ({ text: `let ${about} in`, more: note }),
+  mcp_app_removed: ({ about }) => ({ text: `shut ${about} out` }),
   webhook_added: ({ about }) => ({ text: `added a webhook to ${about}` }),
   webhook_changed: ({ about }) => ({ text: `changed the webhook to ${about}` }),
   webhook_removed: ({ about }) => ({ text: `deleted the webhook to ${about}` }),
@@ -107,6 +109,7 @@ export const STANDS_OUT: ReadonlySet<TActivityKind> = new Set([
   "malware_check_off",
   "link_check_off",
   "api_key_added",
+  "mcp_app_added",
   "webhook_added",
   "reply_check_removed",
 ]);

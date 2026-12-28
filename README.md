@@ -151,6 +151,16 @@ Update it whenever you like, and Palaloe with one press.
 How: [Custom logic](docs/custom-logic.md), [the API](docs/api.md), and
 [a service to start from](examples/custom-logic/server.mjs).
 
+### Ask Claude or ChatGPT instead
+
+> **You:** Who still waits for an answer?
+> **Claude:** Two. Sari since 19:18: she got the wrong colour and needs it before Saturday. Here is
+> a reply; shall I send it?
+
+Palaloe is an MCP server. Paste its address into Claude, ChatGPT, Claude Code or Cursor, sign in,
+and it finds chats, writes replies, moves deals, sets reminders and teaches your own AI, as you and
+never with more than your role. View only, if you like. How: [AI apps](docs/mcp.md).
+
 ### At home on a phone
 
 <picture>

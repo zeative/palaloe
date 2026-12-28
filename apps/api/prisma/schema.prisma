@@ -40,6 +40,7 @@ model User {
   passwordResets PasswordReset[]
   passkeys       Passkey[]
   twoStep        TwoStep?
+  mcpApps        McpApp[]
 }
 
 /// Someone signed in on one device. The token itself is never stored.
@@ -1076,6 +1077,41 @@ model ApiKey {
   createdBy String?
   createdAt DateTime  @default(now())
   usedAt    DateTime?
+}
+
+/// An AI app that someone let in, to work as them (modules/mcp). Their role still
+/// decides what it may do.
+model McpApp {
+  id        String     @id
+  userId    String
+  /// What it goes by: the address of what it says of itself, or a name we signed.
+  clientId  String
+  name      String
+  /// Where it went back to with what it was given: "claude.ai", "localhost".
+  host      String
+  /// One of MCP_LEVELS.
+  level     String
+  createdAt DateTime   @default(now())
+  usedAt    DateTime?
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens    McpToken[]
+
+  @@index([userId])
+}
+
+/// What an app comes in with. The token itself is never stored.
+model McpToken {
+  hash      String    @id
+  appId     String
+  /// Trades itself for new ones, once; the others are for using the app's tools.
+  isRefresh Boolean
+  endsAt    DateTime
+  /// When it was traded. Coming again long after, somebody copied it.
+  usedAt    DateTime?
+  app       McpApp    @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([appId])
+  @@index([endsAt])
 }
 
 /// What was answered to a request with an Idempotency-Key, for a day: asked again, it

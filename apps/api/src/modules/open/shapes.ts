@@ -89,7 +89,10 @@ async function contactsFrom(rows: TContactRow[]): Promise<TOpenContact[]> {
 }
 
 export const contacts = async (
-  query: Pick<Prisma.CrmContactFindManyArgs, "where" | "orderBy" | "take">
+  query: Pick<
+    Prisma.CrmContactFindManyArgs,
+    "where" | "orderBy" | "skip" | "take"
+  >
 ) =>
   contactsFrom(
     await prisma.crmContact.findMany({ ...query, include: CONTACT })
@@ -105,7 +108,10 @@ const CHAT = {
 } satisfies Prisma.CrmConversationInclude;
 
 export async function chats(
-  query: Pick<Prisma.CrmConversationFindManyArgs, "where" | "orderBy" | "take">
+  query: Pick<
+    Prisma.CrmConversationFindManyArgs,
+    "where" | "orderBy" | "skip" | "take"
+  >
 ): Promise<TOpenChat[]> {
   const rows = await prisma.crmConversation.findMany({
     ...query,
@@ -215,7 +221,7 @@ export const currency = async () =>
     ?.currency ?? DEFAULT_CURRENCY;
 
 export async function deals(
-  query: Pick<Prisma.CrmDealFindManyArgs, "where" | "orderBy" | "take">
+  query: Pick<Prisma.CrmDealFindManyArgs, "where" | "orderBy" | "skip" | "take">
 ): Promise<TOpenDeal[]> {
   const rows = await prisma.crmDeal.findMany({ ...query, include: DEAL });
   if (rows.length === 0) return [];
@@ -245,7 +251,7 @@ export const deal = async (id: string): Promise<TOpenDeal | null> =>
   (await deals({ where: { id } }))[0] ?? null;
 
 export async function tasks(
-  query: Pick<Prisma.CrmTaskFindManyArgs, "where" | "orderBy" | "take">
+  query: Pick<Prisma.CrmTaskFindManyArgs, "where" | "orderBy" | "skip" | "take">
 ): Promise<TOpenTask[]> {
   const rows = await prisma.crmTask.findMany(query);
   const emailOf = await emailsOf(rows.map(({ assignedTo }) => assignedTo));

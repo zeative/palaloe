@@ -13,6 +13,8 @@ curl https://inbox.example.com/v1/me -H "Authorization: Bearer plk_…"
 Every path, field and answer is in the OpenAPI file at `/v1/openapi.json` of your install. Give
 it to Postman, Insomnia or a generator, and you have a client.
 
+A key also opens the [MCP server](mcp.md) at `/mcp`, for an AI app that cannot sign in.
+
 - **Names, not IDs.** A stage, a field or a company goes by what the shop calls it, whatever the
   case; someone on the team by their email. `GET /v1/options` has all of them.
 - **Your own ID.** Give contacts and deals an `externalId`, and never store one of ours.

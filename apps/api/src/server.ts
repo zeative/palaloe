@@ -15,6 +15,7 @@ import connectionRoutes from "$modules/connections/routes";
 import crmRoutes, { realtimeTicket } from "$modules/crm/crm.routes";
 import developerRoutes from "$modules/developers/routes";
 import domainRoutes from "$modules/domain/routes";
+import mcpRoutes from "$modules/mcp/routes";
 import onboardingRoutes from "$modules/onboarding/routes";
 import openRoutes from "$modules/open/routes";
 import teamRoutes from "$modules/team/routes";
@@ -82,6 +83,7 @@ export function createApp() {
   app.route(apiPaths.updates.base, updateRoutes);
   app.route(apiPaths.crm.base, crmRoutes);
   app.route(apiPaths.developers.base, developerRoutes);
+  app.route(apiPaths.mcp.base, mcpRoutes);
   app.route(OPEN_BASE, openRoutes);
   // Issues the live inbox's socket ticket. The WebSocket upgrade on the same
   // path is taken in index.ts, before it gets here.

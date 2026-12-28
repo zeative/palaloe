@@ -10,11 +10,14 @@ import { cn } from "@/utils/classname";
 export async function AuthCard({
   title,
   description,
+  mark,
   children,
   footer,
 }: {
   title: string;
   description?: string;
+  /** Instead of the install's own logo. */
+  mark?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
@@ -31,7 +34,7 @@ export async function AuthCard({
       <GithubStar className="bg-background absolute top-4 right-4" />
       <section className="bg-card shadow-elevated flex w-full max-w-[22rem] flex-col gap-6 rounded-2xl p-7">
         <header className="flex flex-col gap-4">
-          <AppMark size={36} className="self-start" />
+          {mark ?? <AppMark size={36} className="self-start" />}
           <div className="flex flex-col gap-0.5">
             <h1 className="font-display text-xl font-bold tracking-[-0.02em]">
               {title}

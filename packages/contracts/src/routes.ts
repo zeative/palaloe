@@ -119,6 +119,21 @@ export const apiPaths = {
     /** What proves a request is from here. POST makes another one. */
     signing: "/signing",
   },
+  /** AI apps that work in here (mcp.ts). The root is what they talk to. */
+  mcp: {
+    base: "/mcp",
+    /** Who an app's sign-in goes to, and what it can do (RFC 9728 and 8414). */
+    resourceInfo: "/info/resource",
+    serverInfo: "/info/server",
+    register: "/register",
+    token: "/token",
+    revoke: "/revoke",
+    /** Who asks to be let in, and the answer of whoever is signed in. */
+    ask: "/ask",
+    answer: "/answer",
+    apps: "/apps",
+    appById: "/apps/:id",
+  },
   crm: {
     base: "/crm",
     channels: "/channels",
@@ -390,6 +405,18 @@ export const apiUrl = {
     deliveryById: (id: string) =>
       `${apiPaths.developers.base}/deliveries/${id}`,
     signing: join(apiPaths.developers.base, apiPaths.developers.signing),
+  },
+  mcp: {
+    root: apiPaths.mcp.base,
+    resourceInfo: join(apiPaths.mcp.base, apiPaths.mcp.resourceInfo),
+    serverInfo: join(apiPaths.mcp.base, apiPaths.mcp.serverInfo),
+    register: join(apiPaths.mcp.base, apiPaths.mcp.register),
+    token: join(apiPaths.mcp.base, apiPaths.mcp.token),
+    revoke: join(apiPaths.mcp.base, apiPaths.mcp.revoke),
+    ask: join(apiPaths.mcp.base, apiPaths.mcp.ask),
+    answer: join(apiPaths.mcp.base, apiPaths.mcp.answer),
+    apps: join(apiPaths.mcp.base, apiPaths.mcp.apps),
+    appById: (id: string) => `${apiPaths.mcp.base}/apps/${id}`,
   },
   crm: {
     channels: join(apiPaths.crm.base, apiPaths.crm.channels),

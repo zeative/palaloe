@@ -113,7 +113,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "own-tools",
         "Your own tools",
-        "custom logic function mcp n8n http service lookup membership integration integrasi logika sendiri",
+        "custom logic function n8n http service lookup membership integration integrasi logika sendiri",
       ],
       [
         "tools",
@@ -231,6 +231,14 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
         "Signing key",
         "signature secret verify hmac whsec tanda tangan rahasia",
       ],
+    ],
+  },
+  "/connected-apps": {
+    words:
+      "mcp claude chatgpt cursor copilot gemini ai app connector plugin assistant sambungkan hubungkan asisten luar",
+    parts: [
+      ["address", "MCP address", "url link server alamat tautan"],
+      ["apps", "Connected AI apps", "disconnect revoke putus cabut akses"],
     ],
   },
   "/profile": { words: "name email me account nama akun saya" },

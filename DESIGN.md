@@ -309,6 +309,16 @@ Tools, the reply check and webhooks all ask for the same thing in the same two f
 - **A developer's word stands beside a person's:** "Won", and `deal.won` at the end of the line.
 - **A key is shown once,** in a dialog a slip outside does not close.
 
+### AI apps
+
+- **Where one is let in** (`/connect`) looks like the sign-in page it often follows: the two marks
+  with a dashed line between them, the app's name, and under it where it goes back to, which it
+  cannot make up. Its mark goes by that address, never by the name it gives itself.
+- **Two choices, and what they open.** The tiles are a role's: dark is to change, light to look at.
+  One line only, for what cannot be taken back: that it can write to customers.
+- **How to connect** is in the other app's own words, as a path: Connectors › Add › Add custom
+  connector.
+
 ### Contacts, companies and deals
 
 Each has a page, and all three are the same one (`RecordColumns`).
