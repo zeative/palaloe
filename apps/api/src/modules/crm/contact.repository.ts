@@ -33,6 +33,23 @@ export const CONTACT_SELECT = {
   updatedAt: true,
 } satisfies Prisma.CrmContactSelect;
 
+/** Somebody by themselves, rather than beside a chat: with where theirs are. */
+const WITH_CHATS = {
+  ...CONTACT_SELECT,
+  conversations: {
+    select: { channelId: true },
+    orderBy: { lastMessageAt: "desc" },
+  },
+} satisfies Prisma.CrmContactSelect;
+
+const withChats = <T extends { conversations: { channelId: string }[] }>({
+  conversations,
+  ...contact
+}: T) => ({
+  ...contact,
+  channelIds: conversations.map(({ channelId }) => channelId),
+});
+
 /** The people. A group is a chat, not someone to keep a card of. */
 function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
   const where: Prisma.CrmContactWhereInput = { isGroup: false };
@@ -84,7 +101,7 @@ export async function list(query: TContactListQuery) {
   const [entries, totalData] = await Promise.all([
     prisma.crmContact.findMany({
       where,
-      select: CONTACT_SELECT,
+      select: WITH_CHATS,
       orderBy: { [query.orderKey]: query.orderRule },
       skip: (query.page - 1) * query.rows,
       take: query.rows,
@@ -92,17 +109,18 @@ export async function list(query: TContactListQuery) {
     prisma.crmContact.count({ where }),
   ]);
   return {
-    entries,
+    entries: entries.map(withChats),
     totalData,
     totalPage: Math.max(1, Math.ceil(totalData / query.rows)),
   };
 }
 
 export async function findById(id: string) {
-  return prisma.crmContact.findUnique({
+  const row = await prisma.crmContact.findUnique({
     where: { id },
-    select: CONTACT_SELECT,
+    select: WITH_CHATS,
   });
+  return row && withChats(row);
 }
 
 /** The full row, platform IDs included: for sending and linking only. */
@@ -242,11 +260,13 @@ export async function update(
     (await Webhooks.wants("contact.updated"))
       ? await prisma.crmContact.findUnique({ where: { id }, select })
       : null;
-  const now = await prisma.crmContact.update({
-    where: { id },
-    data,
-    select: CONTACT_SELECT,
-  });
+  const now = withChats(
+    await prisma.crmContact.update({
+      where: { id },
+      data,
+      select: WITH_CHATS,
+    })
+  );
   if (before) {
     Webhooks.tell("contact.updated", doer, async () => {
       const after = await prisma.crmContact.findUnique({

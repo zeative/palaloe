@@ -6,6 +6,9 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
 
 ### Better
 
+- **Message asks from which account** when someone can be reached from several: the chats they
+  have on any platform, your mailboxes, and your numbers linked by QR code. With one there is
+  nothing to choose.
 - The letters on an icon, which tell two accounts on one platform apart, are large enough to
   read.
 

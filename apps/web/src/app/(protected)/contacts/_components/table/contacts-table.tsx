@@ -6,7 +6,6 @@ import { StagePicker, TagBadge } from "@/components/labels";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { OpenRow, RowActions, RowMenu, SkeletonRows } from "@/components/list";
 import { Time } from "@/components/time";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -22,6 +21,7 @@ import {
 import { cn } from "@/utils/classname";
 import type { ContactRow } from "../../_types/contact";
 import { ChannelLogo, type ContactChannel } from "../contact-shared";
+import { MessageButton, MessageItem } from "../message-from";
 
 const TAGS_SHOWN = 2;
 
@@ -62,7 +62,6 @@ export function ContactsTable({
   highlightId,
   onOpen,
   onDelete,
-  onChat,
   onStage,
 }: {
   rows: ContactRow[];
@@ -72,8 +71,6 @@ export function ContactsTable({
   highlightId?: string | null;
   onOpen: (contact: ContactRow) => void;
   onDelete: (contact: ContactRow) => void;
-  /** Goes to their chat. */
-  onChat: (contact: ContactRow) => void;
   onStage: (contact: ContactRow, stageId: string) => void;
 }) {
   return (
@@ -177,24 +174,15 @@ export function ContactsTable({
                 </TableCell>
                 <TableCell className="max-md:hidden">
                   <RowActions>
-                    <Button
+                    <MessageButton
+                      contact={contact}
                       variant="ghost"
                       size="icon-xs"
                       title="Message"
                       aria-label={`Message ${name}`}
-                      onClick={() => onChat(contact)}
-                    >
-                      <Icon icon="solar:chat-round-dots-linear" aria-hidden />
-                    </Button>
+                    />
                     <RowMenu label={`Actions for ${name}`}>
-                      <DropdownMenuItem onSelect={() => onChat(contact)}>
-                        <Icon
-                          icon="solar:chat-round-dots-linear"
-                          className="size-4"
-                          aria-hidden
-                        />
-                        Message
-                      </DropdownMenuItem>
+                      <MessageItem contact={contact} />
                       <DropdownMenuItem onSelect={() => onOpen(contact)}>
                         <Icon
                           icon="solar:user-rounded-linear"

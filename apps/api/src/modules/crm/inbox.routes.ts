@@ -5,6 +5,7 @@ import {
   changeDetectorSchema,
   crmChannelTagSchema,
   crmChannelTakesSchema,
+  crmContactChatSchema,
   crmCorrectionSchema,
   crmCreateContactSchema,
   crmDraftSchema,
@@ -143,9 +144,10 @@ router.post(
     );
   }
 );
-router.post(paths.contactChat, async (c) =>
-  send(c, await Contacts.openChat(idOf(c)))
-);
+router.post(paths.contactChat, withBody(crmContactChatSchema), async (c) => {
+  const { channelId } = bodyOf(c, crmContactChatSchema);
+  return send(c, await Contacts.openChat(idOf(c), channelId));
+});
 router.get(paths.contactById, async (c) =>
   send(c, await Contacts.getById(idOf(c)))
 );
