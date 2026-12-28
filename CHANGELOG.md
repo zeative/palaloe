@@ -2,6 +2,23 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.7.4 - 2026-12-28
+
+### Better
+
+- **An inbox says whose it is:** the number on WhatsApp, the username on Instagram and TikTok, the
+  address of a mailbox, the name of a shop.
+
+### Fixed
+
+- **What you send on Instagram is in the chat once.** With a new Meta app it showed twice, though
+  your customer got one: Meta tells of a message under another ID than the one it gave when
+  sending it. Those that are there twice become one with this update.
+- Reacting to what a customer wrote on Instagram works, and so does quoting your own message.
+- Connecting WhatsApp says all that its token has to be given, the Messaging account too, and
+  tells when you pasted the ID of the number instead of the account's.
+- A channel with several accounts, opened from a bookmark, shows the chats of the one that is lit.
+
 ## 0.7.3 - 2026-12-28
 
 ### Fixed

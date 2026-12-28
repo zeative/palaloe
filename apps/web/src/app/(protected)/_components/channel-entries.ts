@@ -1,10 +1,9 @@
-import { formatWhatsappNumber } from "@palaloe/contracts";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { CHANNEL_PLATFORM } from "@/constants/platforms";
 import { useAddedChannels, useChannels } from "@/services/channels";
 import { useChannel } from "@/stores/channel";
-import { besideLogo } from "@/utils/account-tags";
+import { accountAddress, besideLogo } from "@/utils/account-tags";
 import { CHANNEL_AREAS, type TNavArea, findNav } from "../_constants/nav";
 
 /** A channel, or one account of a channel that has several. */
@@ -14,8 +13,8 @@ export type TChannelEntry = {
   href: string;
   /** To read beside its logo. */
   title: string;
-  /** Its number, where the title is a name. */
-  phone?: string;
+  /** Its number or handle, where the title is another name. */
+  address?: string;
   /** Left out where the channel is one account. */
   accountId?: string;
   /** Nothing goes in or out of it now. */
@@ -60,6 +59,7 @@ export function useChannelEntries(): TChannelEntry[] {
               area,
               href: base,
               title: area.title,
+              address: accounts[0] && accountAddress(accounts[0]),
               isOff: accounts.length === 1 && !accounts[0].canSend,
               active: isHere,
             },
@@ -68,19 +68,21 @@ export function useChannelEntries(): TChannelEntry[] {
         const open = accounts.some(({ id }) => id === wanted)
           ? wanted
           : accounts[0].id;
-        return accounts.map(({ id, name, phone, canSend }) => ({
-          key: id,
-          area,
-          href: `${base}?account=${id}`,
-          title: besideLogo(name),
-          phone:
-            phone && besideLogo(name) === name
-              ? formatWhatsappNumber(phone)
-              : undefined,
-          accountId: id,
-          isOff: !canSend,
-          active: isHere && id === open,
-        }));
+        return accounts.map((account) => {
+          const { id, canSend } = account;
+          const title = besideLogo(account.name);
+          const address = accountAddress(account);
+          return {
+            key: id,
+            area,
+            href: `${base}?account=${id}`,
+            title,
+            address: title.includes(address) ? undefined : address,
+            accountId: id,
+            isOff: !canSend,
+            active: isHere && id === open,
+          };
+        });
       }),
     [added, channels, here, asked, last],
   );

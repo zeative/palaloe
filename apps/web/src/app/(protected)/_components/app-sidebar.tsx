@@ -83,7 +83,7 @@ function RailLink({
   area,
   href = area.items[0].url,
   title = area.title,
-  phone,
+  address,
   accountId,
   isOff = false,
   active,
@@ -93,7 +93,7 @@ function RailLink({
   area: TNavArea;
   href?: string;
   title?: string;
-  phone?: string;
+  address?: string;
   /** One of several on its channel: its tag is on the logo. */
   accountId?: string;
   /** Nothing goes in or out of it now: paler, as its tag is. */
@@ -105,7 +105,7 @@ function RailLink({
 }) {
   const name = [
     accountId ? `${area.title} ${title}` : title,
-    phone,
+    address,
     isOff && "not connected",
   ]
     .filter(Boolean)

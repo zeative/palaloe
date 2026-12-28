@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { TNative, TPost } from "@palaloe/contracts";
 import { env } from "$pkg/config";
 import { accountOf, metaSecrets, metaVerifyToken } from "$pkg/connections";
+import { sentId, storedId } from "./instagram-id";
 
 /**
  * Meta's messaging APIs for Palaloe inbox, over plain fetch:
@@ -26,7 +27,8 @@ export class MetaApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code?: number
+    readonly code?: number,
+    readonly subcode?: number
   ) {
     super(message);
     this.name = "MetaApiError";
@@ -51,6 +53,7 @@ function instagramCredentials(from: string) {
   return {
     accountId: keys.accountId,
     token: keys.accessToken,
+    login: keys.login,
     /** Where that token is taken. */
     at: (path: string) => instagramUrl(keys.login, path),
   };
@@ -89,6 +92,7 @@ export async function graphRequest(
       message?: string;
       error_user_msg?: string;
       code?: number;
+      error_subcode?: number;
     };
     // error_user_msg is the readable reason (a template's rejected wording),
     // message the generic one ("Invalid parameter").
@@ -97,7 +101,8 @@ export async function graphRequest(
         error.message ||
         `Meta answered HTTP ${res.status}`,
       res.status,
-      error.code
+      error.code,
+      error.error_subcode
     );
   }
   return json ?? {};
@@ -595,6 +600,31 @@ export async function metaUploadSample(
 // Instagram
 // ---------------------------------------------------------------------------
 
+const NO_SUCH_MESSAGE = 2_534_002;
+
+/**
+ * Does something about a message, by the ID Meta is known to take for it. Nothing
+ * says that it stays that one, so when it knows no such message the other is tried.
+ */
+async function byEitherId<T>(
+  ids: [string, string],
+  ask: (id: string) => Promise<T>
+): Promise<T> {
+  try {
+    return await ask(ids[0]);
+  } catch (error) {
+    const isUnknown =
+      error instanceof MetaApiError &&
+      (error.subcode === NO_SUCH_MESSAGE ||
+        /message id is invalid/i.test(error.message));
+    if (!isUnknown || ids[0] === ids[1]) throw error;
+    return ask(ids[1]);
+  }
+}
+
+const answeredId = (json: Record<string, unknown>) =>
+  typeof json.message_id === "string" ? storedId(json.message_id) : null;
+
 /** Sends a DM to an Instagram-scoped user ID; resolves to its `mid`. */
 export async function instagramSendText(
   from: string,
@@ -603,15 +633,20 @@ export async function instagramSendText(
   replyToMessageId?: string | null
 ): Promise<string | null> {
   const { accountId, token, at } = instagramCredentials(from);
-  const json = await graphRequest(at(`${accountId}/messages`), token, {
-    method: "POST",
-    body: {
-      recipient: { id: igsid },
-      message: { text },
-      ...(replyToMessageId ? { reply_to: { mid: replyToMessageId } } : {}),
-    },
-  });
-  return typeof json.message_id === "string" ? json.message_id : null;
+  const send = (quoted?: string) =>
+    graphRequest(at(`${accountId}/messages`), token, {
+      method: "POST",
+      body: {
+        recipient: { id: igsid },
+        message: { text },
+        ...(quoted ? { reply_to: { mid: quoted } } : {}),
+      },
+    });
+  return answeredId(
+    replyToMessageId
+      ? await byEitherId([replyToMessageId, sentId(replyToMessageId)], send)
+      : await send()
+  );
 }
 
 /** Writes to whoever commented: once for each comment, within a week. */
@@ -625,8 +660,10 @@ export async function instagramAnswerComment(
     method: "POST",
     body: { recipient: { comment_id: commentId }, message: { text } },
   });
-  const id = (value: unknown) => (typeof value === "string" ? value : null);
-  return { igsid: id(json.recipient_id), messageId: id(json.message_id) };
+  return {
+    igsid: typeof json.recipient_id === "string" ? json.recipient_id : null,
+    messageId: answeredId(json),
+  };
 }
 
 /** Under the comment, for everyone to read. */
@@ -688,7 +725,7 @@ export async function instagramSendAttachment(
       message: { attachment: { type, payload: { url } } },
     },
   });
-  return typeof json.message_id === "string" ? json.message_id : null;
+  return answeredId(json);
 }
 
 /**
@@ -733,20 +770,21 @@ export async function instagramUserProfile(
 export async function instagramSendReaction(
   from: string,
   igsid: string,
-  messageId: string,
+  stored: string,
   emoji: string
 ): Promise<void> {
-  const { accountId, token, at } = instagramCredentials(from);
-  await graphRequest(at(`${accountId}/messages`), token, {
-    method: "POST",
-    body: {
-      recipient: { id: igsid },
-      sender_action: emoji ? "react" : "unreact",
-      payload: emoji
-        ? { message_id: messageId, reaction: emoji }
-        : { message_id: messageId },
-    },
-  });
+  const { accountId, token, login, at } = instagramCredentials(from);
+  const sent = sentId(stored);
+  await byEitherId(login ? [sent, stored] : [stored, sent], (id) =>
+    graphRequest(at(`${accountId}/messages`), token, {
+      method: "POST",
+      body: {
+        recipient: { id: igsid },
+        sender_action: emoji ? "react" : "unreact",
+        payload: { message_id: id, ...(emoji ? { reaction: emoji } : {}) },
+      },
+    })
+  );
 }
 
 // ---------------------------------------------------------------------------

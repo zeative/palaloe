@@ -100,6 +100,11 @@ const meta = (over: {
         ],
       };
     }
+    if (path === "/5001/phone_numbers") {
+      const message =
+        "(#100) Tried accessing nonexisting field (phone_numbers)";
+      return Response.json({ error: { message, code: 100 } }, { status: 400 });
+    }
     if (path === "/7001/subscribed_apps" && method !== "GET") {
       return { success: true };
     }
@@ -232,6 +237,12 @@ describe("pasting WhatsApp's keys", () => {
     expect(body.message).not.toContain("whatsapp_business_messaging");
     meta({ numbers: [] });
     expect(await field({})).toEqual(["accountId"]);
+    meta({});
+    const number = await connect("whatsapp", {
+      ...WHATSAPP,
+      accountId: "5001",
+    });
+    expect(number.body.message).toContain("the ID of a number");
     expect(await prisma.connection.count()).toBe(0);
     expect(pasted("whatsapp")).toEqual([]);
   });

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { accountTags, besideLogo } from "../src/utils/account-tags";
+import {
+  accountAddress,
+  accountTags,
+  besideLogo,
+} from "../src/utils/account-tags";
 
 const account = (
   id: string,
@@ -56,4 +60,27 @@ test("beside a logo, a name stands as it is and a number without the rest", () =
   expect(besideLogo("Kopi Senja")).toBe("Kopi Senja");
   expect(besideLogo("WhatsApp +62 812-3456")).toBe("+62 812-3456");
   expect(besideLogo("WhatsApp Shop")).toBe("WhatsApp Shop");
+});
+
+test("an account goes by what customers know it by", () => {
+  const known = (more: Partial<Parameters<typeof accountAddress>[0]>) =>
+    accountAddress({
+      type: "WHATSAPP",
+      name: "Kopi Senja",
+      phone: null,
+      instagramUsername: null,
+      externalChannelId: "4001",
+      ...more,
+    });
+  expect(known({ phone: "6281234567890" })).toBe("+62 812-3456-7890");
+  expect(known({ type: "INSTAGRAM", instagramUsername: "kopi.senja" })).toBe(
+    "@kopi.senja",
+  );
+  expect(known({ type: "EMAIL", externalChannelId: "halo@kopi.test" })).toBe(
+    "halo@kopi.test",
+  );
+  expect(known({ type: "TIKTOK", name: "@kopi" })).toBe("@kopi");
+  // A shop has a name, and so has a number that Meta gave none.
+  expect(known({ type: "SHOPEE" })).toBe("Kopi Senja");
+  expect(known({ name: "WhatsApp +62 812-3456" })).toBe("+62 812-3456");
 });

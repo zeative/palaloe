@@ -1,4 +1,9 @@
-import { COLOURS, type TColour } from "@palaloe/contracts";
+import {
+  COLOURS,
+  type TColour,
+  type TCrmChannel,
+  formatWhatsappNumber,
+} from "@palaloe/contracts";
 
 type TAccount = {
   id: string;
@@ -59,3 +64,20 @@ export function accountTags(accounts: TAccount[]): Map<string, TAccountTag> {
 /** "+62 878 …" out of "WhatsApp +62 878 …", beside a logo that says the rest. */
 export const besideLogo = (name: string) =>
   name.replace(/^WhatsApp\s+(?=\+?\d)/, "");
+
+/**
+ * What customers know an account by: its number, its handle or its address. A
+ * shop has nothing but its name, and a TikTok account's name is its handle.
+ */
+export function accountAddress(
+  account: Pick<
+    TCrmChannel,
+    "type" | "name" | "phone" | "instagramUsername" | "externalChannelId"
+  >,
+): string {
+  const { type, name, phone, instagramUsername } = account;
+  if (type === "WHATSAPP" && phone) return formatWhatsappNumber(phone);
+  if (type === "INSTAGRAM" && instagramUsername) return `@${instagramUsername}`;
+  if (type === "EMAIL") return account.externalChannelId;
+  return besideLogo(name);
+}
