@@ -18,7 +18,9 @@ export type TUpdates = {
   isNew: boolean;
   releases: TRelease[];
   checkedAt: string | null;
-  /** Looks for new versions now and then. */
+  /** It is asking right now: a moment later there may be more to tell. */
+  isLooking: boolean;
+  /** Looks for new versions by itself. */
   isWatched: boolean;
   /** Puts them in place by itself, at night. */
   isAutomatic: boolean;

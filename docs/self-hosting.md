@@ -281,9 +281,10 @@ you really work.
   takes away every right the containers do not need.
 - **What it asks from outside:** the services and the AI provider you connect;
   api.github.com every few hours, for the number of stars in the corner; and the
-  changelog on GitHub twice a day, unless "Look for them" is off under Settings,
-  Updates. Nothing about your install is sent along. Whoever you turn on under Settings,
-  Security is asked about customers' links and files: [Files and links](files.md).
+  changelog and the newest release on GitHub, every hour and when somebody opens the app,
+  unless "Look for them" is off under Settings, Updates. Nothing about your install is
+  sent along. Whoever you turn on under Settings, Security is asked about customers' links
+  and files: [Files and links](files.md).
 
 ### New versions
 

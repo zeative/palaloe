@@ -4,12 +4,12 @@ import {
   type TCrmConversationQueue,
   type TShownNative,
 } from "@palaloe/contracts";
-import { ulid } from "ulid";
 import {
   type CrmConversationStatus,
   type CrmPlatform,
   Prisma,
 } from "$generated/prisma/client/client";
+import { nextId } from "$lib/id";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import * as Shapes from "$modules/open/shapes";
 import { prisma } from "$pkg/prisma";
@@ -247,7 +247,7 @@ export async function create(data: {
   lastMessageAt: Date;
   lastInboundAt: Date | null;
 }) {
-  return prisma.crmConversation.create({ data: { id: ulid(), ...data } });
+  return prisma.crmConversation.create({ data: { id: nextId(), ...data } });
 }
 
 /** `doer` when it is not whoever asked for it. */
@@ -382,7 +382,7 @@ export async function createMessage(
   data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">
 ) {
   const row = await prisma.crmMessage.create({
-    data: { id: ulid(), ...data },
+    data: { id: nextId(), ...data },
     select: MESSAGE_SELECT,
   });
   if (row.sender === "USER") tellOf("message.received", row);

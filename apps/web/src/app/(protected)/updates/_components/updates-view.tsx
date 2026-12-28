@@ -142,7 +142,8 @@ function Now({
   installing: boolean;
 }) {
   const canEdit = useCanEdit();
-  const { version, latest, isNew, canUpdate, work } = data;
+  const { version, latest, isNew, canUpdate, isLooking, isWatched, work } =
+    data;
   const isBusy = work?.state === "asked" || work?.state === "running";
   return (
     <div className="flex flex-wrap items-center gap-4 px-(--gutter) pt-6 pb-8">
@@ -187,21 +188,25 @@ function Now({
               <StatusGlyph shape="done" />
               Up to date
             </>
+          ) : isLooking ? (
+            "Looking…"
           ) : (
             "Installed"
           )}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:*:flex-1">
-        <Button
-          variant={isNew ? "ghost" : "outline"}
-          size="sm"
-          isLoading={checking}
-          disabled={isBusy}
-          onClick={onCheck}
-        >
-          Look now
-        </Button>
+      <div className="flex shrink-0 items-center gap-2 empty:hidden max-sm:w-full max-sm:*:flex-1">
+        {isWatched ? null : (
+          <Button
+            variant={isNew ? "ghost" : "outline"}
+            size="sm"
+            isLoading={checking}
+            disabled={isBusy}
+            onClick={onCheck}
+          >
+            Look now
+          </Button>
+        )}
         {isNew && canUpdate && canEdit ? (
           <Button
             size="sm"

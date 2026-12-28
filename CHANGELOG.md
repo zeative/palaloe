@@ -2,12 +2,20 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
-## Unreleased
+## 0.7.1 - 2026-12-28
 
 ### Better
 
+- New versions show up by themselves: every hour, and as soon as you open Palaloe. "Look now" is
+  gone, unless you turn "Look for them" off.
+- A new version is told once it can be downloaded, not some minutes before.
 - The API changes a deal by its `externalId` and what is new alone, such as
   `"status": "won"`; the name need not come along.
+
+### Fixed
+
+- Two things done at the same moment, such as a new tag and a new owner, could stand the wrong
+  way round on a contact's page and in the activity log.
 
 ## 0.7.0 - 2026-12-28
 

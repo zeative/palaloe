@@ -3,9 +3,9 @@ import type {
   TCrmSnippetAttachment,
   TNote,
 } from "@palaloe/contracts";
-import { ulid } from "ulid";
 import type { z } from "zod";
 import type { CrmNote } from "$generated/prisma/client/client";
+import { nextId } from "$lib/id";
 import { fail, ok, type Result } from "$lib/result";
 import { prisma } from "$pkg/prisma";
 import * as Events from "./events.service";
@@ -46,7 +46,7 @@ export async function add(
   if (!(await isThere(subject, id))) return NOT_FOUND();
   const about = { [KEY[subject]]: id };
   const row = await prisma.crmNote.create({
-    data: { id: ulid(), ...data, authorId, ...about },
+    data: { id: nextId(), ...data, authorId, ...about },
   });
   Events.changed(about);
   return ok(view(row));

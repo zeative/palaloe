@@ -11,6 +11,7 @@ import {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import type { Webhook, WebhookDelivery } from "$generated/prisma/client/client";
+import { nextId } from "$lib/id";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
 import * as Shapes from "$modules/open/shapes";
@@ -233,7 +234,7 @@ async function write(
   } satisfies TOpenEvent);
   await prisma.webhookDelivery.createMany({
     data: to.map(({ id }) => ({
-      id: ulid(),
+      id: nextId(),
       webhookId: id,
       eventId,
       event,
@@ -388,7 +389,7 @@ export async function test(id: string): Promise<Result<TDelivery>> {
   const at = new Date();
   const { id: delivery } = await prisma.webhookDelivery.create({
     data: {
-      id: ulid(),
+      id: nextId(),
       webhookId: id,
       eventId,
       event: TEST_EVENT,

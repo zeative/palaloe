@@ -18,28 +18,49 @@ const updater = as(
     .update(`palaloe-updater:${new URL(env.DATABASE_URL).password}`)
     .digest("hex")
 );
-const changelog = (version: string) =>
-  stubFetch(
-    () =>
-      new Response(
-        `# Changelog\n\n## ${version} - 2027-01-02\n\n### New\n\n- **Better.** Much.\n`
-      )
+const entry = (version: string) =>
+  `## ${version} - 2027-01-02\n\n### New\n\n- **Better.** Much.\n\n`;
+/** GitHub: its changelog, and the release that is out when it says so. */
+const changelog = (version: string, out?: string) =>
+  stubFetch(({ method }) =>
+    method === "HEAD"
+      ? new Response(null, {
+          status: 302,
+          headers: out
+            ? {
+                location: `https://github.com/zeative/palaloe/releases/tag/v${out}`,
+              }
+            : {},
+        })
+      : new Response(
+          `# Changelog\n\n${entry(version)}${out && out !== version ? entry(out) : ""}`
+        )
   );
+/** As the page does: it asks again while there is something to come. */
+async function open(): Promise<TUpdates> {
+  for (;;) {
+    const { content } = await owner<TUpdates>("GET", updates.root);
+    if (!content.isLooking) return content;
+    await Bun.sleep(5);
+  }
+}
 
 beforeEach(async () => {
   Updates.forget();
+  changelog(Updates.VERSION);
   await addPerson("OWNER", "maya@shop.test");
   owner = (await signIn("maya@shop.test")).call;
 });
 afterEach(() => Updates.forget());
 
 describe("a new version", () => {
-  test("nothing is known until it is asked, but what this one brought", async () => {
+  test("the first answer is what this one brought, while it looks for more", async () => {
     const { content } = await owner<TUpdates>("GET", updates.root);
     expect(content).toMatchObject({
       version: Updates.VERSION,
       latest: null,
       isNew: false,
+      isLooking: true,
       isWatched: true,
       isAutomatic: false,
       canUpdate: false,
@@ -47,6 +68,34 @@ describe("a new version", () => {
       work: null,
     });
     expect(content.releases[0]?.version).toBe(Updates.VERSION);
+    expect(await open()).toMatchObject({
+      latest: Updates.VERSION,
+      isNew: false,
+    });
+  });
+
+  test("is found by opening the page, and GitHub is not asked each time", async () => {
+    const calls = changelog("99.1.0", "99.1.0");
+    expect(await open()).toMatchObject({ latest: "99.1.0", isNew: true });
+    const asked = calls.length;
+    await open();
+    expect(calls).toHaveLength(asked);
+  });
+
+  test("is no news before its images are there", async () => {
+    changelog("99.2.0", "99.1.0");
+    const { latest, releases } = await open();
+    expect(latest).toBe("99.1.0");
+    expect(releases.map(({ version }) => version)).toEqual(["99.1.0"]);
+  });
+
+  test("is not looked for once that is turned off, but by hand", async () => {
+    await owner("PUT", updates.root, { isWatched: false });
+    const calls = changelog("99.1.0", "99.1.0");
+    expect(await open()).toMatchObject({ latest: null, isWatched: false });
+    expect(calls).toHaveLength(0);
+    const { content } = await owner<TUpdates>("POST", updates.check);
+    expect(content).toMatchObject({ latest: "99.1.0", isNew: true });
   });
 
   test("is told with what is in it, and put in place by the updater", async () => {

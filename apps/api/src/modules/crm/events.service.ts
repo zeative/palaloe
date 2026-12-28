@@ -1,5 +1,5 @@
 import type { TDoer, THappened, TStageThen } from "@palaloe/contracts";
-import { ulid } from "ulid";
+import { nextId } from "$lib/id";
 import { log, requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Realtime from "./realtime";
@@ -40,7 +40,7 @@ export async function happened(
   try {
     await prisma.crmEvent.create({
       data: {
-        id: ulid(),
+        id: nextId(),
         by: doer.by,
         userId: idOf(doer),
         contactId,
