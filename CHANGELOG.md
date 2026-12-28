@@ -2,7 +2,7 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
-## Unreleased
+## 0.7.1 - 2026-12-28
 
 ### Better
 
