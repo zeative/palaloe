@@ -1,3 +1,4 @@
+import { CRM_AI_LANGUAGE_AUTO } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type {
   CrmReplyGuardMode,
@@ -41,7 +42,6 @@ export async function findAgent(id: string) {
   return prisma.crmAiAgent.findUnique({ where: { id } });
 }
 
-/** What the AI speaks here: the first agent's language. */
 /** The number customers know the shop by. */
 export async function ownNumber(): Promise<string | null> {
   const channel = await prisma.crmChannel.findFirst({
@@ -52,9 +52,10 @@ export async function ownNumber(): Promise<string | null> {
   return channel?.phone ?? null;
 }
 
+/** What the AI speaks here: the first agent's language that was given one. */
 export async function spokenLanguage(): Promise<string | null> {
   const agent = await prisma.crmAiAgent.findFirst({
-    where: { isActive: true },
+    where: { isActive: true, language: { not: CRM_AI_LANGUAGE_AUTO } },
     orderBy: { createdAt: "asc" },
     select: { language: true },
   });

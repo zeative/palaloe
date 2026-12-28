@@ -194,7 +194,7 @@ works without a restart:
 | Attachments in a bucket instead of on the server | Settings, Connections, "Photos and files": see [Attachments](#attachments) |
 | Products and orders | Settings, Connections, "Your store": see [Connecting your store](store-connection.md) |
 | Password reset by email | nothing, once a mailbox is connected as a channel; or Settings, Connections, "Password resets": Gmail, Resend, Mailtrap, Brevo or any SMTP server |
-| Its name, logo, colours and privacy policy | Settings, Appearance |
+| Its name, logo, colours, shared link and privacy policy | Settings, Appearance |
 
 ### The keys
 
@@ -232,9 +232,20 @@ lists them.
 
 ### Its own name and colours
 
-The owner gives the install a name, a logo, an accent and a mood under Settings,
-Appearance. They show on the sign-in page and in the browser tab too. The layout
-stays as it is.
+The owner makes the install theirs under Settings, Appearance, and sees it as it is
+picked. The layout stays as it is.
+
+- **Logo:** one for each theme, and an icon for the browser's tab and a phone's home
+  screen. Without a dark one the logo is used in both, without an icon the logo is.
+- **Colours:** an accent, and a mood from the list or from any colour.
+- **Shared link:** the picture, title and description a chat shows with the link. A
+  picture is cut to 1200 × 630. Without one, your name and logo are drawn on it. Chats keep
+  what they showed for a while: WhatsApp asks again for an address it has not seen, such as
+  `https://chat.example.com/?1`.
+- **Sign-in page:** a picture behind the form.
+- **GitHub button:** the one to Palaloe can go. The source code stays in the menu.
+
+The name is also in the emails about passwords, and in WhatsApp's list of linked devices.
 
 ### Attachments
 

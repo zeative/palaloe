@@ -27,7 +27,7 @@ export async function rescue(email: string | undefined): Promise<number> {
   if (hadTwoStep.ok) say(`${user.fullName}'s second step is off.`);
   say(
     link.startsWith("/")
-      ? `Open this at your Palaloe's address to choose a password:\n${link}`
+      ? `Open this at the address you sign in at to choose a password:\n${link}`
       : `Choose a new password here:\n${link}`
   );
   say("It works once, for 30 minutes.");

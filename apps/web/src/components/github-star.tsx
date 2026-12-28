@@ -11,9 +11,13 @@ export const shortCount = (count: number) =>
     ? String(count)
     : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, "")}k`;
 
-/** That this is open source, and how many liked it enough to say so. */
+/**
+ * That this is open source, and how many liked it enough to say so. An owner can
+ * leave it out (Appearance): the source code stays in the menu.
+ */
 export function GithubStar({ className }: { className?: string }) {
-  const { stars } = useSite();
+  const { stars, shown } = useSite();
+  if (!shown.showGithub) return null;
   return (
     <a
       href={REPOSITORY}

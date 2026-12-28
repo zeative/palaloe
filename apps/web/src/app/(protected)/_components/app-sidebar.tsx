@@ -272,7 +272,7 @@ function Bell() {
 export function AppSidebar() {
   const pathname = usePathname();
   const { toggleSidebar } = useSidebar();
-  const { name, stars } = useSite();
+  const { name, stars, shown } = useSite();
   const channel = useChannel((s) => s.channel);
   const setChannel = useChannel((s) => s.setChannel);
   const waitingIn = useWaiting();
@@ -376,27 +376,29 @@ export function AppSidebar() {
               note={` · ${done} of ${GUIDE_STEPS.length} done`}
             />
           ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <a
-                href={REPOSITORY}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open source on GitHub"
-                className={RAIL_BUTTON_CLASS}
-              >
-                <Icon
-                  icon="tabler:brand-github"
-                  className="size-5"
-                  aria-hidden
-                />
-              </a>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              Open source on GitHub
-              {stars === null ? "" : ` · ${shortCount(stars)} stars`}
-            </TooltipContent>
-          </Tooltip>
+          {shown.showGithub ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
+                  href={REPOSITORY}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open source on GitHub"
+                  className={RAIL_BUTTON_CLASS}
+                >
+                  <Icon
+                    icon="tabler:brand-github"
+                    className="size-5"
+                    aria-hidden
+                  />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                Open source on GitHub
+                {stars === null ? "" : ` · ${shortCount(stars)} stars`}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
           <Bell />
           <RailLink
             area={openAreas([SETTINGS_AREA], may)[0]}

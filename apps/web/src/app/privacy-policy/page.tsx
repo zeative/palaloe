@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Logo } from "@/components/brand";
+import { AppMark } from "@/components/app-mark";
 import { APP_NAME } from "@/constants/brand";
 import { operator } from "@/server/operator";
+import { appearance } from "@/server/site";
 
 export const metadata: Metadata = { title: "Privacy policy" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ const UPDATED = "24 December 2026";
 export default async function PrivacyPolicyPage() {
   const us = await operator();
   if (!us) notFound();
+  const app = (await appearance()).name ?? APP_NAME;
   const contact = (
     <a
       href={`mailto:${us.email}`}
@@ -34,9 +36,9 @@ export default async function PrivacyPolicyPage() {
       title: "Who we are",
       body: (
         <p>
-          {us.name} answers its customers with {APP_NAME}, an inbox for
-          WhatsApp, Instagram and marketplace chats. We decide what happens to
-          the data described here. Questions go to {contact}.
+          {us.name} answers its customers with {app}, an inbox for WhatsApp,
+          Instagram and marketplace chats. We decide what happens to the data
+          described here. Questions go to {contact}.
         </p>
       ),
     },
@@ -139,8 +141,8 @@ export default async function PrivacyPolicyPage() {
   return (
     <main className="bg-canvas min-h-dvh w-full px-4 py-10 sm:py-14">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-10">
-        <Link href="/" aria-label={`${APP_NAME} home`} className="self-start">
-          <Logo height={26} label="" className="text-foreground" />
+        <Link href="/" aria-label={`${app} home`} className="self-start">
+          <AppMark size={36} />
         </Link>
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-h1 font-bold">Privacy policy</h1>

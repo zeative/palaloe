@@ -1,5 +1,6 @@
 import {
   CALL_FRAME,
+  CRM_AI_LANGUAGE_AUTO,
   isViaPhone,
   type TCall,
   type TCallOutcome,
@@ -22,7 +23,7 @@ import { bytesOf, Mouth, samplesOf } from "$pkg/voice/pcm";
 import { listenForCalls } from "$pkg/whatsapp-web";
 import * as WebCalls from "$pkg/whatsapp-web/calls";
 import { settingsFor } from "./ai-compose";
-import { buildCallPrompt, DEFAULT_PERSONA } from "./ai-prompt";
+import { buildCallPrompt } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
 import { escalate } from "./ai-reply";
 import { runTool, type TToolContext } from "./ai-tools";
@@ -416,7 +417,9 @@ async function brief(one: TLive): Promise<void> {
     const { how } = speaker;
     const spoken = languagesOf(how, {
       agent:
-        settings.persona === DEFAULT_PERSONA ? null : settings.persona.language,
+        settings.persona.language === CRM_AI_LANGUAGE_AUTO
+          ? null
+          : settings.persona.language,
       phone: conversation.contact.noWhatsapp,
     });
     const isTheirs = call.direction === "in";

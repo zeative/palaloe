@@ -9,8 +9,8 @@ import { findNav, hasPanel, phoneBack } from "@/app/(protected)/_constants/nav";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import { APP_NAME } from "@/constants/brand";
 import { useCanEdit } from "@/stores/auth";
+import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 
@@ -84,7 +84,8 @@ export function Page({
   barClassName,
 }: PageProps) {
   const pathname = usePathname();
-  const name = title ?? findNav(pathname)?.item.title ?? APP_NAME;
+  const site = useSite();
+  const name = title ?? findNav(pathname)?.item.title ?? site.name;
   const up = back ?? phoneBack(pathname);
   const canEdit = useCanEdit();
 

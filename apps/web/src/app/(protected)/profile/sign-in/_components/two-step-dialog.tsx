@@ -23,6 +23,7 @@ import {
   turnOnTwoStep,
 } from "@/services/account";
 import { useAuth } from "@/stores/auth";
+import { useSite } from "@/stores/site";
 import type { TApiError } from "@/utils/api";
 
 /** Where it begins: setting it up with this, or ten new recovery codes. */
@@ -166,17 +167,18 @@ function Renew({ onDone, onClose }: TPart) {
 /** Ten lines to keep somewhere that is not the phone. */
 function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const { email } = useAuth().user;
+  const { name } = useSite();
   const text = codes.join("\n");
   const save = () => {
     const file = new Blob(
-      [`Palaloe recovery codes for ${email}\n\n${text}\n`],
+      [`${name} recovery codes for ${email}\n\n${text}\n`],
       {
         type: "text/plain",
       },
     );
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = "palaloe-recovery-codes.txt";
+    link.download = "recovery-codes.txt";
     link.click();
     URL.revokeObjectURL(link.href);
   };

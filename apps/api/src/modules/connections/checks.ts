@@ -5,6 +5,7 @@ import type {
   TMailService,
 } from "@palaloe/contracts";
 import { isInstagramLogin, type TConnectionKeys } from "$pkg/connections";
+import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
 import * as Servers from "$pkg/mailbox/servers";
@@ -466,7 +467,7 @@ const email: TCheck<"email"> = async (values, about) => {
     await sendMail(
       {
         to: about.email,
-        subject: "Palaloe can send email",
+        subject: `${await installName()} can send email`,
         text: "It works: password reset links will arrive like this one.",
         html: "<p>It works: password reset links will arrive like this one.</p>",
       },

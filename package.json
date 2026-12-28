@@ -1,6 +1,6 @@
 {
   "name": "palaloe",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "bun@1.5.0",

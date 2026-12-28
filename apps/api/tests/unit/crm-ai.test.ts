@@ -31,6 +31,7 @@ import {
   searchPassages,
   similarity,
 } from "$modules/crm/knowledge.search";
+import { isIndonesian } from "$modules/crm/word-search";
 
 /** The CRM's AI without a provider, Meta or a database. */
 
@@ -251,7 +252,8 @@ describe("the reply prompt", () => {
   test("carries the persona, language and customer", () => {
     const prompt = buildSystemPrompt(base);
     expect(prompt).toContain("customer service of an online shop");
-    expect(prompt).toContain("Reply in English, in a friendly, casual tone.");
+    expect(prompt).toContain("the language of the customer's last message");
+    expect(prompt).not.toContain("Reply in English");
     expect(prompt).toContain("Sari");
     expect(prompt).not.toContain("draft");
     expect(prompt).not.toContain("## Tools");
@@ -263,6 +265,17 @@ describe("the reply prompt", () => {
       persona: { ...DEFAULT_PERSONA, language: "en", isFormal: true },
     });
     expect(prompt).toContain("Reply in English, in a polite and formal tone.");
+    expect(prompt).toContain("If the customer writes in another language");
+  });
+
+  test("what someone writes tells their language, unless it is too little", () => {
+    for (const text of ["Kak, yang navy masih ada?", "bisa kirim hari ini"]) {
+      expect([text, isIndonesian(text)]).toEqual([text, true]);
+    }
+    expect(isIndonesian("Hi, is the navy one still available?")).toBe(false);
+    for (const text of ["", "ok", "👍", "QS-1042"]) {
+      expect([text, isIndonesian(text)]).toEqual([text, null]);
+    }
   });
 
   test("knowledge and tools are added when given", () => {
@@ -465,7 +478,7 @@ describe("AI request schemas", () => {
       modelOverride: "",
     });
     expect(agent.agentType).toBe("CUSTOM");
-    expect(agent.language).toBe("en");
+    expect(agent.language).toBe("auto");
     expect(agent.isActive).toBe(true);
     expect(agent.welcomeMessage).toBeNull();
     expect(agent.modelOverride).toBeNull();

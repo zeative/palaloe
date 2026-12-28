@@ -1,9 +1,10 @@
 import {
   apiPaths,
-  setLogoSchema,
+  isBrandPicture,
+  setBrandPictureSchema,
   updateAppearanceSchema,
 } from "@palaloe/contracts";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { may, signedIn } from "$lib/access";
 import { bodyOf, refuse, send, withBody } from "$lib/http";
 import * as Appearance from "./service";
@@ -11,14 +12,21 @@ import * as Appearance from "./service";
 const paths = apiPaths.appearance;
 const router = new Hono();
 
+const which = (c: Context) => {
+  const picture = c.req.param("picture") ?? "";
+  return isBrandPicture(picture) ? picture : null;
+};
+const unknown = (c: Context) => refuse(c, 404, "There is no such picture");
+
 // Public: the sign-in page looks the part before anyone has signed in.
 router.get(paths.root, async (c) => send(c, await Appearance.get()));
-router.get(paths.logo, async (c) => {
-  const png = await Appearance.logo();
-  if (!png) return refuse(c, 404, "This install has no logo of its own");
-  // Its address changes with every new logo (TAppearance.logo).
-  return c.body(png, 200, {
-    "Content-Type": "image/png",
+router.get(paths.picture, async (c) => {
+  const name = which(c);
+  const picture = name && (await Appearance.picture(name));
+  if (!picture) return unknown(c);
+  // Its address changes with every new one (TAppearance).
+  return c.body(picture.bytes, 200, {
+    "Content-Type": picture.type,
     "Cache-Control": "public, max-age=31536000, immutable",
   });
 });
@@ -32,15 +40,22 @@ router.put(
     send(c, await Appearance.update(bodyOf(c, updateAppearanceSchema)), "Saved")
 );
 router.put(
-  paths.logo,
+  paths.picture,
   signedIn,
   may("app"),
-  withBody(setLogoSchema),
-  async (c) =>
-    send(c, await Appearance.setLogo(bodyOf(c, setLogoSchema).png), "Saved")
+  withBody(setBrandPictureSchema),
+  async (c) => {
+    const name = which(c);
+    if (!name) return unknown(c);
+    const { picture } = bodyOf(c, setBrandPictureSchema);
+    return send(c, await Appearance.setPicture(name, picture), "Saved");
+  }
 );
-router.delete(paths.logo, signedIn, may("app"), async (c) =>
-  send(c, await Appearance.removeLogo(), "Saved")
-);
+router.delete(paths.picture, signedIn, may("app"), async (c) => {
+  const name = which(c);
+  return name
+    ? send(c, await Appearance.removePicture(name), "Saved")
+    : unknown(c);
+});
 
 export default router;

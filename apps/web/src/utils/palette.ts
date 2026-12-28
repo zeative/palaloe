@@ -88,18 +88,16 @@ function readable(from: TLch, on: string[], step: number, enough: number) {
 
 type TTokens = Record<string, string>;
 
+/** White where it reads, or else ink of the same hue, as dark as it takes. */
+export function onAccent(ground: string): string {
+  const { c, h } = toLch(ground);
+  return contrast(ground, "#ffffff") >= 4.5
+    ? "#ffffff"
+    : readable({ l: 0.24, c: Math.min(c, 0.05), h }, [ground], -0.02, 4.5);
+}
+
 function accentTokens(accent: string): { light: TTokens; dark: TTokens } {
   const colour = toLch(accent);
-  /** White where it reads, or else ink of the same hue, as dark as it takes. */
-  const textOn = (ground: string) =>
-    contrast(ground, "#ffffff") >= 4.5
-      ? "#ffffff"
-      : readable(
-          { l: 0.24, c: Math.min(colour.c, 0.05), h: colour.h },
-          [ground],
-          -0.02,
-          4.5,
-        );
   const soft = toHex({
     l: 0.957,
     c: Math.min(colour.c * 0.3, 0.05),
@@ -114,13 +112,13 @@ function accentTokens(accent: string): { light: TTokens; dark: TTokens } {
   return {
     light: {
       brand: accent,
-      "brand-foreground": textOn(accent),
+      "brand-foreground": onAccent(accent),
       "brand-soft": soft,
       "brand-text": readable(colour, ["#ffffff", soft], -0.01, 4.9),
     },
     dark: {
       brand: lifted,
-      "brand-foreground": textOn(lifted),
+      "brand-foreground": onAccent(lifted),
       "brand-soft": `rgb(${r} ${g} ${b} / 18%)`,
       "brand-text": readable(
         { ...colour, l: Math.max(colour.l, 0.8), c: Math.min(colour.c, 0.13) },
@@ -131,6 +129,8 @@ function accentTokens(accent: string): { light: TTokens; dark: TTokens } {
     },
   };
 }
+
+type TMood = Pick<TAppearance, "tone" | "tint">;
 
 /** Hue in degrees and how much of it; paper is what globals.css has. */
 const TONE: Record<Exclude<TAppearanceTone, "paper">, [number, number]> = {
@@ -170,9 +170,18 @@ const DARK: Record<string, [number, number]> = {
   input: [0.33, 1],
 };
 
-function toneTokens(tone: Exclude<TAppearanceTone, "paper">) {
+/** A colour of their own only lends its hue: a ground stays a quiet one. */
+function moodOf({ tone, tint }: TMood): { h: number; amount: number } | null {
+  if (tint) {
+    const { c, h } = toLch(tint);
+    return { h, amount: Math.min(0.024, c * 0.2) };
+  }
+  if (tone === "paper") return null;
   const [degrees, amount] = TONE[tone];
-  const h = (degrees * Math.PI) / 180;
+  return { h: (degrees * Math.PI) / 180, amount };
+}
+
+function toneTokens({ h, amount }: { h: number; amount: number }) {
   const all = (shades: Record<string, [number, number]>) =>
     Object.fromEntries(
       Object.entries(shades).map(([name, [l, share]]) => [
@@ -199,7 +208,7 @@ const RADIUS = { sharp: "0.3rem", soft: null, round: "0.95rem" } as const;
 
 /** The rules that dress the page, or "" for Palaloe as it comes. */
 export function appearanceCss(
-  look: Pick<TAppearance, "accent" | "tone" | "corners">,
+  look: Pick<TAppearance, "accent" | "tone" | "tint" | "corners">,
 ): string {
   const light: TTokens = {};
   const dark: TTokens = {};
@@ -208,8 +217,9 @@ export function appearanceCss(
     Object.assign(light, tokens.light);
     Object.assign(dark, tokens.dark);
   }
-  if (look.tone !== "paper") {
-    const tokens = toneTokens(look.tone);
+  const mood = moodOf(look);
+  if (mood) {
+    const tokens = toneTokens(mood);
     Object.assign(light, tokens.light);
     Object.assign(dark, tokens.dark);
   }
@@ -225,10 +235,9 @@ export function appearanceCss(
 }
 
 /** What a mood looks like, for the button that picks it. */
-export const toneSwatch = (tone: TAppearanceTone) =>
-  tone === "paper"
-    ? { ground: "#f7f7f5", line: "#dededa" }
-    : {
-        ground: toneTokens(tone).light.rail!,
-        line: toneTokens(tone).light.input!,
-      };
+export function toneSwatch(look: TMood) {
+  const mood = moodOf(look);
+  if (!mood) return { ground: "#f7f7f5", line: "#dededa" };
+  const { light } = toneTokens(mood);
+  return { ground: light.rail!, line: light.input! };
+}

@@ -24,10 +24,10 @@ Where things live, under `apps/web/`:
 | Lists of the shop's own words                 | `src/components/word-list.tsx`: stages, tags, fields, changed and ordered where they stand                          |
 | Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
 | Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
-| What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, the Appearance page                                                  |
+| What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, `src/utils/picture-file.ts`, the Appearance page                     |
 | Logo files                                    | `public/brand/`                                                                                                     |
-| Favicons and app icons                        | `public/favicon.ico`, `public/brand/` (`icon.svg`, `apple-icon.png`, `icon-*.png`), named in `src/app/layout.tsx`    |
-| Link previews, web manifest                   | `src/app/` (`opengraph-image.png`, `twitter-image.png`, `manifest.ts`)                                              |
+| Favicons, app icons, manifest                 | `public/favicon.ico`, `public/brand/` (`icon.svg`, `apple-icon.png`, `icon-*.png`), named in `src/app/layout.tsx`, `manifest.ts` |
+| Link previews                                 | `src/components/link-card.tsx` (theirs, drawn by `src/server/link-card.ts`), `public/brand/link-preview.png` (ours) |
 | Their sources and generator                   | `design/brand/`                                                                                                     |
 | Light and dark                                | `src/components/theme.tsx`                                                                                          |
 
@@ -107,7 +107,7 @@ bun design/brand/build.mjs
 
 It writes the mark SVGs, app icons, favicons (SVG and a 16/32/48 ICO, where
 the mark grows at 16px so its counter stays open), the Apple touch icon, the
-install icons (192, 512, maskable) and the 1200×630 link previews. The mark
+install icons (192, 512, maskable) and the 1200×630 link preview. The mark
 is defined twice, in that script and in `src/components/brand.tsx`; change
 both.
 

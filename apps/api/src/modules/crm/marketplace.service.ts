@@ -1168,7 +1168,7 @@ export function replyBlocker(
   conversationExternalId = ""
 ): string | null {
   if (platform === "SHOPEE") {
-    return "Replying to Shopee chats from Palaloe is not available yet. Reply in Shopee Seller Centre for now.";
+    return "Replying to Shopee chats from here is not available yet. Reply in Shopee Seller Centre for now.";
   }
   if (!hasApp(platform)) {
     return `${CRM_PLATFORM_LABELS[platform]}'s app is not connected`;
@@ -1195,9 +1195,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Only files this API stored (CRM uploads) are fetched and re-sent. */
 async function fetchOwnUpload(url: string, max = MAX_IMAGE_BYTES) {
   if (!Storage.isOwnFile(url)) {
-    throw new SendError(
-      "Only images uploaded through Palaloe can be sent here"
-    );
+    throw new SendError("Only images uploaded here can be sent");
   }
   try {
     return new Blob([await Storage.read(url, max)]);

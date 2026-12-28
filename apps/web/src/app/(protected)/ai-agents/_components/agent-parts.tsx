@@ -1,6 +1,10 @@
 "use client";
 
-import type { TPage, TResponse } from "@palaloe/contracts";
+import {
+  CRM_AI_LANGUAGE_AUTO,
+  type TPage,
+  type TResponse,
+} from "@palaloe/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -48,6 +52,8 @@ export const agentTypeOf = (type: string) =>
   AGENT_TYPES.find((known) => known === type) ?? "CUSTOM";
 
 export const LANGUAGES = [
+  // The customer's own.
+  { value: CRM_AI_LANGUAGE_AUTO, label: "Auto" },
   { value: "id", label: "Indonesian" },
   { value: "en", label: "English" },
 ];

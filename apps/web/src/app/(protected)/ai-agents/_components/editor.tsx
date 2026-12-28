@@ -1,6 +1,6 @@
 "use client";
 
-import { parseModelRef } from "@palaloe/contracts";
+import { CRM_AI_LANGUAGE_AUTO, parseModelRef } from "@palaloe/contracts";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
 import { toast } from "sonner";
@@ -90,7 +90,7 @@ const DEFAULTS: FormValues = {
   isActive: true,
   systemPrompt:
     "You are the customer service agent for our store. Answer briefly, warmly and clearly.",
-  language: "en",
+  language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
   welcomeMessage: "",
   fallbackMessage: "",

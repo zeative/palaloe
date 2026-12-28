@@ -1,4 +1,5 @@
 import type { ImapFlow } from "imapflow";
+import { escaped } from "$lib/html";
 import type { TConnectionKeys } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import { SERVICES, ServiceRefused, smtpOf } from "./services";
@@ -142,14 +143,6 @@ export async function trySending(keys: TOwnKeys): Promise<void> {
   }
 }
 
-const escaped = (text: string) =>
-  text.replace(
-    /[&<>"]/g,
-    (sign) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[
-        sign
-      ] as string
-  );
 /** The same words for programs that show plain text like a telegram. */
 const asHtml = (text: string) =>
   `<div style="white-space:pre-wrap;font-family:sans-serif;font-size:14px;line-height:1.5">${escaped(

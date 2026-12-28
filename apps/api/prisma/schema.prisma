@@ -883,7 +883,7 @@ model CrmAiAgent {
   description         String?
   agentType           CrmAgentType @default(CUSTOM)
   systemPrompt        String
-  /// "id" or "en": the language replies are written in.
+  /// "id" or "en": the language replies are written in. "auto" is the customer's.
   language            String       @default("en")
   isFormal            Boolean      @default(false)
   welcomeMessage      String?
@@ -1136,14 +1136,29 @@ model Appearance {
   name          String?
   accent        String    @default("#f5be2e")
   tone          String    @default("paper")
+  /// A colour that takes the place of `tone`.
+  tint          String?
   corners       String    @default("soft")
   theme         String    @default("light")
   /// Who runs this install, for its privacy policy.
   operatorName  String?
   operatorEmail String?
-  /// A small PNG.
+  /// What a shared link says.
+  linkTitle     String?
+  linkText      String?
+  /// The button to Palaloe on GitHub.
+  showGithub    Boolean   @default(true)
+  /// Small PNGs and JPEGs, each with when it came (contracts, TBrandPicture).
   logo          Bytes?
   logoAt        DateTime?
+  logoDark      Bytes?
+  logoDarkAt    DateTime?
+  icon          Bytes?
+  iconAt        DateTime?
+  preview       Bytes?
+  previewAt     DateTime?
+  signIn        Bytes?
+  signInAt      DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }

@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { STANDS_OUT, saysOf } from "@/constants/activity";
 import { TEAM_KEY, listTeam } from "@/services/account";
 import { useActivity } from "@/services/activity";
+import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 import { formatClock, formatDate, formatExact } from "@/utils/format";
 
@@ -127,7 +128,8 @@ export function ActivityView() {
 
 function Entry({ entry }: { entry: TActivity }) {
   const { text, more } = saysOf(entry);
-  const name = entry.who?.name ?? "Palaloe";
+  const { name: app } = useSite();
+  const name = entry.who?.name ?? app;
   const from = [entry.device, entry.address].filter(Boolean).join(" · ");
   return (
     <li className="flex gap-3 border-b py-2.5 last:border-b-0">

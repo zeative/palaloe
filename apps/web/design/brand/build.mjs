@@ -14,7 +14,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const PUB = `${ROOT}public/brand`;
-const APP = `${ROOT}src/app`;
 
 const COLOR = { ink: "#1A1A18", saffron: "#F5BE2E", night: "#141416" };
 
@@ -132,7 +131,7 @@ await raster(
 
 // Link previews.
 const og = readFileSync(new URL("og-image.svg", import.meta.url));
-for (const name of ["opengraph-image", "twitter-image"]) {
-  await sharp(og).png({ compressionLevel: 9 }).toFile(`${APP}/${name}.png`);
-  say(`${APP}/${name}.png`);
-}
+await sharp(og)
+  .png({ compressionLevel: 9 })
+  .toFile(`${PUB}/link-preview.png`);
+say(`${PUB}/link-preview.png`);

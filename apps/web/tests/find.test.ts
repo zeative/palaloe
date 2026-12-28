@@ -21,6 +21,8 @@ test.each([
   ["sambungkan whatsapp", "/accounts"],
   ["2fa", "/profile/sign-in#two-step"],
   ["dark", "/appearance#starts-in"],
+  ["og image", "/appearance#link"],
+  ["favicon", "/appearance#logo"],
   ["notifikasi", "/profile/notifications"],
   ["undang", "/team"],
   ["virus", "/security"],

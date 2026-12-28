@@ -49,10 +49,10 @@ export function SiteProvider({
     }),
     [appearance, shown, stars],
   );
-  const { accent, tone, corners } = shown;
+  const { accent, tone, tint, corners } = shown;
   const css = useMemo(
-    () => appearanceCss({ accent, tone, corners }),
-    [accent, tone, corners],
+    () => appearanceCss({ accent, tone, tint, corners }),
+    [accent, tone, tint, corners],
   );
   return (
     <SiteContext.Provider value={site}>

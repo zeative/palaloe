@@ -189,7 +189,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
 - **Roles** for the team: seven to begin with, and your own, down to each part of the app.
-- **Your brand:** name, logo, colours, light and dark.
+- **Your brand:** name, logo, icon, colours, light and dark, the sign-in page, and what a shared link shows.
 
 ## Channels
 

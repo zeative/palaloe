@@ -324,6 +324,7 @@ function MarketplaceSteps({
   connection: TConnectionView;
   onboarding: TOnboarding;
 } & TConnect) {
+  const { name } = useSite();
   const { data: marketplaces } = useGetMarketplaceStatus();
   const { data: channels } = useChannels();
   const platform = CHANNEL_PLATFORM[id] as MarketplacePlatform;
@@ -345,7 +346,7 @@ function MarketplaceSteps({
       <Step n={2} title="Paste its keys" done={connection.on}>
         <ConnectionForm connection={connection} />
       </Step>
-      <Step n={3} title="Tell the app where Palaloe is" done={signedIn}>
+      <Step n={3} title={`Tell the app where ${name} is`} done={signedIn}>
         {onboarding.reachable ? null : <Unreachable />}
         {info?.redirectUrl ? (
           <CopyValue
