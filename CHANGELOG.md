@@ -33,8 +33,9 @@ than it should. All of it is closed here.
 ### Good to know
 
 - What comes in from a form on your website is now for a person, not for the AI: anyone can fill in
-  somebody else's address. Those who are in Cc only stay there by themselves when your mailbox
-  confirmed who wrote; you can always add them.
+  somebody else's address. A chat the AI has is handed over when one arrives.
+- Who is in Cc only stays there by itself when your mailbox confirmed who wrote, which it was not
+  asked for mails from before this version. You can always add them.
 - Emails from a domain that neither names its servers nor signs its mail are marked "Sender not
   confirmed".
 
