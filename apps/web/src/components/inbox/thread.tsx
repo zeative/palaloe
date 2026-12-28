@@ -207,8 +207,10 @@ export function Thread({
   const behaviour = BEHAVIOUR[platform];
   const customerName = contact?.name ?? "Unknown";
   const avatarUrl = contact?.avatarUrl;
-  // Many people under one name: it has no stage, no orders, and no AI.
+  // Many people under one name: it has no stage and no orders, and the AI only
+  // where it was let in.
   const isGroup = !!contact?.isGroup;
+  const isWithoutAi = platform === "SHOPEE" || (isGroup && !!aiOff(chat));
   const handler = useHandler(chat);
   const { data: channels } = useChannels();
   const channel = channels?.find(({ id }) => id === chat.channelId);
@@ -640,7 +642,7 @@ export function Thread({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
-                    {isGroup ? null : (
+                    {isGroup && isWithoutAi ? null : (
                       <>
                         <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                           Who replies
@@ -662,7 +664,7 @@ export function Thread({
                           </DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator />
-                        {contact && may("contacts") ? (
+                        {contact && !isGroup && may("contacts") ? (
                           <DropdownMenuItem asChild>
                             <Link href={`/contacts/${contact.id}`}>
                               <Icon
@@ -782,7 +784,7 @@ export function Thread({
                 placeholder={
                   locked
                     ? "Replies are closed"
-                    : chat.status === "AI_HANDLED"
+                    : chat.status === "AI_HANDLED" && !isGroup
                       ? "Write to take over…"
                       : isGroup
                         ? `Message ${customerName}…`
@@ -796,7 +798,7 @@ export function Thread({
                 }
                 onTyping={typing}
                 aiReplying={chat.status === "AI_HANDLED"}
-                hasAi={!isGroup && platform !== "SHOPEE"}
+                hasAi={!isWithoutAi}
                 aiOffReason={aiOff(chat)}
                 onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
                 replyingTo={

@@ -45,6 +45,7 @@ export const useUpdateChannelAutomationToggles = () => {
       id: string;
       chatbotEnabled?: boolean;
       replyGuardMode?: ReplyGuardMode;
+      answersGroups?: boolean;
     }) => {
       const { data } = await api.patch(
         `/crm/channels/${id}/automation-toggles`,

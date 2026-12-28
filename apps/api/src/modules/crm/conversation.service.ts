@@ -311,16 +311,18 @@ export async function sendMessage(
     deliveryStatus: "SENT",
   });
 
+  // In a group the AI only answers who calls it, so the team can talk there too.
+  const takesOver =
+    data.senderType === "AGENT" &&
+    !(conversation.contact.isGroup && conversation.status === "AI_HANDLED");
   const updated = await ConversationRepository.update(conversationId, {
     lastMessageAt: now,
     // Answered, so nothing before this is waiting.
     unreadCount: 0,
-    ...(data.senderType === "AGENT" && conversation.status !== "AGENT_HANDLED"
+    ...(takesOver && conversation.status !== "AGENT_HANDLED"
       ? { status: "AGENT_HANDLED" }
       : {}),
-    ...(data.senderType === "AGENT" && !conversation.assignedTo
-      ? { assignedTo: agentId }
-      : {}),
+    ...(takesOver && !conversation.assignedTo ? { assignedTo: agentId } : {}),
   });
 
   // Every open CRM, the sender's other tabs included, sees the reply.
@@ -488,7 +490,12 @@ export async function updateStatus(
 ): Promise<Result<unknown>> {
   const conversation = await ConversationRepository.findForEvent(id);
   if (!conversation) return NOT_FOUND();
-  if (data.status === "AI_HANDLED" && conversation.contact.isGroup) {
+  const { isGroup } = conversation.contact;
+  if (
+    data.status === "AI_HANDLED" &&
+    isGroup &&
+    !conversation.channel.answersGroups
+  ) {
     return fail("The AI does not answer in groups", 422);
   }
   // Given to an AI that never answers there, the customer would wait forever.
@@ -525,7 +532,7 @@ export async function updateStatus(
     unreadCount: updated.unreadCount,
   });
   // The customer may be waiting already: the AI answers what is open.
-  if (data.status === "AI_HANDLED") AiReply.schedule(id);
+  if (data.status === "AI_HANDLED" && !isGroup) AiReply.schedule(id);
   return ok(updated);
 }
 
@@ -536,9 +543,10 @@ export async function reset(id: string): Promise<Result<unknown>> {
   await ConversationRepository.clearMessages(id);
   await Activity.note("chat_cleared", { about: conversation.contact.name });
   const updated = await ConversationRepository.update(id, {
-    status: conversation.contact.isGroup
-      ? "AGENT_HANDLED"
-      : await openStatusFor(conversation.channelId),
+    status:
+      conversation.contact.isGroup && !conversation.channel.answersGroups
+        ? "AGENT_HANDLED"
+        : await openStatusFor(conversation.channelId),
     assignedTo: null,
     escalationReason: null,
     escalationResolved: false,

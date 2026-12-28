@@ -13,21 +13,25 @@ import {
   type TCrmPhoneBook,
   type TCrmUpload,
   type TLink,
+  type TOwnTool,
   type TPage,
 } from "@palaloe/contracts";
 import { Client } from "pg";
 import * as Links from "$modules/connections/links";
+import * as AiReply from "$modules/crm/ai-reply";
+import { typingTime } from "$modules/crm/reply";
 import { env } from "$pkg/config";
 import { accountOf } from "$pkg/connections";
 import { prisma } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
 import * as Engine from "$pkg/whatsapp-web/engine";
-import { restoreFetch, stubFetch } from "../stub-fetch";
+import { openAiSays, restoreFetch, stubFetch } from "../stub-fetch";
 import { addPerson, app, type as, signIn, useDatabase } from "./harness";
 
 /** Numbers linked by their QR code, with a stand-in for the engine. */
 
 useDatabase();
+typingTime.scale = 0;
 
 const { connections, crm } = apiUrl;
 const PHONE = "6281234567890";
@@ -530,6 +534,207 @@ describe("a linked number's groups", () => {
       422,
       "The AI does not answer in groups",
     ]);
+  });
+
+  /** The model's answers in order, and the engine as it is. */
+  const modelSays = (...replies: (string | object)[]) => {
+    const engineFetch = globalThis.fetch;
+    const asked: string[] = [];
+    const toOurs: unknown[] = [];
+    stubFetch(({ url, method, headers, body }) => {
+      if (url.hostname === "127.0.0.1") {
+        return engineFetch(url, {
+          method,
+          headers,
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+      }
+      if (url.hostname === "tickets.shop.test") {
+        toOurs.push(body);
+        return { ticket: 12 };
+      }
+      if (!url.pathname.endsWith("/responses")) return { data: [] };
+      asked.push(JSON.stringify(body));
+      const reply = replies.shift();
+      if (!reply) throw new Error("The model was asked once too often");
+      if (typeof reply === "object") return openAiSays(reply);
+      return openAiSays({
+        content: JSON.stringify({
+          verdict: "answer",
+          reply,
+          excerpts: [],
+          files: [],
+        }),
+      });
+    });
+    return { asked, toOurs };
+  };
+  const answers = async (data: object) => {
+    const { entries } = (await owner<TPage<TCrmChannel>>("GET", crm.channels))
+      .content;
+    const channel = entries.find(isViaPhone) as TCrmChannel;
+    return owner<TCrmChannel>("PATCH", crm.channelAutomation(channel.id), data);
+  };
+  const written = async () =>
+    (await calls())
+      .filter(({ at }) => at === "POST /send/message")
+      .map(({ body }) => [body.message, body.reply_message_id]);
+
+  test("the AI answers in them once it may, and only who calls it", async () => {
+    const { device } = await link();
+    await say(device, SARI, { id: "G1", body: "Hi all" });
+    const [chat] = await chats();
+    const id = chat?.id as string;
+    // Those that are there already go along, and so do new ones.
+    const { content } = await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+    });
+    expect(content.answersGroups).toBe(true);
+    expect((await chats())[0]?.status).toBe("AI_HANDLED");
+
+    const { asked } = modelSays(
+      "Tomorrow at nine.",
+      "Ten pieces a box.",
+      "Yes."
+    );
+    await say(device, DEWI, { id: "G2", body: "Anyone going tonight?" });
+    await AiReply.replyNow(id);
+    expect(asked).toHaveLength(0);
+
+    // Two of them at once, and talk in between.
+    const mentions = [`${PHONE}@s.whatsapp.net`];
+    await say(device, SARI, {
+      id: "G3",
+      body: `@${PHONE} when is the restock?`,
+      mentions,
+    });
+    await say(device, "6285550003333@s.whatsapp.net", {
+      id: "G4",
+      body: "Not me",
+    });
+    await say(device, DEWI, {
+      id: "G5",
+      body: `@${PHONE} how many in this?`,
+      mentions,
+      replied_to_id: "G1",
+    });
+    await AiReply.replyNow(id);
+    expect(await written()).toEqual([
+      ["Tomorrow at nine.", "G3"],
+      ["Ten pieces a box.", "G5"],
+    ]);
+    expect(asked[0]).toContain("The last message is from Sari");
+    expect(asked[0]).not.toContain("Not me");
+    expect(asked[1]).toContain('Dewi (replying to \\"Hi all\\"): ');
+    // One who wants a person, or an order, is not everyone's business.
+    expect(asked[0]).not.toContain("escalate_to_human");
+
+    // A reply to what it wrote is a call as well.
+    const mine = (await messages(id)).findLast(({ sender }) => sender === "AI");
+    expect(mine).toMatchObject({ quotedAuthor: "Dewi", quotedSender: "USER" });
+    await say(device, DEWI, {
+      id: "G6",
+      body: "Sure?",
+      replied_to_id: mine?.externalMessageId?.split(":").at(-1),
+    });
+    await AiReply.replyNow(id);
+    expect((await written()).at(-1)).toEqual(["Yes.", "G6"]);
+
+    // The team talks there too, and it stays.
+    await owner("POST", crm.conversationMessages(id), {
+      content: "Thanks all",
+      senderType: "AGENT",
+    });
+    expect((await chats())[0]?.status).toBe("AI_HANDLED");
+    await answers({ answersGroups: false });
+    expect((await chats())[0]?.status).toBe("AGENT_HANDLED");
+  });
+
+  test("when it has no answer there it says nothing, and stays", async () => {
+    const { device } = await link();
+    await answers({ chatbotEnabled: true, answersGroups: true });
+    await say(device, SARI, {
+      id: "G1",
+      body: `@${PHONE} hello?`,
+      mentions: [`${PHONE}@s.whatsapp.net`],
+    });
+    const [chat] = await chats();
+    expect(chat?.status).toBe("AI_HANDLED");
+    modelSays();
+    await AiReply.replyNow(chat?.id as string);
+    expect(await written()).toEqual([]);
+    expect((await chats())[0]?.status).toBe("AI_HANDLED");
+  });
+
+  test("a tool that was let in there is asked for whoever called", async () => {
+    const { device } = await link();
+    await answers({ chatbotEnabled: true, answersGroups: true });
+    const tool = {
+      name: "File a request",
+      when: "someone asks for a new feature",
+      url: "https://tickets.shop.test/new",
+      inputs: [{ name: "title", kind: "text" }],
+      isAction: true,
+    };
+    const added = await owner<TOwnTool>("POST", crm.ownTools, tool);
+    expect(added.content.inGroups).toBe(false);
+    const call = {
+      id: "G1",
+      body: `@${PHONE} can you add dark mode?`,
+      mentions: [`${PHONE}@s.whatsapp.net`],
+    };
+    await say(device, DEWI, call);
+    const id = (await chats())[0]?.id as string;
+    const before = modelSays("No.");
+    await AiReply.replyNow(id);
+    expect(before.asked[0]).not.toContain("file_a_request");
+
+    await owner("PUT", crm.ownToolById(added.content.id), {
+      ...tool,
+      inGroups: true,
+    });
+    restoreFetch();
+    await say(device, DEWI, { ...call, id: "G2" });
+    const { toOurs } = modelSays(
+      {
+        content: null,
+        tool_calls: [
+          {
+            id: "c1",
+            function: {
+              name: "file_a_request",
+              arguments: '{"title":"Dark mode"}',
+            },
+          },
+        ],
+      },
+      "It's number 12."
+    );
+    await AiReply.replyNow(id);
+    expect(toOurs).toMatchObject([
+      {
+        arguments: { title: "Dark mode" },
+        customer: null,
+        chat: { id, from: "6285550002222", isGroup: true },
+      },
+    ]);
+    expect((await written()).at(-1)).toEqual(["It's number 12.", "G2"]);
+  });
+
+  test("a number at Meta has none to answer in", async () => {
+    const channel = await prisma.crmChannel.create({
+      data: {
+        id: "meta",
+        name: "Meta",
+        type: "WHATSAPP",
+        externalChannelId: "1055",
+      },
+    });
+    const { status } = await owner("PATCH", crm.channelAutomation(channel.id), {
+      answersGroups: true,
+    });
+    expect(status).toBe(422);
   });
 
   test("are renamed, and reacted in, by whoever is in them", async () => {

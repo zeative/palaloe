@@ -895,6 +895,8 @@ const crmAiAgentFields = {
   systemPrompt: z.string().trim().min(1).max(CRM_AI_LIMITS.systemPrompt),
   language: z.enum(CRM_AI_LANGUAGES),
   isFormal: z.boolean(),
+  /** Two things to say go out as two messages, rather than as one. */
+  splitsReplies: z.boolean(),
   welcomeMessage: optionalText(CRM_AI_LIMITS.message),
   fallbackMessage: optionalText(CRM_AI_LIMITS.message),
   escalationMessage: optionalText(CRM_AI_LIMITS.message),
@@ -916,6 +918,7 @@ export const crmCreateAiAgentSchema = z.strictObject({
   agentType: crmAiAgentFields.agentType.default("CUSTOM"),
   language: crmAiAgentFields.language.default(CRM_AI_LANGUAGE_AUTO),
   isFormal: crmAiAgentFields.isFormal.default(false),
+  splitsReplies: crmAiAgentFields.splitsReplies.default(true),
   isActive: crmAiAgentFields.isActive.default(true),
 });
 export type TCrmCreateAiAgentRequest = z.input<typeof crmCreateAiAgentSchema>;
@@ -1054,10 +1057,11 @@ export const crmChannelAutomationSchema = z
   .strictObject({
     chatbotEnabled: z.boolean(),
     replyGuardMode: z.enum(CRM_REPLY_GUARD_MODES),
+    answersGroups: z.boolean(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
-    message: "Send chatbotEnabled or replyGuardMode",
+    message: "Send what is to change",
   });
 export type TCrmChannelAutomationRequest = z.infer<
   typeof crmChannelAutomationSchema
@@ -1162,6 +1166,8 @@ export type TCrmChannel = {
   agentConfigId: string | null;
   agentConfig: { id: string; name: string } | null;
   chatbotEnabled: boolean;
+  /** In its groups as well, when it is tagged or replied to. */
+  answersGroups: boolean;
   replyGuardMode: TCrmReplyGuardMode;
   /** The connected shop behind a marketplace channel; null for Meta channels. */
   marketplace: TCrmMarketplaceShop | null;

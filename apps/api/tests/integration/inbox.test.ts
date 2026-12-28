@@ -250,6 +250,37 @@ describe("the AI", () => {
     expect(second?.aiSources).toHaveLength(1);
   });
 
+  test("an agent that does not split them greets and answers in one", async () => {
+    const calls = outside(
+      says("Yes, free above Rp500,000.\n\nWhere to?"),
+      says("It is.\n\nAnything else?")
+    );
+    const agent = await prisma.crmAiAgent.create({
+      data: {
+        id: "whole",
+        name: "Sari",
+        systemPrompt: "You help.",
+        welcomeMessage: "Hi there!",
+      },
+    });
+    const saved = await call<{ splitsReplies: boolean }>(
+      "PUT",
+      crm.aiAgentById(agent.id),
+      { splitsReplies: false }
+    );
+    expect(saved.content.splitsReplies).toBe(false);
+    const chat = await chatWithAi("Is shipping free?");
+    await prisma.crmChannel.updateMany({ data: { agentConfigId: agent.id } });
+    await AiReply.replyNow(chat.id);
+    const whole = "Hi there!\n\nYes, free above Rp500,000.\n\nWhere to?";
+    expect(sentToMeta(calls)).toEqual([whole]);
+    expect((await messagesOf(chat.id)).at(-1)?.content).toBe(whole);
+
+    await receiveWhatsapp({ from: "6281234567890", text: "Really?" });
+    await AiReply.replyNow(chat.id);
+    expect(sentToMeta(calls).at(-1)).toBe("It is.\n\nAnything else?");
+  });
+
   test("a person who steps in between two messages has the chat", async () => {
     const calls = outside(says("Yes.\n\nWhere to?"));
     const chat = await chatWithAi("How much is shipping?");

@@ -13,6 +13,7 @@ import * as MarketplaceService from "./marketplace.service";
 import * as Outbound from "./outbound";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
+import { QUOTE_PREVIEW, textOf } from "./text-of";
 
 /** Text that goes out without anyone typing it: the AI's, or an automation's. */
 
@@ -26,11 +27,24 @@ export const isAiPlatform = (platform: string): platform is TAiPlatform =>
 
 type TStored = Awaited<ReturnType<typeof ConversationRepository.updateMessage>>;
 
+/** The message it answers, for its first part to point at. */
+export type TQuoted = {
+  id: string;
+  externalMessageId: string | null;
+  sender: CrmSender;
+  authorName: string | null;
+  content: string;
+  transcript?: string | null;
+  native?: unknown;
+};
+
 /** One message: some text, a file, or in an email both. */
 type TPart = { text: string; file?: TCrmKnowledgeFile };
 
 /** How a reply is written by someone who is there, rather than thrown over. */
 type TPace = {
+  /** Its parts go out as messages of their own, rather than as one. */
+  isSplit: boolean;
   /** Something of ours went out just now: the first part waits as well. */
   isFollowing?: boolean;
   /** Asked before each part that waited: whether it is still ours to answer. */
@@ -46,9 +60,9 @@ function partsOf(
   text: string,
   files: TCrmKnowledgeFile[],
   platform: TAiPlatform,
-  isPaced: boolean
+  isSplit: boolean
 ): TPart[] {
-  const parts: TPart[] = (isPaced ? bubblesOf : splitForPlatform)(
+  const parts: TPart[] = (isSplit ? bubblesOf : splitForPlatform)(
     text,
     platform
   ).map((part) => ({ text: part }));
@@ -71,6 +85,7 @@ export async function send(
     sender,
     sources = [],
     files = [],
+    quoted,
     pace,
     stored,
   }: {
@@ -78,7 +93,8 @@ export async function send(
     sources?: TCrmMessageSource[];
     /** They go out after the text. */
     files?: TCrmKnowledgeFile[];
-    /** Its parts one by one, with "typing…" in between. */
+    quoted?: TQuoted;
+    /** One by one, with "typing…" in between. */
     pace?: TPace;
     /** Each message as it came to be, sent or not. */
     stored?: TStored[];
@@ -86,7 +102,7 @@ export async function send(
 ): Promise<string | null> {
   const { platform } = conversation;
   if (!isAiPlatform(platform)) return "Replies are not possible here";
-  const parts = partsOf(text, files, platform, Boolean(pace));
+  const parts = partsOf(text, files, platform, Boolean(pace?.isSplit));
   // One answer, however many messages: its sources close the last one with text.
   const closing = parts.findLastIndex((part) => part.text);
   const answers =
@@ -101,6 +117,7 @@ export async function send(
       if (!(await pace.goesOn())) return null;
     }
     const { file } = part;
+    const quote = i === 0 ? quoted : undefined;
     const now = new Date();
     const email =
       platform === "EMAIL" ? await Email.envelope(conversation, {}) : null;
@@ -118,6 +135,14 @@ export async function send(
           }
         : {}),
       ...(email ? { email } : {}),
+      ...(quote
+        ? {
+            quotedMessageId: quote.id,
+            quotedContent: textOf(quote).slice(0, QUOTE_PREVIEW),
+            quotedSender: quote.sender,
+            quotedAuthor: quote.authorName,
+          }
+        : {}),
       ...(sources.length > 0 && i === closing ? { aiSources: sources } : {}),
       deliveryStatus: "PENDING",
       createdAt: now,
@@ -145,7 +170,12 @@ export async function send(
                 : {},
               true
             )
-          : await deliver(conversation, platform, part);
+          : await deliver(
+              conversation,
+              platform,
+              part,
+              quote?.externalMessageId
+            );
       tell(
         await ConversationRepository.updateMessage(message.id, {
           externalMessageId,
@@ -173,8 +203,11 @@ export async function send(
     await ConversationRepository.update(conversation.id, {
       lastMessageAt: now,
       // Answered: the team has nothing waiting here, unless it is handed over.
-      // After an automation there still is: it did not read what they wrote.
-      ...(sender === "AI" ? { unreadCount: 0 } : {}),
+      // After an automation there still is: it did not read what they wrote. In a
+      // group it answered one of them, and the rest is as unread as it was.
+      ...(sender === "AI" && !conversation.contact.isGroup
+        ? { unreadCount: 0 }
+        : {}),
     });
   }
   return null;
@@ -184,7 +217,8 @@ export async function send(
 function deliver(
   conversation: TConversationForSending,
   platform: TAiPlatform,
-  { text, file }: TPart
+  { text, file }: TPart,
+  quoted?: string | null
 ): Promise<string | null> {
   if (isSample(conversation.id)) return Promise.resolve(null);
   if (platform !== "TIKTOK_SHOP" && platform !== "TIKTOK") {
@@ -192,9 +226,10 @@ function deliver(
       ? Outbound.sendMedia(
           conversation,
           { ...file, type: CRM_UPLOAD_MEDIA[file.mimeType].type },
-          text
+          text,
+          quoted
         )
-      : Outbound.sendText(conversation, text);
+      : Outbound.sendText(conversation, text, quoted);
   }
   // Labelled as a bot reply on the marketplace.
   return MarketplaceService.send({

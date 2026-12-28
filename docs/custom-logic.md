@@ -68,7 +68,7 @@ What arrives:
   },
   "chat": {
     "id": "01KD…", "channel": "whatsapp", "account": { "id": "…", "name": "Toko Kopi" },
-    "from": "6281234567890", "isCall": false
+    "from": "6281234567890", "isCall": false, "isGroup": false
   },
   "isTest": false
 }
@@ -87,7 +87,10 @@ own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
 - An answer other than 2xx, or none, is told to the AI as "it failed". The tool's line on the
   page says why.
 - `isTest` is true when it comes from "Try it", or from the sample shop.
-- Tools are not used in groups: there it is not one person who asks.
+- **In a WhatsApp group** the AI uses only the tools with "In groups too" on. There
+  `chat.isGroup` is true, `chat.from` is whoever asked, or null when WhatsApp hides their
+  number, and `customer` is null. Everyone in the group reads what it makes of your answer.
+  `handOver` takes the AI out of the whole group until a person gives it back.
 
 ## A check on every reply
 
@@ -119,7 +122,7 @@ Answer within 8 seconds with one of these:
 | `{ "send": false, "reason": "Promises a profit" }` | It does not, and a person takes the chat and reads why |
 
 When there is no answer, or one that is none of these, a person takes the chat. You can choose
-to have it sent anyway.
+to have it sent anyway. In a group nobody takes over: what may not go out is left unsaid.
 
 Not checked: what a person writes or sends, a draft, the fixed texts of an agent and of
 automations, and what the AI **says on a call**, which is spoken as it is thought of. Leave AI

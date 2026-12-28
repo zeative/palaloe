@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
+import { useChannels } from "@/services/channels";
 import { Textarea } from "@/components/ui/textarea";
 import { useOwnToolActions, useTryTool } from "@/services/own-tools";
 import { cn } from "@/utils/classname";
@@ -65,9 +66,13 @@ export function ToolEditor({
   const [key, setKey] = useState<TTypedKey>(undefined);
   const [inputs, setInputs] = useState(() => (from?.inputs ?? []).map(fresh));
   const [isAction, setIsAction] = useState(from?.isAction ?? false);
+  const [inGroups, setInGroups] = useState(tool?.inGroups ?? false);
   const [isTouched, setIsTouched] = useState(false);
   const { save } = useOwnToolActions();
   const attempt = useTryTool();
+  const { data: channels } = useChannels();
+  const hasGroups =
+    tool?.inGroups || channels?.some(({ answersGroups }) => answersGroups);
 
   const request: TOwnToolRequest = {
     name: name.trim(),
@@ -79,6 +84,7 @@ export function ToolEditor({
       options: input.kind === "choice" ? input.options : [],
     })),
     isAction,
+    inGroups,
     isOn: tool?.isOn ?? true,
   };
   const isWhole =
@@ -196,6 +202,17 @@ export function ToolEditor({
               </span>
               <Switch checked={isAction} onCheckedChange={setIsAction} />
             </label>
+            {hasGroups ? (
+              <label className="flex min-h-8 items-center justify-between gap-4 text-sm">
+                <span>
+                  In groups too
+                  <span className="text-subtle-foreground block text-xs">
+                    Everyone there reads the answer
+                  </span>
+                </span>
+                <Switch checked={inGroups} onCheckedChange={setInGroups} />
+              </label>
+            ) : null}
 
             <TryOut
               inputs={inputs}

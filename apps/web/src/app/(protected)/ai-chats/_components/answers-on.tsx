@@ -1,5 +1,6 @@
 "use client";
 
+import { isViaPhone } from "@palaloe/contracts";
 import { isOffered } from "@/services/channels";
 import { useState } from "react";
 import { AccountTag } from "@/components/account-tag";
@@ -44,12 +45,17 @@ type Channel = {
   canSend: boolean;
   chatbotEnabled: boolean;
   replyGuardMode: ReplyGuardMode;
+  externalChannelId: string;
+  /** Its groups come in at all. */
+  groups: boolean;
+  answersGroups: boolean;
 };
 
 type ChannelsResponse = { content?: { entries?: Channel[] } };
 type Agent = { id: string; name: string };
 
-type ChannelField = "agentConfigId" | "chatbotEnabled" | "replyGuardMode";
+type ChannelField =
+  "agentConfigId" | "chatbotEnabled" | "replyGuardMode" | "answersGroups";
 type ChannelPatch = Partial<Pick<Channel, ChannelField>>;
 
 // Read and optimistic writes must share this exact key, or the flip silently misses the cache.
@@ -185,7 +191,27 @@ function ChannelRow({
         <>
           {/* What it does there matters once it answers there. */}
           {channel.chatbotEnabled ? (
-            <span className="flex items-center gap-1.5 @max-2xl:order-last @max-2xl:basis-full">
+            <span className="flex flex-wrap items-center gap-1.5 @max-2xl:order-last @max-2xl:basis-full">
+              {isViaPhone(channel) && channel.groups ? (
+                <label
+                  title="When someone tags it or replies to it"
+                  className="text-muted-foreground flex h-8 cursor-pointer items-center gap-2 pr-1.5 text-sm @max-2xl:order-last @max-2xl:basis-full @max-2xl:justify-between @max-2xl:pr-0"
+                >
+                  In groups
+                  <Switch
+                    checked={channel.answersGroups}
+                    disabled={isPending(channel.id, "answersGroups")}
+                    onCheckedChange={(on) => {
+                      void save(channel, "answersGroups", on, failed);
+                      if (on)
+                        toast.success("It answers in groups when tagged", {
+                          description: "Or when someone replies to it",
+                        });
+                    }}
+                    aria-label={`The AI answers in groups on ${channel.name}`}
+                  />
+                </label>
+              ) : null}
               <Select
                 value={channel.agentConfigId ?? "none"}
                 disabled={isPending(channel.id, "agentConfigId")}

@@ -27,7 +27,7 @@ import * as Native from "./native";
 import { withReaction } from "./reaction";
 import { asArray, asString, isObject } from "./read";
 import * as Realtime from "./realtime";
-import { textOf } from "./text-of";
+import { QUOTE_PREVIEW, textOf } from "./text-of";
 
 /**
  * Meta's messaging webhooks, after the controller has checked the signature.
@@ -41,7 +41,6 @@ import { textOf } from "./text-of";
 type TJson = Record<string, unknown>;
 
 export const MAX_CONTENT = 4096;
-const QUOTE_PREVIEW = 300;
 
 /**
  * Unix seconds (as a string, as Meta sends it) to a Date; now when absent.

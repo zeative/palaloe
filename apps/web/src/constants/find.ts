@@ -68,7 +68,8 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   },
   "/dashboard": { words: "report statistics numbers laporan statistik" },
   "/ai-agents": {
-    words: "agent persona prompt instruction personality bot asisten gaya",
+    words:
+      "agent persona prompt instruction personality bot tone language split messages asisten gaya bahasa pecah pisah pesan",
   },
   "/knowledgebase/documents": {
     words: "document knowledge upload file pdf website dokumen pengetahuan",
@@ -82,7 +83,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "answers-on",
         "Where the AI answers",
-        "turn on off channel account whatsapp instagram agent nyalain matikan aktif silent",
+        "turn on off channel account whatsapp instagram agent group groups grup nyalain matikan aktif silent",
       ],
       [
         "knowledge",

@@ -155,7 +155,13 @@ describe("what the AI asks of the company's service", () => {
       tool: "check_membership",
       arguments: { member_number: "A-102" },
       customer: { id: chat.contactId, phone: SARI, channel: "whatsapp" },
-      chat: { id: chat.id, channel: "whatsapp", from: SARI, isCall: false },
+      chat: {
+        id: chat.id,
+        channel: "whatsapp",
+        from: SARI,
+        isCall: false,
+        isGroup: false,
+      },
       isTest: false,
     });
     const [first, second] = calls.filter(({ url }) =>

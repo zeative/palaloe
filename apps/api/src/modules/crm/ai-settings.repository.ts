@@ -149,7 +149,11 @@ export async function setChannelAgent(
 
 export async function setChannelAutomation(
   id: string,
-  data: { chatbotEnabled?: boolean; replyGuardMode?: CrmReplyGuardMode }
+  data: {
+    chatbotEnabled?: boolean;
+    replyGuardMode?: CrmReplyGuardMode;
+    answersGroups?: boolean;
+  }
 ) {
   return prisma.$transaction(async (tx) => {
     const channel = await tx.crmChannel.update({
@@ -163,6 +167,23 @@ export async function setChannelAutomation(
       await tx.crmConversation.updateMany({
         where: { channelId: id, status: "AI_HANDLED" },
         data: { status: "AGENT_HANDLED" },
+      });
+    }
+    // A group is not waiting for anyone, so those there are go along at once.
+    const isInGroups = channel.chatbotEnabled && channel.answersGroups;
+    if (
+      data.answersGroups !== undefined ||
+      (data.chatbotEnabled && isInGroups)
+    ) {
+      await tx.crmConversation.updateMany({
+        where: {
+          channelId: id,
+          contact: { isGroup: true },
+          ...(isInGroups
+            ? { status: "AGENT_HANDLED", assignedTo: null }
+            : { status: "AI_HANDLED" }),
+        },
+        data: { status: isInGroups ? "AI_HANDLED" : "AGENT_HANDLED" },
       });
     }
     return channel;

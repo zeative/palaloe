@@ -432,7 +432,7 @@ async function brief(one: TLive): Promise<void> {
       used: new Set(),
       own,
       usedOwn: new Set(),
-      chat: OwnTools.chatOf(conversation, true),
+      chat: OwnTools.chatOf(conversation, { isCall: true }),
     };
     const voice = await Voice.open(
       speaker,

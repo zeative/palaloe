@@ -52,6 +52,7 @@ const view = (row: OwnTool): TOwnTool => ({
   hasKey: row.encryptedKey !== null,
   inputs: inputsOf(row),
   isAction: row.isAction,
+  inGroups: row.inGroups,
   isOn: row.isOn,
   runs: row.runs,
   problem: row.problem,
@@ -130,11 +131,17 @@ export const active = () =>
     orderBy: { createdAt: "asc" },
   });
 
-/** Not in a group: there it is not one person who asks. */
+/**
+ * In a group only those that were let in, as everyone there reads the answer; and
+ * not for a draft, which is not for one person who asked.
+ */
 export const offered = (
   tools: OwnTool[],
   { isDraft, isGroup }: { isDraft: boolean; isGroup: boolean }
-) => tools.filter(({ isAction }) => !isGroup && !(isDraft && isAction));
+) =>
+  tools.filter(({ isAction, inGroups }) =>
+    isGroup ? inGroups && !isDraft : !(isDraft && isAction)
+  );
 
 export const asTool = (row: OwnTool): TTool => ({
   type: "function",
@@ -153,6 +160,8 @@ export type TToolChat = {
   /** Who writes, as the platform itself says: a number, a username, an address. */
   from: string | null;
   isCall: boolean;
+  /** Others read it as well; `from` is the one who asked. */
+  isGroup: boolean;
 };
 export const chatOf = (
   chat: {
@@ -161,25 +170,33 @@ export const chatOf = (
     externalId: string;
     channel: { id: string; name: string };
     contact: {
+      isGroup: boolean;
       noWhatsapp: string | null;
       instagramUsername: string | null;
       tiktokUsername: string | null;
     };
   },
-  isCall = false
+  {
+    isCall = false,
+    asker = null,
+  }: {
+    isCall?: boolean /** The number of who asked in a group. */;
+    asker?: string | null;
+  } = {}
 ): TToolChat => ({
   id: chat.id,
   channel: openChannelOf(chat.platform),
   account: { id: chat.channel.id, name: chat.channel.name },
   from:
     chat.platform === "WHATSAPP"
-      ? chat.contact.noWhatsapp
+      ? (asker ?? chat.contact.noWhatsapp)
       : chat.platform === "INSTAGRAM"
         ? chat.contact.instagramUsername
         : chat.platform === "TIKTOK"
           ? chat.contact.tiktokUsername
           : chat.externalId,
   isCall,
+  isGroup: chat.contact.isGroup,
 });
 
 /** What the AI gave, as the inputs want it; or what to ask the customer for. */
@@ -309,6 +326,7 @@ export const testCustomer = (phone?: string) => {
       account: { id: "test", name: "Test" },
       from: digits,
       isCall: false,
+      isGroup: false,
     },
     isTest: true,
   };

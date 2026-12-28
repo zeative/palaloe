@@ -279,6 +279,8 @@ model CrmChannel {
   replyGuardMode    CrmReplyGuardMode @default(OFF)
   /// Whether a number linked by its QR code brings its groups along.
   groups            Boolean           @default(true)
+  /// Whether the AI answers in them, when it is tagged or replied to.
+  answersGroups     Boolean           @default(false)
   /// Whether newsletters and notifications to a mailbox come in as well.
   automatic         Boolean           @default(false)
   /// Who picks up when a customer calls.
@@ -886,6 +888,8 @@ model CrmAiAgent {
   /// "id" or "en": the language replies are written in. "auto" is the customer's.
   language            String       @default("en")
   isFormal            Boolean      @default(false)
+  /// Two things to say go out as two messages, rather than as one.
+  splitsReplies       Boolean      @default(true)
   welcomeMessage      String?
   fallbackMessage     String?
   escalationMessage   String?
@@ -991,6 +995,8 @@ model OwnTool {
   inputs       Json     @default("[]")
   /// It changes something there.
   isAction     Boolean  @default(false)
+  /// The AI may use it in groups, where everyone reads the answer.
+  inGroups     Boolean  @default(false)
   isOn         Boolean  @default(true)
   runs         Int      @default(0)
   /// Why the last time failed.

@@ -181,8 +181,8 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
   Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
 - **Voice messages** you can read, and the AI can answer.
 - **Campaigns and templates** for WhatsApp and Instagram.
-- **What WhatsApp itself can do:** groups, voice messages, polls, places, contacts,
-  reactions, editing and taking back.
+- **What WhatsApp itself can do:** groups, where the AI answers when it is tagged, voice
+  messages, polls, places, contacts, reactions, editing and taking back.
 - **Your store's orders** beside the chat and in the AI's answers, through
   [two small endpoints](docs/store-connection.md).
 - **Any model:** OpenAI, Claude, Gemini, OpenRouter, Qwen, DeepSeek, Mistral, Groq, Grok, or a

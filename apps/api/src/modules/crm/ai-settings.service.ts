@@ -7,6 +7,7 @@ import {
   type crmUpdateAiAgentSchema,
   type crmUpdateAiConfigSchema,
   isCrmMarketplacePlatform,
+  isViaPhone,
   type TCrmChannel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -194,6 +195,7 @@ export function channelView(row: TChannelRow): TCrmChannel {
     agentConfigId: row.agentConfigId,
     agentConfig: row.agentConfig,
     chatbotEnabled: row.chatbotEnabled,
+    answersGroups: row.answersGroups,
     replyGuardMode: row.replyGuardMode,
     marketplace: marketplaceView(row.marketplaceShop),
     createdAt: row.createdAt.toISOString(),
@@ -237,6 +239,9 @@ export async function setChannelAutomation(
   }
   if (data.chatbotEnabled && !(await Providers.isReady())) {
     return fail(Providers.NOT_READY, 409);
+  }
+  if (data.answersGroups && !isViaPhone(existing)) {
+    return fail("Only a number linked by its QR code has groups", 422);
   }
   const channel = await AiSettingsRepository.setChannelAutomation(id, data);
   return ok(channelView(channel));

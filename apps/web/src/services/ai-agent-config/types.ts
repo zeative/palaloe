@@ -8,6 +8,7 @@ export type TAiAgentConfigResponse = {
   systemPrompt: string;
   language: string;
   isFormal: boolean;
+  splitsReplies: boolean;
   welcomeMessage?: string | null;
   fallbackMessage?: string | null;
   escalationMessage?: string | null;
@@ -40,6 +41,7 @@ export type TCreateAiAgentConfigRequest = {
   systemPrompt: string;
   language?: string;
   isFormal?: boolean;
+  splitsReplies?: boolean;
   welcomeMessage?: string;
   fallbackMessage?: string;
   escalationMessage?: string;

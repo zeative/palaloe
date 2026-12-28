@@ -9,6 +9,7 @@ import {
   maxFiles,
   REPLY_SCHEMA,
   readReply,
+  type TAsker,
   type TChatPlatform,
   type TOfferedFile,
   type TPersona,
@@ -241,10 +242,12 @@ export async function compose(input: {
   history: THistory;
   /** What the customer is asking, for the knowledge base. */
   question: string;
+  /** In a group: whose question it is. */
+  asker?: TAsker;
   /** For a draft: what the agent has typed so far, "" when nothing. */
   draft?: string;
 }): Promise<TComposed> {
-  const { conversation, platform, settings, history, question } = input;
+  const { conversation, platform, settings, history, question, asker } = input;
   const isDraft = input.draft !== undefined;
   const { contact } = conversation;
   const { model } = settings;
@@ -267,8 +270,10 @@ export async function compose(input: {
   });
   const tools = [
     ...without(settings.tools, {
-      handOver: isDraft,
+      // One of them asking for a person must not end it for everyone.
+      handOver: isDraft || contact.isGroup,
       writes: isDraft || contact.isGroup,
+      orders: contact.isGroup,
     }),
     ...own.map(OwnTools.asTool),
   ];
@@ -282,7 +287,7 @@ export async function compose(input: {
     used: new Set(),
     own,
     usedOwn: new Set(),
-    chat: OwnTools.chatOf(conversation),
+    chat: OwnTools.chatOf(conversation, { asker: asker?.phone }),
   };
   const messages: Ai.TChatMessage[] = [
     {
@@ -292,6 +297,7 @@ export async function compose(input: {
         platform,
         customerName: contact.isGroup ? null : contact.name || null,
         groupName: contact.isGroup ? contact.name : null,
+        asker,
         passages: knowledge.hits,
         files,
         isGreeted:
