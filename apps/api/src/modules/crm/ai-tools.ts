@@ -300,13 +300,21 @@ export const TOOL_CATALOG: Record<TCrmAiTool, TToolSpec> = {
 
 /** What it writes down: not for a draft, which is only being tried out. */
 const WRITES: readonly TCrmAiTool[] = ["save_deal", "remind_team"];
-/** The tools without some: `without` a colleague at hand, or anyone to sell to. */
+/**
+ * The tools without some: `without` a colleague at hand, anyone to sell to, or one
+ * customer whose orders these are.
+ */
 export const without = (
   tools: TTool[],
-  { handOver = false, writes = false }: { handOver?: boolean; writes?: boolean }
+  {
+    handOver = false,
+    writes = false,
+    orders = false,
+  }: { handOver?: boolean; writes?: boolean; orders?: boolean }
 ) =>
   tools.filter(({ function: { name } }) => {
     if (handOver && name === "escalate_to_human") return false;
+    if (orders && name === "check_order") return false;
     return !(writes && (WRITES as readonly string[]).includes(name));
   });
 

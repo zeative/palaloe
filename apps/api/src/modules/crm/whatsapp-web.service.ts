@@ -17,6 +17,7 @@ import {
   phoneOf,
   pictureUrl,
 } from "$pkg/whatsapp-web";
+import * as AiReply from "./ai-reply";
 import * as Automations from "./automation.engine";
 import * as CallEvents from "./call-events";
 import * as ChannelRepository from "./channel.repository";
@@ -156,6 +157,10 @@ async function customerOf(chat: string, name: string | null) {
   return upsertWhatsappContact(phone, phone ? null : chat, name);
 }
 
+/** Not one of those that come in together after a while without a connection. */
+const CALL_AGE_MS = 15 * 60_000;
+const isFresh = (at: Date) => Date.now() - at.getTime() < CALL_AGE_MS;
+
 /** What someone is called: as the phone saved them, or as they call themselves. */
 const nameOf = (payload: TJson) =>
   [payload.sender_display_name, payload.from_name]
@@ -277,9 +282,13 @@ async function handleMessage(
     refreshExternalId: true,
     at,
     sender,
-    isForPeople: inGroup,
+    isForPeople: inGroup && !channel.answersGroups,
   });
   const quoted = asString(payload.replied_to_id);
+  const quote = await quoteOf(
+    conversation.id,
+    quoted ? messageKey(phone, quoted) : null
+  );
   const stored = await storeMessage({
     conversationId: conversation.id,
     sender,
@@ -296,10 +305,7 @@ async function handleMessage(
         }
       : {}),
     ...(native ? { native } : {}),
-    ...(await quoteOf(
-      conversation.id,
-      quoted ? messageKey(phone, quoted) : null
-    )),
+    ...quote,
   });
   if (!stored) return;
 
@@ -310,6 +316,17 @@ async function handleMessage(
       })
     : stored;
   await announceMessage("WHATSAPP", conversation.id, row, created);
+  if (!isOurs && inGroup && channel.answersGroups && isFresh(at)) {
+    AiReply.heardInGroup(conversation.id, {
+      id: stored.id,
+      author: asString(payload.from) ?? "",
+      isCall:
+        quote.quotedSender === "AI" ||
+        asArray(payload.mentions).some(
+          (who) => phoneOf(asString(who)) === phone
+        ),
+    });
+  }
   if (!isOurs && !inGroup) {
     await Automations.onMessage({
       ...conversation,

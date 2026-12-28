@@ -62,6 +62,8 @@ export const ownToolSchema = z
     inputs: z.array(toolInputSchema).max(TOOL_INPUTS_MAX).default([]),
     /** It changes something there, so it is never used only to try out a draft. */
     isAction: z.boolean().default(false),
+    /** In groups as well, where everyone reads the answer. */
+    inGroups: z.boolean().default(false),
     isOn: z.boolean().default(true),
   })
   .superRefine(({ inputs }, ctx) => {
@@ -89,6 +91,7 @@ export type TOwnTool = {
   hasKey: boolean;
   inputs: TToolInput[];
   isAction: boolean;
+  inGroups: boolean;
   isOn: boolean;
   /** How often it was used. */
   runs: number;

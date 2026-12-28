@@ -5,6 +5,7 @@ import {
 } from "@palaloe/contracts";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
+import { phoneOf } from "$pkg/whatsapp-web";
 import { compose, settingsFor } from "./ai-compose";
 import type { TReplyVerdict } from "./ai-prompt";
 import * as AiSettingsRepository from "./ai-settings.repository";
@@ -37,6 +38,10 @@ import { isIndonesian } from "./word-search";
  *
  * It stands down whenever a person is involved: a thread taken over, closed
  * or escalated, or answered by the team in the meantime, is left alone.
+ *
+ * In a group people talk to each other. It answers who calls it there, by a tag or
+ * by a reply to what it wrote, and it stays: nothing it cannot do ends it for all.
+ *
  * Everything runs in this process; a restart drops pending replies, and the
  * customer's next message starts a new one.
  */
@@ -45,6 +50,8 @@ const DEBOUNCE_MS = 5_000;
 /** Customer messages after the last reply, read as one question. */
 const MAX_PENDING = 10;
 const GUARD_MESSAGE_CHARS = 500;
+/** How someone is tagged: by their number, or an ID that hides it. */
+const TAG = /@\d{6,}/g;
 const DEFAULT_ESCALATION_TEXT: Record<string, string> = {
   id: "Baik kak, aku sambungkan ke tim kami ya. Mohon ditunggu sebentar 🙏",
   en: "Sure, I'm passing you to our team. They'll be with you shortly 🙏",
@@ -64,6 +71,8 @@ function theirLanguage(
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const running = new Map<string, Promise<void>>();
+/** In a group: who called, and with which message, until they are answered. */
+const callers = new Map<string, Map<string, string>>();
 /** Threads that got a new message while their reply was being written. */
 const rerun = new Set<string>();
 let stopping = false;
@@ -79,6 +88,20 @@ export function schedule(conversationId: string) {
   }, DEBOUNCE_MS);
   timer.unref?.();
   timers.set(conversationId, timer);
+}
+
+/** A message in a group: a call for the AI, or more from someone who just called. */
+export function heardInGroup(
+  conversationId: string,
+  { id, author, isCall }: { id: string; author: string; isCall: boolean }
+) {
+  const waiting = callers.get(conversationId) ?? new Map<string, string>();
+  if (!waiting.has(author)) {
+    if (!isCall) return;
+    waiting.set(author, id);
+    callers.set(conversationId, waiting);
+  }
+  schedule(conversationId);
 }
 
 function fire(conversationId: string) {
@@ -122,6 +145,7 @@ export async function stopAiReplies() {
   if (housekeeping) clearInterval(housekeeping);
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
+  callers.clear();
   await Promise.allSettled([...running.values()]);
 }
 
@@ -148,6 +172,10 @@ async function stillOurs(conversationId: string, lastSeenId: string) {
     await ConversationRepository.findForSending(conversationId);
   if (conversation?.status !== "AI_HANDLED") return null;
   if (!conversation.channel.chatbotEnabled) return null;
+  if (conversation.contact.isGroup) {
+    // The others go on talking.
+    return conversation.channel.answersGroups ? conversation : null;
+  }
   const [latest] = await ConversationRepository.recentMessages(
     conversationId,
     1
@@ -182,31 +210,65 @@ async function tooMany(conversationId: string): Promise<string | null> {
   return null;
 }
 
+type THistory = Awaited<
+  ReturnType<typeof ConversationRepository.recentMessages>
+>;
+
 /** Answers the thread now, without waiting for the customer to finish. */
 export async function replyNow(conversationId: string): Promise<void> {
+  const waiting = callers.get(conversationId);
+  callers.delete(conversationId);
   const conversation =
     await ConversationRepository.findForSending(conversationId);
   if (conversation?.status !== "AI_HANDLED") return;
-  const { channel, platform } = conversation;
+  const { channel, contact } = conversation;
   if (!channel.chatbotEnabled) return;
-  if (!Reply.isAiPlatform(platform)) return;
   if (replyBlocker(conversation)) return;
 
   const settings = await settingsFor(conversation);
-  const history = await ConversationRepository.recentMessages(
+  const recent = await ConversationRepository.recentMessages(
     conversationId,
     settings.historySize + MAX_PENDING
   );
-  const lastReplyAt = history.findLastIndex((m) => m.sender !== "USER");
-  const pending = history.slice(lastReplyAt + 1).slice(-MAX_PENDING);
-  // Answered already, by the team or by an earlier run.
-  if (pending.length === 0) return;
-  const lastSeen = history.at(-1);
+  if (!contact.isGroup) {
+    const lastReplyAt = recent.findLastIndex((m) => m.sender !== "USER");
+    const pending = recent.slice(lastReplyAt + 1).slice(-MAX_PENDING);
+    await answer(conversation, settings, recent, pending);
+    return;
+  }
+
+  if (!waiting || !channel.answersGroups) return;
+  for (const [author, first] of waiting) {
+    const from = recent.findIndex(({ id }) => id === first);
+    if (from < 0) continue;
+    const pending = recent
+      .slice(from)
+      .filter(({ authorId }) => authorId === author)
+      .slice(-MAX_PENDING);
+    // What was said after it is not what they asked about.
+    const until = recent.findIndex(({ id }) => id === pending.at(-1)?.id);
+    await answer(conversation, settings, recent.slice(0, until + 1), pending);
+  }
+}
+
+/** Answers what is pending, the end of this history. */
+async function answer(
+  conversation: TConversationForSending,
+  settings: Awaited<ReturnType<typeof settingsFor>>,
+  history: THistory,
+  pending: THistory
+): Promise<void> {
+  const { id: conversationId, channel, platform } = conversation;
+  if (!Reply.isAiPlatform(platform)) return;
+  // None: answered already, by the team or by an earlier run.
+  const lastSeen = pending.at(-1);
   if (!lastSeen) return;
+  const { isGroup } = conversation.contact;
+  const giveUp = isGroup ? keepQuiet : escalate;
 
   const enough = await tooMany(conversationId);
   if (enough) {
-    await escalate(conversation, enough);
+    await giveUp(conversation, enough);
     return;
   }
 
@@ -225,6 +287,8 @@ export async function replyNow(conversationId: string): Promise<void> {
     await VoiceNotes.hear(history);
     const question = pending
       .map((m) => (m.mediaType ? textOf(m) : m.content).trim())
+      // The tag itself, "@6281234567890", asks nothing.
+      .map((text) => (isGroup ? text.replace(TAG, "").trim() : text))
       .filter(Boolean)
       .join("\n");
     const guardMode = channel.replyGuardMode;
@@ -235,6 +299,14 @@ export async function replyNow(conversationId: string): Promise<void> {
       settings,
       history: history.slice(-(settings.historySize + pending.length)),
       question,
+      ...(isGroup
+        ? {
+            asker: {
+              name: lastSeen.authorName ?? "Someone",
+              phone: phoneOf(lastSeen.authorId),
+            },
+          }
+        : {}),
     });
 
     // Escalating through the tool already puts a person on it.
@@ -282,7 +354,9 @@ export async function replyNow(conversationId: string): Promise<void> {
         agent: settings.persona.name,
         sources: composed.sources,
         contactId: conversation.contact.id,
-        chat: OwnTools.chatOf(conversation),
+        chat: OwnTools.chatOf(conversation, {
+          asker: isGroup ? phoneOf(lastSeen.authorId) : null,
+        }),
         history,
       });
       if (looked.send) answer = looked.text;
@@ -295,19 +369,19 @@ export async function replyNow(conversationId: string): Promise<void> {
 
     if (silenced) {
       // The guard keeps an unsupported answer from going out; a person takes it.
-      await escalate(
+      await giveUp(
         current,
         SILENCE_REASON[composed.verdict] ?? "The AI could not write an answer"
       );
       return;
     }
     if (heldBack !== null) {
-      await escalate(current, heldBack);
+      await giveUp(current, heldBack);
       return;
     }
     if (!answer && files.length === 0) {
       // Nothing to say must not mean silence.
-      await escalate(current, "The AI could not write an answer");
+      await giveUp(current, "The AI could not write an answer");
       return;
     }
 
@@ -316,7 +390,9 @@ export async function replyNow(conversationId: string): Promise<void> {
     // An email opens with its own; two of them would be one too many. An agent
     // that keeps its replies whole greets and answers in one message.
     const welcome =
-      firstReply && platform !== "EMAIL" ? settings.welcomeMessage : null;
+      firstReply && platform !== "EMAIL" && !isGroup
+        ? settings.welcomeMessage
+        : null;
     const isSplit = settings.persona.splitsReplies;
     const opening = isSplit ? welcome : null;
     if (opening && !(await send(current, opening, { isSplit }))) return;
@@ -328,6 +404,8 @@ export async function replyNow(conversationId: string): Promise<void> {
       files,
       isSplit,
       isFollowing: Boolean(opening),
+      // Which of them it answers.
+      ...(isGroup ? { quoted: lastSeen } : {}),
     });
     if (!isOut) return;
     if (composed.escalation) {
@@ -338,7 +416,7 @@ export async function replyNow(conversationId: string): Promise<void> {
     const reason = Ai.describeError(error);
     log.error("AI reply failed", { conversationId, reason });
     const current = await stillOurs(conversationId, lastSeen.id);
-    if (current) await escalate(current, `The AI could not answer: ${reason}`);
+    if (current) await giveUp(current, `The AI could not answer: ${reason}`);
   } finally {
     Realtime.publish(platform, "ai_typing_stop", { conversationId });
   }
@@ -355,6 +433,7 @@ async function send(
   }: {
     sources?: TCrmMessageSource[];
     files?: TCrmKnowledgeFile[];
+    quoted?: Reply.TQuoted;
     isSplit: boolean;
     isFollowing?: boolean;
   }
@@ -372,8 +451,14 @@ async function send(
   });
   if (trouble === null) return true;
   // A person has to follow up on a reply that did not arrive.
-  await escalate(conversation, `The AI reply was not delivered: ${trouble}`);
+  const giveUp = conversation.contact.isGroup ? keepQuiet : escalate;
+  await giveUp(conversation, `The AI reply was not delivered: ${trouble}`);
   return false;
+}
+
+/** In a group: nobody there is anyone's to take over, so it only says nothing. */
+async function keepQuiet({ id }: TConversationForSending, reason: string) {
+  log.warn("The AI kept quiet in a group", { conversationId: id, reason });
 }
 
 /** Hands the thread to the team, with the reason shown in the inbox. */

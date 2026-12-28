@@ -100,12 +100,27 @@ const ownToolLines = (tools: TOwnToolLine[]) =>
         `What ${tools.length === 1 ? "this one is" : "these are"} for is part of what you help with. Ask the customer for what is missing before you use one, and never make a value up.`,
       ];
 
+/** Someone in a group who tagged us, or replied to what the AI wrote. */
+export type TAsker = { name: string; phone: string | null };
+
+function groupRules(name: string, asker: TAsker | undefined) {
+  return [
+    `This is a group chat called "${name}". Each message starts with the name of whoever wrote it; do not start the reply with a name.`,
+    asker
+      ? `The last message is from ${asker.name}, who called you: answer that one. The others are talking to each other, and what they say is only there to understand it.`
+      : "",
+    "Everyone in the group reads your answer: never ask for someone's personal details here, and do not repeat any, such as their phone number, address or order.",
+  ];
+}
+
 type TPromptInput = {
   persona: TPersona;
   platform: TChatPlatform;
   customerName: string | null;
   /** Set in a group, where each message starts with who wrote it. */
   groupName?: string | null;
+  /** Who called it there. */
+  asker?: TAsker;
   passages: TKnowledgeHit[];
   /** What it may send along. */
   files?: TOfferedFile[];
@@ -265,9 +280,7 @@ export function buildSystemPrompt(input: TPromptInput): string {
       "Never ask for passwords, card numbers or one-time codes.",
       `Current time: ${today} (WIB).`,
       input.customerName ? `The customer's name: ${input.customerName}.` : "",
-      input.groupName
-        ? `This is a group chat called "${input.groupName}". Each message starts with the name of whoever wrote it; do not start the reply with a name.`
-        : "",
+      ...(input.groupName ? groupRules(input.groupName, input.asker) : []),
     ]
       .filter(Boolean)
       .join("\n")
@@ -435,6 +448,8 @@ type THistoryMessage = {
   sender: "USER" | "AI" | "AGENT";
   content: string;
   authorName?: string | null;
+  /** What it replies to. Told in a group, where that can be anyone's message. */
+  quotedContent?: string | null;
   native?: unknown;
   mediaType: string | null;
   /** What is said in it, for a voice message that was heard. */
@@ -471,7 +486,10 @@ export function historyMessages(messages: THistoryMessage[]): TChatMessage[] {
             : "";
     const text = [note, message.content.trim()].filter(Boolean).join(" ");
     if (!text) continue;
-    const by = message.authorName ? `${message.authorName}: ` : "";
+    const to = message.quotedContent
+      ? ` (replying to "${message.quotedContent}")`
+      : "";
+    const by = message.authorName ? `${message.authorName}${to}: ` : "";
     const role = message.sender === "USER" ? "user" : "assistant";
     const last = turns.at(-1);
     // Consecutive messages from one side read as one turn; ours the way they

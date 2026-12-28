@@ -83,7 +83,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "answers-on",
         "Where the AI answers",
-        "turn on off channel account whatsapp instagram agent nyalain matikan aktif silent",
+        "turn on off channel account whatsapp instagram agent group groups grup nyalain matikan aktif silent",
       ],
       [
         "knowledge",

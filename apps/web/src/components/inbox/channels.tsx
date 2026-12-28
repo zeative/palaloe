@@ -128,9 +128,10 @@ export function replyLock(
 
 /** Why the AI cannot answer here by itself, or undefined. */
 export function aiOff(chat: TChat): string | undefined {
-  if (chat.contact?.isGroup) return "The AI doesn't answer in groups";
   if (chat.platform === "SHOPEE") return "Shopee doesn't allow AI replies";
   if (!chat.channel?.chatbotEnabled)
-    return "AI replies are off for this account. Turn them on under AI configuration.";
+    return "AI replies are off for this account. Turn them on under AI, Chats.";
+  if (chat.contact?.isGroup && !chat.channel.answersGroups)
+    return "The AI doesn't answer in groups. Turn it on under AI, Chats.";
   return undefined;
 }

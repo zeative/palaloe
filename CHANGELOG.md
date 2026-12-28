@@ -2,6 +2,22 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.10.0 - 2026-12-28
+
+### New
+
+- **The AI answers in WhatsApp groups,** where you let it: AI, Chats, "In groups", for a number
+  linked by its QR code. It answers who tags the number or replies to it, and quotes them. It
+  leaves the rest of the talk alone, and shares nobody's details or orders there.
+- **Your own tools work there too,** each once you switch on "In groups too". Someone asks for a
+  feature in the group, and it is filed in your system.
+- **One message or several:** "Splits long replies", in how an agent speaks. Off, it writes
+  everything in one message, with the first hello in front.
+
+### For your own service
+
+- What it is sent has `chat.isGroup`. In a group `customer` is null, and `chat.from` is who asked.
+
 ## 0.9.0 - 2026-12-28
 
 ### New

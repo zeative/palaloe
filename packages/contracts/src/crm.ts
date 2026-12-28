@@ -1057,10 +1057,11 @@ export const crmChannelAutomationSchema = z
   .strictObject({
     chatbotEnabled: z.boolean(),
     replyGuardMode: z.enum(CRM_REPLY_GUARD_MODES),
+    answersGroups: z.boolean(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
-    message: "Send chatbotEnabled or replyGuardMode",
+    message: "Send what is to change",
   });
 export type TCrmChannelAutomationRequest = z.infer<
   typeof crmChannelAutomationSchema
@@ -1165,6 +1166,8 @@ export type TCrmChannel = {
   agentConfigId: string | null;
   agentConfig: { id: string; name: string } | null;
   chatbotEnabled: boolean;
+  /** In its groups as well, when it is tagged or replied to. */
+  answersGroups: boolean;
   replyGuardMode: TCrmReplyGuardMode;
   /** The connected shop behind a marketplace channel; null for Meta channels. */
   marketplace: TCrmMarketplaceShop | null;
