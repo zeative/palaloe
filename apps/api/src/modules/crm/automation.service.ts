@@ -6,6 +6,7 @@ import type {
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import { accountOf } from "$pkg/connections";
 import { prisma } from "$pkg/prisma";
 import * as AutomationRepository from "./automation.repository";
 import * as Comments from "./comments.service";
@@ -126,9 +127,13 @@ async function prepare(
         }
       }
     } catch (error) {
+      const isUnified = accountOf(
+        "instagram",
+        channel.externalChannelId
+      )?.login;
       const hint =
         channel.type === "INSTAGRAM"
-          ? " Its token needs instagram_business_manage_comments."
+          ? ` Its token needs ${isUnified ? "instagram_manage_comments" : "instagram_business_manage_comments"}.`
           : "";
       return fail(`${Comments.refusal(channel, error)}.${hint}`, 422);
     }

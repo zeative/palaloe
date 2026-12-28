@@ -175,16 +175,12 @@ function MetaWebhook({
       <Text>
         {connection.heard ? (
           "Meta delivers them to this address."
-        ) : channel === "whatsapp" ? (
-          connection.on ? (
-            <>
-              Paste both at Meta, save, then switch on <Said>messages</Said>.
-            </>
-          ) : (
-            "Filled in at Meta for you, once it has the keys."
-          )
+        ) : connection.on ? (
+          <>
+            Paste both at Meta, save, then switch on <Said>messages</Said>.
+          </>
         ) : (
-          "Paste both at Meta, then save."
+          "Filled in at Meta for you, once it has the keys."
         )}
       </Text>
       {url ? (
@@ -228,9 +224,10 @@ function MetaSteps({
         ) : (
           <Text>
             <Out href={META_PAGES.createApp}>Create an app</Out>, add{" "}
-            <Said>Instagram</Said>, then{" "}
-            <Said>API setup with Instagram login</Said>. Your account has to be
-            a professional one.
+            <Said>Instagram</Said>, open{" "}
+            <Said>API setup with Unified login</Said> and{" "}
+            <Said>Create new configuration</Said>. Your account has to be a
+            professional one.
           </Text>
         )}
       </Step>

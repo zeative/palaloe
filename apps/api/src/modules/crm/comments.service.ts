@@ -349,10 +349,9 @@ export async function listen(
     if (messages) await Marketplace.withTiktok(id, Tiktok.allowCommentMessages);
     return;
   }
-  const token = accountOf("instagram", externalChannelId)?.accessToken;
-  await listenToInstagram(externalChannelId, token as string, {
-    comments: true,
-  });
+  const keys = accountOf("instagram", externalChannelId);
+  if (!keys) throw new Error("This Instagram account is not connected");
+  await listenToInstagram(keys, { comments: true });
 }
 
 export function refusal(channel: CrmChannel, error: unknown): string {

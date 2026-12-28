@@ -27,7 +27,7 @@ import {
   webAddress,
 } from "$pkg/address";
 import { env } from "$pkg/config";
-import { accountsOf, isOn } from "$pkg/connections";
+import { accountsOf, isOn, stateOf } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import { sign } from "$pkg/secrets";
@@ -252,10 +252,12 @@ async function toPaste(): Promise<TConnection[]> {
   });
   const had = (service: TConnection) =>
     older.some(({ id }) => id === service || id.startsWith(`${service}:`));
+  // Meta was told, but for an app with Instagram Login.
+  const waits = accountsOf("instagram").some(
+    ({ id, keys }) => !(keys.login && stateOf(id)?.heard)
+  );
   return [
-    ...(accountsOf("instagram").length > 0 && had("instagram")
-      ? ["instagram" as const]
-      : []),
+    ...(waits && had("instagram") ? ["instagram" as const] : []),
     ...(["shopee", "tiktok-shop"] as const).filter(
       (service) => isOn(service) && had(service)
     ),

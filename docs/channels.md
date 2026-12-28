@@ -37,8 +37,8 @@ cloudflared tunnel --url http://localhost
 
 Open the `https://` address it prints and sign in: from then on that is where platforms
 deliver. The next tunnel has another address, so open that one the same way. WhatsApp
-is told by itself; Instagram and the marketplaces have to be given it again (Settings,
-Domain lists them).
+and Instagram are told by themselves; the marketplaces, and Instagram in an
+[older app](#instagram), have to be given it again (Settings, Domain lists them).
 
 ## WhatsApp by QR code
 
@@ -212,27 +212,36 @@ Mailtrap for the address, as above.
 
 ## Instagram
 
-Through the Instagram API with Instagram Login, for a professional account. Add
-Instagram to an app at Meta, then "API setup with Instagram login".
+For a professional account. Add Instagram to an app at Meta, open "API setup with
+Unified login", then "Create new configuration" and "Use this configuration". The
+permissions for ads that come with it can be taken out: Palaloe needs
+`instagram_basic` and `instagram_manage_messages`, and `instagram_manage_comments` for
+[comments](#comments).
 
 | Asked for | Where it is |
 |---|---|
 | App ID, App secret | As for WhatsApp; it can be the same app |
-| Instagram app secret | The app, Instagram, API setup, at the top |
-| Access token | On the same page: add the account, then Generate token |
+| Access token | "Generate access tokens" on that page: Add account, accept the invitation on Instagram's website (Settings, Website permissions, Apps and websites, Tester invites), then Generate token |
 
-Meta lets nobody but you set this webhook: under "Configure webhooks" on that
-same page, paste the callback URL and the verify token Palaloe shows. The step
-ticks itself off once Meta has come by.
+Palaloe sets the webhook itself, unless the app already sends Instagram's messages
+somewhere else. When Meta refuses, it shows the callback URL and the verify token to paste
+under "Configure webhooks".
 
-Instagram's tokens last 60 days. Palaloe renews yours a month ahead, and
-Connections says so if Meta ever refuses. The 24-hour rule applies here too,
-without templates.
+The token lasts as long as the configuration says, which is for ever unless you choose
+otherwise.
+
+**An older app** may have "API setup with Instagram login" instead, which Meta no longer
+gives to new ones. It goes on working. Its token begins with `IG`: Palaloe sees that, and
+asks for the Instagram app secret at the top of that page as well. There the webhook is
+only yours to set, under "Configure webhooks". Such a token lasts 60 days; Palaloe renews
+it a month ahead, and Connections says so if Meta ever refuses.
+
+The 24-hour rule applies here too, without templates.
 
 Comments can be [answered with a message](#comments): Instagram allows one for each,
 within a week of it, and no second one until they write back. The token needs
-`instagram_business_manage_comments` ticked when it is generated; an older one may lack
-it, which the page says.
+`instagram_manage_comments` (`instagram_business_manage_comments` with Instagram login);
+one without it says so on the page.
 
 ## TikTok
 

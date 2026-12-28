@@ -1,11 +1,16 @@
-import { env } from "$pkg/config";
-import { graphRequest, graphUrl, INSTAGRAM_GRAPH, MetaApiError } from ".";
+import {
+  graphRequest,
+  graphUrl,
+  INSTAGRAM_GRAPH,
+  instagramUrl,
+  MetaApiError,
+} from ".";
 
 /**
  * What it takes to connect an account at Meta, with keys that are not in use
  * yet: whether they are right, what they open, and having its messages sent
- * here. WhatsApp's callback address can be set for the owner; Instagram's only
- * in Meta's own dashboard.
+ * here. The callback address can be set for the owner, but for Instagram Login's:
+ * that one is only in Meta's own dashboard.
  */
 
 const ids = (value: string) => encodeURIComponent(value);
@@ -125,11 +130,24 @@ export async function registerNumber(
   });
 }
 
-const WHATSAPP_EVENTS = "whatsapp_business_account";
-export const WHATSAPP_FIELDS = ["messages", "calls"];
+/** What Palaloe reads of each, and the least it can do with. */
+export const EVENTS = {
+  whatsapp: {
+    object: "whatsapp_business_account",
+    fields: ["messages", "calls"],
+    least: ["messages"],
+  },
+  instagram: {
+    object: "instagram",
+    fields: ["messages", "message_reactions", "comments"],
+    least: ["messages", "message_reactions"],
+  },
+} as const;
+export type TDelivered = keyof typeof EVENTS;
 
-/** Where an app has WhatsApp's events delivered now, if anywhere. */
-export async function whatsappCallback(
+/** Where an app has these events delivered now, if anywhere. */
+export async function callbackOf(
+  service: TDelivered,
   appId: string,
   appSecret: string
 ): Promise<{ url: string; fields: string[] } | null> {
@@ -142,7 +160,8 @@ export async function whatsappCallback(
     ? (json.data as Record<string, unknown>[])
     : [];
   const row = rows.find(
-    ({ object, active }) => object === WHATSAPP_EVENTS && active !== false
+    ({ object, active }) =>
+      object === EVENTS[service].object && active !== false
   );
   const url = text(row?.callback_url);
   if (!url) return null;
@@ -157,39 +176,60 @@ export async function whatsappCallback(
 }
 
 /** Meta calls the address at once, and refuses it when the word is not echoed. */
-export async function setWhatsappCallback(
+export async function setCallback(
+  service: TDelivered,
   appId: string,
   appSecret: string,
   callback: { url: string; verifyToken: string }
 ) {
-  const subscribe = (fields: string) =>
+  const { object, fields: all, least } = EVENTS[service];
+  const subscribe = (fields: readonly string[]) =>
     graphRequest(
       graphUrl(`${ids(appId)}/subscriptions`),
       appToken(appId, appSecret),
       {
         method: "POST",
         body: {
-          object: WHATSAPP_EVENTS,
+          object,
           callback_url: callback.url,
           verify_token: callback.verifyToken,
-          fields,
+          fields: fields.join(","),
           include_values: true,
         },
       }
     );
-  // An app that may not have calls still gets its messages.
-  await subscribe(WHATSAPP_FIELDS.join(",")).catch(() => subscribe("messages"));
+  // An app that may not have all of it still gets its messages.
+  await subscribe(all).catch(() => subscribe(least));
 }
 
-const instagramUrl = (path: string) =>
-  `${INSTAGRAM_GRAPH}/${env.META_GRAPH_API_VERSION}/${path}`;
+export type TInstagramAccount = { id: string; username: string | null };
 
-/** Whose Instagram token this is. */
+/** The accounts a token of the Unified login opens. */
+export async function instagramAccounts(
+  token: string
+): Promise<TInstagramAccount[]> {
+  const json = await graphRequest(
+    instagramUrl(
+      "unified",
+      "me/assigned_instagram_accounts?fields=id,username&limit=100"
+    ),
+    token,
+    { method: "GET" }
+  );
+  const rows = Array.isArray(json.data)
+    ? (json.data as Record<string, unknown>[])
+    : [];
+  return rows.flatMap((row) =>
+    row.id ? [{ id: String(row.id), username: text(row.username) }] : []
+  );
+}
+
+/** Whose token of Instagram Login this is. */
 export async function instagramAccount(
   token: string
-): Promise<{ id: string; username: string | null }> {
+): Promise<TInstagramAccount> {
   const json = await graphRequest(
-    `${instagramUrl("me")}?fields=user_id,username`,
+    instagramUrl(undefined, "me?fields=user_id,username"),
     token,
     { method: "GET" }
   );
@@ -204,23 +244,22 @@ export async function instagramAccount(
   return { id: String(row.user_id), username: text(row.username) };
 }
 
-/** What Palaloe reads of Instagram's events. */
-const INSTAGRAM_EVENTS = "messages,message_reactions";
-
 /** With its comments as well, for a token that may read those. */
 export async function listenToInstagram(
-  accountId: string,
-  token: string,
+  {
+    accountId,
+    accessToken,
+    login,
+  }: { accountId: string; accessToken: string; login?: "unified" },
   { comments = false } = {}
 ) {
+  const { fields, least } = EVENTS.instagram;
   const query = new URLSearchParams({
-    subscribed_fields: comments
-      ? `${INSTAGRAM_EVENTS},comments`
-      : INSTAGRAM_EVENTS,
+    subscribed_fields: (comments ? fields : least).join(","),
   });
   await graphRequest(
-    `${instagramUrl(`${ids(accountId)}/subscribed_apps`)}?${query}`,
-    token,
+    instagramUrl(login, `${ids(accountId)}/subscribed_apps?${query}`),
+    accessToken,
     { method: "POST" }
   );
 }

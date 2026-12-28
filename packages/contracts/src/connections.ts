@@ -112,8 +112,11 @@ export const CONNECTION_FIELDS = {
   instagram: {
     appId: { schema: digits("1234567890123456") },
     appSecret: { schema: key, secret: true },
-    instagramAppSecret: { schema: key, secret: true },
     accessToken: { schema: key, secret: true },
+    /** Which of the accounts the token opens, when it opens several. */
+    instagramId: { schema: digits("17841405822304914"), optional: true },
+    /** Only an app from before Meta's Unified login has one. */
+    instagramAppSecret: { schema: key, secret: true, optional: true },
   },
   mailbox: {
     address: {

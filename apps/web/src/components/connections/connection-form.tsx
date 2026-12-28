@@ -31,7 +31,12 @@ import { formatDate } from "@/utils/format";
 const SOON = 14 * 24 * 60 * 60 * 1000;
 
 /** Asked only when the service says it has to be. */
-const ON_REQUEST = ["phoneNumberId", "pin"];
+const ON_REQUEST = [
+  "phoneNumberId",
+  "pin",
+  "instagramId",
+  "instagramAppSecret",
+];
 /** Where a mailbox is, which its address mostly tells. */
 const SERVERS = ["imap", "smtp", "user"];
 
@@ -93,7 +98,10 @@ export function ConnectionForm({
       // Taken from the other account: only what is this one's own is left.
       (!sameAs || name === "accessToken" || ON_REQUEST.includes(name)) &&
       (!sameAs || id === "instagram" || ON_REQUEST.includes(name)) &&
-      (!ON_REQUEST.includes(name) || ask?.field === name) &&
+      // Or there is one, that may have to be another.
+      (!ON_REQUEST.includes(name) ||
+        ask?.field === name ||
+        !!connection.hints[name]) &&
       // Found by the address, unless it said they were not.
       (!SERVERS.includes(name) || showsServers),
   );
