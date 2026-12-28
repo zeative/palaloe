@@ -895,6 +895,8 @@ const crmAiAgentFields = {
   systemPrompt: z.string().trim().min(1).max(CRM_AI_LIMITS.systemPrompt),
   language: z.enum(CRM_AI_LANGUAGES),
   isFormal: z.boolean(),
+  /** Two things to say go out as two messages, rather than as one. */
+  splitsReplies: z.boolean(),
   welcomeMessage: optionalText(CRM_AI_LIMITS.message),
   fallbackMessage: optionalText(CRM_AI_LIMITS.message),
   escalationMessage: optionalText(CRM_AI_LIMITS.message),
@@ -916,6 +918,7 @@ export const crmCreateAiAgentSchema = z.strictObject({
   agentType: crmAiAgentFields.agentType.default("CUSTOM"),
   language: crmAiAgentFields.language.default(CRM_AI_LANGUAGE_AUTO),
   isFormal: crmAiAgentFields.isFormal.default(false),
+  splitsReplies: crmAiAgentFields.splitsReplies.default(true),
   isActive: crmAiAgentFields.isActive.default(true),
 });
 export type TCrmCreateAiAgentRequest = z.input<typeof crmCreateAiAgentSchema>;

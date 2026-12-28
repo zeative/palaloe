@@ -65,6 +65,7 @@ const schema = z.object({
     .min(1, "Write the instructions this agent follows"),
   language: z.string().min(1, "Choose a language"),
   isFormal: z.boolean(),
+  splitsReplies: z.boolean(),
   welcomeMessage: z.string(),
   fallbackMessage: z.string(),
   escalationMessage: z.string(),
@@ -92,6 +93,7 @@ const DEFAULTS: FormValues = {
     "You are the customer service agent for our store. Answer briefly, warmly and clearly.",
   language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
+  splitsReplies: true,
   welcomeMessage: "",
   fallbackMessage: "",
   escalationMessage: "",
@@ -111,6 +113,7 @@ const toValues = (a: Agent): FormValues => ({
   systemPrompt: a.systemPrompt ?? "",
   language: a.language || "en",
   isFormal: a.isFormal ?? true,
+  splitsReplies: a.splitsReplies ?? true,
   welcomeMessage: a.welcomeMessage ?? "",
   fallbackMessage: a.fallbackMessage ?? "",
   escalationMessage: a.escalationMessage ?? "",
@@ -133,6 +136,7 @@ const toBody = (v: FormValues) => ({
   systemPrompt: v.systemPrompt,
   language: v.language,
   isFormal: v.isFormal,
+  splitsReplies: v.splitsReplies,
   welcomeMessage: text(v.welcomeMessage),
   fallbackMessage: text(v.fallbackMessage),
   escalationMessage: text(v.escalationMessage),
@@ -417,6 +421,19 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                           { value: "casual", label: "Casual" },
                           { value: "formal", label: "Formal" },
                         ]}
+                      />
+                    </Fact>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="splitsReplies"
+                  render={({ field }) => (
+                    <Fact label="Splits long replies">
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-label="Splits long replies into several messages"
                       />
                     </Fact>
                   )}

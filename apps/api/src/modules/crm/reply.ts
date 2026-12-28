@@ -31,6 +31,8 @@ type TPart = { text: string; file?: TCrmKnowledgeFile };
 
 /** How a reply is written by someone who is there, rather than thrown over. */
 type TPace = {
+  /** Its parts go out as messages of their own, rather than as one. */
+  isSplit: boolean;
   /** Something of ours went out just now: the first part waits as well. */
   isFollowing?: boolean;
   /** Asked before each part that waited: whether it is still ours to answer. */
@@ -46,9 +48,9 @@ function partsOf(
   text: string,
   files: TCrmKnowledgeFile[],
   platform: TAiPlatform,
-  isPaced: boolean
+  isSplit: boolean
 ): TPart[] {
-  const parts: TPart[] = (isPaced ? bubblesOf : splitForPlatform)(
+  const parts: TPart[] = (isSplit ? bubblesOf : splitForPlatform)(
     text,
     platform
   ).map((part) => ({ text: part }));
@@ -78,7 +80,7 @@ export async function send(
     sources?: TCrmMessageSource[];
     /** They go out after the text. */
     files?: TCrmKnowledgeFile[];
-    /** Its parts one by one, with "typing…" in between. */
+    /** One by one, with "typing…" in between. */
     pace?: TPace;
     /** Each message as it came to be, sent or not. */
     stored?: TStored[];
@@ -86,7 +88,7 @@ export async function send(
 ): Promise<string | null> {
   const { platform } = conversation;
   if (!isAiPlatform(platform)) return "Replies are not possible here";
-  const parts = partsOf(text, files, platform, Boolean(pace));
+  const parts = partsOf(text, files, platform, Boolean(pace?.isSplit));
   // One answer, however many messages: its sources close the last one with text.
   const closing = parts.findLastIndex((part) => part.text);
   const answers =

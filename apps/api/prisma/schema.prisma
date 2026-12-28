@@ -886,6 +886,8 @@ model CrmAiAgent {
   /// "id" or "en": the language replies are written in. "auto" is the customer's.
   language            String       @default("en")
   isFormal            Boolean      @default(false)
+  /// Two things to say go out as two messages, rather than as one.
+  splitsReplies       Boolean      @default(true)
   welcomeMessage      String?
   fallbackMessage     String?
   escalationMessage   String?

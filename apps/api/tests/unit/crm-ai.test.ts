@@ -435,6 +435,12 @@ describe("the reply prompt", () => {
     expect(formal).not.toContain("casual with someone casual");
     const mail = buildSystemPrompt({ ...base, platform: "EMAIL" });
     expect(mail).not.toContain("an empty line between them");
+    const whole = buildSystemPrompt({
+      ...base,
+      persona: { ...DEFAULT_PERSONA, splitsReplies: false },
+    });
+    expect(whole).not.toContain("an empty line between them");
+    expect(whole).toContain("goes out as one message");
     // What a person sends is one text, however long it is.
     expect(buildSystemPrompt({ ...base, draft: "" })).not.toContain(
       "an empty line between them"
@@ -643,6 +649,7 @@ describe("AI request schemas", () => {
     expect(agent.agentType).toBe("CUSTOM");
     expect(agent.language).toBe("auto");
     expect(agent.isActive).toBe(true);
+    expect(agent.splitsReplies).toBe(true);
     expect(agent.welcomeMessage).toBeNull();
     expect(agent.modelOverride).toBeNull();
   });

@@ -68,7 +68,8 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   },
   "/dashboard": { words: "report statistics numbers laporan statistik" },
   "/ai-agents": {
-    words: "agent persona prompt instruction personality bot asisten gaya",
+    words:
+      "agent persona prompt instruction personality bot tone language split messages asisten gaya bahasa pecah pisah pesan",
   },
   "/knowledgebase/documents": {
     words: "document knowledge upload file pdf website dokumen pengetahuan",

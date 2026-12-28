@@ -313,14 +313,21 @@ export async function replyNow(conversationId: string): Promise<void> {
 
     // The agent's greeting opens a thread the shop has never answered.
     const firstReply = !history.some((m) => m.sender !== "USER");
-    // An email opens with its own; two of them would be one too many.
+    // An email opens with its own; two of them would be one too many. An agent
+    // that keeps its replies whole greets and answers in one message.
     const welcome =
       firstReply && platform !== "EMAIL" ? settings.welcomeMessage : null;
-    if (welcome && !(await send(current, welcome))) return;
-    const isOut = await send(current, answer, {
+    const isSplit = settings.persona.splitsReplies;
+    const opening = isSplit ? welcome : null;
+    if (opening && !(await send(current, opening, { isSplit }))) return;
+    const text = opening
+      ? answer
+      : [welcome, answer].filter(Boolean).join("\n\n");
+    const isOut = await send(current, text, {
       sources: composed.sources,
       files,
-      isFollowing: Boolean(welcome),
+      isSplit,
+      isFollowing: Boolean(opening),
     });
     if (!isOut) return;
     if (composed.escalation) {
@@ -342,18 +349,21 @@ async function send(
   conversation: TConversationForSending,
   text: string,
   {
+    isSplit,
     isFollowing,
     ...rest
   }: {
     sources?: TCrmMessageSource[];
     files?: TCrmKnowledgeFile[];
+    isSplit: boolean;
     isFollowing?: boolean;
-  } = {}
+  }
 ): Promise<boolean> {
   const trouble = await Reply.send(conversation, text, {
     sender: "AI",
     ...rest,
     pace: {
+      isSplit,
       isFollowing,
       goesOn: async () =>
         (await ConversationRepository.findForSending(conversation.id))

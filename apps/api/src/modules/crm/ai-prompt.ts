@@ -57,6 +57,7 @@ export type TPersona = {
   systemPrompt: string;
   language: string;
   isFormal: boolean;
+  splitsReplies: boolean;
   knowledgeContext: string | null;
   forbiddenTopics: string | null;
 };
@@ -71,6 +72,7 @@ export const DEFAULT_PERSONA: TPersona = {
   ].join("\n"),
   language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
+  splitsReplies: true,
   knowledgeContext: null,
   forbiddenTopics: null,
 };
@@ -187,7 +189,9 @@ function manner({ persona, platform, draft, isGreeted }: TPromptInput) {
     "Asked whether you are a person, say that you are the shop's AI assistant.",
     isMail || draft !== undefined
       ? ""
-      : `Most replies are one message. When there are two things to say, such as an answer and then a question, put an empty line between them: each part goes out as a message of its own, ${MAX_BUBBLES} at most.`,
+      : !persona.splitsReplies
+        ? "The reply goes out as one message: write it as one, without empty lines."
+        : `Most replies are one message. When there are two things to say, such as an answer and then a question, put an empty line between them: each part goes out as a message of its own, ${MAX_BUBBLES} at most.`,
   ];
 }
 
