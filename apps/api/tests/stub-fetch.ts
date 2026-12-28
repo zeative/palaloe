@@ -41,3 +41,34 @@ export function stubFetch(
 export function restoreFetch() {
   globalThis.fetch = realFetch;
 }
+
+type TMessage = {
+  content?: string | null;
+  tool_calls?: {
+    id: string;
+    function: { name: string; arguments: string };
+  }[];
+};
+
+/** What OpenAI answers with, for a message as every other provider writes it. */
+export function openAiSays(message: unknown = {}) {
+  const { content, tool_calls = [] } = message as TMessage;
+  return {
+    status: "completed",
+    output: [
+      ...(content
+        ? [
+            {
+              type: "message",
+              content: [{ type: "output_text", text: content }],
+            },
+          ]
+        : []),
+      ...tool_calls.map(({ id, function: fn }) => ({
+        type: "function_call",
+        call_id: id,
+        ...fn,
+      })),
+    ],
+  };
+}

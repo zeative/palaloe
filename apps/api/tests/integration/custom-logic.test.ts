@@ -28,7 +28,7 @@ import * as AiReply from "$modules/crm/ai-reply";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import { prisma } from "$pkg/prisma";
 import * as Service from "$pkg/service";
-import { stubFetch, type TCall } from "../stub-fetch";
+import { openAiSays, stubFetch, type TCall } from "../stub-fetch";
 import {
   addPerson,
   app,
@@ -77,8 +77,8 @@ const world = ({ model = [], service = () => ({}) }: TWorld = {}) =>
   stubFetch((call) => {
     const { url } = call;
     if (url.host.endsWith("acme.test")) return service(call);
-    if (url.pathname.endsWith("/chat/completions")) {
-      return { choices: [{ message: model.shift(), finish_reason: "stop" }] };
+    if (url.pathname.endsWith("/responses")) {
+      return openAiSays(model.shift());
     }
     if (url.pathname.endsWith("/embeddings")) {
       return { data: [{ index: 0, embedding: new Array(512).fill(0.1) }] };
@@ -157,7 +157,7 @@ describe("what the AI asks of the company's service", () => {
       isTest: false,
     });
     const [first, second] = calls.filter(({ url }) =>
-      url.pathname.endsWith("/chat/completions")
+      url.pathname.endsWith("/responses")
     );
     expect(JSON.stringify(first?.body)).toContain(MEMBER.when);
     expect(JSON.stringify(second?.body)).toContain('\\"since\\":2024');
@@ -229,9 +229,7 @@ describe("what the AI asks of the company's service", () => {
     const chat = await chatWithAi("I want to meet");
     const { status } = await owner("POST", crm.conversationDraft(chat.id), {});
     expect(status).toBe(200);
-    const asked = calls.find(({ url }) =>
-      url.pathname.endsWith("/chat/completions")
-    );
+    const asked = calls.find(({ url }) => url.pathname.endsWith("/responses"));
     expect(JSON.stringify(asked?.body)).not.toContain("book_a_meeting");
   });
 

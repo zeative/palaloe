@@ -1,4 +1,13 @@
 import type { TAiModel, TProvider } from "@palaloe/contracts";
+import { eventsOf, isEvents } from "./events";
+import {
+  adjust,
+  askedFor,
+  start,
+  type TEffort,
+  type TManners,
+} from "./openai-manners";
+import * as Responses from "./openai-responses";
 import {
   AiError,
   asString,
@@ -15,11 +24,12 @@ import {
 } from "./types";
 
 /**
- * Every provider that speaks OpenAI's chat completions, over plain fetch.
+ * Every provider that speaks OpenAI's chat completions, over plain fetch, and
+ * OpenAI itself over its newer API (`openai-responses`).
  * They agree on the shape and differ in the details: what the token limit is
  * called, whether a temperature is allowed, whether an answer can be held to a
- * schema, and that last one per model too. What is known goes in `start`; the
- * rest is learned from the refusal and remembered.
+ * schema, and that last one per model too (`openai-manners`). What a refusal
+ * taught is remembered.
  */
 
 const EMBED_TIMEOUT_MS = 30_000;
@@ -88,84 +98,14 @@ function refusal(provider: TProvider, status: number, json: unknown) {
 
 // --- Chat -----------------------------------------------------------------
 
-type TManners = {
-  tokens: "max_tokens" | "max_completion_tokens";
-  /** How the answer is held to its shape: strictly, as any JSON, or by asking. */
-  format: "schema" | "object" | "asked";
-  temperature: boolean;
-  /** The least it can be told to think; null once it knows no such thing. */
-  effort: TEffort | null;
-};
-/** From not at all; each model knows some of these words. */
-const EFFORTS = ["none", "minimal", "low"] as const;
-type TEffort = (typeof EFFORTS)[number];
-
-const start = (
-  provider: TProvider,
-  thinking: TChatInput["thinking"]
-): TManners => ({
-  tokens: ["openai", "groq", "xai"].includes(provider)
-    ? "max_completion_tokens"
-    : "max_tokens",
-  // DeepSeek takes json_object only; Mistral names the schema differently;
-  // Groq cannot hold an answer to a schema and offer tools at once.
-  format: ["deepseek", "mistral"].includes(provider)
-    ? "object"
-    : provider === "groq"
-      ? "asked"
-      : "schema",
-  temperature: true,
-  effort: !thinking ? null : thinking === "off" ? "none" : "low",
-});
-
 const learned = new Map<string, TManners>();
 const MAX_TRIES = 8;
 
-/** What to change after a refusal, or null when nothing here would help. */
-function adjust(manners: TManners, error: AiError): TManners | null {
-  if (error.status !== 400 && error.status !== 422) return null;
-  if (error.keyRefused) return null;
-  const said = error.message.toLowerCase();
-  // Before the others: "reasoning_effort … response_format" is about the first.
-  if (manners.effort && /reasoning|effort|thinking/.test(said)) {
-    const next = EFFORTS[EFFORTS.indexOf(manners.effort) + 1];
-    const isUnknown =
-      /unrecogni[sz]ed|unknown|unexpected|extra|permitted|unsupported param/.test(
-        said
-      );
-    return { ...manners, effort: isUnknown ? null : (next ?? null) };
-  }
-  if (manners.temperature && said.includes("temperature")) {
-    return { ...manners, temperature: false };
-  }
-  if (said.includes("max_tokens") || said.includes("max_completion_tokens")) {
-    // It names both, "use X instead of Y": whichever was sent is wrong.
-    const other =
-      manners.tokens === "max_tokens" ? "max_completion_tokens" : "max_tokens";
-    if (said.includes(other) || said.includes("unsupported")) {
-      return { ...manners, tokens: other };
-    }
-  }
-  if (
-    manners.format !== "asked" &&
-    /response_format|json|schema|structured|mime type/.test(said)
-  ) {
-    return {
-      ...manners,
-      format: manners.format === "schema" ? "object" : "asked",
-    };
-  }
-  return null;
-}
-
-function toWire(messages: TChatMessage[], ask: string | null): unknown[] {
-  return messages.map((message, i) => {
+function toWire(messages: TChatMessage[]): unknown[] {
+  return messages.map((message) => {
     if (message.role === "assistant") {
       const { raw, ...plain } = message;
       return isObject(raw) ? raw : plain;
-    }
-    if (i === 0 && ask && message.role === "system") {
-      return { ...message, content: `${message.content}\n\n${ask}` };
     }
     if (message.role === "user" && message.images) {
       const { images, content, role } = message;
@@ -202,13 +142,9 @@ function bodyFor(
   maxTokens: number
 ) {
   const { responseSchema: shape } = input;
-  const ask =
-    shape && manners.format !== "schema"
-      ? `Answer with one JSON object and nothing around it. It must fit this JSON schema:\n${JSON.stringify(shape.schema)}`
-      : null;
   return {
     model: input.model,
-    messages: toWire(input.messages, ask),
+    messages: toWire(askedFor(input, manners)),
     [manners.tokens]: maxTokens,
     ...(input.tools?.length ? { tools: input.tools, tool_choice: "auto" } : {}),
     ...(shape && manners.format === "schema"
@@ -279,7 +215,7 @@ async function overheard(
   res: Response,
   onText: (piece: string) => void
 ): Promise<TJson> {
-  if (!res.headers.get("content-type")?.includes("event-stream")) {
+  if (!isEvents(res)) {
     const json: unknown = await res.json().catch(() => null);
     return isObject(json) ? json : {};
   }
@@ -328,22 +264,7 @@ async function overheard(
       known.id ??= part.id;
     }
   };
-  const decoder = new TextDecoder();
-  let kept = "";
-  const read = (line: string) => {
-    if (!line.startsWith("data:")) return;
-    try {
-      take(JSON.parse(line.slice(5)));
-    } catch {
-      // "[DONE]"
-    }
-  };
-  for await (const piece of res.body as unknown as AsyncIterable<Uint8Array>) {
-    const lines = (kept + decoder.decode(piece, { stream: true })).split("\n");
-    kept = lines.pop() ?? "";
-    lines.forEach(read);
-  }
-  read(kept);
+  for await (const event of eventsOf(res)) take(event);
   const made = calls.filter(Boolean).map(({ index: _index, ...call }) => call);
   return {
     choices: [
@@ -361,29 +282,62 @@ async function overheard(
   };
 }
 
+type TOver = {
+  path: string;
+  bodyFor: (
+    to: TAiConnection,
+    input: TChatInput,
+    manners: TManners,
+    maxTokens: number
+  ) => TJson;
+  read: (to: TAiConnection, json: TJson) => TChatResult;
+  overheard: (
+    to: TAiConnection,
+    res: Response,
+    onText: (piece: string) => void
+  ) => Promise<TJson>;
+};
+const overCompletions: TOver = {
+  path: "/chat/completions",
+  bodyFor,
+  read: (_to, json) => read(json),
+  overheard: (_to, res, onText) => overheard(res, onText),
+};
+const overResponses: TOver = {
+  path: Responses.PATH,
+  bodyFor: (_to, input, manners, maxTokens) =>
+    Responses.bodyFor(input, manners, maxTokens),
+  read: Responses.read,
+  overheard: Responses.overheard,
+};
+
 export async function chat(
   to: TAiConnection,
   input: TChatInput
 ): Promise<TChatResult> {
   const who = `${to.provider} ${to.baseUrl} ${input.model} ${input.thinking}`;
-  let manners = learned.get(who) ?? start(to.provider, input.thinking);
+  let manners = learned.get(who) ?? start(to, input.thinking);
   let maxTokens = input.maxTokens;
   let gaveRoom = false;
   for (let left = MAX_TRIES; ; left--) {
     try {
       const { onText, signal, timeoutMs = CHAT_TIMEOUT_MS } = input;
-      const body = bodyFor(to, input, manners, maxTokens);
+      const over =
+        manners.api === "responses" ? overResponses : overCompletions;
+      const body = over.bodyFor(to, input, manners, maxTokens);
       const init = { body, timeoutMs, signal };
-      const result = read(
+      const result = over.read(
+        to,
         onText
-          ? await overheard(
-              await ask(to, "/chat/completions", {
+          ? await over.overheard(
+              to,
+              await ask(to, over.path, {
                 ...init,
                 body: { ...body, stream: true },
               }),
               onText
             )
-          : await request(to, "/chat/completions", init)
+          : await request(to, over.path, init)
       );
       learned.set(who, manners);
       // A model that thinks can spend the whole limit before its first word.
@@ -444,7 +398,7 @@ export async function embed(
 
 /** Models that do something other than write an answer. */
 const NOT_CHAT =
-  /embed|whisper|tts|dall-e|image|imagen|veo|sora|audio|realtime|transcri|moderat|guard|rerank|ocr|speech|voice|lyria|video|computer-use|davinci|babbage|similarity|-instruct-0914|:batch$|:tee$/i;
+  /embed|whisper|tts|dall-e|image|imagen|veo|sora|audio|realtime|transcri|moderat|guard|rerank|ocr|speech|voice|lyria|video|(^|[/-])live(-|$)|computer-use|davinci|babbage|similarity|-instruct-0914|:batch$|:tee$/i;
 
 /** Models that turn text into numbers, by what they are called. */
 const EMBEDS =
