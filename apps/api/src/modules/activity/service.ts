@@ -5,9 +5,9 @@ import {
   type TActivityKind,
   type TActivityPage,
 } from "@palaloe/contracts";
-import { ulid } from "ulid";
 import type { z } from "zod";
 import { deviceOf } from "$lib/device";
+import { nextId } from "$lib/id";
 import { ok, type Result } from "$lib/result";
 import { log, requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -43,7 +43,7 @@ export async function note(
   try {
     await prisma.activity.create({
       data: {
-        id: ulid(),
+        id: nextId(),
         kind,
         userId: by?.id,
         name: by?.name,

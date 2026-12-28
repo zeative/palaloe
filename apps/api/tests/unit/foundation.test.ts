@@ -2,11 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { signInSchema, updateProfileSchema } from "@palaloe/contracts";
 import { Hono } from "hono";
 import { fieldErrors } from "$lib/http";
+import { nextId } from "$lib/id";
 import { isReachable } from "$lib/reachable";
 import { onShutdown, shutdown } from "$lib/shutdown";
 import { addressOf, callerKey, createBucket } from "$lib/throttle";
 import { newCode, sameCode } from "$modules/auth/setup";
 import { envSchema } from "$pkg/config";
+
+test("of two IDs made at once, the later one sorts later", () => {
+  const made = Array.from({ length: 1_000 }, nextId);
+  expect(made.toSorted()).toEqual(made);
+  expect(new Set(made).size).toBe(made.length);
+});
 
 describe("throttling", () => {
   test("a burst is allowed, then one request per refill", () => {
