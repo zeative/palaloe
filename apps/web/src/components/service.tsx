@@ -30,6 +30,7 @@ export function ServiceFields({
   onKey,
   hasKey,
   errors = [],
+  isSigned = true,
   autoFocus,
 }: {
   id: string;
@@ -40,6 +41,8 @@ export function ServiceFields({
   /** One is kept already. */
   hasKey: boolean;
   errors?: TFieldError[];
+  /** It can check that it was us. An MCP server only knows a key. */
+  isSigned?: boolean;
   autoFocus?: boolean;
 }) {
   const problem = (name: string) =>
@@ -53,12 +56,14 @@ export function ServiceFields({
         label="Address"
         error={problem("url")}
         action={
-          <Link
-            href="/webhooks#signing"
-            className="tap text-muted-foreground hover:text-foreground text-xs"
-          >
-            Signing key
-          </Link>
+          isSigned ? (
+            <Link
+              href="/webhooks#signing"
+              className="tap text-muted-foreground hover:text-foreground text-xs"
+            >
+              Signing key
+            </Link>
+          ) : null
         }
       >
         <Input

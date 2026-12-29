@@ -353,6 +353,19 @@ export const originalOf = async (messageId: string) =>
   (await prisma.crmEmailOriginal.findUnique({ where: { messageId } }))?.html ??
   null;
 
+/**
+ * What the AI answered one person in groups. Each answer there points at the message
+ * it is for, and that one says who wrote it.
+ */
+export async function aiAnswersTo(author: string, since: Date) {
+  const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
+    SELECT count(*) FROM "CrmMessage" answer
+    JOIN "CrmMessage" asked ON asked.id = answer."quotedMessageId"
+    WHERE answer.sender = 'AI' AND answer."createdAt" > ${since}
+      AND asked."authorId" = ${author}`;
+  return Number(row?.count ?? 0);
+}
+
 /** How often the AI answered, in one chat or in all of them. */
 export const aiRepliesSince = (since: Date, conversationId?: string) =>
   prisma.crmMessage.count({
@@ -364,10 +377,22 @@ export const aiRepliesSince = (since: Date, conversationId?: string) =>
     },
   });
 
+/** The AI knows nothing of before `at`: in one chat, or in all of them. */
+export const startOver = (at: Date, id?: string) =>
+  prisma.crmConversation.updateMany({
+    where: { ...(id ? { id } : {}) },
+    data: { aiSince: at },
+  });
+
 /** The last `take` messages, oldest first, for the AI's context. */
-export async function recentMessages(conversationId: string, take: number) {
+export async function recentMessages(
+  conversationId: string,
+  take: number,
+  /** Only what came later. */
+  since?: Date | null
+) {
   const rows = await prisma.crmMessage.findMany({
-    where: { conversationId },
+    where: { conversationId, ...(since ? { createdAt: { gt: since } } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take,
     select: {

@@ -38,6 +38,7 @@ import {
   signIn,
   useDatabase,
 } from "./harness";
+import { answers, chatWithAi, says, uses } from "./talk";
 
 /** The four doors to a company's own systems: tools, the reply check, webhooks, the API. */
 
@@ -87,35 +88,6 @@ const world = ({ model = [], service = () => ({}) }: TWorld = {}) =>
     }
     return { messages: [{ id: `wamid.${Math.random()}` }], success: true };
   });
-const uses = (name: string, args: unknown) => ({
-  content: null,
-  tool_calls: [
-    {
-      id: `t-${name}`,
-      type: "function",
-      function: { name, arguments: JSON.stringify(args) },
-    },
-  ],
-});
-const says = (reply: string) => ({
-  content: JSON.stringify({ verdict: "answer", reply, excerpts: [] }),
-});
-const chatWithAi = async (text: string) => {
-  await receiveWhatsapp({ from: SARI, text });
-  await prisma.crmChannel.updateMany({ data: { chatbotEnabled: true } });
-  const chat = await prisma.crmConversation.findFirstOrThrow();
-  await prisma.crmConversation.update({
-    where: { id: chat.id },
-    data: { status: "AI_HANDLED" },
-  });
-  return chat;
-};
-const answers = () =>
-  prisma.crmMessage.findMany({
-    where: { sender: "AI" },
-    orderBy: { createdAt: "asc" },
-  });
-
 describe("what the AI asks of the company's service", () => {
   const MEMBER: TOwnToolRequest = {
     name: "Check membership",

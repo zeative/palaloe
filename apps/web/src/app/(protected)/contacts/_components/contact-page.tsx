@@ -29,6 +29,7 @@ import {
 import { TasksOf } from "@/components/records/tasks";
 import { Timeline } from "@/components/records/timeline";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useForget, useMemories } from "@/services/ai-reach";
 import { useChangeContact, useContact } from "@/services/contacts";
 import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
@@ -255,6 +256,7 @@ function Facts({
           <TasksOf contactId={id} />
         </Part>
       ) : null}
+      <Memories contactId={id} />
       {customer?.connected ? (
         <Part
           title="Orders"
@@ -272,5 +274,41 @@ function Facts({
         </Part>
       ) : null}
     </>
+  );
+}
+
+/** What the AI knows them by, from what they told it. */
+function Memories({ contactId }: { contactId: string }) {
+  const may = useMay();
+  const { data } = useMemories(contactId, may("inbox"));
+  const forget = useForget(contactId);
+  if (!data || data.length === 0) return null;
+  return (
+    <Part title="The AI remembers" count={data.length}>
+      <ul className="flex flex-col">
+        {data.map(({ id, fact }) => (
+          <li
+            key={id}
+            className="touch:min-h-11 group/row flex min-h-8 items-center gap-2 text-sm"
+          >
+            <span className="min-w-0 flex-1 break-words">{fact}</span>
+            {may("inbox", "edit") ? (
+              <button
+                type="button"
+                aria-label={`Forget "${fact}"`}
+                onClick={() => forget.mutate(id)}
+                className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-9 grid size-7 shrink-0 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+              >
+                <Icon
+                  icon="solar:close-linear"
+                  className="size-3.5"
+                  aria-hidden
+                />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Part>
   );
 }

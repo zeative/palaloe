@@ -42,6 +42,7 @@ const paragraph = (n: number, size = 300) =>
     .slice(0, size)
     .trim();
 
+const nothing = { excerpts: [], files: [], remember: [], forget: [] };
 describe("reading a reply", () => {
   const json =
     '{"verdict":"answer","reply":"Yes, in M.","excerpts":[1],"files":[2]}';
@@ -53,6 +54,7 @@ describe("reading a reply", () => {
       expect(readReply(said)).toEqual({
         verdict: "answer",
         text: "Yes, in M.",
+        ...nothing,
         excerpts: [1],
         files: [2],
       });
@@ -389,27 +391,20 @@ describe("the reply prompt", () => {
     ).toEqual({
       verdict: "no_knowledge",
       text: "Not sure",
-      excerpts: [],
-      files: [],
+      ...nothing,
     });
     expect(
       readReply('{"verdict":"answer","reply":"Yes","excerpts":[2,"x",1]}')
-    ).toEqual({ verdict: "answer", text: "Yes", excerpts: [2, 1], files: [] });
+    ).toEqual({ verdict: "answer", text: "Yes", ...nothing, excerpts: [2, 1] });
     // Broken or unexpected JSON is no answer at all.
-    const nothing = {
-      verdict: "no_answer" as const,
-      text: "",
-      excerpts: [],
-      files: [],
-    };
-    expect(readReply('{"verdict":"answer"')).toEqual(nothing);
-    expect(readReply('{"verdict":"maybe","reply":"x"}')).toEqual(nothing);
+    const none = { verdict: "no_answer" as const, text: "", ...nothing };
+    expect(readReply('{"verdict":"answer"')).toEqual(none);
+    expect(readReply('{"verdict":"maybe","reply":"x"}')).toEqual(none);
     // A model that ignored the format still answered.
     expect(readReply(" Yes ")).toEqual({
       verdict: "answer",
       text: "Yes",
-      excerpts: [],
-      files: [],
+      ...nothing,
     });
     expect(REPLY_SCHEMA.schema.required).toEqual([
       "verdict",

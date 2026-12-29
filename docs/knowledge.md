@@ -17,6 +17,21 @@ Drop one on a new document, look it over, and save.
 All of it happens in your browser. Only a photo or a page without words goes to your AI
 provider, which needs a model that can see.
 
+## Pages on the web
+
+Paste a web address on a new document instead: your FAQ, your terms, your documentation. Its
+text is read with headings, lists and tables, without the menu around it, and **read again every
+hour**. What changed there is what the AI tells from then on.
+
+- One address is one page. Add several for several pages. For documentation, `llms.txt` or
+  `llms-full.txt` often has all of it at once.
+- When the page is down, or suddenly almost empty, what it said last still stands, and the
+  document says why.
+- **Read again**, in its menu, does so now. **Write it here instead** keeps the words and lets go of
+  the page.
+- A page that only appears once a browser has run its scripts has no text to read, and one that asks
+  to sign in, or is inside your own network, is not read either.
+
 ## Photos and files it sends
 
 A FAQ or a document can have up to five, under **The AI can send**: a poster, a price list, a

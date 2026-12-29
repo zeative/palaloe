@@ -1,13 +1,23 @@
 "use client";
 
-import { parseModelRef } from "@palaloe/contracts";
-import { useEffect } from "react";
+import {
+  NAMED_AT,
+  TEAM_MAX,
+  parseModelRef,
+  personKeyOf,
+  personLabel,
+  usernameOf,
+} from "@palaloe/contracts";
+import { useEffect, useState } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Chips } from "@/components/chips";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
+import { Icon } from "@/components/icon";
 import { RefreshFailed, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
 import { Input } from "@/components/ui/input";
@@ -28,7 +38,11 @@ import {
 } from "@/services/ai-global-config";
 import type { TAiGlobalConfigResponse } from "@/services/ai-global-config/types";
 import { useAiProviders } from "@/services/ai-providers";
+import { useForgetEveryone } from "@/services/ai-reach";
+import { useChannels } from "@/services/channels";
+import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { cn } from "@/utils/classname";
+import { plural } from "@/utils/format";
 
 const GLOBAL_CONFIG_KEY = ["ai-global-config"] as const;
 
@@ -51,9 +65,18 @@ const schema = z.object({
   ragTopK: whole("a number of passages"),
   ragMinScore: z.number().min(0).max(1),
   maxHistoryMessages: whole("a message count"),
+  maxRepliesPerHour: limit,
   maxRepliesPerChat: limit,
+  maxRepliesPerGroup: limit,
   maxRepliesPerDay: limit,
   autoTitleEnabled: z.boolean(),
+  team: z.array(z.string()),
+  resetWord: z
+    .string()
+    .trim()
+    .max(30, "30 letters at most")
+    .refine((word) => word.length !== 1, "Two letters at least"),
+  remembers: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -65,9 +88,14 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
   ragTopK: c.ragTopK,
   ragMinScore: c.ragMinScore,
   maxHistoryMessages: c.maxHistoryMessages,
+  maxRepliesPerHour: c.maxRepliesPerHour,
   maxRepliesPerChat: c.maxRepliesPerChat,
+  maxRepliesPerGroup: c.maxRepliesPerGroup,
   maxRepliesPerDay: c.maxRepliesPerDay,
   autoTitleEnabled: c.autoTitleEnabled,
+  team: c.team,
+  resetWord: c.resetWord ?? "",
+  remembers: c.remembers,
 });
 
 const errorMessage = (err: unknown) =>
@@ -104,7 +132,9 @@ function NumberRow({
     | "defaultMaxTokens"
     | "ragTopK"
     | "maxHistoryMessages"
+    | "maxRepliesPerHour"
     | "maxRepliesPerChat"
+    | "maxRepliesPerGroup"
     | "maxRepliesPerDay";
   label: string;
   disabled?: boolean;
@@ -194,6 +224,16 @@ function SliderRow({
   );
 }
 
+/** "@sari" is somebody else on every platform. */
+const namedPeople = (text: string) => {
+  const name = personKeyOf(text) ? null : usernameOf(text);
+  if (!name) return [];
+  return NAMED_AT.map((at) => {
+    const { label, logo } = PLATFORM_META[CHANNEL_PLATFORM[at]];
+    return { value: `${at}:${name}`, label, icon: logo };
+  });
+};
+
 function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
   const queryClient = useQueryClient();
   const save = useMutation({ mutationFn: updateAiGlobalConfig });
@@ -218,6 +258,10 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
 
   const ragEnabled = useWatch({ control: form.control, name: "ragEnabled" });
   const { data: providers } = useAiProviders();
+  const { data: channels } = useChannels();
+  const hasGroups = channels?.some(({ answersGroups }) => answersGroups);
+  const [isForgetting, setIsForgetting] = useState(false);
+  const forget = useForgetEveryone();
   // Claude's models set their own.
   const hasCreativity =
     parseModelRef(providers?.defaultModel ?? "")?.provider !== "anthropic";
@@ -303,21 +347,115 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             <NumberRow
               control={form.control}
               name="maxHistoryMessages"
-              label="Messages it remembers"
+              label="Messages it looks back on"
+            />
+            <FormField
+              control={form.control}
+              name="remembers"
+              render={({ field }) => (
+                <Row label="Remembers people">
+                  {data.remembered > 0 ? (
+                    <button
+                      type="button"
+                      className="tap text-muted-foreground hover:text-foreground text-xs"
+                      onClick={() => setIsForgetting(true)}
+                    >
+                      Forget {plural(data.remembered, "person", "people")}
+                    </button>
+                  ) : null}
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </Row>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="resetWord"
+              render={({ field }) => (
+                <Row label="Word to start over">
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      placeholder="/rst"
+                      className="h-8 w-28 text-right"
+                    />
+                  </FormControl>
+                </Row>
+              )}
             />
           </Section>
-          <Section id="limits" title="At most, a day">
+          <Section id="limits" title="Replies, at most">
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerHour"
+              label="To one customer, an hour"
+              isLimit
+            />
             <NumberRow
               control={form.control}
               name="maxRepliesPerChat"
-              label="Replies to one customer"
+              label="To one customer, a day"
               isLimit
             />
+            {hasGroups ? (
+              <NumberRow
+                control={form.control}
+                name="maxRepliesPerGroup"
+                label="To one group, a day"
+                isLimit
+              />
+            ) : null}
             <NumberRow
               control={form.control}
               name="maxRepliesPerDay"
-              label="Replies to everyone"
+              label="To everyone, a day"
               isLimit
+            />
+          </Section>
+          <Section
+            id="team"
+            title={
+              <>
+                Your team
+                <span className="text-subtle-foreground ml-2 text-xs font-normal">
+                  No limit for them
+                </span>
+              </>
+            }
+          >
+            <FormField
+              control={form.control}
+              name="team"
+              render={({ field }) => (
+                <Chips
+                  label="Number, username or email of someone on your team"
+                  value={field.value}
+                  onChange={field.onChange}
+                  read={personKeyOf}
+                  choices={namedPeople}
+                  show={(one) => personLabel(one).text}
+                  mark={(one) => {
+                    const { at } = personLabel(one);
+                    return at ? (
+                      <Icon
+                        icon={PLATFORM_META[CHANNEL_PLATFORM[at]].logo}
+                        className="mr-1 size-3.5 shrink-0"
+                        aria-label={PLATFORM_META[CHANNEL_PLATFORM[at]].label}
+                      />
+                    ) : null;
+                  }}
+                  wrong="Enter a number, a username or an email address"
+                  max={TEAM_MAX}
+                  placeholder="+62 812-3456-7890"
+                />
+              )}
             />
           </Section>
 
@@ -328,6 +466,18 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
           />
         </form>
       </Form>
+      <ConfirmDialog
+        open={isForgetting}
+        onOpenChange={setIsForgetting}
+        title={`Forget ${plural(data.remembered, "person", "people")}?`}
+        description="The AI no longer knows what they told it about themselves. This can't be undone."
+        confirmLabel="Forget"
+        confirmVariant="destructive"
+        isConfirming={forget.isPending}
+        onConfirm={() =>
+          forget.mutate(undefined, { onSettled: () => setIsForgetting(false) })
+        }
+      />
     </>
   );
 }

@@ -9,6 +9,7 @@ export type TAiAgentConfigResponse = {
   language: string;
   isFormal: boolean;
   splitsReplies: boolean;
+  staysOnTopic: boolean;
   welcomeMessage?: string | null;
   fallbackMessage?: string | null;
   escalationMessage?: string | null;
@@ -42,6 +43,7 @@ export type TCreateAiAgentConfigRequest = {
   language?: string;
   isFormal?: boolean;
   splitsReplies?: boolean;
+  staysOnTopic?: boolean;
   welcomeMessage?: string;
   fallbackMessage?: string;
   escalationMessage?: string;

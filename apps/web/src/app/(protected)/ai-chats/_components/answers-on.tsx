@@ -1,12 +1,12 @@
 "use client";
 
-import { isViaPhone } from "@palaloe/contracts";
+import { type TCrmAiAudience, isViaPhone } from "@palaloe/contracts";
 import { isOffered } from "@/services/channels";
 import { useState } from "react";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PLATFORM_META, logoOf, type TPlatform } from "@/constants/platforms";
+import { getAiGlobalConfig } from "@/services/ai-global-config";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import {
@@ -29,6 +30,7 @@ import {
   useUpdateChannelAutomationToggles,
   type ReplyGuardMode,
 } from "../../accounts/_api";
+import { ReachDialog, reachOf } from "./reach-dialog";
 import {
   ReplyGuardLogsDialog,
   type GuardLogChannel,
@@ -49,13 +51,22 @@ type Channel = {
   /** Its groups come in at all. */
   groups: boolean;
   answersGroups: boolean;
+  answersNewGroups: boolean;
+  callWords: string[];
+  answersTo: TCrmAiAudience;
 };
 
 type ChannelsResponse = { content?: { entries?: Channel[] } };
 type Agent = { id: string; name: string };
 
 type ChannelField =
-  "agentConfigId" | "chatbotEnabled" | "replyGuardMode" | "answersGroups";
+  | "agentConfigId"
+  | "chatbotEnabled"
+  | "replyGuardMode"
+  | "answersGroups"
+  | "answersNewGroups"
+  | "callWords"
+  | "answersTo";
 type ChannelPatch = Partial<Pick<Channel, ChannelField>>;
 
 // Read and optimistic writes must share this exact key, or the flip silently misses the cache.
@@ -132,6 +143,8 @@ function useChannelSettingMutation() {
         return next;
       });
       queryClient.invalidateQueries({ queryKey: ["channels"] });
+      // In which of them it is on goes along.
+      queryClient.invalidateQueries({ queryKey: ["channel-groups"] });
     }
   };
 
@@ -149,6 +162,7 @@ function ChannelRow({
   mutation,
   onRequestActive,
   onOpenLog,
+  onOpenReach,
 }: {
   channel: Channel;
   agents: Agent[];
@@ -156,6 +170,7 @@ function ChannelRow({
   mutation: ReturnType<typeof useChannelSettingMutation>;
   onRequestActive: (channel: Channel) => void;
   onOpenLog: (channel: GuardLogChannel) => void;
+  onOpenReach: (channel: Channel) => void;
 }) {
   const { save, isPending } = mutation;
   const platform = PLATFORM_META[channel.type] ?? PLATFORM_META.WHATSAPP;
@@ -192,26 +207,20 @@ function ChannelRow({
           {/* What it does there matters once it answers there. */}
           {channel.chatbotEnabled ? (
             <span className="flex flex-wrap items-center gap-1.5 @max-2xl:order-last @max-2xl:basis-full">
-              {isViaPhone(channel) && channel.groups ? (
-                <label
-                  title="When someone tags it or replies to it"
-                  className="text-muted-foreground flex h-8 cursor-pointer items-center gap-2 pr-1.5 text-sm @max-2xl:order-last @max-2xl:basis-full @max-2xl:justify-between @max-2xl:pr-0"
-                >
-                  In groups
-                  <Switch
-                    checked={channel.answersGroups}
-                    disabled={isPending(channel.id, "answersGroups")}
-                    onCheckedChange={(on) => {
-                      void save(channel, "answersGroups", on, failed);
-                      if (on)
-                        toast.success("It answers in groups when tagged", {
-                          description: "Or when someone replies to it",
-                        });
-                    }}
-                    aria-label={`The AI answers in groups on ${channel.name}`}
-                  />
-                </label>
-              ) : null}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenReach(channel)}
+                aria-label={`Whom it answers on ${channel.name}`}
+                className="text-muted-foreground gap-1.5 px-2 font-normal @max-2xl:-ml-2 @max-2xl:basis-full @max-2xl:justify-start"
+              >
+                <Icon
+                  icon="solar:users-group-rounded-linear"
+                  className="size-4"
+                  aria-hidden
+                />
+                {reachOf(channel)}
+              </Button>
               <Select
                 value={channel.agentConfigId ?? "none"}
                 disabled={isPending(channel.id, "agentConfigId")}
@@ -314,14 +323,20 @@ export function AnswersOn() {
   const { data: agentsData, isLoading: agentsLoading } = useGetAiAgentConfigs({
     rows: 100,
   });
+  const { data: config } = useQuery({
+    queryKey: ["ai-global-config"],
+    queryFn: async () => (await getAiGlobalConfig()).content,
+  });
   const mutation = useChannelSettingMutation();
   const [confirmActive, setConfirmActive] = useState<Channel | null>(null);
   const [logChannel, setLogChannel] = useState<GuardLogChannel | null>(null);
+  const [reachId, setReachId] = useState<string | null>(null);
 
   const channels = (
     (data as ChannelsResponse | undefined)?.content?.entries ?? []
   ).filter((channel) => isOffered(channel, channel.chatbotEnabled));
   const agents: Agent[] = agentsData?.content?.entries ?? [];
+  const reached = channels.find(({ id }) => id === reachId);
 
   // Without a channel there is nowhere to answer, and other pages say so.
   if (!isLoading && channels.length === 0 && !isError) return null;
@@ -356,6 +371,7 @@ export function AnswersOn() {
                 mutation={mutation}
                 onRequestActive={setConfirmActive}
                 onOpenLog={setLogChannel}
+                onOpenReach={({ id }) => setReachId(id)}
               />
             ))}
           </ul>
@@ -380,6 +396,25 @@ export function AnswersOn() {
           );
         }}
       />
+
+      {reached ? (
+        <ReachDialog
+          channel={reached}
+          hasGroups={isViaPhone(reached) && reached.groups}
+          hasTeam={(config?.team.length ?? 0) > 0}
+          onChange={(patch) => {
+            for (const [field, value] of Object.entries(patch)) {
+              void mutation.save(
+                reached,
+                field as ChannelField,
+                value as Channel[ChannelField],
+                `Couldn't change ${reached.name}`,
+              );
+            }
+          }}
+          onClose={() => setReachId(null)}
+        />
+      ) : null}
 
       <ReplyGuardLogsDialog
         channel={logChannel}

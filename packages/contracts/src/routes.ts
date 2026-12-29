@@ -154,6 +154,9 @@ export const apiPaths = {
     contactNotes: "/contacts/:id/notes",
     /** The AI reads the chat for what nobody wrote down yet; it changes nothing. */
     contactFill: "/contacts/:id/fill",
+    /** What the AI remembers of them. */
+    contactMemories: "/contacts/:id/memories",
+    contactMemory: "/contacts/:id/memories/:memoryId",
     companies: "/companies",
     companyById: "/companies/:id",
     companyTimeline: "/companies/:id/timeline",
@@ -272,16 +275,25 @@ export const apiPaths = {
     channelTakes: "/channels/:id/takes",
     channelAutomation: "/channels/:id/automation-toggles",
     channelReplyGuardLogs: "/channels/:id/reply-guard-logs",
+    /** Its groups, and in which of them the AI answers. */
+    channelGroups: "/channels/:id/groups",
     /** The AI that answers customers: personas, defaults, knowledge. */
     aiAgents: "/ai/agents",
     aiAgentById: "/ai/agents/:id",
     aiConfig: "/ai/config",
     aiConfigTools: "/ai/config/tools",
+    /** DELETE forgets what the AI remembers of everyone. */
+    aiMemories: "/ai/memories",
     /** What the AI can ask of the company's own service. */
     ownTools: "/ai/tools",
     /** POST asks it once, before it is saved. */
     ownToolTry: "/ai/tools/try",
     ownToolById: "/ai/tools/:id",
+    /** MCP servers whose tools the AI may use. */
+    mcpServers: "/ai/mcp",
+    /** POST tells what is at an address, before it is saved. */
+    mcpLook: "/ai/mcp/look",
+    mcpServerById: "/ai/mcp/:id",
     /** Who looks at an answer before it goes out. */
     replyCheck: "/ai/reply-check",
     replyCheckTry: "/ai/reply-check/try",
@@ -302,6 +314,8 @@ export const apiPaths = {
     knowledgeReindexAll: "/ai/knowledgebase/reindex-all",
     knowledgeSearch: "/ai/knowledgebase/search",
     knowledgeRead: "/ai/knowledgebase/read",
+    /** POST tells what is on a page of the web, before it is added. */
+    knowledgePage: "/ai/knowledgebase/page",
     knowledgeById: "/ai/knowledgebase/:id",
     knowledgeReindex: "/ai/knowledgebase/:id/reindex",
     /**
@@ -438,6 +452,10 @@ export const apiUrl = {
       `${apiPaths.crm.base}/contacts/${id}/timeline`,
     contactNotes: (id: string) => `${apiPaths.crm.base}/contacts/${id}/notes`,
     contactFill: (id: string) => `${apiPaths.crm.base}/contacts/${id}/fill`,
+    contactMemories: (id: string) =>
+      `${apiPaths.crm.base}/contacts/${id}/memories`,
+    contactMemory: (id: string, memoryId: string) =>
+      `${apiPaths.crm.base}/contacts/${id}/memories/${memoryId}`,
     companies: join(apiPaths.crm.base, apiPaths.crm.companies),
     companyById: (id: string) => `${apiPaths.crm.base}/companies/${id}`,
     companyTimeline: (id: string) =>
@@ -570,15 +588,22 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/automation-toggles`,
     channelReplyGuardLogs: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/reply-guard-logs`,
+    channelGroups: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/groups`,
     aiAgents: join(apiPaths.crm.base, apiPaths.crm.aiAgents),
     aiAgentById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.aiAgents}/${id}`,
     aiConfig: join(apiPaths.crm.base, apiPaths.crm.aiConfig),
     aiConfigTools: join(apiPaths.crm.base, apiPaths.crm.aiConfigTools),
+    aiMemories: join(apiPaths.crm.base, apiPaths.crm.aiMemories),
     ownTools: join(apiPaths.crm.base, apiPaths.crm.ownTools),
     ownToolTry: join(apiPaths.crm.base, apiPaths.crm.ownToolTry),
     ownToolById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.ownTools}/${id}`,
+    mcpServers: join(apiPaths.crm.base, apiPaths.crm.mcpServers),
+    mcpLook: join(apiPaths.crm.base, apiPaths.crm.mcpLook),
+    mcpServerById: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.mcpServers}/${id}`,
     replyCheck: join(apiPaths.crm.base, apiPaths.crm.replyCheck),
     replyCheckTry: join(apiPaths.crm.base, apiPaths.crm.replyCheckTry),
     aiProviders: join(apiPaths.crm.base, apiPaths.crm.aiProviders),
@@ -599,6 +624,7 @@ export const apiUrl = {
     ),
     knowledgeSearch: join(apiPaths.crm.base, apiPaths.crm.knowledgeSearch),
     knowledgeRead: join(apiPaths.crm.base, apiPaths.crm.knowledgeRead),
+    knowledgePage: join(apiPaths.crm.base, apiPaths.crm.knowledgePage),
     knowledgeById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.knowledge}/${id}`,
     knowledgeReindex: (id: string) =>

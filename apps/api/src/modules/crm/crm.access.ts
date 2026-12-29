@@ -44,6 +44,7 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   channelAgent: of("ai"),
   channelAutomation: of("ai"),
   channelReplyGuardLogs: of("ai"),
+  channelGroups: of("ai"),
   channelPosts: of("automations"),
 
   contacts: { see: ["contacts", "campaigns"], change: ["contacts"] },
@@ -59,6 +60,9 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   // What of it someone sees is up to the rest of their role (records.routes.ts).
   contactTimeline: of("contacts", "inbox"),
   contactNotes: of("contacts", "inbox"),
+  // Said in their chats, so it is for who may read those.
+  contactMemories: of("inbox"),
+  contactMemory: of("inbox"),
   contactFill: { see: [], change: ["contacts", "deals", "tasks"] },
   companies: { see: ["contacts", "deals"], change: ["contacts"] },
   companyById: { see: ["contacts", "deals"], change: ["contacts"] },
@@ -149,10 +153,14 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   aiAgentById: of("ai"),
   aiConfig: of("ai"),
   aiConfigTools: of("ai"),
+  aiMemories: of("ai"),
   // They send what is known of a customer to an address: whoever connects things.
   ownTools: { see: ["ai"], change: ["connections"] },
   ownToolTry: { see: [], change: ["connections"] },
   ownToolById: { see: ["ai"], change: ["connections"] },
+  mcpServers: { see: ["ai"], change: ["connections"] },
+  mcpLook: { see: [], change: ["connections"] },
+  mcpServerById: { see: ["ai"], change: ["connections"] },
   replyCheck: { see: ["ai"], change: ["connections"] },
   replyCheckTry: { see: [], change: ["connections"] },
   // Which are connected; how a key ends is for whoever may change it.
@@ -173,6 +181,7 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   knowledgeReindexAll: of("knowledge"),
   knowledgeSearch: question("knowledge"),
   knowledgeRead: of("knowledge"),
+  knowledgePage: of("knowledge"),
 
   marketplaceStatus: of("connections"),
   marketplaceAuthorizeUrl: of("connections"),

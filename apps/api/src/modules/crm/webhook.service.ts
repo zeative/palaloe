@@ -114,7 +114,7 @@ export type TInbound = {
   at: Date;
   /** USER for the customer; AGENT for an echo of what the business sent. */
   sender: CrmSender;
-  /** The AI stays out of it: a group, or mail nobody wrote. */
+  /** The AI stays out of it: mail nobody wrote. */
   isForPeople?: boolean;
 };
 
@@ -125,7 +125,9 @@ export type TInbound = {
 export async function touchConversation(inbound: TInbound) {
   const isCustomer = inbound.sender === "USER";
   const opensWith = () =>
-    inbound.isForPeople ? "AGENT_HANDLED" : openStatusFor(inbound.channelId);
+    inbound.isForPeople
+      ? "AGENT_HANDLED"
+      : openStatusFor(inbound.channelId, inbound.contactId);
   let created = false;
   let conversation = await ConversationRepository.findByChannelAndContact(
     inbound.channelId,

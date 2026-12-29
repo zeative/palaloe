@@ -97,16 +97,16 @@ describe("the second step", () => {
     const code = readsCodes(started.content);
     const wrong = await call("PUT", auth.twoStep, { code: "000000" });
     expect(wrong.body.errors[0]?.field).toBe("code");
-    expect((await call("PUT", auth.twoStep, { code: code() })).status).toBe(
-      200
-    );
+    // The same one twice, also when the half minute it is for ends in between.
+    const used = code();
+    expect((await call("PUT", auth.twoStep, { code: used })).status).toBe(200);
 
     const half = await firstStep();
     expect(Object.keys(half)).toEqual(["ticket"]);
     // What turned it on does not let anyone in as well.
     const again = await as()("POST", auth.sessionCode, {
       ...half,
-      code: code(),
+      code: used,
     });
     expect(again.status).toBe(422);
     const inside = await as()<TSession>("POST", auth.sessionCode, {

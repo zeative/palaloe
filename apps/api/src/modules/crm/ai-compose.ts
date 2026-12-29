@@ -1,5 +1,5 @@
 import type { TCrmKnowledgeFile, TCrmMessageSource } from "@palaloe/contracts";
-import type { OwnTool } from "$generated/prisma/client/client";
+import type { McpServer, OwnTool } from "$generated/prisma/client/client";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
 import {
@@ -7,8 +7,8 @@ import {
   DEFAULT_PERSONA,
   historyMessages,
   maxFiles,
-  REPLY_SCHEMA,
   readReply,
+  replySchema,
   type TAsker,
   type TChatPlatform,
   type TOfferedFile,
@@ -29,8 +29,11 @@ import type * as ConversationRepository from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
 import * as KnowledgeRepository from "./knowledge.repository";
+import * as McpServers from "./mcp.service";
+import * as Memory from "./memory.service";
 import * as OwnTools from "./own-tools.service";
 import { isSample } from "./sample-id";
+import type { TToolFile } from "./tool-files";
 
 /**
  * Writes one answer to a chat: reads the thread, looks up the knowledge base,
@@ -40,6 +43,8 @@ import { isSample } from "./sample-id";
  */
 
 const MAX_TOOL_ROUNDS = 4;
+/** With MCP, where one tool looks for what the next one needs. */
+const MAX_MCP_ROUNDS = 7;
 /** Files the model is told of at once. */
 const MAX_OFFERED = 12;
 
@@ -56,9 +61,13 @@ export type TAiSettings = {
   ragTopK: number;
   ragMinScore: number;
   historySize: number;
+  /** It writes down what people tell about themselves. */
+  remembers: boolean;
   tools: Ai.TTool[];
   /** What the company's own service has to offer. */
   own: OwnTool[];
+  /** The MCP servers whose tools it may use. */
+  mcp: McpServer[];
 };
 
 /** The channel's agent over the AI defaults. */
@@ -83,8 +92,10 @@ export async function settingsFor(
     ragTopK: config.ragTopK,
     ragMinScore: config.ragMinScore,
     historySize: config.maxHistoryMessages,
+    remembers: config.remembers,
     tools: customerTools(mergeToolConfigs(config.toolConfigs)),
     own: await OwnTools.active(),
+    mcp: await McpServers.active(),
   };
 }
 
@@ -98,6 +109,10 @@ export type TComposed = {
   sources: TCrmMessageSource[];
   /** What goes out after it. */
   files: TCrmKnowledgeFile[];
+  /** And of what its tools came up with, still to be fetched. */
+  found: TToolFile[];
+  /** To remember of whoever it answers; null when nothing changed. */
+  learned: { facts: string[]; forgotten: string[] } | null;
   /** Set when the model asked for a person to take over. */
   escalation: { reason: string } | null;
   /** The best knowledge-base match, even one too weak to use. */
@@ -235,18 +250,22 @@ async function filesFor(
     .map((file) => ({ ...file, isSent: sent.has(file.url) }));
 }
 
-export async function compose(input: {
+type TComposeInput = {
   conversation: TConversationForSending;
   platform: TChatPlatform;
   settings: TAiSettings;
   history: THistory;
   /** What the customer is asking, for the knowledge base. */
   question: string;
+  /** Whom it answers (person.ts). Without it nothing is remembered of them. */
+  person?: string;
   /** In a group: whose question it is. */
   asker?: TAsker;
   /** For a draft: what the agent has typed so far, "" when nothing. */
   draft?: string;
-}): Promise<TComposed> {
+};
+
+export async function compose(input: TComposeInput): Promise<TComposed> {
   const { conversation, platform, settings, history, question, asker } = input;
   const isDraft = input.draft !== undefined;
   const { contact } = conversation;
@@ -262,11 +281,21 @@ export async function compose(input: {
   const files = isDraft
     ? []
     : await filesFor(knowledge.hits, history, platform);
+  const memories =
+    settings.remembers && input.person
+      ? await Memory.of(input.person, { inGroup: contact.isGroup })
+      : [];
+  const learns = settings.remembers && Boolean(input.person) && !isDraft;
   // Whoever asked for the draft is the person it would be handed to, and nothing
   // comes of a draft until it is sent. A group is nobody to sell to.
   const own = OwnTools.offered(settings.own, {
     isDraft,
     isGroup: contact.isGroup,
+  });
+  const mcp = McpServers.offered(settings.mcp, {
+    isDraft,
+    isGroup: contact.isGroup,
+    own,
   });
   const tools = [
     ...without(settings.tools, {
@@ -276,6 +305,7 @@ export async function compose(input: {
       orders: contact.isGroup,
     }),
     ...own.map(OwnTools.asTool),
+    ...mcp.map(McpServers.asTool),
   ];
 
   const ctx: TToolContext = {
@@ -287,7 +317,10 @@ export async function compose(input: {
     offered: new Set(tools.map((tool) => tool.function.name)),
     used: new Set(),
     own,
+    mcp,
+    until: McpServers.deadline(),
     usedOwn: new Set(),
+    found: isDraft ? null : { files: [], first: files.length + 1 },
     chat: OwnTools.chatOf(conversation, { asker: asker?.phone }),
   };
   const messages: Ai.TChatMessage[] = [
@@ -305,7 +338,9 @@ export async function compose(input: {
           (Boolean(settings.welcomeMessage) && platform !== "EMAIL") ||
           history.some(({ sender }) => sender !== "USER"),
         toolNames: tools.map((tool) => tool.function.name),
-        ownTools: own,
+        ownTools: [...own, ...McpServers.linesOf(mcp)],
+        memories: memories.map(({ fact }) => fact),
+        learns,
         draft: input.draft,
         now: new Date(),
       }),
@@ -314,16 +349,24 @@ export async function compose(input: {
   ];
 
   let answer = "";
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const lastRound = round === MAX_TOOL_ROUNDS;
-    const result = await Ai.chat(model.to, {
-      model: model.model,
-      messages,
-      tools: lastRound ? undefined : tools,
-      temperature: settings.temperature,
-      maxTokens: settings.maxTokens,
-      responseSchema: REPLY_SCHEMA,
-    });
+  const rounds = mcp.length > 0 ? MAX_MCP_ROUNDS : MAX_TOOL_ROUNDS;
+  for (let round = 0; round <= rounds; round++) {
+    const lastRound = round === rounds;
+    let result: Ai.TChatResult;
+    try {
+      result = await Ai.chat(model.to, {
+        model: model.model,
+        messages,
+        tools: lastRound ? undefined : tools,
+        temperature: settings.temperature,
+        maxTokens: settings.maxTokens,
+        responseSchema: replySchema({ learns }),
+      });
+    } catch (error) {
+      // Later on a tool may have done something, which must not be done twice.
+      if (round > 0 || mcp.length === 0) throw error;
+      return withoutMcp(input, mcp, error);
+    }
     if (result.toolCalls.length === 0 || lastRound) {
       answer = result.content ?? "";
       break;
@@ -348,15 +391,49 @@ export async function compose(input: {
   }
 
   const read = readReply(answer);
+  const chosen = [...new Set(read.files)];
+  const most = maxFiles(platform);
+  const picked = chosen.flatMap((number) => files[number - 1] ?? []);
+  const found = chosen.flatMap(
+    (number) => ctx.found?.files[number - ctx.found.first] ?? []
+  );
+  const forgotten = [...new Set(read.forget)].flatMap(
+    (number) => memories[number - 1]?.id ?? []
+  );
   return {
     text: read.text,
     verdict: read.verdict,
     sources: sourcesOf(knowledge.hits, read.excerpts, ctx.used, ctx.usedOwn),
-    files: [...new Set(read.files)]
-      .flatMap((number) => files[number - 1] ?? [])
-      .slice(0, maxFiles(platform)),
+    files: picked.slice(0, most),
+    found: found.slice(0, Math.max(0, most - picked.length)),
+    learned:
+      learns && read.remember.length + forgotten.length > 0
+        ? { facts: read.remember, forgotten }
+        : null,
     escalation: ctx.escalation,
     topScore: knowledge.topScore,
     searchFailed: knowledge.failed,
   };
+}
+
+/**
+ * A model that cannot read one tool refuses them all, and the customer would hear
+ * nothing. When it answers without those of MCP servers, it was them.
+ */
+async function withoutMcp(
+  input: TComposeInput,
+  mcp: McpServers.TOffered[],
+  error: unknown
+): Promise<TComposed> {
+  const isRefused =
+    error instanceof Ai.AiError &&
+    (error.status === 400 || error.status === 422) &&
+    !error.keyRefused;
+  if (!isRefused) throw error;
+  const composed = await compose({
+    ...input,
+    settings: { ...input.settings, mcp: [] },
+  });
+  await McpServers.refuse(mcp, Ai.describeError(error));
+  return composed;
 }

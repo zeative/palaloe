@@ -1,7 +1,11 @@
 "use client";
 
-import type { TCrmKnowledgeFile } from "@palaloe/contracts";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  type TCrmKnowledgeFile,
+  type TCrmPage,
+  apiUrl,
+} from "@palaloe/contracts";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import {
   getAllKnowledgeDocument,
@@ -9,6 +13,7 @@ import {
 } from "@/services/knowledge-document";
 import type { TKnowledgeDocumentResponse } from "@/services/knowledge-document/types";
 import { useMay } from "@/stores/auth";
+import { type TApiError, request } from "@/utils/api";
 
 export type KnowledgeType = "DOCUMENT" | "FAQ";
 // DISABLED: the entry is switched off and has no vectors, so the AI can't retrieve it.
@@ -23,6 +28,9 @@ export type KnowledgeEntry = {
   files: TCrmKnowledgeFile[];
   isActive: boolean;
   chunkCount: number;
+  url: string | null;
+  readAt: string | null;
+  readProblem: string | null;
   vectorStatus: VectorStatus;
   createdAt: string;
   updatedAt: string;
@@ -47,6 +55,9 @@ function toEntry(d: TKnowledgeDocumentResponse): KnowledgeEntry {
     files: d.files ?? [],
     isActive: d.isActive,
     chunkCount: d.chunkCount ?? 0,
+    url: d.url ?? null,
+    readAt: d.readAt ?? null,
+    readProblem: d.readProblem ?? null,
     vectorStatus:
       status === "INDEXED" || status === "FAILED" || status === "DISABLED"
         ? status
@@ -121,6 +132,13 @@ export const useKnowledgeEntry = (id: string) =>
     retry: 1,
     refetchInterval: (query) =>
       query.state.data?.vectorStatus === "PENDING" ? 3_000 : false,
+  });
+
+/** What is on a page of the web, before it is added. */
+export const useLookAtPage = () =>
+  useMutation<TCrmPage, TApiError, string>({
+    mutationFn: (url) =>
+      request("post", apiUrl.crm.knowledgePage, { url: url.trim() }),
   });
 
 export function formatWib(iso?: string | null) {

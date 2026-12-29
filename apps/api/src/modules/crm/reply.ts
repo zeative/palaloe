@@ -88,6 +88,7 @@ export async function send(
     quoted,
     pace,
     stored,
+    isAutomatic = sender === "AGENT",
   }: {
     sender: Exclude<CrmSender, "USER">;
     sources?: TCrmMessageSource[];
@@ -98,6 +99,8 @@ export async function send(
     pace?: TPace;
     /** Each message as it came to be, sent or not. */
     stored?: TStored[];
+    /** Nobody thought about it: an automation, or what is always said then. */
+    isAutomatic?: boolean;
   }
 ): Promise<string | null> {
   const { platform } = conversation;
@@ -127,7 +130,7 @@ export async function send(
     const message = await ConversationRepository.createMessage({
       conversationId: conversation.id,
       sender,
-      isAutomatic: sender === "AGENT",
+      isAutomatic,
       content: part.text,
       ...(file
         ? {

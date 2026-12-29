@@ -9,11 +9,16 @@ import {
   crmChannelAutomationSchema,
   crmCreateAiAgentSchema,
   crmCreateKnowledgeSchema,
+  crmGroupsSchema,
+  crmLookAtPageSchema,
   crmReadKnowledgeSchema,
   crmSearchKnowledgeSchema,
   crmUpdateAiAgentSchema,
   crmUpdateAiConfigSchema,
   crmUpdateKnowledgeSchema,
+  lookMcpSchema,
+  mcpServerSchema,
+  mcpSwitchSchema,
   ownToolSchema,
   ownToolSwitchSchema,
   replyCheckSchema,
@@ -24,15 +29,19 @@ import {
   tryVoiceSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
-import { callerOf, proven } from "$lib/access";
+import { allows, callerOf, proven } from "$lib/access";
 import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
 import * as Providers from "./ai-providers.service";
+import * as AiReach from "./ai-reach.service";
 import * as Settings from "./ai-settings.service";
 import {
   agentListQuerySchema,
   knowledgeListQuerySchema,
 } from "./crm.validation";
+import * as Pages from "./knowledge.pages";
 import * as Knowledge from "./knowledge.service";
+import * as McpServers from "./mcp.service";
+import * as Memory from "./memory.service";
 import * as OwnTools from "./own-tools.service";
 import * as ReplyCheck from "./reply-check.service";
 
@@ -61,6 +70,12 @@ router.patch(
       ),
       "Channel saved"
     )
+);
+router.get(paths.channelGroups, async (c) =>
+  send(c, await AiReach.groups(idOf(c)))
+);
+router.patch(paths.channelGroups, withBody(crmGroupsSchema), async (c) =>
+  send(c, await AiReach.setGroups(idOf(c), bodyOf(c, crmGroupsSchema)), "Saved")
 );
 router.get(paths.channelReplyGuardLogs, async (c) =>
   send(c, await Settings.replyGuardLogs(idOf(c)))
@@ -100,6 +115,9 @@ router.delete(paths.aiAgentById, async (c) =>
 router.get(paths.aiConfigTools, async (c) =>
   send(c, await Settings.listTools())
 );
+router.delete(paths.aiMemories, async (c) =>
+  send(c, await Memory.forgetAll(), "Forgotten")
+);
 router.get(paths.aiConfig, async (c) => send(c, await Settings.getConfig()));
 router.put(paths.aiConfig, withBody(crmUpdateAiConfigSchema), async (c) =>
   send(
@@ -130,6 +148,32 @@ router.patch(paths.ownToolById, withBody(ownToolSwitchSchema), async (c) =>
 );
 router.delete(paths.ownToolById, async (c) =>
   send(c, await OwnTools.remove(idOf(c)), "Deleted")
+);
+
+router.get(paths.mcpServers, async (c) =>
+  send(
+    c,
+    await McpServers.list(allows(callerOf(c).access, ["connections"], "edit"))
+  )
+);
+router.post(paths.mcpServers, proven, withBody(mcpServerSchema), async (c) =>
+  send(c, await McpServers.add(bodyOf(c, mcpServerSchema)), "Connected", 201)
+);
+router.post(paths.mcpLook, proven, withBody(lookMcpSchema), async (c) =>
+  send(c, await McpServers.lookAt(bodyOf(c, lookMcpSchema)))
+);
+router.put(paths.mcpServerById, proven, withBody(mcpServerSchema), async (c) =>
+  send(c, await McpServers.change(idOf(c), bodyOf(c, mcpServerSchema)), "Saved")
+);
+router.patch(paths.mcpServerById, withBody(mcpSwitchSchema), async (c) =>
+  send(
+    c,
+    await McpServers.turn(idOf(c), bodyOf(c, mcpSwitchSchema).isOn),
+    "Saved"
+  )
+);
+router.delete(paths.mcpServerById, async (c) =>
+  send(c, await McpServers.remove(idOf(c)), "Deleted")
 );
 
 router.get(paths.replyCheck, async (c) => send(c, await ReplyCheck.get()));
@@ -230,6 +274,9 @@ router.post(
 );
 router.post(paths.knowledgeRead, withBody(crmReadKnowledgeSchema), async (c) =>
   send(c, await Knowledge.read(bodyOf(c, crmReadKnowledgeSchema).picture))
+);
+router.post(paths.knowledgePage, withBody(crmLookAtPageSchema), async (c) =>
+  send(c, await Pages.look(bodyOf(c, crmLookAtPageSchema).url))
 );
 router.get(
   paths.knowledge,

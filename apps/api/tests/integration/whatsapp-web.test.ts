@@ -8,6 +8,7 @@ import {
   type TCrmContact,
   type TCrmConversation,
   type TCrmConversationCounts,
+  type TCrmGroup,
   type TCrmImportResult,
   type TCrmMessage,
   type TCrmPhoneBook,
@@ -722,6 +723,269 @@ describe("a linked number's groups", () => {
     expect((await written()).at(-1)).toEqual(["It's number 12.", "G2"]);
   });
 
+  const DAY = 24 * 60 * 60_000;
+  const groupSays = (
+    device: string,
+    id: string,
+    who: string,
+    body: string,
+    group = GROUP
+  ) => say(device, who, { id, body, chat_id: group });
+  const theirs = async () => {
+    const { entries } = (await owner<TPage<TCrmChannel>>("GET", crm.channels))
+      .content;
+    return entries.find(isViaPhone) as TCrmChannel;
+  };
+
+  test("a word calls it, and what it is told is the rest", async () => {
+    const { device } = await link();
+    const { content } = await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["Za", "kak  bot"],
+    });
+    expect(content.callWords).toEqual(["za", "kak bot"]);
+    await groupSays(device, "G1", SARI, "zapi itu apa sih");
+    await groupSays(device, "G2", DEWI, "Za, ada promo?");
+    const [chat] = await chats();
+    const { asked } = modelSays("Ada, 10%.");
+    await AiReply.replyNow(chat?.id as string);
+    expect(await written()).toEqual([["Ada, 10%.", "G2"]]);
+    expect(asked).toHaveLength(1);
+  });
+
+  test("only in those that were chosen, whatever happens to the account", async () => {
+    const { device } = await link();
+    const OTHER = "120363000000000009@g.us";
+    await groupSays(device, "G1", SARI, "Hi");
+    await groupSays(device, "O1", SARI, "Hi", OTHER);
+    await answers({ chatbotEnabled: true, answersGroups: true });
+    const { id } = await theirs();
+    const at = crm.channelGroups(id);
+    const on = async () =>
+      (await owner<TCrmGroup[]>("GET", at)).content
+        .filter(({ isOn }) => isOn)
+        .map((group) => group.id);
+    expect(await on()).toHaveLength(2);
+
+    const [first, second] = (await owner<TCrmGroup[]>("GET", at)).content.map(
+      (group) => group.id
+    ) as [string, string];
+    await owner("PATCH", at, { ids: [second], isOn: false });
+    expect(await on()).toEqual([first]);
+    // From here on none by itself, and those there are stay as they are.
+    await answers({ answersNewGroups: false });
+    expect(await on()).toEqual([first]);
+    await groupSays(device, "N1", SARI, "Hi", "120363000000000010@g.us");
+    expect(await on()).toEqual([first]);
+    // Off and on again: it is where it was, and not everywhere.
+    await answers({ chatbotEnabled: false });
+    expect(await on()).toEqual([]);
+    await answers({ chatbotEnabled: true });
+    expect(await on()).toEqual([first]);
+    // Taken out of it in the inbox is taken out.
+    await owner("PATCH", crm.conversationStatus(first), {
+      status: "AGENT_HANDLED",
+    });
+    await answers({ answersGroups: false });
+    await answers({ answersGroups: true });
+    expect(await on()).toEqual([]);
+    await owner("PATCH", at, { isOn: true });
+    expect(await on()).toHaveLength(3);
+  });
+
+  test("whoever asks too much waits, and nobody else", async () => {
+    const { device } = await link();
+    await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["za"],
+    });
+    await owner("PUT", crm.aiConfig, {
+      maxRepliesPerHour: 2,
+      team: ["0855-5000-3333"],
+    });
+    const TEAM = "6285550003333@s.whatsapp.net";
+    modelSays(...Array.from({ length: 9 }, (_, i) => `Jawaban ${i + 1}`));
+    const ask = async (id: string, who: string) => {
+      await groupSays(device, id, who, `za ${id}?`);
+      await AiReply.replyNow((await chats())[0]?.id as string);
+    };
+    for (const id of ["S1", "S2", "S3"]) await ask(id, SARI);
+    await ask("D1", DEWI);
+    for (const id of ["T1", "T2", "T3"]) await ask(id, TEAM);
+    expect((await written()).map(([, to]) => to)).toEqual(
+      ["S1", "S2", "D1", "T1", "T2", "T3"] //
+    );
+    // An hour later she may again.
+    await prisma.crmMessage.updateMany({
+      data: { createdAt: new Date(Date.now() - DAY) },
+    });
+    await ask("S4", SARI);
+    expect((await written()).at(-1)?.[1]).toBe("S4");
+  });
+
+  test("the word to start over does, there and nowhere else", async () => {
+    const { device } = await link();
+    await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["za"],
+    });
+    await owner("PUT", crm.aiConfig, { resetWord: "/RST" });
+    await groupSays(device, "G1", SARI, "za aku mau kaos merah");
+    const id = (await chats())[0]?.id as string;
+    const { asked } = modelSays("Ukuran apa?", "Halo!", "Oke.");
+    await AiReply.replyNow(id);
+    await groupSays(device, "G2", SARI, "/rst");
+    await AiReply.replyNow(id);
+    // The model was not asked for that.
+    expect(asked).toHaveLength(1);
+    expect((await written()).at(-1)).toEqual([
+      "Oke, kita mulai dari awal ya 👍",
+      "G2",
+    ]);
+    await groupSays(device, "G3", SARI, "za halo");
+    await AiReply.replyNow(id);
+    expect(asked[1]).not.toContain("kaos merah");
+    expect(asked[1]).toContain("halo");
+    // Whoever keeps at it is not told again and again, and costs nobody an answer.
+    const before4 = (await written()).length;
+    for (const n of [1, 2, 3, 4]) {
+      await groupSays(device, `R${n}`, SARI, "/rst");
+      await AiReply.replyNow(id);
+    }
+    expect((await written()).length - before4).toBe(2);
+    expect(
+      await prisma.crmMessage.count({
+        where: { sender: "AI", isAutomatic: false },
+      })
+    ).toBe(2);
+    // For all chats at once it takes one of the team.
+    const since = async () =>
+      (await prisma.crmConversation.findFirstOrThrow()).aiSince?.getTime();
+    const before = await since();
+    await prisma.crmConversation.create({
+      data: {
+        id: "elsewhere",
+        platform: "WHATSAPP",
+        externalId: "x",
+        channelId: (await theirs()).id,
+        contactId: (
+          await prisma.crmContact.create({
+            data: { id: "x", name: "X", category: "WHATSAPP" },
+          })
+        ).id,
+      },
+    });
+    const elsewhere = async () =>
+      (
+        await prisma.crmConversation.findUniqueOrThrow({
+          where: { id: "elsewhere" },
+        })
+      ).aiSince;
+    await groupSays(device, "G4", SARI, "/rst all");
+    await AiReply.replyNow(id);
+    expect(before).toBeDefined();
+    expect(await elsewhere()).toBeNull();
+    await owner("PUT", crm.aiConfig, { team: [SARI.split("@")[0]] });
+    await groupSays(device, "G5", SARI, "/rst all");
+    await AiReply.replyNow(id);
+    expect(await elsewhere()).not.toBeNull();
+  });
+
+  test("one who starts over does so for whoever asks next as well", async () => {
+    const { device } = await link();
+    await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["za"],
+    });
+    await owner("PUT", crm.aiConfig, { resetWord: "/rst" });
+    await groupSays(device, "G1", SARI, "aku mau kaos merah");
+    await groupSays(device, "G2", SARI, "/rst");
+    await groupSays(device, "G3", DEWI, "za halo");
+    const { asked } = modelSays("Halo!");
+    await AiReply.replyNow((await chats())[0]?.id as string);
+    expect(asked[0]).toContain("halo");
+    expect(asked[0]).not.toContain("kaos merah");
+  });
+
+  test("a group has a limit of its own, however many ask", async () => {
+    const { device } = await link();
+    await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["za"],
+    });
+    await owner("PUT", crm.aiConfig, { maxRepliesPerGroup: 2 });
+    modelSays("1", "2", "3");
+    for (const n of [1, 2, 3, 4]) {
+      const who = `62855500099${n}0@s.whatsapp.net`;
+      await groupSays(device, `Q${n}`, who, "za halo");
+      await AiReply.replyNow((await chats())[0]?.id as string);
+    }
+    expect(await written()).toHaveLength(2);
+  });
+
+  test("one that was taken over and given back comes back", async () => {
+    const { device } = await link();
+    await answers({ chatbotEnabled: true, answersGroups: true });
+    await groupSays(device, "G1", SARI, "Hi");
+    const id = (await chats())[0]?.id as string;
+    const { content } = await owner<{ id: string }>("GET", "/auth/session");
+    await owner("PATCH", crm.conversationStatus(id), {
+      status: "AGENT_HANDLED",
+      assignedTo: content.id,
+    });
+    await owner("PATCH", crm.conversationStatus(id), { status: "AI_HANDLED" });
+    await answers({ chatbotEnabled: false });
+    await answers({ chatbotEnabled: true });
+    expect((await chats())[0]?.status).toBe("AI_HANDLED");
+  });
+
+  test("what someone said in private is not brought up there", async () => {
+    const { device } = await link();
+    await answers({
+      chatbotEnabled: true,
+      answersGroups: true,
+      callWords: ["za"],
+    });
+    await owner("PUT", crm.aiConfig, { remembers: true });
+    const says = (reply: string, remember: string[] = []) => ({
+      content: JSON.stringify({
+        verdict: "answer",
+        reply,
+        excerpts: [],
+        files: [],
+        remember,
+        forget: [],
+      }),
+    });
+    const { asked } = modelSays(
+      says("Siap.", ["lagi hamil"]),
+      says("Halo.", ["ukuran L"]),
+      says("Ada."),
+      says("Masih.")
+    );
+    await message(device, { id: "P1", chat_id: SARI, from: SARI, body: "hai" });
+    const alone = (await chats())[0]?.id as string;
+    await AiReply.replyNow(alone);
+    await groupSays(device, "G1", SARI, "za aku ukuran L");
+    const group = (await chats()).find(({ contact }) => contact?.isGroup)
+      ?.id as string;
+    await AiReply.replyNow(group);
+    expect(asked[1]).not.toContain("hamil");
+    await groupSays(device, "G2", SARI, "za ada yang merah?");
+    await AiReply.replyNow(group);
+    expect(asked[2]).toContain("ukuran L");
+    expect(asked[2]).not.toContain("hamil");
+    // Of herself, and of nobody else.
+    await groupSays(device, "G3", DEWI, "za masih ada?");
+    await AiReply.replyNow(group);
+    expect(asked[3]).not.toContain("What you remember");
+  });
+
   test("a number at Meta has none to answer in", async () => {
     const channel = await prisma.crmChannel.create({
       data: {
@@ -731,10 +995,14 @@ describe("a linked number's groups", () => {
         externalChannelId: "1055",
       },
     });
-    const { status } = await owner("PATCH", crm.channelAutomation(channel.id), {
-      answersGroups: true,
-    });
-    expect(status).toBe(422);
+    for (const data of [{ answersGroups: true }, { callWords: ["za"] }]) {
+      const { status } = await owner(
+        "PATCH",
+        crm.channelAutomation(channel.id),
+        data
+      );
+      expect(status).toBe(422);
+    }
   });
 
   test("are renamed, and reacted in, by whoever is in them", async () => {

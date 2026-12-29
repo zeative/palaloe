@@ -27,6 +27,7 @@ import { canKeepSecrets } from "$pkg/secrets";
 import * as Service from "$pkg/service";
 import { isObject } from "./read";
 import { isSample } from "./sample-id";
+import { filesIn, type TToolFile } from "./tool-files";
 
 /**
  * What the AI can ask of a company's own service while it talks to a customer: whether
@@ -40,7 +41,11 @@ const NOT_FOUND = () => fail("This is gone already", 404);
 const TIMEOUT_MS = 8_000;
 const MAX_ANSWER = 8_000;
 /** The names of tools that are ours, in a chat or on the phone. */
-const TAKEN = new Set<string>([...CRM_AI_TOOLS, "search_knowledge", "hang_up"]);
+export const TAKEN: ReadonlySet<string> = new Set<string>([
+  ...CRM_AI_TOOLS,
+  "search_knowledge",
+  "hang_up",
+]);
 
 const inputsOf = (row: OwnTool) => row.inputs as TToolInput[];
 const view = (row: OwnTool): TOwnTool => ({
@@ -240,15 +245,28 @@ const ask = (to: Service.TTarget, what: TAsk) => {
   });
 };
 
+/** What came of a tool, for the model to read. */
+export type TToolAnswer = {
+  answer: string;
+  /** Why a person has to go on with this. */
+  handOver: string | null;
+  isFine: boolean;
+  /** What of it may go out to the customer as a file. */
+  files: TToolFile[];
+};
+
 /** What it said, and whether it wants a person to go on with this. */
-function read(text: string): { answer: string; handOver: string | null } {
-  const json = Service.jsonOf(text);
+export function readAnswer(
+  text: string,
+  { data, max = MAX_ANSWER }: { data?: unknown; max?: number } = {}
+): Omit<TToolAnswer, "isFine" | "files"> {
+  const json = isObject(data) ? data : Service.jsonOf(text);
   const handOver =
     isObject(json) && typeof json.handOver === "string" && json.handOver.trim()
       ? json.handOver.trim().slice(0, 300)
       : null;
   return {
-    answer: (text.trim() || '{"ok":true}').slice(0, MAX_ANSWER),
+    answer: (text.trim() || '{"ok":true}').slice(0, max),
     handOver,
   };
 }
@@ -258,13 +276,14 @@ export async function run(
   row: OwnTool,
   given: Record<string, unknown>,
   about: { contactId: string; chat: TToolChat }
-): Promise<{ answer: string; handOver: string | null; isFine: boolean }> {
+): Promise<TToolAnswer> {
   const filled = valuesFor(inputsOf(row), given);
   if ("error" in filled) {
     return {
       answer: JSON.stringify(filled),
       handOver: null,
       isFine: false,
+      files: [],
     };
   }
   let problem: string | null = null;
@@ -276,7 +295,11 @@ export async function run(
       chat: about.chat,
       isTest: isSample(about.contactId),
     });
-    return { ...read(text), isFine: true };
+    return {
+      ...readAnswer(text),
+      isFine: true,
+      files: filesIn({ data: Service.jsonOf(text), text }),
+    };
   } catch (error) {
     problem = error instanceof Error ? error.message : "It failed";
     log.warn("A tool of the company's own did not answer", {
@@ -287,6 +310,7 @@ export async function run(
       answer: JSON.stringify({ error: "The lookup failed; try again later" }),
       handOver: null,
       isFine: false,
+      files: [],
     };
   } finally {
     await prisma.ownTool

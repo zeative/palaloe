@@ -66,7 +66,7 @@ By hand, on a server with a domain, or on Dokploy or Coolify:
 
 ### An AI you can check
 
-Answers from your FAQs, [documents, photos and price lists](docs/knowledge.md) and store, with
+Answers from your FAQs, [documents, photos, price lists and web pages](docs/knowledge.md) and store, with
 its source under each one. It drafts for you, answers by itself like someone at the shop
 would, sends the poster along, or picks up the phone.
 
@@ -144,12 +144,23 @@ Update it whenever you like, and Palaloe with one press.
 | | |
 |---|---|
 | **Tools for the AI** | "Am I a member?" It asks your system, and knows who is asking |
+| **MCP servers** | The same with tools that exist already: paste the address, choose which it may use |
 | **A check on every reply** | Your system lets an answer go, changes it, or keeps it back for a person |
 | **Webhooks** | Contacts, messages, chats, calls, deals and tasks, signed and tried again |
 | **An API** | Keep members in step, turn orders into deals, send "your parcel is on its way" |
 
 How: [Custom logic](docs/custom-logic.md), [the API](docs/api.md), and
 [a service to start from](examples/custom-logic/server.mjs).
+
+### A bot for your group
+
+> **Rizky:** za, ambilin video ini dong
+> **Za:** Nih, versi HD tanpa watermark. *video.mp4*
+
+The AI answers in the WhatsApp groups you choose, by a tag, a reply or a word of your own. It uses
+your tools, sends the files they find, reads your documentation from its web address every hour,
+remembers what people tell it if you let it, and starts over at `/rst`. Everyone has a limit of
+their own. How: [The AI as a bot](docs/bot.md).
 
 ### Ask Claude or ChatGPT instead
 
@@ -191,7 +202,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
   Cartesia, Deepgram, Inworld, OpenAI or Gemini, and you can take over from it mid-sentence.
 - **Voice messages** you can read, and the AI can answer.
 - **Campaigns and templates** for WhatsApp and Instagram.
-- **What WhatsApp itself can do:** groups, where the AI answers when it is tagged, voice
+- **What WhatsApp itself can do:** groups, where the AI answers when it is called, voice
   messages, polls, places, contacts, reactions, editing and taking back.
 - **Your store's orders** beside the chat and in the AI's answers, through
   [two small endpoints](docs/store-connection.md).

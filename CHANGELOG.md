@@ -2,6 +2,34 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.13.0 - 2026-12-29
+
+**The AI can be a bot of your own now:** in the groups you choose, with the tools you give it, and
+without a program beside Palaloe. How: [The AI as a bot](https://github.com/zeative/palaloe/blob/main/docs/bot.md).
+
+### New
+
+- **MCP servers** under AI, Tools. Paste the address of one, choose which of its tools your AI may
+  use, and it does so in chats and on calls.
+- **It sends files its tools come up with:** the invoice, the photo, the video someone asked for.
+  What a chat does not take as a file goes out as a link.
+- **Which groups, and a word that calls it.** `za ada promo?` works as well as a tag, and each group
+  is on or off, also after you turned the AI off and on again.
+- **Private chats for your team only,** if you like. The others land with you.
+- **A document can be a web address.** It is read again every hour, so the AI never tells what was
+  changed there since.
+- **It remembers people,** once you switch it on: what to call them, their size, where they live. It is on
+  their page, to be taken out. What was said in private is not brought up in a group.
+- **A word to start over,** such as `/rst`.
+- **Limits for an hour, for each person in a group, and for a group as a whole.** Your team has none.
+- **"Only about your shop"** can be switched off for an agent that helps with other things too.
+
+### Better
+
+- A page or a document where one line changed is read again for that line, not from the start.
+- Examples of code in a document are kept together.
+- The reply check hears which files go out behind a reply.
+
 ## 0.12.1 - 2026-12-29
 
 ### Fixed
