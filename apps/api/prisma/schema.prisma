@@ -147,6 +147,7 @@ enum CrmPlatform {
   EMAIL
   /// A TikTok account: its messages, and the comments under its videos.
   TIKTOK
+  DISCORD
 }
 
 enum CrmSender {
@@ -369,6 +370,9 @@ model CrmContact {
   /// TikTok's own ID of them, the same under a comment as in a message.
   tiktokId            String?     @unique
   tiktokUsername      String?
+  /// Discord's ID of a person, or of a channel of a server (isGroup).
+  discordId           String?     @unique
+  discordUsername     String?
   /// The buyer's name on the marketplace, as the shop sees it.
   marketplaceUsername String?
   email               String?

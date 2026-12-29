@@ -32,6 +32,7 @@ import {
   stateOf,
   usePasted,
 } from "$pkg/connections";
+import * as Discord from "$pkg/discord";
 import { log } from "$pkg/logger";
 import { trustOf } from "$pkg/mailbox/trust";
 import { MetaApiError } from "$pkg/meta";
@@ -136,6 +137,10 @@ function view(
     expiresAt: state?.expiresAt?.toISOString() ?? null,
     problem: state?.problem ?? null,
     heard: state?.heard ?? false,
+    inviteUrl:
+      service === "discord" && keys.appId
+        ? Discord.inviteUrl(keys.appId)
+        : null,
   };
 }
 
@@ -326,6 +331,7 @@ const NAMES: Record<TConnection, string> = {
   whatsapp: "WhatsApp",
   "whatsapp-web": "WhatsApp",
   instagram: "Instagram",
+  discord: "Discord",
   mailbox: "Email",
   shopee: "Shopee",
   tiktok: "TikTok",

@@ -51,6 +51,10 @@ const CHANNEL_GLYPH: Record<TChannel, Pick<TNavItem, "icon" | "iconOn">> = {
     icon: "solar:bag-music-2-linear",
     iconOn: "solar:bag-music-2-bold",
   },
+  discord: {
+    icon: "tabler:brand-discord",
+    iconOn: "tabler:brand-discord-filled",
+  },
   email: { icon: "solar:letter-linear", iconOn: "solar:letter-bold" },
 };
 

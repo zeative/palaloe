@@ -1,6 +1,6 @@
 "use client";
 
-import { type TCrmAiAudience, isViaPhone } from "@palaloe/contracts";
+import { type TCrmAiAudience, canHaveGroups } from "@palaloe/contracts";
 import { isOffered } from "@/services/channels";
 import { useState } from "react";
 import { AccountTag } from "@/components/account-tag";
@@ -400,7 +400,8 @@ export function AnswersOn() {
       {reached ? (
         <ReachDialog
           channel={reached}
-          hasGroups={isViaPhone(reached) && reached.groups}
+          hasGroups={canHaveGroups(reached) && reached.groups}
+          isServer={reached.type === "DISCORD"}
           hasTeam={(config?.team.length ?? 0) > 0}
           onChange={(patch) => {
             for (const [field, value] of Object.entries(patch)) {

@@ -5,6 +5,7 @@ import {
 } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { fetchOutside } from "$lib/outside";
+import * as Discord from "$pkg/discord";
 import { log } from "$pkg/logger";
 import { kindOf, type TKind } from "$pkg/scan/kinds";
 import * as Storage from "$pkg/storage";
@@ -233,7 +234,8 @@ async function bring(
   }
   if (!mimeType || !takesFile(platform, mimeType)) return null;
   const { ext, maxBytes } = CRM_UPLOAD_MEDIA[mimeType];
-  if (got.bytes.byteLength > maxBytes) return null;
+  const most = platform === "DISCORD" ? Discord.MAX_FILE : maxBytes;
+  if (got.bytes.byteLength > Math.min(most, maxBytes)) return null;
   const url = await Storage.put(
     `attachments/${ulid()}.${ext}`,
     got.bytes,

@@ -36,6 +36,7 @@ export const OPEN_CHANNELS = [
   "shopee",
   "email",
   "web",
+  "discord",
 ] as const;
 export type TOpenChannel = (typeof OPEN_CHANNELS)[number];
 export const openChannelOf = (platform: TCrmPlatform): TOpenChannel =>
@@ -61,6 +62,7 @@ export const openContactSchema = shape(
       .describe("WhatsApp, in international digits: 6281234567890"),
     email: z.string().nullable(),
     instagram: z.string().nullable().describe("Username, without @"),
+    discord: z.string().nullable().describe("Username, without @"),
     stage: z.string().nullable(),
     tags: z.array(z.string()),
     company: z.string().nullable(),

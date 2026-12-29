@@ -42,6 +42,7 @@ customer asks for it, or asks about the very thing it shows, and not twice unles
 |---|---|
 | WhatsApp | photos, MP4, sound, PDF, Word, Excel, text |
 | Instagram | photos, MP4, sound, PDF |
+| Discord | all of WhatsApp's, up to 10 MB |
 | Email | any of them, one attached to each reply |
 | TikTok, TikTok Shop | photos |
 

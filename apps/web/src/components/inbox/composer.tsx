@@ -590,6 +590,7 @@ export function Composer({
           />
           {options.formatting ? (
             <FormatMenu
+              markup={options.markup}
               className={cn(TOOL_CLASS, "max-md:hidden")}
               disabled={!canReply}
               returnFocusRef={textareaRef}

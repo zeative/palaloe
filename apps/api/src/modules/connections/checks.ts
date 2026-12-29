@@ -5,6 +5,7 @@ import type {
   TMailService,
 } from "@palaloe/contracts";
 import { isInstagramLogin, type TConnectionKeys } from "$pkg/connections";
+import * as Discord from "$pkg/discord";
 import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import * as Mailbox from "$pkg/mailbox";
@@ -579,6 +580,47 @@ const mailbox: TCheck<"mailbox"> = async (values, about) => {
   return { keys, name: address };
 };
 
+/** Says no when the bot may not read what people write, and it cannot be let. */
+const discord: TCheck<"discord"> = async (values, about) => {
+  const token = given(values.token).replace(/^Bot(?=\S{20})/i, "");
+  const asked = async <T>(ask: () => Promise<T>): Promise<T> => {
+    try {
+      return await ask();
+    } catch (error) {
+      const isRefused =
+        error instanceof Discord.DiscordError && error.status === 401;
+      throw new Refused(
+        isRefused
+          ? "Discord doesn't take this token. Press Reset Token on the Bot page, and copy the new one."
+          : error instanceof Error
+            ? error.message
+            : "Discord could not be reached",
+        isRefused ? "token" : undefined
+      );
+    }
+  };
+  let bot = await asked(() => Discord.whoIs(token));
+  if (!about.account && about.taken.includes(bot.id)) {
+    throw new Refused("This bot is connected already", "token");
+  }
+  if (about.account && about.account !== bot.id) {
+    throw new Refused("This token is of another bot", "token");
+  }
+  if (!bot.readsMessages) {
+    // Nobody has to look for that switch, as long as Discord lets us.
+    await Discord.letRead(token).catch(() => undefined);
+    bot = await asked(() => Discord.whoIs(token));
+  }
+  if (!bot.readsMessages) {
+    throw new Refused(
+      "Switch on Message Content Intent on the Bot page first, or it can't read what people write",
+      "token"
+    );
+  }
+  const { id: botId, appId, username } = bot;
+  return { keys: { token, botId, appId, username }, name: username };
+};
+
 /** There is nothing to paste for it: links.ts asks the phone. */
 const whatsappWeb: TCheck<"whatsapp-web"> = async () => {
   throw new Refused("This one is linked by its QR code");
@@ -588,6 +630,7 @@ export const CHECKS: { [K in TConnection]: TCheck<K> } = {
   whatsapp,
   "whatsapp-web": whatsappWeb,
   instagram,
+  discord,
   mailbox,
   shopee,
   tiktok,

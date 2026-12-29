@@ -58,6 +58,11 @@ const CHANNELS: {
     ],
   },
   {
+    channel: "discord",
+    name: "Discord",
+    works: [true, true, false, false, false],
+  },
+  {
     channel: "tiktok-shop",
     name: "TikTok Shop",
     works: [true, true, false, false, false],

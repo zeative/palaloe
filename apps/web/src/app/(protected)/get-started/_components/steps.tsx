@@ -75,10 +75,15 @@ export function MessageStep({ data }: { data: TOnboarding }) {
 
   const connected = accounts.filter((account) => account.connected);
   const onMeta = connected.find(
-    (account) => connectionBehind(account) && !isViaPhone(account),
+    (account) =>
+      connectionBehind(account) &&
+      !isViaPhone(account) &&
+      account.type !== "DISCORD",
   );
-  // A number linked by its QR code reaches out itself.
-  const isWaitingForMeta = connected.some((account) => !isViaPhone(account));
+  // A number linked by its QR code reaches out itself, and so does Discord.
+  const isWaitingForMeta = connected.some(
+    (account) => !isViaPhone(account) && account.type !== "DISCORD",
+  );
   return (
     <div className="flex flex-col gap-4">
       <p role="status" className="flex items-center gap-2 text-sm font-medium">
@@ -131,6 +136,12 @@ function WriteTo({ account }: { account: TCrmChannel }) {
           <>
             Send a DM to{" "}
             <span className="text-foreground font-medium">{account.name}</span>
+          </>
+        ) : account.type === "DISCORD" ? (
+          <>
+            Send a message to{" "}
+            <span className="text-foreground font-medium">{account.name}</span>,
+            once it is in your server
           </>
         ) : account.type === "EMAIL" ? (
           <>

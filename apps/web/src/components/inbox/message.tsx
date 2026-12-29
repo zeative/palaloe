@@ -37,7 +37,7 @@ import { NativeCard } from "./native-card";
 import { VoiceMessage } from "./voice-note";
 
 /** How the channel writes bold and friends, and whether it sends templates. */
-export type TMarkup = "whatsapp" | "basic";
+export type TMarkup = "whatsapp" | "discord" | "basic";
 
 /** The AI signs with the install's own name. */
 export const useAiName = () => `${useSite().name} AI`;
@@ -49,7 +49,10 @@ export function summaryOf(msg: TChatMessage) {
   if (msg.mediaType === "contacts") return "Contact card";
   const text = parseTemplateContent(msg.content || "").bodyText.trim();
   // The stars and dashes around *bold* and _italic_ are not for reading.
-  if (text) return text.replace(/([*_~])(?=\S)([^\n]*?\S)\1/g, "$2");
+  if (text)
+    return text
+      .replace(/```(?:\w*\n)?/g, "")
+      .replace(/([*_~]{1,2})(?=\S)([^\n]*?\S)\1/g, "$2");
   if (msg.native) return nativeText(msg.native);
   if (msg.scan?.verdict === "dangerous") return "Malware blocked";
   switch (msg.mediaType) {
@@ -83,14 +86,48 @@ export function sideName(
 }
 
 const MARKUP: Record<TMarkup, RegExp> = {
-  whatsapp: /(```[^`\n]+```|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g,
+  whatsapp: /(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g,
   basic: /(\*[^*\n]+\*|_[^_\n]+_)/g,
+  discord:
+    /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\b_[^_\n]+_\b|~~[^~\n]+~~)/g,
 };
+
+/** What stands in there is as it was written, a link or a star as well. */
+const CODE = /(```[^]+?```|`[^`\n]+`)/g;
 
 const LINK = /(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]*_~])/g;
 
-/** The text with its links, and with what the channel marks up. */
+function Code({ part, markup }: { part: string; markup: TMarkup }) {
+  if (!part.startsWith("```"))
+    return <code className="font-mono text-[0.95em]">{part.slice(1, -1)}</code>;
+  // On Discord a block may name its language on the first line.
+  const code = part
+    .slice(3, -3)
+    .replace(markup === "discord" ? /^\w*\n/ : /^\n/, "")
+    .trimEnd();
+  return code.includes("\n") || markup === "discord" ? (
+    <code className="my-1 block overflow-x-auto rounded-lg bg-current/8 px-3 py-2 font-mono text-[0.88em] whitespace-pre">
+      {code}
+    </code>
+  ) : (
+    <code className="font-mono text-[0.95em]">{code}</code>
+  );
+}
+
+/** The text with its links, its code, and what the channel marks up. */
 function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
+  if (markup === "basic") return renderLinks(text, markup, isTheirs);
+  return text.split(CODE).map((part, i, all) => {
+    if (i % 2 === 1) return <Code key={i} part={part} markup={markup} />;
+    // A block is on lines of its own already.
+    const said = part
+      .replace(all[i - 1]?.startsWith("```") ? /^\n/ : "", "")
+      .replace(all[i + 1]?.startsWith("```") ? /\n$/ : "", "");
+    return <Fragment key={i}>{renderLinks(said, markup, isTheirs)}</Fragment>;
+  });
+}
+
+function renderLinks(text: string, markup: TMarkup, isTheirs: boolean) {
   return text
     .split(LINK)
     .map((part, i) =>
@@ -102,17 +139,22 @@ function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
     );
 }
 
-/** `*bold*`, `_italic_` and, on WhatsApp, `~strike~` and ```` ```code``` ````. */
+/** `*bold*`, `_italic_` and, on WhatsApp, `~strike~`. Discord has Markdown. */
 function renderMarkup(text: string, markup: TMarkup) {
   // split() with one capture group puts the marked-up parts at odd indexes.
   return text.split(MARKUP[markup]).map((part, i) => {
     if (i % 2 === 0) return part;
-    if (part.startsWith("```"))
-      return (
-        <code key={i} className="font-mono text-[0.95em]">
-          {part.slice(3, -3)}
-        </code>
+    if (markup === "discord" && /^(\*\*|__|~~)/.test(part)) {
+      const inner = part.slice(2, -2);
+      if (part.startsWith("**")) return <strong key={i}>{inner}</strong>;
+      return part.startsWith("__") ? (
+        <u key={i}>{inner}</u>
+      ) : (
+        <s key={i}>{inner}</s>
       );
+    }
+    if (markup === "discord" && part.startsWith("*"))
+      return <em key={i}>{part.slice(1, -1)}</em>;
     const inner = part.slice(1, -1);
     if (part.startsWith("*")) return <strong key={i}>{inner}</strong>;
     if (part.startsWith("_")) return <em key={i}>{inner}</em>;

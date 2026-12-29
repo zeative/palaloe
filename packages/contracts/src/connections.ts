@@ -11,6 +11,8 @@ export const CONNECTIONS = [
   // A number linked by its QR code, the way WhatsApp Web is.
   "whatsapp-web",
   "instagram",
+  // A bot of the owner's, in the servers it was added to.
+  "discord",
   // An address customers write to, read and answered here.
   "mailbox",
   "shopee",
@@ -34,6 +36,7 @@ export const ACCOUNT_CONNECTIONS = [
   "whatsapp",
   "whatsapp-web",
   "instagram",
+  "discord",
   "mailbox",
 ] as const;
 export type TAccountConnection = (typeof ACCOUNT_CONNECTIONS)[number];
@@ -118,6 +121,8 @@ export const CONNECTION_FIELDS = {
     /** Only an app from before Meta's Unified login has one. */
     instagramAppSecret: { schema: key, secret: true, optional: true },
   },
+  /** The rest is asked of Discord. */
+  discord: { token: { schema: key, secret: true } },
   mailbox: {
     address: {
       schema: z
@@ -219,6 +224,8 @@ export type TConnectionView = {
   problem: string | null;
   /** WhatsApp and Instagram: Meta knows where to deliver their messages. */
   heard: boolean;
+  /** Discord: where the bot is added to a server. */
+  inviteUrl: string | null;
 };
 
 export type TConnections = {
@@ -306,6 +313,12 @@ export const viaPhoneId = (phone: string) => `${VIA_PHONE}${phone}`;
 export const isViaPhone = (channel: { externalChannelId: string }) =>
   channel.externalChannelId.startsWith(VIA_PHONE);
 
+/** Where people write together: groups of WhatsApp, channels of a Discord server. */
+export const canHaveGroups = (channel: {
+  type: string;
+  externalChannelId: string;
+}) => isViaPhone(channel) || channel.type === "DISCORD";
+
 /** The connection behind a channel; null for a shop of a marketplace. */
 export function connectionBehind(channel: {
   type: string;
@@ -322,6 +335,7 @@ export function connectionBehind(channel: {
   }
   if (type === "WHATSAPP") return at("whatsapp", externalChannelId);
   if (type === "INSTAGRAM") return at("instagram", externalChannelId);
+  if (type === "DISCORD") return at("discord", externalChannelId);
   if (type === "EMAIL") return at("mailbox", externalChannelId);
   return null;
 }

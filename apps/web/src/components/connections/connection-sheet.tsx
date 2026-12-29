@@ -34,7 +34,7 @@ import {
   META_PAGES,
   PASTE_AT,
 } from "@/constants/connections";
-import { CHANNEL_PLATFORM } from "@/constants/platforms";
+import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { useChannels } from "@/services/channels";
 import { blank, connectionOf, useConnections } from "@/services/connections";
 import { useOnboarding } from "@/services/onboarding";
@@ -406,13 +406,17 @@ function StorageCors() {
 function ExtraSteps({
   id,
   connection,
+  onConnected,
 }: {
-  id: "store" | "storage" | "email" | "mailbox";
+  id: "store" | "storage" | "email" | "mailbox" | "discord";
   connection: TConnectionView;
+  onConnected?: (id: string) => void;
 }) {
   const { user } = useAuth();
   const { data: channels } = useChannels();
-  const form = <ConnectionForm connection={connection} />;
+  const form = (
+    <ConnectionForm connection={connection} onConnected={onConnected} />
+  );
   if (id === "mailbox") {
     const channel = channels?.find(
       ({ externalChannelId }) =>
@@ -432,6 +436,44 @@ function ExtraSteps({
         ) : null}
         {channel ? <MailTrust address={channel.externalChannelId} /> : null}
       </div>
+    );
+  }
+  if (id === "discord") {
+    const channel = channels?.find(
+      ({ externalChannelId }) =>
+        connection.id === `discord:${externalChannelId}`,
+    );
+    return (
+      <Steps>
+        <Step n={1} title="Paste the token of a bot" done={connection.on}>
+          {form}
+        </Step>
+        <Step n={2} title="Add it to your server">
+          {connection.inviteUrl ? (
+            <div className="flex flex-col gap-3">
+              <Button asChild variant="outline" size="sm" className="w-fit">
+                <a href={connection.inviteUrl} target="_blank" rel="noreferrer">
+                  <Icon icon={PLATFORM_META.DISCORD.logo} aria-hidden />
+                  Choose a server
+                </a>
+              </Button>
+              {channel ? (
+                <TakesSwitch
+                  channel={channel}
+                  takes="groups"
+                  icon="solar:hashtag-linear"
+                >
+                  Channels of the server
+                </TakesSwitch>
+              ) : null}
+            </div>
+          ) : (
+            <Text>
+              Its members can write to it then, and you see its channels.
+            </Text>
+          )}
+        </Step>
+      </Steps>
     );
   }
   if (id === "storage")
@@ -730,7 +772,16 @@ function Body({
           {...connect}
         />
       ) : (
-        <ExtraSteps id={service} connection={connection} />
+        <ExtraSteps
+          id={service}
+          connection={connection}
+          // One among several: what else it can do is on its own page.
+          onConnected={
+            hasAccounts(service)
+              ? (made) => onOpen({ service, id: made })
+              : undefined
+          }
+        />
       )}
     </div>
   );

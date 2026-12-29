@@ -29,6 +29,7 @@ export const CRM_PLATFORMS = [
   "TIKTOK_SHOP",
   "EMAIL",
   "TIKTOK",
+  "DISCORD",
 ] as const;
 export type TCrmPlatform = (typeof CRM_PLATFORMS)[number];
 
@@ -58,6 +59,7 @@ export const CRM_PLATFORM_LABELS: Record<TCrmPlatform, string> = {
   TIKTOK_SHOP: "TikTok Shop",
   EMAIL: "Email",
   TIKTOK: "TikTok",
+  DISCORD: "Discord",
 };
 
 export const CRM_MARKETPLACE_SHOP_STATUSES = [
@@ -1224,7 +1226,7 @@ export type TCrmChannel = {
   /** A few letters to tell it from the others there; null: the app picks. */
   label: string | null;
   colour: TColour | null;
-  /** Groups come in too. Only a number linked by its QR code can have any. */
+  /** Groups come in too, where there are any (canHaveGroups). */
   groups: boolean;
   /** Newsletters and notifications come in too. Only a mailbox gets any. */
   automatic: boolean;
@@ -1291,7 +1293,7 @@ export type TCrmMarketplaceStatus = Record<
 export type TCrmContact = {
   id: string;
   name: string;
-  /** A WhatsApp group: many people under one name, and no customer. */
+  /** A group, or a channel of a server: many people under one name, no customer. */
   isGroup: boolean;
   category: TCrmPlatform;
   /** Of the stages in TLabels. */
@@ -1299,6 +1301,7 @@ export type TCrmContact = {
   noWhatsapp: string | null;
   instagramUsername: string | null;
   tiktokUsername: string | null;
+  discordUsername: string | null;
   /** The buyer's name on Shopee or TikTok Shop. */
   marketplaceUsername: string | null;
   email: string | null;

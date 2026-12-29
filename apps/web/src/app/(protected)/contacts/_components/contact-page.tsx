@@ -128,9 +128,11 @@ function Head({ contact }: { contact: TCrmContact }) {
         ? `@${contact.instagramUsername}`
         : category === "TIKTOK" && contact.tiktokUsername
           ? `@${contact.tiktokUsername}`
-          : category === "EMAIL"
-            ? email
-            : contact.marketplaceUsername;
+          : category === "DISCORD" && contact.discordUsername
+            ? `@${contact.discordUsername}`
+            : category === "EMAIL"
+              ? email
+              : contact.marketplaceUsername;
   return (
     <div className="flex items-center gap-4">
       <ContactAvatar name={name} src={contact.avatarUrl} size={56} />

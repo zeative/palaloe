@@ -2,6 +2,29 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.14.0 - 2026-12-29
+
+**Discord is a channel now:** direct messages to a bot of yours, and the channels and threads of your
+server, next to WhatsApp and the rest. How:
+[Discord](https://github.com/zeative/palaloe/blob/main/docs/channels.md#discord).
+
+### New
+
+- **Paste a bot's token, and choose a server.** That is all of it: no address to give Discord, and
+  what the bot has to be allowed to read is switched on by itself.
+- **The AI answers there as it does in WhatsApp groups:** whoever tags it, replies to it, or uses its
+  word, in the channels you choose. A thread starts out like the channel it is in.
+- **With all it can do elsewhere:** its tools, files, memory, limits, and private messages for your team only.
+- **Write, answer, edit, take back and react** from the inbox, with files up to 10 MB.
+- **What was written while Palaloe was off** is there once it is back.
+- **Apps and tools** find `discord`, a contact's username, beside `instagram`.
+
+### Better
+
+- Code in a message is a block of its own, on WhatsApp too, and nothing in it is taken for a link or a star.
+- A mailbox opens its own page once it is connected, with the switch for newsletters.
+- Chats are found by a TikTok username as well.
+
 ## 0.13.0 - 2026-12-29
 
 **The AI can be a bot of your own now:** in the groups you choose, with the tools you give it, and

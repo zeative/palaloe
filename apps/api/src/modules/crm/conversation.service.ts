@@ -18,6 +18,7 @@ import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
 import * as Connections from "$modules/connections/service";
 import { isLive, whyNot } from "$pkg/connections";
+import * as Discord from "$pkg/discord";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
@@ -32,7 +33,7 @@ import * as Email from "./email.service";
 import * as MarketplaceService from "./marketplace.service";
 import * as Outbound from "./outbound";
 import * as Pictures from "./pictures.service";
-import { withReaction } from "./reaction";
+import { reactionOf, withReaction } from "./reaction";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
@@ -142,7 +143,7 @@ export function replyBlocker(
     if (!contact.instagramId) {
       return "This contact has not messaged the Instagram account yet";
     }
-  } else if (platform === "EMAIL") {
+  } else if (platform === "EMAIL" || platform === "DISCORD") {
     return whyNot(conversation.channel);
   } else {
     return "Replies on this channel are not supported";
@@ -358,9 +359,9 @@ export async function sendMessage(
 }
 
 const EDIT_TROUBLE =
-  "Only on a number linked by QR code, and only what you sent";
+  "Only on Discord or a number linked by QR code, and only what you sent";
 
-/** One of ours that WhatsApp still lets us change, and where it is. */
+/** One of ours that its platform still lets us change, and where it is. */
 async function changeable(
   conversationId: string,
   messageId: string,
@@ -373,10 +374,14 @@ async function changeable(
   if (!conversation || message?.conversationId !== conversationId) {
     return fail("Message not found", 404);
   }
-  if (message.sender === "USER" || !isViaPhone(conversation.channel)) {
+  const isDiscord = conversation.platform === "DISCORD";
+  if (
+    message.sender === "USER" ||
+    !(isDiscord || isViaPhone(conversation.channel))
+  ) {
     return fail(EDIT_TROUBLE, 422);
   }
-  if (Date.now() - message.createdAt.getTime() > windowMs) {
+  if (!isDiscord && Date.now() - message.createdAt.getTime() > windowMs) {
     return fail("It is too long ago for WhatsApp to change this", 422);
   }
   const trouble = whyNot(conversation.channel);
@@ -385,6 +390,7 @@ async function changeable(
 }
 
 async function settleChange(
+  platform: TCrmPlatform,
   conversationId: string,
   messageId: string,
   updates: { content?: string; editedAt?: Date; isDeleted?: boolean }
@@ -393,7 +399,7 @@ async function settleChange(
     messageId,
     updates
   );
-  Realtime.publish("WHATSAPP", "message_updated", {
+  Realtime.publish(platform, "message_updated", {
     conversationId,
     messageId,
     updates,
@@ -414,7 +420,9 @@ export async function editMessage(
     return fail("Only a text can be changed", 422);
   }
   try {
-    await Web.editText(
+    const change =
+      conversation.platform === "DISCORD" ? Discord.editText : Web.editText;
+    await change(
       conversation.channel.externalChannelId,
       conversation.externalId,
       key,
@@ -423,7 +431,7 @@ export async function editMessage(
   } catch (error) {
     return fail(`It was not changed: ${Outbound.failure(error)}`, 422);
   }
-  return settleChange(conversationId, messageId, {
+  return settleChange(conversation.platform, conversationId, messageId, {
     content,
     editedAt: new Date(),
   });
@@ -444,7 +452,9 @@ export async function deleteMessage(
   // One that never went out only has to go here.
   if (key) {
     try {
-      await Web.takeBack(
+      const takeBack =
+        conversation.platform === "DISCORD" ? Discord.takeBack : Web.takeBack;
+      await takeBack(
         conversation.channel.externalChannelId,
         conversation.externalId,
         key
@@ -453,7 +463,9 @@ export async function deleteMessage(
       return fail(`It was not deleted: ${Outbound.failure(error)}`, 422);
     }
   }
-  return settleChange(conversationId, messageId, { isDeleted: true });
+  return settleChange(conversation.platform, conversationId, messageId, {
+    isDeleted: true,
+  });
 }
 
 /** Someone is writing a reply: the customer sees that on WhatsApp. */
@@ -478,9 +490,10 @@ async function noteDeadToken(
   error: unknown
 ) {
   const behind = connectionBehind(channel);
-  if (!behind || !(error instanceof Meta.MetaApiError) || error.code !== 190) {
-    return;
-  }
+  const isDead =
+    (error instanceof Meta.MetaApiError && error.code === 190) ||
+    (error instanceof Discord.DiscordError && error.status === 401);
+  if (!behind || !isDead) return;
   const label = CRM_PLATFORM_LABELS[channel.type];
   await Connections.noteProblem(
     behind.id,
@@ -607,7 +620,8 @@ export async function react(
       await Outbound.react(
         conversation,
         message.externalMessageId as string,
-        emoji
+        emoji,
+        reactionOf(message.reactions, CRM_TEAM_REACTION_SENDER)
       );
     }
   } catch (error) {
@@ -673,9 +687,12 @@ export async function media(messageId: string): Promise<
     message.conversationId
   );
   if (!conversation || !isLive(conversation.channel)) {
-    return fail("This WhatsApp number is not connected", 422);
+    return fail("This account is not connected", 422);
   }
   const { externalChannelId } = conversation.channel;
+  if (conversation.platform === "DISCORD") {
+    return onDiscord(externalChannelId, conversation.externalId, message);
+  }
   try {
     const file = isViaPhone(conversation.channel)
       ? await Web.downloadMedia(
@@ -696,6 +713,39 @@ export async function media(messageId: string): Promise<
     });
     // WhatsApp keeps received media for a limited time only.
     return fail("This attachment is no longer available from WhatsApp", 404);
+  }
+}
+
+/** Discord's address of a file is good for a day, so it is asked for each time. */
+async function onDiscord(
+  bot: string,
+  channel: string,
+  message: {
+    mediaId: string | null;
+    mediaMimeType: string | null;
+    mediaFilename: string | null;
+  }
+): ReturnType<typeof media> {
+  const GONE = "This attachment is no longer on Discord";
+  try {
+    const url = await Discord.fileUrl(bot, channel, message.mediaId ?? "");
+    const response = url
+      ? await fetch(url, { signal: AbortSignal.timeout(60_000) })
+      : null;
+    if (!response?.ok) return fail(GONE, 404);
+    const size = Number(response.headers.get("content-length"));
+    return ok({
+      body: response.body,
+      mimeType:
+        message.mediaMimeType ??
+        response.headers.get("content-type") ??
+        "application/octet-stream",
+      size: size > 0 ? size : null,
+      filename: message.mediaFilename,
+    });
+  } catch (error) {
+    log.error("Media download failed", { reason: Outbound.failure(error) });
+    return fail(GONE, 404);
   }
 }
 

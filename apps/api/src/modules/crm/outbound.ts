@@ -1,5 +1,6 @@
 import { isViaPhone, type TNative, type TNativeType } from "@palaloe/contracts";
 import type { CrmPlatform } from "$generated/prisma/client/client";
+import * as Discord from "$pkg/discord";
 import { MailboxError, MailboxRefused } from "$pkg/mailbox";
 import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
@@ -7,7 +8,7 @@ import * as Web from "$pkg/whatsapp-web";
 import * as Email from "./email.service";
 
 /**
- * Sending on WhatsApp and Instagram: the one place that knows whether an
+ * Sending on WhatsApp, Instagram and Discord: the one place that knows whether an
  * account goes through Meta or is linked by its QR code. Marketplaces and email
  * have their own (marketplace.service, email.service).
  */
@@ -52,6 +53,14 @@ export async function sendText(
   text: string,
   quotedExternalId?: string | null
 ): Promise<string | null> {
+  if (thread.platform === "DISCORD") {
+    return Discord.sendText(
+      from(thread),
+      thread.externalId,
+      text,
+      quotedExternalId
+    );
+  }
   if (isViaPhone(thread.channel)) {
     return Web.sendText(from(thread), thread.externalId, text, {
       quoted: quotedExternalId,
@@ -87,6 +96,15 @@ export async function sendMedia(
   caption: string,
   quotedExternalId?: string | null
 ): Promise<string | null> {
+  if (thread.platform === "DISCORD") {
+    return Discord.sendFile(
+      from(thread),
+      thread.externalId,
+      media,
+      caption,
+      quotedExternalId
+    );
+  }
   if (isViaPhone(thread.channel)) {
     return Web.sendMedia(from(thread), thread.externalId, media, {
       caption,
@@ -161,7 +179,9 @@ export async function sendNative(
 /** "typing…" on the other side. Best effort: nothing waits for it. */
 export function typing(thread: TThread, lastInbound: string | null): void {
   let sent: Promise<void> | null = null;
-  if (thread.platform === "INSTAGRAM") {
+  if (thread.platform === "DISCORD") {
+    sent = Discord.typing(from(thread), thread.externalId);
+  } else if (thread.platform === "INSTAGRAM") {
     sent = Meta.instagramTyping(from(thread), igsid(thread));
   } else if (thread.platform !== "WHATSAPP") {
     return;
@@ -177,8 +197,19 @@ export function typing(thread: TThread, lastInbound: string | null): void {
 export async function react(
   thread: TThread,
   externalMessageId: string,
-  emoji: string
+  emoji: string,
+  /** What we reacted with before. The other platforms put the new one in its place. */
+  before: string | null = null
 ): Promise<void> {
+  if (thread.platform === "DISCORD") {
+    return Discord.react(
+      from(thread),
+      thread.externalId,
+      externalMessageId,
+      emoji,
+      before
+    );
+  }
   if (isViaPhone(thread.channel)) {
     return Web.react(from(thread), thread.externalId, externalMessageId, emoji);
   }
@@ -214,6 +245,7 @@ export function markRead(thread: TThread, externalMessageId: string): void {
 export function failure(error: unknown): string {
   if (error instanceof Meta.MetaApiError) return error.message;
   if (error instanceof Web.WhatsappWebError) return error.message;
+  if (error instanceof Discord.DiscordError) return error.message;
   if (error instanceof MailboxError || error instanceof MailboxRefused) {
     return error.message;
   }
@@ -222,6 +254,8 @@ export function failure(error: unknown): string {
 
 /** For the log: never the message itself. */
 export const failureFields = (error: unknown) =>
-  error instanceof Meta.MetaApiError || error instanceof Web.WhatsappWebError
+  error instanceof Meta.MetaApiError ||
+  error instanceof Web.WhatsappWebError ||
+  error instanceof Discord.DiscordError
     ? { status: error.status, code: error.code }
     : {};

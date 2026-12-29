@@ -59,6 +59,15 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
   TIKTOK: MARKETPLACE,
   SHOPEE: MARKETPLACE,
   TIKTOK_SHOP: MARKETPLACE,
+  DISCORD: {
+    markup: "discord",
+    formatting: true,
+    quotes: true,
+    reactions: true,
+    snippets: "ALL",
+    accept: UPLOAD_TYPES.join(","),
+    replyWindow: false,
+  },
   EMAIL: {
     markup: "basic",
     formatting: false,
@@ -72,7 +81,7 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
 
 /** The customer's number or handle, when it is one a person can read. */
 export function addressOf({ platform, contact }: TChat): string | undefined {
-  if (contact?.isGroup) return "Group";
+  if (contact?.isGroup) return platform === "DISCORD" ? "Channel" : "Group";
   if (platform === "WHATSAPP")
     return contact?.noWhatsapp
       ? formatWhatsappNumber(contact.noWhatsapp)
@@ -80,6 +89,8 @@ export function addressOf({ platform, contact }: TChat): string | undefined {
   if (platform === "EMAIL") return contact?.email ?? undefined;
   if (platform === "TIKTOK")
     return contact?.tiktokUsername ? `@${contact.tiktokUsername}` : undefined;
+  if (platform === "DISCORD")
+    return contact?.discordUsername ? `@${contact.discordUsername}` : undefined;
   if (platform === "INSTAGRAM") {
     const handle = displayIgHandle(contact?.instagramUsername);
     return handle ? `@${handle}` : undefined;

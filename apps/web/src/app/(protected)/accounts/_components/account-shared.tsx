@@ -60,7 +60,7 @@ export const handleOf = (
     return a.instagramUsername ? `@${a.instagramUsername}` : null;
   if (a.type === "EMAIL") return a.externalChannelId;
   // Its name is its handle.
-  if (a.type === "TIKTOK") return null;
+  if (a.type === "TIKTOK" || a.type === "DISCORD") return null;
   if (!a.marketplace) return null;
   return `Shop ${a.marketplace.shopId}`;
 };

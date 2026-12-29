@@ -1,8 +1,8 @@
 import {
+  canHaveGroups,
   type crmChannelTagSchema,
   type crmChannelTakesSchema,
   formatWhatsappNumber,
-  isViaPhone,
   viaPhoneId,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -13,6 +13,7 @@ import * as AiSettingsRepository from "./ai-settings.repository";
 import { channelView } from "./ai-settings.service";
 import * as Calls from "./calls.service";
 import * as ChannelRepository from "./channel.repository";
+import * as Discord from "./discord.service";
 import * as Email from "./email.service";
 
 /**
@@ -47,6 +48,13 @@ export async function syncChannels(): Promise<void> {
         instagramUsername: username,
       });
     }
+    for (const { account, keys } of accountsOf("discord")) {
+      await ChannelRepository.upsertByExternalId({
+        externalChannelId: account,
+        type: "DISCORD",
+        name: keys.username,
+      });
+    }
     for (const { account, keys } of accountsOf("mailbox")) {
       await ChannelRepository.upsertByExternalId({
         externalChannelId: account,
@@ -55,6 +63,7 @@ export async function syncChannels(): Promise<void> {
       });
     }
     Email.watchAll();
+    Discord.watchAll();
     await Calls.listen();
   } catch (error) {
     // The API serves everything else without channels; log and carry on.
@@ -99,8 +108,8 @@ export async function setTakes(
 ): Promise<Result<null>> {
   const channel = await ChannelRepository.findById(id);
   if (!channel) return fail("Channel not found", 404);
-  if (groups !== undefined && !isViaPhone(channel)) {
-    return fail("Only a number linked by its QR code has groups", 422);
+  if (groups !== undefined && !canHaveGroups(channel)) {
+    return fail("This account has no groups", 422);
   }
   if (automatic !== undefined && channel.type !== "EMAIL") {
     return fail("Only a mailbox gets newsletters", 422);

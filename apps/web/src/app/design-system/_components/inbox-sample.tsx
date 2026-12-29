@@ -90,6 +90,7 @@ function row(
       noWhatsapp: null,
       instagramUsername: null,
       tiktokUsername: null,
+      discordUsername: null,
       marketplaceUsername: null,
       email: null,
       company: null,

@@ -2,7 +2,9 @@ import {
   personKeyOf,
   type TCrmEmail,
   type TCrmPlatform,
+  type TNamedAt,
 } from "@palaloe/contracts";
+import * as Discord from "$pkg/discord/names";
 import { phoneOf } from "$pkg/whatsapp-web";
 
 /** Who is writing: the same person in a chat of their own and in a group. */
@@ -13,6 +15,8 @@ type TContact = {
   waUserId: string | null;
   instagramUsername: string | null;
   tiktokUsername: string | null;
+  discordId: string | null;
+  discordUsername: string | null;
   email: string | null;
 };
 export type TWriter = {
@@ -43,12 +47,27 @@ export function personOf({
   contact,
   authorId,
 }: Pick<TWriter, "authorId"> & {
-  contact: Pick<TContact, "id" | "noWhatsapp" | "waUserId">;
+  contact: Pick<TContact, "id" | "noWhatsapp" | "waUserId" | "discordId">;
 }): string {
+  if (Discord.authorOf(authorId)) return authorId as string;
+  if (contact.discordId && !authorId) {
+    return Discord.authorKey(contact.discordId);
+  }
   if (authorId) return `wa:${phoneOf(authorId) ?? authorId}`;
   const known = contact.noWhatsapp ?? contact.waUserId;
   return known ? `wa:${known}` : `contact:${contact.id}`;
 }
+
+const named = (at: TNamedAt, name: string | null) => name && `${at}:${name}`;
+/** Of who wrote in a channel of a server only the ID is kept with the message. */
+const nameOnDiscord = (
+  contact: Pick<TContact, "discordUsername">,
+  authorId: string | null | undefined
+) => (authorId ? Discord.usernameOf(authorId) : contact.discordUsername);
+
+/** What a platform knows whoever wrote in a group by: a number, a username. */
+export const addressOf = (authorId: string | null | undefined) =>
+  phoneOf(authorId) ?? Discord.usernameOf(authorId);
 
 /** Whether it is one of the shop's own, by what the platform itself says of them. */
 export function isOfTeam(
@@ -62,12 +81,14 @@ export function isOfTeam(
         ? phoneOf(authorId)
         : contact.noWhatsapp
       : platform === "INSTAGRAM"
-        ? contact.instagramUsername && `instagram:${contact.instagramUsername}`
+        ? named("instagram", contact.instagramUsername)
         : platform === "TIKTOK"
-          ? contact.tiktokUsername && `tiktok:${contact.tiktokUsername}`
+          ? named("tiktok", contact.tiktokUsername)
           : platform === "EMAIL"
             ? contact.email
-            : null;
+            : platform === "DISCORD"
+              ? named("discord", nameOnDiscord(contact, authorId))
+              : null;
   const key = said ? personKeyOf(said) : null;
   return key !== null && team.includes(key);
 }

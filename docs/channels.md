@@ -24,7 +24,7 @@ with the platform, stored encrypted, and works at once: nothing restarts.
 
 The platforms deliver messages to this server, so it needs a public HTTPS address
 first: see [The address](self-hosting.md#the-address). Below,
-`https://inbox.example.com` stands for it.
+`https://inbox.example.com` stands for it. A QR code, a mailbox and Discord go without.
 
 ### Trying it on your own computer
 
@@ -291,6 +291,32 @@ TikTok has rules of its own, which nobody can get around:
   public reply under it always goes out.
 - **A text or a picture,** never both in one message: Palaloe sends two.
 - **Not in the EEA, Switzerland and the UK.** There TikTok lets no app near messages.
+
+## Discord
+
+A bot of yours. People write to it directly, or in the channels of a server it was added to,
+and you and the AI answer from the inbox. It needs no public address: Palaloe holds the
+connection open itself.
+
+1. On Discord's [Developer Portal](https://discord.com/developers/applications), make an app. Its
+   page **Bot** has **Reset Token**: paste that token under "Add a channel", Discord.
+2. Press **Choose a server**, and pick yours. You need "Manage Server" there.
+3. The channels it can see come in as well. **Channels of the server**, on the same page, switches
+   them off, and then only direct messages do.
+
+- **It has to be allowed to read.** That is **Message Content Intent**, on the same page. Palaloe
+  switches it on by itself; an app in more than 100 servers has to ask Discord for it.
+- **One bot, one program.** A bot that another program answers with as well answers twice. Stop
+  the other one, or make a new app.
+- **A channel is a chat with many people,** like a group: the AI only answers whoever tags it or
+  replies to it, or begins with [a word of yours](bot.md#whom-it-answers), in the channels you
+  choose. A thread is a chat of its own, and starts out like the channel it is in.
+- **A private channel** is only seen once the bot was added to it.
+- **Files up to 10 MB** go out, and what is larger as a link when the AI found it.
+- **What came in while Palaloe was off** is fetched as it comes back, in the chats that were here
+  already. The AI answers in a server only what is not older than fifteen minutes.
+- Someone gets a direct message only after they wrote to the bot first.
+- Slash commands and buttons are not there: whoever wants one of the AI just asks.
 
 ## Shopee and TikTok Shop
 
