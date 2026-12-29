@@ -37,7 +37,7 @@ const AlertDialogContent = React.forwardRef<
       ref={ref}
       data-rises=""
       className={cn(
-        "bg-background shadow-elevated data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-[calc(100%-2rem)] max-w-md translate-x-[-50%] translate-y-[-50%] gap-3 rounded-2xl p-5 duration-200 max-md:pt-6",
+        "bg-background shadow-elevated data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed z-50 grid w-[calc(100%-2rem)] max-w-md gap-3 rounded-2xl p-5 duration-200 max-md:pt-6 md:top-[50%] md:left-[50%] md:translate-x-[-50%] md:translate-y-[-50%]",
         className,
       )}
       {...props}
