@@ -11,7 +11,9 @@ export function Chips({
   value,
   onChange,
   read,
+  choices,
   show = (one) => one,
+  mark,
   wrong,
   max,
   maxLength = 200,
@@ -25,7 +27,11 @@ export function Chips({
   onChange: (value: string[]) => void;
   /** What was typed, as it is kept; null when it is nothing that can be. */
   read: (text: string) => string | null;
+  /** When what was typed can be several things: which of them is it? */
+  choices?: (text: string) => { value: string; label: string; icon: string }[];
   show?: (one: string) => string;
+  /** Before each of them. */
+  mark?: (one: string) => React.ReactNode;
   /** Said when it cannot be read. */
   wrong: string;
   max: number;
@@ -37,6 +43,12 @@ export function Chips({
   const [text, setText] = useState("");
   const [isWrong, setIsWrong] = useState(false);
   const isFull = value.length >= max;
+  const open = isFull ? [] : (choices?.(text) ?? []);
+  const pick = (one: string) => {
+    if (!value.includes(one)) onChange([...value, one]);
+    setText("");
+    setIsWrong(false);
+  };
   const add = (typed: string) => {
     // Several pasted at once, from a list or a sheet.
     const parts = typed.split(/[,;\n]+/).filter((part) => part.trim());
@@ -44,7 +56,8 @@ export function Chips({
     const next = [...value];
     const left: string[] = [];
     for (const part of parts) {
-      const one = read(part);
+      const [only, ...more] = choices?.(part) ?? [];
+      const one = only && more.length === 0 ? only.value : read(part);
       if (one === null || (next.length >= max && !next.includes(one)))
         left.push(part.trim());
       else if (!next.includes(one)) next.push(one);
@@ -66,6 +79,7 @@ export function Chips({
             key={one}
             className="bg-muted touch:h-9 flex h-7 max-w-full items-center gap-0.5 rounded-md pl-2 text-sm"
           >
+            {mark?.(one)}
             <span className="truncate">{show(one)}</span>
             <button
               type="button"
@@ -96,7 +110,8 @@ export function Chips({
               if (/[,;\n]/.test(typed)) add(typed);
               else setText(typed);
             }}
-            onBlur={() => add(text)}
+            // One that is asked about waits for the answer.
+            onBlur={() => (open.length > 1 ? undefined : add(text))}
             onKeyDown={(event) => {
               if (event.key === "Backspace" && !text && value.length > 0) {
                 onChange(value.slice(0, -1));
@@ -110,7 +125,21 @@ export function Chips({
           />
         )}
       </div>
-      {isWrong ? (
+      {open.length > 1 ? (
+        <div role="group" aria-label="Where?" className="flex flex-wrap gap-1">
+          {open.map(({ value: one, label: where, icon }) => (
+            <button
+              key={one}
+              type="button"
+              onClick={() => pick(one)}
+              className="hover:bg-accent focus-visible:ring-ring/50 touch:h-10 flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Icon icon={icon} className="size-4" aria-hidden />
+              {where}
+            </button>
+          ))}
+        </div>
+      ) : isWrong ? (
         <p role="alert" className="text-destructive text-xs">
           {isFull ? `${max} is the most there can be` : wrong}
         </p>

@@ -62,9 +62,9 @@ export function isOfTeam(
         ? phoneOf(authorId)
         : contact.noWhatsapp
       : platform === "INSTAGRAM"
-        ? contact.instagramUsername && `@${contact.instagramUsername}`
+        ? contact.instagramUsername && `instagram:${contact.instagramUsername}`
         : platform === "TIKTOK"
-          ? contact.tiktokUsername && `@${contact.tiktokUsername}`
+          ? contact.tiktokUsername && `tiktok:${contact.tiktokUsername}`
           : platform === "EMAIL"
             ? contact.email
             : null;

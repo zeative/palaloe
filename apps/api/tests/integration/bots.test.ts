@@ -166,7 +166,7 @@ describe("whom it answers", () => {
     });
     expect([status, body.errors?.[0]?.message]).toEqual([
       400,
-      "Enter a number, a username or an email address",
+      "Enter a number, an email address, or a username like instagram:yourshop",
     ]);
   });
 });

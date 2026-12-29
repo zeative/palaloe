@@ -17,8 +17,11 @@ describe("who someone is", () => {
   test.each([
     ["0812-3456-7890", "6281234567890"],
     ["+62 812 3456 7890", "6281234567890"],
-    ["@Sari.Shop", "@sari.shop"],
-    ["sari_shop", "@sari_shop"],
+    ["instagram:@Sari.Shop", "instagram:sari.shop"],
+    ["TikTok:sari_shop", "tiktok:sari_shop"],
+    // Anybody may have that name somewhere else.
+    ["@sari.shop", null],
+    ["sari_shop", null],
     ["Sari@Shop.ID", "sari@shop.id"],
     ["12345", null],
     ["sari shop", null],
@@ -64,12 +67,18 @@ describe("who someone is", () => {
   });
 
   test("one of the team, only by what that platform knows", () => {
-    const team = ["6281234567890", "@sari.shop"];
-    const is = (platform: "WHATSAPP" | "INSTAGRAM" | "EMAIL", who = contact) =>
-      isOfTeam(team, { platform, contact: who });
+    const team = ["6281234567890", "instagram:sari.shop"];
+    const is = (
+      platform: "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "EMAIL",
+      who: Parameters<typeof isOfTeam>[1]["contact"] = contact
+    ) => isOfTeam(team, { platform, contact: who });
     expect(is("WHATSAPP")).toBe(true);
     expect(is("INSTAGRAM")).toBe(true);
     expect(is("EMAIL")).toBe(false);
+    // Who took the same name on TikTok is somebody else.
+    expect(is("TIKTOK", { ...contact, tiktokUsername: "sari.shop" })).toBe(
+      false
+    );
     // A number on an Instagram contact was typed in by someone.
     expect(is("INSTAGRAM", { ...contact, instagramUsername: "x" })).toBe(false);
     const authorId = "628999999999@s.whatsapp.net";

@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  NAMED_AT,
   TEAM_MAX,
   parseModelRef,
   personKeyOf,
   personLabel,
+  usernameOf,
 } from "@palaloe/contracts";
 import { useEffect, useState } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
@@ -15,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chips } from "@/components/chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
+import { Icon } from "@/components/icon";
 import { RefreshFailed, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
 import { Input } from "@/components/ui/input";
@@ -37,6 +40,7 @@ import type { TAiGlobalConfigResponse } from "@/services/ai-global-config/types"
 import { useAiProviders } from "@/services/ai-providers";
 import { useForgetEveryone } from "@/services/ai-reach";
 import { useChannels } from "@/services/channels";
+import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { cn } from "@/utils/classname";
 import { plural } from "@/utils/format";
 
@@ -219,6 +223,16 @@ function SliderRow({
     />
   );
 }
+
+/** "@sari" is somebody else on every platform. */
+const namedPeople = (text: string) => {
+  const name = personKeyOf(text) ? null : usernameOf(text);
+  if (!name) return [];
+  return NAMED_AT.map((at) => {
+    const { label, logo } = PLATFORM_META[CHANNEL_PLATFORM[at]];
+    return { value: `${at}:${name}`, label, icon: logo };
+  });
+};
 
 function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
   const queryClient = useQueryClient();
@@ -425,7 +439,18 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
                   value={field.value}
                   onChange={field.onChange}
                   read={personKeyOf}
-                  show={personLabel}
+                  choices={namedPeople}
+                  show={(one) => personLabel(one).text}
+                  mark={(one) => {
+                    const { at } = personLabel(one);
+                    return at ? (
+                      <Icon
+                        icon={PLATFORM_META[CHANNEL_PLATFORM[at]].logo}
+                        className="mr-1 size-3.5 shrink-0"
+                        aria-label={PLATFORM_META[CHANNEL_PLATFORM[at]].label}
+                      />
+                    ) : null;
+                  }}
                   wrong="Enter a number, a username or an email address"
                   max={TEAM_MAX}
                   placeholder="+62 812-3456-7890"

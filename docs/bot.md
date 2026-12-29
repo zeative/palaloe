@@ -25,8 +25,9 @@ word has to come first, so "zapi" does not wake up "za".
 Switch each group on or off, and **New ones** for those the number is added to later. A group
 stays the way you left it when the AI is turned off for the account and on again.
 
-**Your team** takes numbers, Instagram and TikTok usernames, and email addresses. Someone is on
-it by what the platform itself says of them, never by what they write. An email counts once your
+**Your team** takes numbers, email addresses, and usernames on Instagram or TikTok: each for the
+place it is on, as the same name elsewhere may be anybody's. Someone is on it by what the platform
+itself says of them, never by what they write. An email counts once your
 mailbox has confirmed who sent it.
 
 **Only about your shop**, on the agent's page, is on. Off, it helps with other things too.

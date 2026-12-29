@@ -13,26 +13,40 @@ export type TCrmAiAudience = (typeof CRM_AI_AUDIENCES)[number];
 // --- The shop's own people ---------------------------------------------------------
 
 export const TEAM_MAX = 100;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME = /^@?[a-z0-9._]{2,30}$/;
+const EMAIL = /^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/;
+const USERNAME = /^@?([a-z0-9._]{2,32})$/;
 const NUMBER = /^[1-9]\d{7,14}$/;
 
+/** Where people go by a name they chose. The same one elsewhere may be anybody's. */
+export const NAMED_AT = ["instagram", "tiktok"] as const;
+export type TNamedAt = (typeof NAMED_AT)[number];
+
+/** "sari.shop", of "@Sari.Shop"; null when it is no username. */
+export const usernameOf = (text: string): string | null =>
+  USERNAME.exec(text.trim().toLowerCase())?.[1] ?? null;
+
 /**
- * Someone, by what a platform knows them by: "6281234567890", "@sari.shop" or
- * "sari@shop.id". Null when it is none of these.
+ * Someone, by what a platform knows them by: "6281234567890", "sari@shop.id" or
+ * "instagram:sari.shop". Null when it is none of these, or a username does not say
+ * where.
  */
 export function personKeyOf(text: string): string | null {
   const typed = text.trim().toLowerCase();
   if (EMAIL.test(typed)) return typed;
-  // "0812-3456-7890" has no letters in it, and a username mostly does.
   if (/^[+\d][\d\s().-]*$/.test(typed)) {
     const digits = normalizeWhatsappNumber(typed);
     return NUMBER.test(digits) ? digits : null;
   }
-  return USERNAME.test(typed) ? `@${typed.replace(/^@/, "")}` : null;
+  const at = NAMED_AT.find((one) => typed.startsWith(`${one}:`));
+  const name = at && usernameOf(typed.slice(at.length + 1));
+  return name ? `${at}:${name}` : null;
 }
-export const personLabel = (key: string) =>
-  NUMBER.test(key) ? formatWhatsappNumber(key) : key;
+/** As a person writes it, and where that is, for a username. */
+export function personLabel(key: string): { text: string; at?: TNamedAt } {
+  if (NUMBER.test(key)) return { text: formatWhatsappNumber(key) };
+  const at = NAMED_AT.find((one) => key.startsWith(`${one}:`));
+  return at ? { text: `@${key.slice(at.length + 1)}`, at } : { text: key };
+}
 
 const personSchema = z
   .string()
@@ -42,7 +56,8 @@ const personSchema = z
     if (key) return key;
     ctx.addIssue({
       code: "custom",
-      message: "Enter a number, a username or an email address",
+      message:
+        "Enter a number, an email address, or a username like instagram:yourshop",
     });
     return z.NEVER;
   });
