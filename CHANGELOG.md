@@ -39,7 +39,7 @@ without a program beside Palaloe. How: [The AI as a bot](https://github.com/zeat
   use, and it does so in chats and on calls.
 - **It sends files its tools come up with:** the invoice, the photo, the video someone asked for.
   What a chat does not take as a file goes out as a link.
-- **Which groups, and a word that calls it.** `za ada promo?` works as well as a tag, and each group
+- **Which groups, and a word that calls it.** `ko ada promo?` works as well as a tag, and each group
   is on or off, also after you turned the AI off and on again.
 - **Private chats for your team only,** if you like. The others land with you.
 - **A document can be a web address.** It is read again every hour, so the AI never tells what was

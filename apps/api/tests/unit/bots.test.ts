@@ -102,7 +102,7 @@ describe("being called", () => {
     ["Za, ada promo?", "ada promo?"],
     ["ZA", ""],
     ["Kak Bot: halo", "halo"],
-    ["zapi itu apa", null],
+    ["zaman itu apa", null],
     ["eh za ada promo?", null],
     ["", null],
   ])("%s", (text, rest) => expect(afterCall(text, words)).toBe(rest));

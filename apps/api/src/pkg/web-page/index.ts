@@ -26,7 +26,7 @@ const decoded = (bytes: Uint8Array, charset: string | null) => {
   return "";
 };
 
-/** "zapi.ink/docs", for a page without a name. */
+/** "example.com/docs", for a page without a name. */
 const placeOf = (url: string) => {
   const { host, pathname } = new URL(url);
   return `${host}${pathname}`.replace(/\/$/, "");

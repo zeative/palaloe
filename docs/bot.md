@@ -19,8 +19,9 @@ the people listed under **Your team**, and all others land with you as if it wer
 still give it any chat by hand.
 
 **In groups**, on a number linked by its QR code, and **in the channels of a
-[Discord](channels.md#discord) server**, it answers whoever tags it or replies to what it wrote. Add a word it is **also called by**, and `za ada promo?` is a question to it as well. The
-word has to come first, so "zapi" does not wake up "za".
+[Discord](channels.md#discord) server**, it answers whoever tags it or replies to what it wrote.
+Add a word it is **also called by**, and `ko ada promo?` is a question to it as well. The word has
+to come first, so "kopi" does not wake up "ko".
 
 Switch each group or channel on or off, and **New ones** for those it is added to later. One
 stays the way you left it when the AI is turned off for the account and on again.

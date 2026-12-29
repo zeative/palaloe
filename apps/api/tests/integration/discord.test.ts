@@ -468,7 +468,7 @@ describe("the AI", () => {
       callWords: ["za"],
     });
     await write(DEWI, "ada yang tau?");
-    await write(SARI, "zapi apa sih");
+    await write(SARI, "zaman apa sih");
     await replied();
     expect(asked).toHaveLength(0);
 

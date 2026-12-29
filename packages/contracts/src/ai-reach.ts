@@ -97,7 +97,7 @@ export function afterCall(
   for (const one of words) {
     if (said.slice(0, one.length).toLowerCase() !== one) continue;
     const rest = said.slice(one.length);
-    // "zapi" does not start with "za".
+    // "kopi" does not start with "ko".
     if (rest && /^[\p{L}\p{N}_]/u.test(rest)) continue;
     return rest.replace(/^[\s,.:;!?-]+/, "");
   }
