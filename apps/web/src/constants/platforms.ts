@@ -3,7 +3,13 @@ import type { TChannel } from "@/stores/channel";
 
 /** Everything Palaloe shows per platform, in one place. */
 export type TPlatform =
-  "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "SHOPEE" | "TIKTOK_SHOP" | "EMAIL";
+  | "WHATSAPP"
+  | "INSTAGRAM"
+  | "TIKTOK"
+  | "SHOPEE"
+  | "TIKTOK_SHOP"
+  | "DISCORD"
+  | "EMAIL";
 
 export const PLATFORM_META: Record<
   TPlatform,
@@ -26,6 +32,11 @@ export const PLATFORM_META: Record<
     logo: "brand:tiktok-shop",
     channel: "tiktok-shop",
   },
+  DISCORD: {
+    label: "Discord",
+    logo: "logos:discord-icon",
+    channel: "discord",
+  },
   EMAIL: { label: "Email", logo: "solar:letter-bold", channel: "email" },
 };
 
@@ -36,6 +47,7 @@ export const CHANNEL_SERVICE: Record<TChannel, TConnection> = {
   tiktok: "tiktok",
   shopee: "shopee",
   "tiktok-shop": "tiktok-shop",
+  discord: "discord",
   email: "mailbox",
 };
 
@@ -58,6 +70,7 @@ export const CHANNEL_PLATFORM: Record<TChannel, TPlatform> = {
   tiktok: "TIKTOK",
   shopee: "SHOPEE",
   "tiktok-shop": "TIKTOK_SHOP",
+  discord: "DISCORD",
   email: "EMAIL",
 };
 
@@ -104,7 +117,6 @@ export const COMING_CHANNELS: {
   { name: "Zalo", logo: "simple-icons:zalo", colour: "#0068ff" },
   { name: "KakaoTalk", logo: "simple-icons:kakaotalk", colour: "#f2c200" },
   { name: "Viber", logo: "simple-icons:viber", colour: "#7360f2" },
-  { name: "Discord", logo: "simple-icons:discord", colour: "#5865f2" },
   { name: "X", logo: "simple-icons:x" },
   { name: "Amazon", logo: "simple-icons:amazon", colour: "#ff9900" },
   { name: "eBay", logo: "simple-icons:ebay", colour: "#e53238" },

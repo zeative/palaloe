@@ -1,6 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
+import type { TMarkup } from "./message";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +40,18 @@ const FORMATS = [
   },
 ] as const;
 
+/** Discord's Markdown, where one star is not yet bold. */
+const ON_DISCORD: Record<string, string> = { "*": "**", "~": "~~", "```": "`" };
+const formatsOf = (markup: TMarkup) =>
+  markup === "discord"
+    ? FORMATS.map((one) => {
+        const marker = ON_DISCORD[one.marker] ?? one.marker;
+        return { ...one, marker, sample: `${marker}text${marker}` };
+      })
+    : FORMATS;
+
 type FormatMenuProps = {
+  markup: TMarkup;
   onFormat: (marker: string) => void;
   disabled?: boolean;
   returnFocusRef?: RefObject<HTMLTextAreaElement | null>;
@@ -47,6 +59,7 @@ type FormatMenuProps = {
 };
 
 export function FormatMenu({
+  markup,
   onFormat,
   disabled,
   returnFocusRef,
@@ -79,7 +92,7 @@ export function FormatMenu({
         <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
           Wrap selection
         </DropdownMenuLabel>
-        {FORMATS.map((f) => (
+        {formatsOf(markup).map((f) => (
           <DropdownMenuItem
             key={f.label}
             onSelect={() => onFormat(f.marker)}

@@ -3,6 +3,7 @@ import { apiUrl, isViaPhone } from "@palaloe/contracts";
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import { readUpTo } from "$lib/read-up-to";
 import { isLive } from "$pkg/connections";
+import * as Discord from "$pkg/discord";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import { prisma } from "$pkg/prisma";
@@ -95,8 +96,18 @@ export async function ofAuthors(
     select: { id: true, avatarUrl: true },
   });
   if (isLive(channel)) {
+    const from = channel.externalChannelId;
     for (const id of ids) {
-      want(member(id), () => Web.pictureUrl(channel.externalChannelId, id));
+      const onDiscord = Discord.Names.authorOf(id);
+      want(member(id), async () =>
+        onDiscord
+          ? (Discord.Names.people.get(onDiscord)?.avatar ??
+            Discord.avatarUrl(
+              onDiscord,
+              (await Discord.userOf(from, onDiscord)).avatar
+            ))
+          : Web.pictureUrl(from, id)
+      );
     }
   }
   return Object.fromEntries(

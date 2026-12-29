@@ -57,6 +57,7 @@ export const blank = (service: TConnection): TConnectionView => ({
   expiresAt: null,
   problem: null,
   heard: false,
+  inviteUrl: null,
 });
 
 /** After a change: what is on, which channels there are, what the AI can do. */

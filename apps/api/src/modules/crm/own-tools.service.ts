@@ -179,13 +179,14 @@ export const chatOf = (
       noWhatsapp: string | null;
       instagramUsername: string | null;
       tiktokUsername: string | null;
+      discordUsername: string | null;
     };
   },
   {
     isCall = false,
     asker = null,
   }: {
-    isCall?: boolean /** The number of who asked in a group. */;
+    isCall?: boolean /** The number or username of who asked in a group. */;
     asker?: string | null;
   } = {}
 ): TToolChat => ({
@@ -199,7 +200,9 @@ export const chatOf = (
         ? chat.contact.instagramUsername
         : chat.platform === "TIKTOK"
           ? chat.contact.tiktokUsername
-          : chat.externalId,
+          : chat.platform === "DISCORD"
+            ? (asker ?? chat.contact.discordUsername)
+            : chat.externalId,
   isCall,
   isGroup: chat.contact.isGroup,
 });
@@ -331,6 +334,7 @@ const SOMEONE: TOpenContact = {
   phone: "6281234567890",
   email: null,
   instagram: null,
+  discord: null,
   stage: null,
   tags: [],
   company: null,

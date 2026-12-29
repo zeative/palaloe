@@ -84,7 +84,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "answers-on",
         "Where the AI answers",
-        "turn on off channel account whatsapp instagram agent group groups grup nyalain matikan aktif silent private who tag call word prefix siapa pribadi panggil",
+        "turn on off channel account whatsapp instagram discord agent group groups grup nyalain matikan aktif silent private who tag call word prefix siapa pribadi panggil",
       ],
       [
         "knowledge",
@@ -174,7 +174,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   },
   "/accounts": {
     words:
-      "connection connect account channel number whatsapp instagram tiktok shopee tokopedia email gmail store meta qr sambungkan hubungkan akun nomor toko",
+      "connection connect account channel number whatsapp instagram tiktok discord bot server shopee tokopedia email gmail store meta qr sambungkan hubungkan akun nomor toko",
   },
   "/labels": {
     words: "label",

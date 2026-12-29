@@ -18,14 +18,15 @@ of that needs a program of your own.
 the people listed under **Your team**, and all others land with you as if it were off. You can
 still give it any chat by hand.
 
-**In groups**, on a number linked by its QR code, it answers whoever tags it or replies to what
-it wrote. Add a word it is **also called by**, and `za ada promo?` is a question to it as well. The
-word has to come first, so "zapi" does not wake up "za".
+**In groups**, on a number linked by its QR code, and **in the channels of a
+[Discord](channels.md#discord) server**, it answers whoever tags it or replies to what it wrote.
+Add a word it is **also called by**, and `ko ada promo?` is a question to it as well. The word has
+to come first, so "kopi" does not wake up "ko".
 
-Switch each group on or off, and **New ones** for those the number is added to later. A group
+Switch each group or channel on or off, and **New ones** for those it is added to later. One
 stays the way you left it when the AI is turned off for the account and on again.
 
-**Your team** takes numbers, email addresses, and usernames on Instagram or TikTok: each for the
+**Your team** takes numbers, email addresses, and usernames on Instagram, TikTok or Discord: each for the
 place it is on, as the same name elsewhere may be anybody's. Someone is on it by what the platform
 itself says of them, never by what they write. An email counts once your
 mailbox has confirmed who sent it.
@@ -47,7 +48,7 @@ chat. Palaloe finds them by itself:
 
 What it is, is decided by what is in it. JPG, PNG, MP4, MP3, M4A, OGG, PDF, Word, Excel, CSV and
 text go out as files, as far as the channel takes them and up to WhatsApp's sizes (a photo 5 MB, a
-video 16 MB, a document 25 MB). Another picture or video, or a larger one, goes out as its link.
+video 16 MB, a document 25 MB; on Discord never more than 10 MB). Another picture or video, or a larger one, goes out as its link.
 
 Each is looked at first. A program, an archive, or a document with macros goes out neither way, and
 the AI says that it could not send it. The address has to be on the internet: nothing is fetched from
@@ -78,6 +79,6 @@ write `/rst all` to do that in every chat at once. What it remembers of people s
 ## Limits
 
 In a group each person has the limits of a customer, so one of them cannot use them up for the rest,
-and the group as a whole has one as well. Past any of them the AI says nothing there; in a private
-chat a person takes over. Your team has none, but for the one to everyone: that is what your bill can
-be at most.
+and the group as a whole has one as well; on Discord that is every channel and every thread. Past any
+of them the AI says nothing there; in a private chat a person takes over. Your team has none, but for
+the one to everyone: that is what your bill can be at most.

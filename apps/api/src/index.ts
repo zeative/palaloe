@@ -14,6 +14,7 @@ import {
   tidy as tidyCalls,
 } from "$modules/crm/calls.service";
 import { syncChannels } from "$modules/crm/channel.service";
+import * as Discord from "$modules/crm/discord.service";
 import {
   scheduleKnowledgeIndexer,
   stopKnowledgeIndexer,
@@ -85,6 +86,7 @@ void syncChannels().then(() => {
   }
 });
 onShutdown("mailboxes", Mailbox.stopWatching);
+onShutdown("Discord", Discord.stopWatching);
 
 scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);

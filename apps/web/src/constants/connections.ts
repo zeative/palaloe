@@ -176,6 +176,19 @@ export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
       },
     },
   },
+  discord: {
+    label: PLATFORM_META.DISCORD.label,
+    logo: PLATFORM_META.DISCORD.logo,
+    gives: "Direct messages, and the channels of your server",
+    fields: {
+      token: {
+        label: "Bot token",
+        where: "Your app, Bot, Reset Token",
+        url: "https://discord.com/developers/applications/select/bot",
+        hint: "Make a new app if you have none. Use a bot that no other program answers with.",
+      },
+    },
+  },
   mailbox: {
     label: PLATFORM_META.EMAIL.label,
     logo: PLATFORM_META.EMAIL.logo,

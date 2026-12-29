@@ -1,5 +1,6 @@
 import {
   COLOURS,
+  canHaveGroups,
   connectionBehind,
   type crmChannelAgentSchema,
   type crmChannelAutomationSchema,
@@ -7,7 +8,6 @@ import {
   type crmUpdateAiAgentSchema,
   type crmUpdateAiConfigSchema,
   isCrmMarketplacePlatform,
-  isViaPhone,
   type TCrmChannel,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -260,8 +260,8 @@ export async function setChannelAutomation(
     data.answersGroups ||
     data.answersNewGroups !== undefined ||
     data.callWords !== undefined;
-  if (isAboutGroups && !isViaPhone(existing)) {
-    return fail("Only a number linked by its QR code has groups", 422);
+  if (isAboutGroups && !canHaveGroups(existing)) {
+    return fail("This account has no groups", 422);
   }
   const channel = await AiSettingsRepository.setChannelAutomation(id, data);
   const isTurned =

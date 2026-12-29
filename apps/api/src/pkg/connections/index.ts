@@ -54,6 +54,14 @@ export type TConnectionKeys = {
     /** Instagram Login's: what it may sign its webhooks with. */
     instagramAppSecret?: string;
   };
+  discord: {
+    token: string;
+    /** Its user ID, which its messages and mentions go by. */
+    botId: string;
+    /** What it is added to a server with. */
+    appId: string;
+    username: string;
+  };
   mailbox: {
     address: string;
     /** What customers see next to the address. */
@@ -126,6 +134,7 @@ const ACCOUNT_OF: {
   whatsapp: (keys) => keys.phoneNumberId,
   "whatsapp-web": (keys) => keys.phone,
   instagram: (keys) => keys.accountId,
+  discord: (keys) => keys.botId,
   mailbox: (keys) => keys.address,
 };
 
@@ -206,6 +215,7 @@ const fromEnvironment: {
   // A phone's yes cannot be written down.
   "whatsapp-web": () => null,
   mailbox: () => null,
+  discord: () => null,
   store: () =>
     env.STORE_API_URL && env.STORE_API_KEY
       ? { url: env.STORE_API_URL, key: env.STORE_API_KEY }

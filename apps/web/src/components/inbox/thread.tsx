@@ -5,6 +5,7 @@ import {
   CRM_EDIT_WINDOW_MS,
   CRM_TEAM_REACTION_SENDER,
   isViaPhone,
+  textMaxOf,
 } from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
@@ -325,12 +326,13 @@ export function Thread({
     onReact: (emoji) => reactTo.mutate({ message: msg, emoji }),
     ...changesTo(msg),
   });
-  /** What WhatsApp still lets us do about one we sent from a linked number. */
+  /** What its platform still lets us do about one we sent: Discord, for ever. */
   function changesTo(msg: TChatMessage) {
     const isOurs = msg.sender !== "USER" && !msg.isOptimistic && !msg.isDeleted;
-    if (!isOurs || locked || !chat.channel || !isViaPhone(chat.channel))
-      return {};
-    const age = now - Date.parse(msg.createdAt);
+    const isDiscord = platform === "DISCORD";
+    const canChange = isDiscord || (chat.channel && isViaPhone(chat.channel));
+    if (!isOurs || locked || !canChange) return {};
+    const age = isDiscord ? 0 : now - Date.parse(msg.createdAt);
     const isText = !msg.mediaUrl && !msg.native && !!msg.externalMessageId;
     return {
       ...(isText && age < CRM_EDIT_WINDOW_MS
@@ -855,6 +857,7 @@ export function Thread({
       {editing ? (
         <EditMessageDialog
           text={editing.content}
+          max={textMaxOf(platform)}
           onClose={() => setEditing(null)}
           onSave={(content) => change.mutate({ id: editing.id, content })}
         />

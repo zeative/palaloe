@@ -143,6 +143,8 @@ export default function Container({
   const openImport = () => dialogRef.current?.openDialogImport();
   const exportHref = `${PROXY_PREFIX}${apiUrl.crm.contactsExport}?${getParams(effectiveParams)}`;
   const isEmpty = !isLoading && rows.length === 0;
+  // Someone on Discord has to write first, and is here then.
+  const isByHand = channel !== "DISCORD";
 
   return (
     <Page
@@ -164,39 +166,47 @@ export default function Container({
               </a>
             </Button>
           ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            className="max-md:hidden"
-            onClick={openImport}
-          >
-            Import
-          </Button>
-          <span className="md:hidden">
-            <RowMenu label="More">
-              <DropdownMenuItem onSelect={openImport}>
-                <Icon
-                  icon="solar:download-minimalistic-linear"
-                  className="size-4"
-                  aria-hidden
-                />
-                Import
-              </DropdownMenuItem>
-              {totalData > 0 ? (
-                <DropdownMenuItem asChild>
-                  <a href={exportHref} download>
+          {isByHand ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:hidden"
+              onClick={openImport}
+            >
+              Import
+            </Button>
+          ) : null}
+          {isByHand || totalData > 0 ? (
+            <span className="md:hidden">
+              <RowMenu label="More">
+                {isByHand ? (
+                  <DropdownMenuItem onSelect={openImport}>
                     <Icon
-                      icon="solar:upload-minimalistic-linear"
+                      icon="solar:download-minimalistic-linear"
                       className="size-4"
                       aria-hidden
                     />
-                    Export
-                  </a>
-                </DropdownMenuItem>
-              ) : null}
-            </RowMenu>
-          </span>
-          <AddButton onClick={openAdd}>Add contact</AddButton>
+                    Import
+                  </DropdownMenuItem>
+                ) : null}
+                {totalData > 0 ? (
+                  <DropdownMenuItem asChild>
+                    <a href={exportHref} download>
+                      <Icon
+                        icon="solar:upload-minimalistic-linear"
+                        className="size-4"
+                        aria-hidden
+                      />
+                      Export
+                    </a>
+                  </DropdownMenuItem>
+                ) : null}
+              </RowMenu>
+            </span>
+          ) : null}
+          {isByHand ? (
+            <AddButton onClick={openAdd}>Add contact</AddButton>
+          ) : null}
         </>
       }
       toolbar={
@@ -296,10 +306,9 @@ export default function Container({
               <Icon icon="solar:users-group-rounded-bold-duotone" aria-hidden />
             }
             title="No contacts yet"
-            action={{
-              label: "Import",
-              onClick: openImport,
-            }}
+            action={
+              isByHand ? { label: "Import", onClick: openImport } : undefined
+            }
           />
         )
       ) : (

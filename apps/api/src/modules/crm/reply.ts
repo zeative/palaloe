@@ -23,7 +23,8 @@ export const isAiPlatform = (platform: string): platform is TAiPlatform =>
   platform === "INSTAGRAM" ||
   platform === "TIKTOK" ||
   platform === "TIKTOK_SHOP" ||
-  platform === "EMAIL";
+  platform === "EMAIL" ||
+  platform === "DISCORD";
 
 type TStored = Awaited<ReturnType<typeof ConversationRepository.updateMessage>>;
 

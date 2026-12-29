@@ -18,7 +18,7 @@ const USERNAME = /^@?([a-z0-9._]{2,32})$/;
 const NUMBER = /^[1-9]\d{7,14}$/;
 
 /** Where people go by a name they chose. The same one elsewhere may be anybody's. */
-export const NAMED_AT = ["instagram", "tiktok"] as const;
+export const NAMED_AT = ["instagram", "tiktok", "discord"] as const;
 export type TNamedAt = (typeof NAMED_AT)[number];
 
 /** "sari.shop", of "@Sari.Shop"; null when it is no username. */
@@ -97,7 +97,7 @@ export function afterCall(
   for (const one of words) {
     if (said.slice(0, one.length).toLowerCase() !== one) continue;
     const rest = said.slice(one.length);
-    // "zapi" does not start with "za".
+    // "kopi" does not start with "ko".
     if (rest && /^[\p{L}\p{N}_]/u.test(rest)) continue;
     return rest.replace(/^[\s,.:;!?-]+/, "");
   }

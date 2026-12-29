@@ -16,3 +16,9 @@ export function withReaction(
     list.push({ emoji, senderId, ...(senderName ? { senderName } : {}) });
   return list;
 }
+
+/** What someone reacted with, if they did. */
+export const reactionOf = (current: unknown, senderId: string): string | null =>
+  (Array.isArray(current) ? (current as TCrmMessageReaction[]) : []).find(
+    (one) => one?.senderId === senderId
+  )?.emoji ?? null;

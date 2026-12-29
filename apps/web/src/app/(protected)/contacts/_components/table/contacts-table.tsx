@@ -33,11 +33,16 @@ function Handle({
   contact: ContactRow;
   channel?: ContactChannel;
 }) {
-  const { noWhatsapp: phone, instagramUsername, tiktokUsername } = contact;
+  const { noWhatsapp: phone } = contact;
   const by = channel ?? contact.category;
-  const username = by === "TIKTOK" ? tiktokUsername : instagramUsername;
+  const names: Partial<Record<string, string | null>> = {
+    INSTAGRAM: contact.instagramUsername,
+    TIKTOK: contact.tiktokUsername,
+    DISCORD: contact.discordUsername,
+  };
+  const username = names[by];
   const handle =
-    by === "INSTAGRAM" || by === "TIKTOK"
+    username !== undefined
       ? username && `@${username}`
       : by === "EMAIL"
         ? contact.email
@@ -80,7 +85,7 @@ export function ContactsTable({
           <TableHead>Name</TableHead>
           <TableHead>Stage</TableHead>
           <TableHead className="max-sm:hidden">
-            {channel === "INSTAGRAM"
+            {channel === "INSTAGRAM" || channel === "DISCORD"
               ? "Username"
               : channel === "WHATSAPP"
                 ? "Number"

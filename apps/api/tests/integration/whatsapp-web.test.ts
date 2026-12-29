@@ -625,7 +625,7 @@ describe("a linked number's groups", () => {
       ["Tomorrow at nine.", "G3"],
       ["Ten pieces a box.", "G5"],
     ]);
-    expect(asked[0]).toContain("The last message is from Sari");
+    expect(asked[0]).toContain('The last message is from \\"Sari\\"');
     expect(asked[0]).not.toContain("Not me");
     expect(asked[1]).toContain('Dewi (replying to \\"Hi all\\"): ');
     // One who wants a person, or an order, is not everyone's business.
@@ -745,7 +745,7 @@ describe("a linked number's groups", () => {
       callWords: ["Za", "kak  bot"],
     });
     expect(content.callWords).toEqual(["za", "kak bot"]);
-    await groupSays(device, "G1", SARI, "zapi itu apa sih");
+    await groupSays(device, "G1", SARI, "zaman itu apa sih");
     await groupSays(device, "G2", DEWI, "Za, ada promo?");
     const [chat] = await chats();
     const { asked } = modelSays("Ada, 10%.");

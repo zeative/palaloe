@@ -199,6 +199,7 @@ async function listChats(
               { name: like },
               { instagramUsername: like },
               { tiktokUsername: like },
+              { discordUsername: like },
               { marketplaceUsername: like },
               { email: like },
               ...(digits ? [{ noWhatsapp: { contains: digits } }] : []),

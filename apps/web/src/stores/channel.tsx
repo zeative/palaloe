@@ -9,6 +9,7 @@ export const CHANNELS = [
   "tiktok",
   "shopee",
   "tiktok-shop",
+  "discord",
   "email",
 ] as const;
 export type TChannel = (typeof CHANNELS)[number];

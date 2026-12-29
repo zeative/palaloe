@@ -41,8 +41,8 @@ export function Footer() {
         Made in Indonesia
       </p>
       <p className="mt-6 max-w-[80ch] text-sm">
-        WhatsApp, Instagram, TikTok, Shopee and the AI providers are trademarks
-        of their owners, who have no part in Palaloe. Icons: Solar by{" "}
+        WhatsApp, Instagram, TikTok, Discord, Shopee and the AI providers are
+        trademarks of their owners, who have no part in Palaloe. Icons: Solar by{" "}
         <a
           href="https://www.figma.com/@480design"
           className="underline underline-offset-2"

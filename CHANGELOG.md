@@ -2,6 +2,32 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.14.0 - 2026-12-29
+
+**Discord is a channel now:** direct messages to a bot of yours, and the channels and threads of your
+server, next to WhatsApp and the rest. How:
+[Discord](https://github.com/zeative/palaloe/blob/main/docs/channels.md#discord).
+
+### New
+
+- **Paste a bot's token, and choose a server.** That is all of it: no address to give Discord, and
+  what the bot has to be allowed to read is switched on by itself.
+- **The AI answers there as it does in WhatsApp groups:** whoever tags it, replies to it, or uses its
+  word, in the channels you choose. A thread starts out like the channel it is in.
+- **With all it can do elsewhere:** its tools, files, memory, limits, and private messages for your team only.
+- **Write, answer, edit, take back and react** from the inbox. Files up to 10 MB go out as files, and
+  larger ones as a link.
+- **What was written while Palaloe was off** is there once it is back.
+- **Apps and tools** find `discord`, a contact's username, beside `instagram`.
+
+### Better
+
+- Code in a message is a block of its own, on WhatsApp too, and nothing in it is taken for a link or a star.
+  The AI sends it in one piece, whatever empty lines are in it.
+- An export of contacts has their usernames on TikTok and Discord.
+- A mailbox opens its own page once it is connected, with the switch for newsletters.
+- Chats are found by a TikTok username as well.
+
 ## 0.13.0 - 2026-12-29
 
 **The AI can be a bot of your own now:** in the groups you choose, with the tools you give it, and
@@ -13,7 +39,7 @@ without a program beside Palaloe. How: [The AI as a bot](https://github.com/zeat
   use, and it does so in chats and on calls.
 - **It sends files its tools come up with:** the invoice, the photo, the video someone asked for.
   What a chat does not take as a file goes out as a link.
-- **Which groups, and a word that calls it.** `za ada promo?` works as well as a tag, and each group
+- **Which groups, and a word that calls it.** `ko ada promo?` works as well as a tag, and each group
   is on or off, also after you turned the AI off and on again.
 - **Private chats for your team only,** if you like. The others land with you.
 - **A document can be a web address.** It is read again every hour, so the AI never tells what was

@@ -8,7 +8,6 @@ import {
 } from "@palaloe/contracts";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
-import { phoneOf } from "$pkg/whatsapp-web";
 import { compose, settingsFor } from "./ai-compose";
 import type { TReplyVerdict } from "./ai-prompt";
 import * as AiSettingsRepository from "./ai-settings.repository";
@@ -24,7 +23,13 @@ import * as Events from "./events.service";
 import * as Memory from "./memory.service";
 import * as Outbound from "./outbound";
 import * as OwnTools from "./own-tools.service";
-import { isOfTeam, personOf, type TWritten, writerOf } from "./person";
+import {
+  addressOf,
+  isOfTeam,
+  personOf,
+  type TWritten,
+  writerOf,
+} from "./person";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
 import * as ReplyCheck from "./reply-check.service";
@@ -342,9 +347,16 @@ const known = (history: THistory, since: Date | null, pending: THistory) =>
   );
 
 /** What someone says to it in a group, without how they called it. */
-export const withoutCall = (text: string, words: readonly string[]) => {
+export const withoutCall = (
+  text: string,
+  words: readonly string[],
+  /** What it is tagged by, where that is not a number. */
+  name?: string
+) => {
   // The tag itself, "@6281234567890", asks nothing.
-  const said = text.replace(TAG, "").trim();
+  const said = (name ? text.replaceAll(`@${name}`, "") : text)
+    .replace(TAG, "")
+    .trim();
   return afterCall(said, words) ?? said;
 };
 
@@ -352,10 +364,13 @@ export const withoutCall = (text: string, words: readonly string[]) => {
 export function startsOver(
   text: string,
   word: string | null,
-  callWords: readonly string[] = []
+  callWords: readonly string[] = [],
+  name?: string
 ): "one" | "all" | null {
   if (!word) return null;
-  const said = withoutCall(text, callWords).toLowerCase().replace(/\s+/g, " ");
+  const said = withoutCall(text, callWords, name)
+    .toLowerCase()
+    .replace(/\s+/g, " ");
   if (said === word) return "one";
   return [`${word} all`, `${word} semua`].includes(said) ? "all" : null;
 }
@@ -392,9 +407,9 @@ async function hear(
   pending: THistory
 ): Promise<Date | null> {
   const { resetWord, team } = await AiSettingsRepository.getConfig();
-  const { callWords } = conversation.channel;
+  const { callWords, name } = conversation.channel;
   const wayOf = ({ content }: THistory[number]) =>
-    startsOver(content, resetWord, callWords);
+    startsOver(content, resetWord, callWords, name);
   const at = pending.findLastIndex((message) => wayOf(message) !== null);
   const said = pending[at];
   if (!said) {
@@ -462,6 +477,7 @@ async function answer(
     return;
   }
 
+  let writing: ReturnType<typeof setInterval> | null = null;
   Realtime.publish(platform, "ai_typing_start", { conversationId });
   if (platform === "WHATSAPP" || platform === "INSTAGRAM") {
     const lastInbound =
@@ -473,13 +489,21 @@ async function answer(
     }
   }
 
+  if (platform === "DISCORD" && !isSample(conversationId)) {
+    Outbound.typing(conversation, null);
+    // It shows for ten seconds there, and a tool may take longer.
+    writing = setInterval(() => Outbound.typing(conversation, null), 8_000);
+  }
+
   let isPaid = false;
   let isSent = false;
   try {
     await VoiceNotes.hear(history);
     const question = pending
       .map((m) => (m.mediaType ? textOf(m) : m.content).trim())
-      .map((text) => (isGroup ? withoutCall(text, channel.callWords) : text))
+      .map((text) =>
+        isGroup ? withoutCall(text, channel.callWords, channel.name) : text
+      )
       .filter(Boolean)
       .join("\n");
     const guardMode = channel.replyGuardMode;
@@ -500,7 +524,7 @@ async function answer(
         ? {
             asker: {
               name: lastSeen.authorName ?? "Someone",
-              phone: phoneOf(lastSeen.authorId),
+              phone: addressOf(lastSeen.authorId),
             },
           }
         : {}),
@@ -571,7 +595,7 @@ async function answer(
         })),
         contactId: conversation.contact.id,
         chat: OwnTools.chatOf(conversation, {
-          asker: isGroup ? phoneOf(lastSeen.authorId) : null,
+          asker: isGroup ? addressOf(lastSeen.authorId) : null,
         }),
         history,
       });
@@ -638,6 +662,7 @@ async function answer(
     const current = await stillOurs(conversationId, lastSeen.id);
     if (current) await giveUp(current, `The AI could not answer: ${reason}`);
   } finally {
+    if (writing) clearInterval(writing);
     if (isPaid && !isSent) {
       AiSpent.note({ conversationId, ...(author ? { author } : {}) });
     }

@@ -50,6 +50,7 @@ const PLATFORMS: TPlatform[] = [
   "TIKTOK",
   "SHOPEE",
   "TIKTOK_SHOP",
+  "DISCORD",
   "EMAIL",
 ];
 

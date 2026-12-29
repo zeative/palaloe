@@ -41,10 +41,17 @@ describe("who someone is", () => {
     waUserId: null,
     instagramUsername: "sari.shop",
     tiktokUsername: null,
+    discordId: null,
+    discordUsername: null,
     email: "sari@shop.id",
   };
   test("the same in a group as in a chat of their own", () => {
-    const group = { id: "g", noWhatsapp: null, waUserId: "1@g.us" };
+    const group = {
+      id: "g",
+      noWhatsapp: null,
+      waUserId: "1@g.us",
+      discordId: null,
+    };
     const authorId = "6281234567890@s.whatsapp.net";
     expect(personOf({ contact })).toBe("wa:6281234567890");
     expect(personOf({ contact: group, authorId })).toBe("wa:6281234567890");
@@ -95,7 +102,7 @@ describe("being called", () => {
     ["Za, ada promo?", "ada promo?"],
     ["ZA", ""],
     ["Kak Bot: halo", "halo"],
-    ["zapi itu apa", null],
+    ["zaman itu apa", null],
     ["eh za ada promo?", null],
     ["", null],
   ])("%s", (text, rest) => expect(afterCall(text, words)).toBe(rest));

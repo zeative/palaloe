@@ -66,6 +66,7 @@ What arrives:
   "customer": {
     "id": "01KD…", "externalId": "A-102", "name": "Sari", "channel": "whatsapp",
     "phone": "6281234567890", "email": null, "instagram": null,
+    "discord": null,
     "stage": "Customer", "tags": ["member"], "company": null, "owner": null,
     "fields": { "Batch": "12" }, "createdAt": "…", "updatedAt": "…"
   },
@@ -81,7 +82,7 @@ Answer within 8 seconds, with any JSON or text. The AI reads it and tells the cu
 own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
 
 - **`chat.from` is who is writing**, as the platform itself says: a number on WhatsApp, a
-  username on Instagram, an address by email. `arguments` is what someone typed. Decide by the
+  username on Instagram or Discord, an address by email. `arguments` is what someone typed. Decide by the
   first what they may know, or a customer reads another one's data by guessing a number.
   An email is only as sure as your mailbox is of it: what it calls forged never gets here, and
   the answer goes to that address alone, but ask twice before you cancel or pay by it.
@@ -94,7 +95,7 @@ own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
 - An answer other than 2xx, or none, is told to the AI as "it failed". The tool's line on the
   page says why.
 - `isTest` is true when it comes from "Try it", or from the sample shop.
-- **In a WhatsApp group** the AI uses only the tools with "In groups too" on. There
+- **In a WhatsApp group or a Discord channel** the AI uses only the tools with "In groups too" on. There
   `chat.isGroup` is true, `chat.from` is whoever asked, or null when WhatsApp hides their
   number, and `customer` is null. Everyone in the group reads what it makes of your answer.
   `handOver` takes the AI out of the whole group until a person gives it back.

@@ -82,6 +82,8 @@ export async function list(query: TConversationListQuery, callerId: string) {
       OR: [
         { name: { contains: term, mode: "insensitive" } },
         { instagramUsername: { contains: term, mode: "insensitive" } },
+        { tiktokUsername: { contains: term, mode: "insensitive" } },
+        { discordUsername: { contains: term, mode: "insensitive" } },
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
         ...(digits ? [{ noWhatsapp: { contains: digits } }] : []),
@@ -329,6 +331,40 @@ export async function latestInboundExternalId(conversationId: string) {
     select: { externalMessageId: true },
   });
   return row?.externalMessageId ?? null;
+}
+
+/** Several at once, by what their platform calls them. */
+export const findByExternalIds = (keys: string[]) =>
+  prisma.crmMessage.findMany({
+    where: { externalMessageId: { in: keys } },
+    select: { id: true, conversationId: true, isDeleted: true },
+  });
+
+/** Where people wrote last to an account, in private or in groups, and what it was. */
+export async function lastHeard(
+  channelId: string,
+  isGroup: boolean,
+  take: number
+) {
+  const chats = await prisma.crmConversation.findMany({
+    where: { channelId, contact: { isGroup } },
+    orderBy: { lastMessageAt: "desc" },
+    take,
+    select: {
+      externalId: true,
+      messages: {
+        where: { sender: "USER", externalMessageId: { not: null } },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { externalMessageId: true },
+      },
+    },
+  });
+  return chats.flatMap(({ externalId, messages: [last] }) =>
+    last?.externalMessageId
+      ? { externalId, isGroup, key: last.externalMessageId }
+      : []
+  );
 }
 
 /** The email last written there, by anyone: a reply goes on from it. */

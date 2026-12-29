@@ -36,12 +36,13 @@ const WHO: { value: TCrmAiAudience; label: string }[] = [
 
 /** "Your team, in groups": in a word, what is behind the button. */
 export const reachOf = ({
+  type,
   answersTo,
   answersGroups,
-}: Pick<TReach, "answersTo" | "answersGroups">) =>
+}: Pick<TReach, "answersTo" | "answersGroups"> & { type: string }) =>
   [
     WHO.find(({ value }) => value === answersTo)?.label,
-    answersGroups && "in groups",
+    answersGroups && (type === "DISCORD" ? "in channels" : "in groups"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -54,6 +55,7 @@ export function ReachDialog({
   channel,
   hasGroups,
   hasTeam,
+  isServer,
   onChange,
   onClose,
 }: {
@@ -62,6 +64,8 @@ export function ReachDialog({
   hasGroups: boolean;
   /** Someone is in the list of the shop's own people. */
   hasTeam: boolean;
+  /** Its groups are the channels of a server. */
+  isServer: boolean;
   onChange: (patch: TReachPatch) => void;
   onClose: () => void;
 }) {
@@ -95,7 +99,7 @@ export function ReachDialog({
           </SettingRow>
           {hasGroups ? (
             <SettingRow
-              label="Groups"
+              label={isServer ? "Server channels" : "Groups"}
               hint={answersGroups ? "When tagged or replied to" : undefined}
             >
               <Switch
@@ -123,6 +127,7 @@ export function ReachDialog({
             </div>
             <Groups
               channelId={channel.id}
+              title={isServer ? "Which channels" : "Which groups"}
               joinsNew={answersNewGroups}
               onJoinsNew={(on) => onChange({ answersNewGroups: on })}
             />
@@ -136,10 +141,12 @@ export function ReachDialog({
 /** Which of them, and what about those to come. */
 function Groups({
   channelId,
+  title,
   joinsNew,
   onJoinsNew,
 }: {
   channelId: string;
+  title: string;
   joinsNew: boolean;
   onJoinsNew: (on: boolean) => void;
 }) {
@@ -149,7 +156,7 @@ function Groups({
   return (
     <div className="flex min-h-0 flex-col gap-1.5">
       <div className="flex h-6 items-center justify-between">
-        <span className="text-sm font-medium">Which groups</span>
+        <span className="text-sm font-medium">{title}</span>
         {data && data.length > 1 ? (
           <button
             type="button"

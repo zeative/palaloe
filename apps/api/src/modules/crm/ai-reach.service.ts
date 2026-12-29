@@ -1,7 +1,7 @@
 import {
+  canHaveGroups,
   type crmGroupsSchema,
   GROUPS_MAX,
-  isViaPhone,
   type TCrmGroup,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -122,8 +122,8 @@ export async function setGroups(
     where: { id: channelId },
   });
   if (!channel) return fail("Channel not found", 404);
-  if (!isViaPhone(channel)) {
-    return fail("Only a number linked by its QR code has groups", 422);
+  if (!canHaveGroups(channel)) {
+    return fail("This account has no groups", 422);
   }
   const where = { ...groupsOf(channelId), ...(ids ? { id: { in: ids } } : {}) };
   const isLive = channel.chatbotEnabled && channel.answersGroups;
@@ -137,7 +137,7 @@ export async function setGroups(
     },
   });
   if (ids?.length === 1 && (isLive || !isOn)) {
-    Realtime.publish("WHATSAPP", "conversation_updated", {
+    Realtime.publish(channel.type, "conversation_updated", {
       conversationId: ids[0] as string,
       status: isOn ? "AI_HANDLED" : "AGENT_HANDLED",
     });

@@ -709,9 +709,9 @@ test("a file brings companies and fields along, and takes them out again", async
   });
   const [header, ...rest] = (await file.text()).trim().split("\r\n");
   const lines = rest.toSorted().toReversed();
-  expect(header).toEndWith("Stage,Company,Added,City");
+  expect(header).toEndWith("Stage,Company,Added,City,TikTok,Discord");
   expect(lines[0]).toContain("Hotel Senja");
-  expect(lines[0]).toEndWith(",Malang");
+  expect(lines[0]).toEndWith(",Malang,,");
   // Never a formula: whoever fills it in is not always one of us.
-  expect(lines[1]).toEndWith(",'=1+1");
+  expect(lines[1]).toEndWith(",'=1+1,,");
 });

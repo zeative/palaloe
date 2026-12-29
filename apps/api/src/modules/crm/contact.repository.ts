@@ -22,6 +22,7 @@ export const CONTACT_SELECT = {
   noWhatsapp: true,
   instagramUsername: true,
   tiktokUsername: true,
+  discordUsername: true,
   marketplaceUsername: true,
   email: true,
   tags: true,
@@ -67,6 +68,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
         { name: { contains: term, mode: "insensitive" } },
         { noWhatsapp: { contains: term.replace(/\D/g, "") || term } },
         { instagramUsername: { contains: term, mode: "insensitive" } },
+        { discordUsername: { contains: term, mode: "insensitive" } },
         { tiktokUsername: { contains: term, mode: "insensitive" } },
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
@@ -140,6 +142,10 @@ export async function findByWhatsapp(
   return prisma.crmContact.findFirst({ where: { OR: or } });
 }
 
+export async function findByDiscordId(discordId: string) {
+  return prisma.crmContact.findUnique({ where: { discordId } });
+}
+
 export async function findByInstagramId(instagramId: string) {
   return prisma.crmContact.findUnique({ where: { instagramId } });
 }
@@ -195,6 +201,8 @@ export async function create(data: {
   tiktokBuyerId?: string | null;
   tiktokId?: string | null;
   tiktokUsername?: string | null;
+  discordId?: string | null;
+  discordUsername?: string | null;
   marketplaceUsername?: string | null;
   avatarUrl?: string | null;
   email?: string | null;
@@ -236,6 +244,7 @@ const TOLD = {
   noWhatsapp: "phone",
   email: "email",
   instagramUsername: "instagram",
+  discordUsername: "discord",
   stageId: "stage",
   tags: "tags",
   companyId: "company",
@@ -288,13 +297,13 @@ export async function remove(id: string) {
   const contact = (await Webhooks.wants("contact.deleted"))
     ? await Shapes.contact(id)
     : null;
-  const { noWhatsapp, waUserId } = await prisma.crmContact.delete({
+  const gone = await prisma.crmContact.delete({
     where: { id },
-    select: { noWhatsapp: true, waUserId: true },
+    select: { noWhatsapp: true, waUserId: true, discordId: true },
   });
   // What the AI remembers of them goes along.
   await prisma.crmMemory.deleteMany({
-    where: { person: personOf({ contact: { id, noWhatsapp, waUserId } }) },
+    where: { person: personOf({ contact: { id, ...gone } }) },
   });
   if (contact && !isSample(id)) {
     Webhooks.tell("contact.deleted", Events.doerNow(), async () => ({
