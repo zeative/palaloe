@@ -2,6 +2,13 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.12.1 - 2026-12-29
+
+### Fixed
+
+- **On a phone, whatever asks "are you sure?" stood half outside the screen**: signing out,
+  deleting, sending a campaign. It comes up from the bottom again, as wide as the screen.
+
 ## 0.12.0 - 2026-12-29
 
 **The AI on the phone talks like someone, not like an announcement.** We called it over and over,

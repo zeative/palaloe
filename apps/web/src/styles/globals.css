@@ -549,7 +549,8 @@ a {
     overscroll-behavior: none;
     border: 0;
     border-radius: 1.25rem 1.25rem 0 0;
-    translate: 0 0;
+    /* `translate` is not undone here: beside `transform` the build leaves it out. What
+       is centred by it on a larger screen only does so there (md:). */
     transform: none;
     transform-origin: bottom;
     outline: none;
