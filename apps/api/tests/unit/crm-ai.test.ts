@@ -505,6 +505,29 @@ describe("the reply prompt", () => {
     ]);
   });
 
+  test("a block of code stays in one, or is closed and opened again", () => {
+    const code = "```js\nconst a = 1;\n\n  send(a);\n```";
+    expect(
+      bubblesOf(`Like this:\n${code}\n\nTry it first.`, "DISCORD")
+    ).toEqual([`Like this:\n${code}`, "Try it first."]);
+    expect(bubblesOf(`${code}\n\nOr:\n\n${code}`, "WHATSAPP")).toEqual([
+      code,
+      "Or:",
+      code,
+    ]);
+    const lines = Array.from({ length: 200 }, (_, i) => `  line(${i});`);
+    const parts = bubblesOf(`\`\`\`js\n${lines.join("\n")}\n\`\`\``, "DISCORD");
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(part).toStartWith("```js\n  line(");
+      expect(part).toEndWith(";\n```");
+      expect(part.length).toBeLessThanOrEqual(2000);
+    }
+    expect(
+      parts.flatMap((part) => part.split("\n").slice(1, -1)).join("\n")
+    ).toBe(lines.join("\n"));
+  });
+
   test("a short message is looked up with what they wrote before it, too", () => {
     const said = (sender: string, content: string) => ({ sender, content });
     const chat = [

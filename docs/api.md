@@ -64,7 +64,7 @@ curl https://inbox.example.com/v1/deals \
 
 Sent again with `"status": "won"` it is the same deal, and won. From 0.7.1 on the `externalId`
 and what is new are enough: `{ "externalId": "INV-2041", "status": "won" }`. `contact` is anyone
-who is here already, by one of `id`, `externalId`, `phone`, `email` or `instagram`.
+who is here already, by one of `id`, `externalId`, `phone`, `email`, `instagram` or `discord`.
 
 ## Messages
 

@@ -13,7 +13,7 @@ const unknown = (field: string, message: string): Failure =>
 
 /** A group is a chat, and nobody. */
 export const byHandle = async (who: TOpenWho): Promise<CrmContact | null> => {
-  const { id, externalId, phone, email, instagram } = who;
+  const { id, externalId, phone, email, instagram, discord } = who;
   return prisma.crmContact.findFirst({
     where: {
       isGroup: false,
@@ -25,7 +25,9 @@ export const byHandle = async (who: TOpenWho): Promise<CrmContact | null> => {
             ? { noWhatsapp: phone }
             : instagram
               ? { instagramUsername: isLike(instagram) }
-              : { email: isLike(email as string) }),
+              : discord
+                ? { discordUsername: isLike(discord) }
+                : { email: isLike(email as string) }),
     },
     orderBy: { createdAt: "asc" },
   });

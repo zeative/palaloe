@@ -15,13 +15,16 @@ server, next to WhatsApp and the rest. How:
 - **The AI answers there as it does in WhatsApp groups:** whoever tags it, replies to it, or uses its
   word, in the channels you choose. A thread starts out like the channel it is in.
 - **With all it can do elsewhere:** its tools, files, memory, limits, and private messages for your team only.
-- **Write, answer, edit, take back and react** from the inbox, with files up to 10 MB.
+- **Write, answer, edit, take back and react** from the inbox. Files up to 10 MB go out as files, and
+  larger ones as a link.
 - **What was written while Palaloe was off** is there once it is back.
 - **Apps and tools** find `discord`, a contact's username, beside `instagram`.
 
 ### Better
 
 - Code in a message is a block of its own, on WhatsApp too, and nothing in it is taken for a link or a star.
+  The AI sends it in one piece, whatever empty lines are in it.
+- An export of contacts has their usernames on TikTok and Discord.
 - A mailbox opens its own page once it is connected, with the switch for newsletters.
 - Chats are found by a TikTok username as well.
 

@@ -13,8 +13,6 @@ export type TGuild = {
   id: string;
   name: string;
   icon: string | null;
-  /** The role Discord made for our bot: some tag that one. */
-  roleId: string | null;
 };
 export type TRoom = {
   id: string;
@@ -22,6 +20,8 @@ export type TRoom = {
   guildId: string | null;
   /** Of a thread: the channel it is in. */
   parentId: string | null;
+  /** The last message there when Discord told us of it. */
+  lastId: string | null;
 };
 
 /** The one that was not heard of the longest goes first. */
@@ -41,6 +41,9 @@ class Known<T> {
 export const people = new Known<TPerson>(20_000);
 export const rooms = new Known<TRoom>(20_000);
 export const guilds = new Known<TGuild>(2_000);
+/** The role Discord made for a bot in a server, by both: some tag that one. */
+export const roles = new Known<string>(2_000);
+export const roleKey = (bot: string, guild: string) => `${bot}:${guild}`;
 
 /** Someone in a group is told from the others by "discord:123". */
 const PREFIX = "discord:";

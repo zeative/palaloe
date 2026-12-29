@@ -78,6 +78,6 @@ write `/rst all` to do that in every chat at once. What it remembers of people s
 ## Limits
 
 In a group each person has the limits of a customer, so one of them cannot use them up for the rest,
-and the group as a whole has one as well. Past any of them the AI says nothing there; in a private
-chat a person takes over. Your team has none, but for the one to everyone: that is what your bill can
-be at most.
+and the group as a whole has one as well; on Discord that is every channel and every thread. Past any
+of them the AI says nothing there; in a private chat a person takes over. Your team has none, but for
+the one to everyone: that is what your bill can be at most.

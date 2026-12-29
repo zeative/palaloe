@@ -5,6 +5,7 @@ import {
   CRM_EDIT_WINDOW_MS,
   CRM_TEAM_REACTION_SENDER,
   isViaPhone,
+  textMaxOf,
 } from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
@@ -856,6 +857,7 @@ export function Thread({
       {editing ? (
         <EditMessageDialog
           text={editing.content}
+          max={textMaxOf(platform)}
           onClose={() => setEditing(null)}
           onSave={(content) => change.mutate({ id: editing.id, content })}
         />

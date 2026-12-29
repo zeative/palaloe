@@ -132,6 +132,12 @@ const fileUrlSchema = z.union(
 /** The longest text of a chat message, and of an email. */
 export const CRM_TEXT_MAX = 4096;
 export const CRM_EMAIL_TEXT_MAX = 20_000;
+export const textMaxOf = (platform: TCrmPlatform) =>
+  platform === "EMAIL"
+    ? CRM_EMAIL_TEXT_MAX
+    : platform === "DISCORD"
+      ? 2000
+      : CRM_TEXT_MAX;
 
 export const crmSendMessageSchema = z
   .strictObject({

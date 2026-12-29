@@ -263,6 +263,8 @@ const COLUMNS = [
   "Company",
   "Added",
 ];
+/** After the shop's own fields: an import has no use for these. */
+const MORE = ["TikTok", "Discord"];
 const PAGE = 1000;
 
 /** Quoted where it has to be, and never a formula: a customer picks their name. */
@@ -293,7 +295,7 @@ export async function exportFile(
   await Activity.note("contacts_exported", { note: String(total) });
   const encoder = new TextEncoder();
   const fields = await Fields.of("contact");
-  const header = [...COLUMNS, ...fields.map(({ name }) => cell(name))];
+  const header = [...COLUMNS, ...fields.map(({ name }) => cell(name)), ...MORE];
   const stages = new Map<string, string>();
   let page = 0;
   return new ReadableStream({
@@ -319,6 +321,8 @@ export async function exportFile(
           cell(one.company?.name ?? null),
           one.createdAt.toISOString().slice(0, 10),
           ...fields.map(({ id }) => said((one.fields as TFieldValues)[id])),
+          cell(one.tiktokUsername),
+          cell(one.discordUsername),
         ].join(",")
       );
       if (lines.length > 0) {

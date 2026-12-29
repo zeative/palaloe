@@ -14,10 +14,13 @@ import { Textarea } from "@/components/ui/textarea";
 /** Another text for a message the customer already has. */
 export function EditMessageDialog({
   text,
+  max,
   onSave,
   onClose,
 }: {
   text: string;
+  /** The most characters it takes there. */
+  max: number;
   onSave: (text: string) => void;
   onClose: () => void;
 }) {
@@ -38,7 +41,7 @@ export function EditMessageDialog({
           autoFocus
           rows={4}
           value={value}
-          maxLength={4096}
+          maxLength={max}
           aria-label="Message"
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {

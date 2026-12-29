@@ -310,11 +310,14 @@ connection open itself.
   the other one, or make a new app.
 - **A channel is a chat with many people,** like a group: the AI only answers whoever tags it or
   replies to it, or begins with [a word of yours](bot.md#whom-it-answers), in the channels you
-  choose. A thread is a chat of its own, and starts out like the channel it is in.
+  choose. A thread or a post in a forum is a chat of its own. It starts out like the channel it is
+  in when that one has a chat here, and like **New ones** when not.
 - **A private channel** is only seen once the bot was added to it.
-- **Files up to 10 MB** go out, and what is larger as a link when the AI found it.
+- **Files up to 10 MB** go out, and what is larger as a link, which works for a day when the file is
+  on this server. A message has 2000 characters at most; a longer answer of the AI goes out in several.
 - **What came in while Palaloe was off** is fetched as it comes back, in the chats that were here
-  already. The AI answers in a server only what is not older than fifteen minutes.
+  already, up to 500 messages of each. The AI answers in a server only what is not older than
+  fifteen minutes.
 - Someone gets a direct message only after they wrote to the bot first.
 - Slash commands and buttons are not there: whoever wants one of the AI just asks.
 

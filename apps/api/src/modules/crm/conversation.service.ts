@@ -4,7 +4,6 @@ import {
   CRM_PLATFORM_LABELS,
   CRM_REPLY_WINDOW_MS,
   CRM_TEAM_REACTION_SENDER,
-  CRM_TEXT_MAX,
   connectionBehind,
   type crmSendMessageSchema,
   isCrmMarketplacePlatform,
@@ -12,6 +11,7 @@ import {
   type TCrmConversationCounts,
   type TCrmPlatform,
   type TCrmUpdateConversationStatusRequest,
+  textMaxOf,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
@@ -224,8 +224,9 @@ export async function sendMessage(
   if (blocker) {
     return fail(blocker, 422);
   }
-  if (conversation.platform !== "EMAIL" && data.content.length > CRM_TEXT_MAX) {
-    return fail(`A message takes ${CRM_TEXT_MAX} characters`, 422);
+  const most = textMaxOf(conversation.platform);
+  if (data.content.length > most) {
+    return fail(`A message takes ${most} characters`, 422);
   }
   // Fetched from this server or by the platform: nobody sends it elsewhere.
   if (data.mediaUrl && !Storage.isOwnFile(data.mediaUrl)) {
@@ -418,6 +419,10 @@ export async function editMessage(
   const { conversation, message, key } = found.data;
   if (message.mediaUrl || message.native || message.isDeleted || !key) {
     return fail("Only a text can be changed", 422);
+  }
+  const most = textMaxOf(conversation.platform);
+  if (content.length > most) {
+    return fail(`A message takes ${most} characters`, 422);
   }
   try {
     const change =

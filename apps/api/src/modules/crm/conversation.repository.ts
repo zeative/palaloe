@@ -340,26 +340,29 @@ export const findByExternalIds = (keys: string[]) =>
     select: { id: true, conversationId: true, isDeleted: true },
   });
 
-/** The chats of an account that were written in last, each with its last message. */
-export async function lastWritten(channelId: string, take: number) {
+/** Where people wrote last to an account, in private or in groups, and what it was. */
+export async function lastHeard(
+  channelId: string,
+  isGroup: boolean,
+  take: number
+) {
   const chats = await prisma.crmConversation.findMany({
-    where: { channelId },
+    where: { channelId, contact: { isGroup } },
     orderBy: { lastMessageAt: "desc" },
     take,
     select: {
       externalId: true,
-      contact: { select: { isGroup: true } },
       messages: {
-        where: { externalMessageId: { not: null } },
+        where: { sender: "USER", externalMessageId: { not: null } },
         orderBy: { createdAt: "desc" },
         take: 1,
         select: { externalMessageId: true },
       },
     },
   });
-  return chats.flatMap(({ externalId, contact, messages: [last] }) =>
+  return chats.flatMap(({ externalId, messages: [last] }) =>
     last?.externalMessageId
-      ? { externalId, isGroup: contact.isGroup, key: last.externalMessageId }
+      ? { externalId, isGroup, key: last.externalMessageId }
       : []
   );
 }

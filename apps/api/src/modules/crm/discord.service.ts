@@ -29,7 +29,7 @@ import {
  */
 
 type TJson = Discord.TJson;
-const { people, rooms, guilds, authorKey } = Discord.Names;
+const { people, rooms, guilds, roles, roleKey, authorKey } = Discord.Names;
 
 // --- Every bot that is connected -------------------------------------------------------
 
@@ -43,6 +43,9 @@ const TROUBLE: Record<Discord.TTrouble, string> = {
   large: "This bot is in more servers than one connection takes",
   other: "Discord closed the connection and doesn't take it back",
 };
+const AWAY = "Discord can't be reached. Palaloe keeps trying.";
+/** By then every server has said what is in it. */
+const GUILDS_MS = 15_000;
 
 /** Listens to each bot that is connected, and to no other. */
 export function watchAll(): void {
@@ -57,8 +60,8 @@ export function watchAll(): void {
   }
   for (const { id, account: bot, keys } of accounts) {
     if (live.has(bot)) continue;
-    const say = (problem: string | null) =>
-      Connections.noteProblem(id, problem, problem !== null).catch((error) =>
+    const say = (problem: string | null, isStopped = problem !== null) =>
+      Connections.noteProblem(id, problem, isStopped).catch((error) =>
         log.error("A problem was not kept", { error })
       );
     // One after another: an edit is not to be looked at before its message.
@@ -70,18 +73,60 @@ export function watchAll(): void {
           log.error("An event of Discord was not kept", { what, error })
       );
     };
-    const { stop } = Discord.listen(keys.token, {
-      event: (type, data) => then(type, () => handle(bot, type, data)),
-      ready: (isNew) => {
-        if (stateOf(id)?.problem) void say(null);
-        if (isNew) then("missed messages", () => catchUp(bot));
-      },
-      trouble: (trouble) => {
-        log.warn("A Discord bot has a problem", { trouble });
-        void say(TROUBLE[trouble]);
-      },
-    });
-    live.set(bot, { token: keys.token, stop });
+    // What was missed is asked for once each server has said what is in it, from
+    // where each chat was left: before anything new came in.
+    let left: TLeft[] | null = null;
+    let unheard = new Set<string>();
+    let go: ReturnType<typeof setTimeout> | null = null;
+    const ask = () => {
+      if (go) clearTimeout(go);
+      go = null;
+      then("missed messages", async () => {
+        const from = left ?? [];
+        left = null;
+        await catchUp(bot, from);
+      });
+    };
+    const one: TLive = {
+      token: keys.token,
+      stop: Discord.listen(keys.token, {
+        event: (type, data) => {
+          if (type === "READY") {
+            unheard = new Set(
+              asArray(data.guilds).flatMap((guild) =>
+                isObject(guild) ? String(guild.id) : []
+              )
+            );
+          }
+          then(type, () => handle(bot, type, data));
+          if (type !== "GUILD_CREATE" && type !== "GUILD_DELETE") return;
+          unheard.delete(String(data.id));
+          if (go && unheard.size === 0) ask();
+        },
+        ready: (isNew) => {
+          if (stateOf(id)?.problem) void say(null);
+          if (!isNew) return;
+          then("where it was left", async () => {
+            left ??= await lastHeard(bot);
+          });
+          if (go) clearTimeout(go);
+          go = setTimeout(ask, GUILDS_MS);
+          go.unref?.();
+          if (unheard.size === 0) ask();
+        },
+        trouble: (trouble) => {
+          log.warn("A Discord bot has a problem", { trouble });
+          // Connected again, with the same token as well, it starts anew.
+          if (live.get(bot) === one) live.delete(bot);
+          void say(TROUBLE[trouble]);
+        },
+        away: () => {
+          log.warn("Discord has not been reached for a while");
+          void say(AWAY, false);
+        },
+      }).stop,
+    };
+    live.set(bot, one);
   }
 }
 
@@ -113,11 +158,11 @@ export async function handle(
     case "MESSAGE_CREATE":
       return receive(bot, data);
     case "MESSAGE_UPDATE":
-      return handleEdit(data);
+      return handleEdit(bot, data);
     case "MESSAGE_DELETE":
-      return handleDelete([String(data.id)]);
+      return handleDelete(bot, [String(data.id)]);
     case "MESSAGE_DELETE_BULK":
-      return handleDelete(asArray(data.ids).map(String));
+      return handleDelete(bot, asArray(data.ids).map(String));
     case "MESSAGE_REACTION_ADD":
     case "MESSAGE_REACTION_REMOVE":
       return handleReaction(bot, data, type.endsWith("ADD"));
@@ -133,32 +178,31 @@ async function learnGuild(bot: string, data: TJson) {
   const ours = asArray(data.roles).find(
     (role) => isObject(role) && isObject(role.tags) && role.tags.bot_id === bot
   );
-  const before = guilds.get(id);
+  if (isObject(ours)) roles.set(roleKey(bot, id), String(ours.id));
+  const before = guilds.get(id)?.name;
   guilds.set(id, {
     id,
     name: asString(data.name) as string,
     icon: Discord.iconUrl(id, data.icon),
-    roleId: isObject(ours) ? String(ours.id) : null,
   });
-  for (const room of [...asArray(data.channels), ...asArray(data.threads)]) {
-    if (isObject(room)) learnRoom({ guild_id: id, ...room });
-  }
-  // Its name stands behind each of its channels.
-  if (before && before.name !== data.name) {
-    for (const contact of await groupsIn(id)) await rename(contact);
-  }
-}
-
-/** The channels of a server that are here already. */
-async function groupsIn(guildId: string) {
+  const inside = [...asArray(data.channels), ...asArray(data.threads)].flatMap(
+    (room) => (isObject(room) ? learnRoom({ guild_id: id, ...room }).id : [])
+  );
+  // One may have got another name while nobody listened, and the server's stands
+  // behind each. Without its channels in there, only that one can be new.
+  if (inside.length === 0 && before === data.name) return;
   const known = await prisma.crmContact.findMany({
-    where: { category: "DISCORD", isGroup: true },
-    select: { discordId: true },
+    where: {
+      category: "DISCORD",
+      isGroup: true,
+      ...(inside.length > 0 ? { discordId: { in: inside } } : {}),
+    },
+    select: { name: true, discordId: true },
   });
-  return known.flatMap(({ discordId }) => {
+  for (const { name, discordId } of known) {
     const room = discordId ? rooms.get(discordId) : undefined;
-    return room?.guildId === guildId ? room : [];
-  });
+    if (room?.guildId === id && titleOf(room) !== name) await rename(room);
+  }
 }
 
 function learnRoom(data: TJson) {
@@ -169,6 +213,7 @@ function learnRoom(data: TJson) {
     name: asString(data.name) ?? "channel",
     guildId: asString(data.guild_id),
     parentId: isThread ? asString(data.parent_id) : null,
+    lastId: asString(data.last_message_id),
   };
   rooms.set(id, room);
   return room;
@@ -263,6 +308,9 @@ const timeOf = (stamp: string) =>
     timeZone: "Asia/Jakarta",
   });
 
+const roleOf = (message: TJson, bot: string) =>
+  roles.get(roleKey(bot, asString(message.guild_id) ?? ""));
+
 /** With names for the IDs that Discord has in it. */
 export function readable(message: TJson, bot: string, botName: string): string {
   const mentioned = new Map(
@@ -279,13 +327,10 @@ export function readable(message: TJson, bot: string, botName: string): string {
         : []
     )
   );
-  // One that was passed on has its words in there.
-  const [passedOn] = asArray(message.message_snapshots);
-  const inside =
-    isObject(passedOn) && isObject(passedOn.message)
-      ? asString(passedOn.message.content)
-      : null;
-  const text = [asString(message.content), inside].filter(Boolean).join("\n");
+  const text = [message, Discord.passedOn(message)]
+    .map((one) => asString(one?.content))
+    .filter(Boolean)
+    .join("\n");
   const sticker = asArray(message.sticker_items).find(isObject);
   const poll = isObject(message.poll) ? message.poll.question : null;
   return [
@@ -295,10 +340,9 @@ export function readable(message: TJson, bot: string, botName: string): string {
           ? `@${botName}`
           : `@${mentioned.get(id) ?? people.get(id)?.name ?? "someone"}`
       )
-      .replace(/<@&(\d+)>/g, (_, id: string) => {
-        const guild = guilds.get(asString(message.guild_id) ?? "");
-        return guild?.roleId === id ? `@${botName}` : "@role";
-      })
+      .replace(/<@&(\d+)>/g, (_, id: string) =>
+        id === roleOf(message, bot) ? `@${botName}` : "@role"
+      )
       .replace(
         /<#(\d+)>/g,
         (_, id: string) => `#${rooms.get(id)?.name ?? "channel"}`
@@ -316,10 +360,11 @@ export function readable(message: TJson, bot: string, botName: string): string {
 
 type TFile = { id: string; name: string; type: string; mime: string | null };
 const filesOf = (message: TJson): TFile[] =>
-  asArray(message.attachments).flatMap((file) => {
-    if (!isObject(file)) return [];
+  Discord.filesIn(message).map((file) => {
     const mime = asString(file.content_type)?.split(";")[0] ?? null;
-    const isVoice = (Number(message.flags ?? 0) & VOICE_MESSAGE) !== 0;
+    const isVoice = [message, Discord.passedOn(message)].some(
+      (one) => (Number(one?.flags ?? 0) & VOICE_MESSAGE) !== 0
+    );
     const kind = /^(image|video|audio)\//.exec(mime ?? "")?.[1];
     return {
       id: String(file.id),
@@ -333,7 +378,7 @@ const filesOf = (message: TJson): TFile[] =>
 function isTagged(message: TJson, bot: string): boolean {
   const said = asString(message.content) ?? "";
   if (said.includes(`<@${bot}>`) || said.includes(`<@!${bot}>`)) return true;
-  const role = guilds.get(asString(message.guild_id) ?? "")?.roleId;
+  const role = roleOf(message, bot);
   return Boolean(role && said.includes(`<@&${role}>`));
 }
 
@@ -342,7 +387,7 @@ export async function receive(bot: string, message: TJson): Promise<void> {
   // Other bots, and what we said ourselves: that is here already.
   if (!isObject(author) || author.bot === true || message.webhook_id) return;
   if (!WRITTEN.includes(Number(message.type ?? 0))) return;
-  const key = Discord.messageKey(String(message.id));
+  const key = Discord.messageKey(bot, String(message.id));
   if (await ConversationRepository.findMessageByExternalId(key)) return;
   const channel = await ChannelRepository.findByExternalId(bot);
   if (!channel) return;
@@ -378,7 +423,7 @@ export async function receive(bot: string, message: TJson): Promise<void> {
       : null;
   const quote = await quoteOf(
     conversation.id,
-    quoted && Discord.messageKey(quoted)
+    quoted && Discord.messageKey(bot, quoted)
   );
   let first: string | null = null;
   for (const [i, file] of (files.length > 0 ? files : [null]).entries()) {
@@ -461,27 +506,29 @@ async function likeItsChannel(
 /** How many files one message can have. */
 const MOST_FILES = 10;
 /** A message and its files, which are messages of their own here. */
-const partsOf = (id: string) => {
-  const key = Discord.messageKey(id);
+const partsOf = (bot: string, id: string) => {
+  const key = Discord.messageKey(bot, id);
   return [
     key,
     ...Array.from({ length: MOST_FILES - 1 }, (_, i) => `${key}#${i + 2}`),
   ];
 };
 
-async function handleEdit(message: TJson) {
+async function handleEdit(bot: string, message: TJson) {
   // Discord says so as well when it has made a picture of a link.
   if (!asString(message.edited_timestamp) || !isObject(message.author)) return;
   const target = await ConversationRepository.findMessageByExternalId(
-    Discord.messageKey(String(message.id))
+    Discord.messageKey(bot, String(message.id))
   );
   if (target?.sender !== "USER") return;
   const chat = await ConversationRepository.findForSending(
     target.conversationId
   );
   if (!chat) return;
-  const { externalChannelId: bot, name } = chat.channel;
-  const content = readable(message, bot, name).slice(0, MAX_CONTENT);
+  const content = readable(message, bot, chat.channel.name).slice(
+    0,
+    MAX_CONTENT
+  );
   if (content === target.content) return;
   const updates = { content, editedAt: new Date() };
   await ConversationRepository.updateMessage(target.id, updates);
@@ -493,10 +540,10 @@ async function handleEdit(message: TJson) {
 }
 
 /** By whoever wrote it, or by someone who looks after the server. */
-async function handleDelete(ids: string[]) {
+async function handleDelete(bot: string, ids: string[]) {
   for (const id of ids) {
     for (const row of await ConversationRepository.findByExternalIds(
-      partsOf(id)
+      partsOf(bot, id)
     )) {
       if (row.isDeleted) continue;
       const updates = { isDeleted: true };
@@ -516,7 +563,7 @@ async function handleReaction(bot: string, data: TJson, isAdded: boolean) {
   if (user === bot || !isObject(data.emoji)) return;
   const name = asString(data.emoji.name) ?? "";
   const emoji = data.emoji.id ? `:${name}:` : name;
-  const key = Discord.messageKey(String(data.message_id));
+  const key = Discord.messageKey(bot, String(data.message_id));
   const who = authorKey(user);
   if (!isAdded) {
     const target = await ConversationRepository.findMessageByExternalId(key);
@@ -538,25 +585,33 @@ async function handleReaction(bot: string, data: TJson, isAdded: boolean) {
 
 // --- After a while without a connection --------------------------------------------------
 
-/** The chats someone wrote in last: the others are not worth asking for each time. */
-const MOST_CHATS = 50;
+type TLeft = Awaited<
+  ReturnType<typeof ConversationRepository.lastHeard>
+>[number];
 
-async function catchUp(bot: string) {
+/** Those with the newest messages. Of a server, only the ones with something new are asked. */
+const MOST_DIRECT = 50;
+const MOST_ROOMS = 200;
+
+async function lastHeard(bot: string): Promise<TLeft[]> {
   const channel = await ChannelRepository.findByExternalId(bot);
-  if (!channel) return;
-  for (const chat of await ConversationRepository.lastWritten(
-    channel.id,
-    MOST_CHATS
-  )) {
+  if (!channel) return [];
+  return [
+    ...(await ConversationRepository.lastHeard(channel.id, false, MOST_DIRECT)),
+    ...(channel.groups
+      ? await ConversationRepository.lastHeard(channel.id, true, MOST_ROOMS)
+      : []),
+  ];
+}
+
+async function catchUp(bot: string, left: TLeft[]) {
+  for (const { externalId: place, isGroup, key } of left) {
+    const after = Discord.idOf(key);
+    const lastId = isGroup ? rooms.get(place)?.lastId : null;
+    if (lastId && !Discord.isAfter(lastId, after)) continue;
     try {
-      const missed = await Discord.since(
-        bot,
-        chat.externalId,
-        Discord.idOf(chat.key)
-      );
-      const guildId = chat.isGroup
-        ? (await roomOf(bot, chat.externalId)).guildId
-        : null;
+      const missed = await Discord.since(bot, place, after);
+      const guildId = isGroup ? (await roomOf(bot, place)).guildId : null;
       for (const message of missed) {
         await receive(bot, {
           ...message,

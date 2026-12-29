@@ -11,7 +11,9 @@ import {
 } from "@palaloe/contracts";
 import * as AiReply from "$modules/crm/ai-reply";
 import * as Discord from "$modules/crm/discord.service";
+import * as Outbound from "$modules/crm/outbound";
 import { typingTime } from "$modules/crm/reply";
+import * as Gateway from "$pkg/discord";
 import { prisma } from "$pkg/prisma";
 import { BOT, fakeDiscord, TOKEN } from "../fake-discord";
 import { openAiSays, stubFetch } from "../stub-fetch";
@@ -65,6 +67,7 @@ beforeEach(async () => {
   owner = (await signIn("maya@shop.test")).call;
 });
 afterEach(() => {
+  Gateway.waiting.scale = 1;
   Discord.stopWatching();
   discord.stop();
 });
@@ -121,7 +124,7 @@ const write = async (...from: Parameters<typeof message>) => {
   discord.tell("MESSAGE_CREATE", one);
   await until(() =>
     prisma.crmMessage.findUnique({
-      where: { externalMessageId: `discord:${one.id}` },
+      where: { externalMessageId: `discord:${BOT}:${one.id}` },
     })
   );
   return one.id;
@@ -187,6 +190,29 @@ describe("connecting a bot", () => {
     const before = discord.said.length;
     await Bun.sleep(1_500);
     expect(discord.said).toHaveLength(before);
+
+    // Put right on Discord's side, and connected again with the same token.
+    discord.closeWith(null);
+    const again = await owner("PUT", connections.byId("discord"), {
+      account: `discord:${BOT}`,
+      values: { token: TOKEN },
+    });
+    expect(again.status).toBe(200);
+    await until(async () => discord.said.length > before);
+    await write(SARI, "Halo", inPrivate);
+    expect((await channel()).canSend).toBe(true);
+  });
+
+  test("goes back to the front door when nobody is where its session was", async () => {
+    Gateway.waiting.scale = 0.01;
+    discord.resumeAt("ws://127.0.0.1:1");
+    await listening();
+    discord.hangUp(4000);
+    await until(
+      async () => discord.said.filter(({ op }) => op === 2).length === 2
+    );
+    expect(discord.said.some(({ op }) => op === 6)).toBe(false);
+    await write(SARI, "Halo", inPrivate);
   });
 });
 
@@ -298,6 +324,95 @@ describe("what people write", () => {
     );
   });
 
+  test("a file that was passed on comes along, and a text that is too long does not go", async () => {
+    await listening();
+    const id = await write(SARI, "", {
+      ...inPrivate,
+      message_snapshots: [
+        {
+          message: {
+            content: "bukti transfer",
+            attachments: [
+              { id: "p1", filename: "bukti.png", content_type: "image/png" },
+            ],
+          },
+        },
+      ],
+    });
+    const [chat] = await chats();
+    const [one] = await messages(chat?.id as string);
+    expect(one).toMatchObject({
+      content: "bukti transfer",
+      mediaType: "image",
+    });
+    discord.files.set(id, {
+      attachments: [],
+      message_snapshots: [
+        { message: { attachments: [{ id: "p1", url: "https://cdn/x" }] } },
+      ],
+    });
+    expect(await Gateway.fileUrl(BOT, "601", `discord:${id}:p1`)).toBe(
+      "https://cdn/x"
+    );
+    const long = await owner(
+      "POST",
+      crm.conversationMessages(chat?.id as string),
+      { content: "a".repeat(2001), senderType: "AGENT" }
+    );
+    expect(long.status).toBe(422);
+    expect(posts()).toHaveLength(0);
+  });
+
+  test("two bots in one channel each have it, in a chat of their own", async () => {
+    await listening();
+    await prisma.crmChannel.create({
+      data: {
+        id: "support",
+        type: "DISCORD",
+        externalChannelId: "9002",
+        name: "support",
+      },
+    });
+    const one = message(SARI, "<@9002> tolong", {
+      mentions: [{ id: "9002", username: "support" }],
+    });
+    await Discord.receive(BOT, one);
+    await Discord.receive("9002", one);
+    expect((await chats()).map(({ contact }) => contact?.name)).toEqual([
+      "#general · Senja API",
+      "#general · Senja API",
+    ]);
+  });
+
+  test("a channel that was renamed meanwhile has its new name", async () => {
+    await listening();
+    await write(SARI, "halo");
+    discord.tell("GUILD_CREATE", {
+      id: "1",
+      name: "Senja API",
+      roles: [],
+      channels: [{ id: GENERAL, name: "ngobrol", type: 0 }],
+      threads: [],
+    });
+    await until(
+      async () => (await chats())[0]?.contact?.name === "#ngobrol · Senja API"
+    );
+  });
+
+  test("a bot that was just disconnected breaks no reply", () => {
+    expect(() =>
+      Outbound.typing(
+        {
+          platform: "DISCORD",
+          externalId: "601",
+          channel: { type: "DISCORD", externalChannelId: "nobody" },
+          contact: { noWhatsapp: null, waUserId: null, instagramId: null },
+        },
+        null
+      )
+    ).not.toThrow();
+  });
+
   test("reactions, of theirs and of ours", async () => {
     await listening();
     const id = await write(SARI, "Beres!", inPrivate);
@@ -372,7 +487,7 @@ describe("the AI", () => {
     const back = await write(DEWI, "oke makasih", {
       type: 19,
       message_reference: {
-        message_id: mine.externalMessageId?.replace("discord:", ""),
+        message_id: mine.externalMessageId?.split(":")[2],
       },
     });
     await replied();
@@ -463,7 +578,8 @@ test("what was missed is asked for, and a short break misses nothing", async () 
   const texts = async () =>
     (await messages(chat?.id as string)).map(({ content }) => content);
 
-  // It begins anew: the rest is asked for, however much it is, and once.
+  // It begins anew: the rest is asked for, however much it is, and once. That we wrote
+  // something after it hides none of it.
   const rest = Array.from({ length: 101 }, (_, i) => `dua ${i}`);
   discord.missed.set(
     "601",
@@ -471,15 +587,59 @@ test("what was missed is asked for, and a short break misses nothing", async () 
       message(SARI, text, {
         channel_id: "601",
         guild_id: undefined,
-        timestamp: new Date(Date.now() + i).toISOString(),
+        timestamp: new Date(Date.now() + 1_000 + i).toISOString(),
       })
     )
   );
+  await owner("POST", crm.conversationMessages(chat?.id as string), {
+    content: "Bentar ya",
+    senderType: "AGENT",
+  });
   discord.hangUp(4009);
   await until(async () => (await texts()).includes("dua 100"));
-  await write(SARI, "tiga", inPrivate);
+  await write(SARI, "tiga", {
+    ...inPrivate,
+    timestamp: new Date(Date.now() + 2_000).toISOString(),
+  });
   // The app asks for a hundred at a time.
   expect(await texts()).toEqual([...rest.slice(-99), "tiga"]);
-  expect(await prisma.crmMessage.count()).toBe(103);
+  expect(await prisma.crmMessage.count()).toBe(104);
   expect(discord.said.filter(({ op }) => op === 2)).toHaveLength(2);
+});
+
+test("in a server it is asked for once the server is known, and only where there is some", async () => {
+  await listening();
+  await automate({ chatbotEnabled: true, answersGroups: true });
+  await write(SARI, "satu");
+  const help = await write(SARI, "satu", { channel_id: HELP });
+  discord.servers.push("1");
+  discord.missed.set(GENERAL, [message(DEWI, "<@&77> bisa bantu?")]);
+  discord.asked.length = 0;
+  discord.hangUp(4009);
+  await until(
+    async () => discord.said.filter(({ op }) => op === 2).length === 2
+  );
+  // Something new comes in before that: it does not hide the rest.
+  await write(SARI, "tiga");
+  model.push("Bisa kak.");
+  discord.tell("GUILD_CREATE", {
+    id: "1",
+    name: "Senja API",
+    roles: [{ id: "77", tags: { bot_id: BOT } }],
+    channels: [
+      { id: GENERAL, name: "general", type: 0, last_message_id: "99999" },
+      { id: HELP, name: "help", type: 0, last_message_id: help },
+    ],
+    threads: [],
+  });
+  const missed = await until(() =>
+    prisma.crmMessage.findFirst({ where: { authorName: "dewi" } })
+  );
+  expect(missed.content).toBe("@za bisa bantu?");
+  await AiReply.replyNow(missed.conversationId);
+  expect(posts()).toHaveLength(1);
+  const asks = discord.asked.filter(({ at }) => /^GET .*\/messages$/.test(at));
+  expect(asks.map(({ at }) => at)).toEqual([
+    `GET /channels/${GENERAL}/messages`,
+  ]);
 });

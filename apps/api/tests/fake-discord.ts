@@ -25,6 +25,9 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
   const missed = new Map<string, Record<string, unknown>[]>();
   const files = new Map<string, Record<string, unknown>>();
   let closesWith: number | null = null;
+  /** The servers it is in, which are told of one by one after READY. */
+  const servers: string[] = [];
+  let resumesAt: string | null = null;
 
   const server = Bun.serve({
     port: 0,
@@ -51,7 +54,8 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
           seq = 0;
           tell("READY", {
             session_id: `s${++sessions}`,
-            resume_gateway_url: at,
+            resume_gateway_url: resumesAt ?? at,
+            guilds: servers.map((id) => ({ id, unavailable: true })),
             user: { id: BOT, username: "za" },
           });
         }
@@ -68,7 +72,12 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
     asked,
     missed,
     files,
+    servers,
     tell,
+    /** Where a broken line is to be taken up again, from the next session on. */
+    resumeAt: (url: string) => {
+      resumesAt = url;
+    },
     /** The line breaks, or Discord ends it with a reason of its own. */
     hangUp: (code = 4000) => line?.close(code),
     closeWith: (code: number | null) => {
@@ -104,12 +113,15 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
       }
       if (method === "GET" && channel) {
         // The newest first, as Discord has them.
-        return (missed.get(channel) ?? [])
-          .filter(
-            ({ id }) => Number(id) > Number(url.searchParams.get("after"))
-          )
-          .slice(0, Number(url.searchParams.get("limit")))
-          .toReversed();
+        const { after, before, limit } = Object.fromEntries(url.searchParams);
+        const most = Number(limit);
+        const there = (missed.get(channel) ?? []).filter(
+          ({ id }) =>
+            Number(id) > Number(after ?? 0) &&
+            Number(id) < Number(before ?? Number.POSITIVE_INFINITY)
+        );
+        // With "after" the ones next to it, or else the newest.
+        return (after ? there.slice(0, most) : there.slice(-most)).toReversed();
       }
       if (method === "GET" && path.startsWith("/channels/")) {
         return { id: path.split("/")[2], name: "late", type: 0, guild_id: "1" };

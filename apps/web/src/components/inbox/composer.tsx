@@ -1,9 +1,10 @@
 "use client";
 
-import type {
-  TCrmMessageSource,
-  TNative,
-  TNativeType,
+import {
+  type TCrmMessageSource,
+  type TNative,
+  type TNativeType,
+  textMaxOf,
 } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -253,6 +254,8 @@ export function Composer({
 
   const busy = uploading || drafting;
   const isEmpty = !text.trim() && !file && attachments.length === 0;
+  /** So many characters more than one message takes there. */
+  const tooMany = text.length - textMaxOf(platform);
   const isAddressed =
     !written || (written.subject.trim() !== "" && !badAddress(written.cc));
 
@@ -301,7 +304,7 @@ export function Composer({
   };
 
   const send = async () => {
-    if (isEmpty || busy || !isAddressed) return;
+    if (isEmpty || busy || !isAddressed || tooMany > 0) return;
     const uploaded = file ? await upload(file) : null;
     if (file && !uploaded) return;
 
@@ -641,6 +644,15 @@ export function Composer({
             {drafting ? "Writing…" : "Draft with AI"}
           </Button>
 
+          {tooMany > 0 ? (
+            <span
+              role="status"
+              className="text-destructive px-2 text-xs tabular-nums max-md:order-4 max-md:col-span-full max-md:justify-self-end max-md:pr-4 max-md:pb-2"
+            >
+              {tooMany} too many
+            </span>
+          ) : null}
+
           {aiReplying || hasAi ? (
             <span className="ml-auto pr-2.5 max-md:hidden">
               <AiSwitch {...{ aiReplying, aiOffReason, onAiReplyingChange }} />
@@ -671,7 +683,9 @@ export function Composer({
               )}
               aria-label="Send"
               title={written ? "Send (Ctrl+Enter)" : "Send (Enter)"}
-              disabled={isEmpty || busy || !canReply || !isAddressed}
+              disabled={
+                isEmpty || busy || !canReply || !isAddressed || tooMany > 0
+              }
               onClick={() => void send()}
             >
               <Icon

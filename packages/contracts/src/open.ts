@@ -266,6 +266,12 @@ const instagram = z
     (name) => CRM_INSTAGRAM_USERNAME_PATTERN.test(name),
     "Not an Instagram username"
   );
+const discord = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((name) => name.replace(/^@/, ""))
+  .refine((name) => /^[a-z0-9._]{2,32}$/.test(name), "Not a Discord username");
 const tags = z.array(z.string().trim().min(1).max(40)).max(20);
 const values = z
   .record(
@@ -322,11 +328,18 @@ export type TOpenSavedContacts = z.infer<typeof openSavedContactsSchema>;
 
 /** Someone who is here already, by any one thing that is known of them. */
 export const openWhoSchema = z
-  .strictObject({ id: ownId, externalId: ownId, phone, email, instagram })
+  .strictObject({
+    id: ownId,
+    externalId: ownId,
+    phone,
+    email,
+    instagram,
+    discord,
+  })
   .partial()
   .refine(
     (who) => Object.values(who).filter(Boolean).length === 1,
-    "One of id, externalId, phone, email or instagram"
+    "One of id, externalId, phone, email, instagram or discord"
   );
 export type TOpenWho = z.output<typeof openWhoSchema>;
 
@@ -339,6 +352,7 @@ export const openContactsQuerySchema = z.object({
   phone: phone.optional(),
   email: email.optional(),
   instagram: instagram.optional(),
+  discord: discord.optional(),
   tag: z.string().max(40).optional(),
   stage: label.optional(),
   updatedSince: moment.optional(),

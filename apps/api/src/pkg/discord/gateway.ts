@@ -39,9 +39,15 @@ const FINAL: Record<number, TTrouble> = {
 /** The session is over: the next one is new. */
 const FORGOTTEN = new Set([4007, 4009]);
 
+/** How long it waits before it tries again; tests make it shorter. */
+export const waiting = { scale: 1 };
 const FIRST_WAIT_MS = 1_000;
 const MOST_WAIT_MS = 60_000;
 const HELLO_MS = 20_000;
+/** In a row, after about half a minute: the address of the session may be gone. */
+const TRIES_AT_SESSION = 5;
+/** After about four minutes someone should know. */
+const TRIES_UNTOLD = 9;
 
 export type TListener = {
   /** In the order they happened. */
@@ -50,11 +56,13 @@ export type TListener = {
   ready: (isNew: boolean) => void;
   /** It will not connect again by itself. */
   trouble: (trouble: TTrouble) => void;
+  /** It has not been connected for a while, and goes on trying. */
+  away: () => void;
 };
 
 export function listen(
   token: string,
-  { event, ready, trouble }: TListener
+  { event, ready, trouble, away }: TListener
 ): { stop: () => void } {
   let socket: WebSocket | null = null;
   let beat: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +72,7 @@ export function listen(
   let isHeard = true;
   let isStopped = false;
   let wait = FIRST_WAIT_MS;
+  let tries = 0;
 
   const quiet = () => {
     if (beat) clearTimeout(beat);
@@ -90,9 +99,21 @@ export function listen(
     }, ms);
     again.unref?.();
   };
+  const forget = () => {
+    session = null;
+    last = null;
+  };
+  const connected = (isNew: boolean) => {
+    wait = FIRST_WAIT_MS;
+    tries = 0;
+    ready(isNew);
+  };
   const retry = () => {
+    tries++;
+    if (tries === TRIES_AT_SESSION) forget();
+    if (tries === TRIES_UNTOLD) away();
     // Not all at the same moment, after Discord was down for everyone.
-    later(wait * (0.5 + Math.random() / 2));
+    later(waiting.scale * wait * (0.5 + Math.random() / 2));
     wait = Math.min(MOST_WAIT_MS, wait * 2);
   };
 
@@ -188,10 +209,7 @@ export function listen(
           return;
         case OP.invalid:
           drop(one);
-          if ((d as unknown) !== true) {
-            session = null;
-            last = null;
-          }
+          if ((d as unknown) !== true) forget();
           // "Wait a random amount of time between 1 and 5 seconds."
           later(1_000 + Math.random() * 4_000);
           return;
@@ -201,13 +219,10 @@ export function listen(
               id: String(d.session_id),
               url: String(d.resume_gateway_url),
             };
-            wait = FIRST_WAIT_MS;
             event(t, d);
-            ready(true);
-          } else if (t === "RESUMED") {
-            wait = FIRST_WAIT_MS;
-            ready(false);
-          } else if (t) event(t, d);
+            connected(true);
+          } else if (t === "RESUMED") connected(false);
+          else if (t) event(t, d);
       }
     };
     one.onerror = () => undefined;
@@ -220,10 +235,7 @@ export function listen(
         trouble(final);
         return;
       }
-      if (FORGOTTEN.has(code)) {
-        session = null;
-        last = null;
-      }
+      if (FORGOTTEN.has(code)) forget();
       retry();
     };
   }
