@@ -494,7 +494,8 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
     if (!speaker) return giveUp(Providers.NO_VOICE);
     const messages = await ConversationRepository.recentMessages(
       conversation.id,
-      HISTORY
+      HISTORY,
+      conversation.aiSince
     );
     const history = messages
       .filter((message) => message.id !== call.id && !message.isDeleted)

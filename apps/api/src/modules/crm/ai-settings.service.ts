@@ -18,6 +18,7 @@ import * as AiReach from "./ai-reach.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import { mergeToolConfigs } from "./ai-tools";
 import type { TAgentListQuery } from "./crm.validation";
+import * as Memory from "./memory.service";
 import { isSample } from "./sample-id";
 
 type TCreateAgent = z.output<typeof crmCreateAiAgentSchema>;
@@ -87,6 +88,8 @@ async function configView(
     toolConfigs: mergeToolConfigs(row.toolConfigs),
     /** Whether a provider is connected; nothing answers without one. */
     aiConfigured: await Providers.isReady(),
+    /** How many people it remembers something of. */
+    remembered: await Memory.people(),
   };
 }
 
@@ -116,7 +119,15 @@ export async function updateConfig(
         }
       : {}),
   });
-  if (rest.team) await AiReach.settle();
+  if (rest.team) {
+    // Only of those who came or went: the others are where someone left them.
+    const { team } = row;
+    const changed = [
+      ...team.filter((one) => !current.team.includes(one)),
+      ...current.team.filter((one) => !team.includes(one)),
+    ];
+    if (changed.length > 0) await AiReach.settle({ people: changed });
+  }
   return ok(await configView(row));
 }
 
@@ -253,8 +264,10 @@ export async function setChannelAutomation(
     return fail("Only a number linked by its QR code has groups", 422);
   }
   const channel = await AiSettingsRepository.setChannelAutomation(id, data);
-  if (data.answersTo === "TEAM" || data.chatbotEnabled)
-    await AiReach.settle(id);
+  const isTurned =
+    (data.answersTo === "TEAM" && existing.answersTo !== "TEAM") ||
+    (data.chatbotEnabled === true && !existing.chatbotEnabled);
+  if (isTurned) await AiReach.settle({ channelId: id });
   return ok(channelView(channel));
 }
 

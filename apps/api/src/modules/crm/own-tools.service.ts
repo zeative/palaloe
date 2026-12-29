@@ -298,7 +298,7 @@ export async function run(
     return {
       ...readAnswer(text),
       isFine: true,
-      files: filesIn({ data: Service.jsonOf(text), text }, row.url),
+      files: filesIn({ data: Service.jsonOf(text), text }),
     };
   } catch (error) {
     problem = error instanceof Error ? error.message : "It failed";

@@ -24,7 +24,7 @@ import * as Events from "./events.service";
 import * as Memory from "./memory.service";
 import * as Outbound from "./outbound";
 import * as OwnTools from "./own-tools.service";
-import { isOfTeam, personOf } from "./person";
+import { isOfTeam, personOf, type TWritten, writerOf } from "./person";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
 import * as ReplyCheck from "./reply-check.service";
@@ -66,6 +66,11 @@ const TAG = /@\d{6,}/g;
 const DEFAULT_ESCALATION_TEXT: Record<string, string> = {
   id: "Baik kak, aku sambungkan ke tim kami ya. Mohon ditunggu sebentar 🙏",
   en: "Sure, I'm passing you to our team. They'll be with you shortly 🙏",
+};
+
+const NOT_SENT: Record<string, string> = {
+  id: "Filenya nggak bisa aku kirim, maaf ya 🙏",
+  en: "I couldn't send the file, sorry 🙏",
 };
 
 const STARTED_OVER: Record<string, { one: string; all: string }> = {
@@ -211,19 +216,28 @@ const DAY_MS = 24 * HOUR_MS;
  */
 export async function tooMany(
   conversation: Pick<TConversationForSending, "id" | "platform" | "contact">,
-  /** In a group: whoever asked. The limit there is each one's own. */
-  author: string | null = null
+  /** What they wrote. In a group the limit is each one's own, by who that was. */
+  written: TWritten = {}
 ): Promise<string | null> {
-  const { team, maxRepliesPerChat, maxRepliesPerHour, maxRepliesPerDay } =
-    await AiSettingsRepository.getConfig();
+  const {
+    team,
+    maxRepliesPerChat,
+    maxRepliesPerHour,
+    maxRepliesPerGroup,
+    maxRepliesPerDay,
+  } = await AiSettingsRepository.getConfig();
   const { id: conversationId } = conversation;
+  const author = conversation.contact.isGroup
+    ? (written.authorId ?? null)
+    : null;
   const theirs = async (since: Date) =>
     author
       ? (await ConversationRepository.aiAnswersTo(author, since)) +
         AiSpent.since(since, { author })
       : (await ConversationRepository.aiRepliesSince(since, conversationId)) +
         AiSpent.since(since, { conversationId });
-  if (!isOfTeam(team, { ...conversation, authorId: author })) {
+  const since = new Date(Date.now() - DAY_MS);
+  if (!isOfTeam(team, writerOf(conversation, written))) {
     for (const [most, ms, time] of [
       [maxRepliesPerHour, HOUR_MS, "an hour"],
       [maxRepliesPerChat, DAY_MS, "a day"],
@@ -232,8 +246,17 @@ export async function tooMany(
         return `The AI answered ${author ? "them" : "here"} ${most} times in ${time}, which is its limit`;
       }
     }
+    // Everyone in it together: there may be a thousand of them.
+    if (
+      author &&
+      maxRepliesPerGroup > 0 &&
+      (await ConversationRepository.aiRepliesSince(since, conversationId)) +
+        AiSpent.since(since, { conversationId }) >=
+        maxRepliesPerGroup
+    ) {
+      return `The AI answered in this group ${maxRepliesPerGroup} times in a day, which is its limit`;
+    }
   }
-  const since = new Date(Date.now() - DAY_MS);
   if (
     maxRepliesPerDay > 0 &&
     (await ConversationRepository.aiRepliesSince(since)) +
@@ -277,14 +300,14 @@ export async function replyNow(conversationId: string): Promise<void> {
   const recent = theirs(
     await ConversationRepository.recentMessages(
       conversationId,
-      settings.historySize + MAX_PENDING,
-      conversation.aiSince
+      settings.historySize + MAX_PENDING
     )
   );
+  let since = conversation.aiSince;
   if (!contact.isGroup) {
     const lastReplyAt = recent.findLastIndex((m) => m.sender !== "USER");
     const pending = recent.slice(lastReplyAt + 1).slice(-MAX_PENDING);
-    await hear(conversation, settings, recent, pending);
+    await hear(conversation, settings, known(recent, since, pending), pending);
     return;
   }
 
@@ -298,9 +321,25 @@ export async function replyNow(conversationId: string): Promise<void> {
       .slice(-MAX_PENDING);
     // What was said after it is not what they asked about.
     const until = recent.findIndex(({ id }) => id === pending.at(-1)?.id);
-    await hear(conversation, settings, recent.slice(0, until + 1), pending);
+    // One of them may have started over just now, for all.
+    since = await hear(
+      conversation,
+      settings,
+      known(recent.slice(0, until + 1), since, pending),
+      pending
+    );
   }
 }
+
+/**
+ * What it may know of a chat where someone started over: what came since, and what is
+ * still to be answered. Someone on the team may do that for a chat they never saw.
+ */
+const known = (history: THistory, since: Date | null, pending: THistory) =>
+  history.filter(
+    (message) =>
+      !since || message.createdAt > since || pending.includes(message)
+  );
 
 /** What someone says to it in a group, without how they called it. */
 export const withoutCall = (text: string, words: readonly string[]) => {
@@ -328,13 +367,30 @@ export async function isCalled(text: string, callWords: readonly string[]) {
   return startsOver(text, resetWord, callWords) !== null;
 }
 
-/** Answers what is pending, or what of it came after they started over. */
+/** "Starting over" is said this often to one of them in an hour, and then only done. */
+const MOST_SAID = 3;
+const saidOver = new Map<string, number[]>();
+function maySay(who: string): boolean {
+  const now = Date.now();
+  for (const [key, times] of saidOver) {
+    if (now - (times.at(-1) ?? 0) > HOUR_MS) saidOver.delete(key);
+  }
+  const times = (saidOver.get(who) ?? []).filter((at) => now - at < HOUR_MS);
+  if (times.length >= MOST_SAID) return false;
+  saidOver.set(who, [...times, now]);
+  return true;
+}
+
+/**
+ * Answers what is pending, or what of it came after they started over. Resolves to
+ * since when it knows of the chat.
+ */
 async function hear(
   conversation: TConversationForSending,
   settings: Awaited<ReturnType<typeof settingsFor>>,
   history: THistory,
   pending: THistory
-): Promise<void> {
+): Promise<Date | null> {
   const { resetWord, team } = await AiSettingsRepository.getConfig();
   const { callWords } = conversation.channel;
   const wayOf = ({ content }: THistory[number]) =>
@@ -343,11 +399,10 @@ async function hear(
   const said = pending[at];
   if (!said) {
     await answer(conversation, settings, history, pending);
-    return;
+    return conversation.aiSince;
   }
   const isAll =
-    wayOf(said) === "all" &&
-    isOfTeam(team, { ...conversation, authorId: said.authorId });
+    wayOf(said) === "all" && isOfTeam(team, writerOf(conversation, said));
   await ConversationRepository.startOver(
     said.createdAt,
     isAll ? undefined : conversation.id
@@ -356,17 +411,24 @@ async function hear(
   if (rest.length > 0) {
     const later = history.filter(({ createdAt }) => createdAt > said.createdAt);
     await answer(conversation, settings, later, rest);
-    return;
+    return said.createdAt;
   }
-  const current = await stillOurs(conversation.id, said.id);
-  if (!current) return;
+  const { contact } = conversation;
+  const who = `${conversation.id} ${personOf({ contact, authorId: said.authorId })}`;
+  const current = maySay(who)
+    ? await stillOurs(conversation.id, said.id)
+    : null;
+  if (!current) return said.createdAt;
   const words =
     STARTED_OVER[languageFor(settings, history, conversation)] ??
     (STARTED_OVER.en as { one: string; all: string });
   await send(current, isAll ? words.all : words.one, {
     isSplit: false,
-    ...(conversation.contact.isGroup ? { quoted: said } : {}),
+    // No model wrote it, so it is not one of the answers a day.
+    isAutomatic: true,
+    ...(contact.isGroup ? { quoted: said } : {}),
   });
+  return said.createdAt;
 }
 
 const languageFor = (
@@ -394,7 +456,7 @@ async function answer(
   const giveUp = isGroup ? keepQuiet : escalate;
 
   const author = isGroup ? lastSeen.authorId : null;
-  const enough = await tooMany(conversation, author);
+  const enough = await tooMany(conversation, lastSeen);
   if (enough) {
     await giveUp(conversation, enough);
     return;
@@ -477,15 +539,36 @@ async function answer(
     if (!answer && files.length + composed.found.length === 0) {
       answer = settings.fallbackMessage ?? "";
     }
+    const isShops = answer !== composed.text;
+
+    if (!silenced && !composed.escalation && composed.found.length > 0) {
+      const own = await ToolFiles.bringAll(composed.found, platform);
+      files.push(...own.files);
+      // On a marketplace a link elsewhere is against its rules.
+      const links = platform === "TIKTOK_SHOP" ? [] : own.links;
+      const isShort = own.files.length + links.length < composed.found.length;
+      answer = [
+        answer,
+        ...links,
+        // "Here it is" with nothing behind it.
+        isShort ? (NOT_SENT[language] ?? NOT_SENT.en) : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    }
 
     // The company's own say on it. What the shop wrote itself needs none.
     let heldBack: string | null = null;
-    if (!silenced && answer && answer === composed.text) {
+    if (!silenced && !isShops && (answer || files.length > 0)) {
       const looked = await ReplyCheck.look({
         reply: answer,
         question,
         agent: settings.persona.name,
         sources: composed.sources,
+        files: files.map(({ filename, mimeType }) => ({
+          name: filename,
+          type: mimeType,
+        })),
         contactId: conversation.contact.id,
         chat: OwnTools.chatOf(conversation, {
           asker: isGroup ? phoneOf(lastSeen.authorId) : null,
@@ -494,15 +577,6 @@ async function answer(
       });
       if (looked.send) answer = looked.text;
       else heldBack = looked.reason;
-    }
-
-    if (!silenced && heldBack === null && !composed.escalation) {
-      const own = await ToolFiles.bringAll(composed.found, platform);
-      files.push(...own.files);
-      // On a marketplace a link elsewhere is against its rules.
-      if (own.links.length > 0 && platform !== "TIKTOK_SHOP") {
-        answer = [answer, ...own.links].filter(Boolean).join("\n\n");
-      }
     }
 
     // Make sure nobody stepped in while the model was thinking.
@@ -583,6 +657,7 @@ async function send(
     sources?: TCrmMessageSource[];
     files?: TCrmKnowledgeFile[];
     quoted?: Reply.TQuoted;
+    isAutomatic?: boolean;
     isSplit: boolean;
     isFollowing?: boolean;
   }

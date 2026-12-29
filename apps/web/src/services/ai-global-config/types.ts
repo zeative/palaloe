@@ -18,12 +18,15 @@ export type TAiGlobalConfigResponse = {
   maxHistoryMessages: number;
   maxRepliesPerChat: number;
   maxRepliesPerHour: number;
+  maxRepliesPerGroup: number;
   maxRepliesPerDay: number;
   autoTitleEnabled: boolean;
   /** The shop's own people, by number, username or address. */
   team: string[];
   resetWord: string | null;
   remembers: boolean;
+  /** How many people it remembers something of. */
+  remembered: number;
   toolConfigs: ToolConfigItem[];
   createdAt: string;
   updatedAt: string;
@@ -39,6 +42,7 @@ export type TUpdateAiGlobalConfigRequest = {
   maxHistoryMessages?: number;
   maxRepliesPerChat?: number;
   maxRepliesPerHour?: number;
+  maxRepliesPerGroup?: number;
   maxRepliesPerDay?: number;
   autoTitleEnabled?: boolean;
   team?: string[];

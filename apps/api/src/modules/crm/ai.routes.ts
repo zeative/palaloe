@@ -41,6 +41,7 @@ import {
 import * as Pages from "./knowledge.pages";
 import * as Knowledge from "./knowledge.service";
 import * as McpServers from "./mcp.service";
+import * as Memory from "./memory.service";
 import * as OwnTools from "./own-tools.service";
 import * as ReplyCheck from "./reply-check.service";
 
@@ -113,6 +114,9 @@ router.delete(paths.aiAgentById, async (c) =>
 
 router.get(paths.aiConfigTools, async (c) =>
   send(c, await Settings.listTools())
+);
+router.delete(paths.aiMemories, async (c) =>
+  send(c, await Memory.forgetAll(), "Forgotten")
 );
 router.get(paths.aiConfig, async (c) => send(c, await Settings.getConfig()));
 router.put(paths.aiConfig, withBody(crmUpdateAiConfigSchema), async (c) =>

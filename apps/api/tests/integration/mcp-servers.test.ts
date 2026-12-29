@@ -297,6 +297,42 @@ describe("what the AI does with its tools", () => {
     expect(used(calls)).toHaveLength(0);
   });
 
+  test("what is only about this answer switches nothing off", async () => {
+    let refusal = "";
+    const model: unknown[] = [];
+    stubFetch((call) => {
+      const { url, body } = call;
+      if (url.host.endsWith("acme.test"))
+        return fakeMcp({ tools: TOOLS })(call);
+      if (url.pathname.endsWith("/responses")) {
+        if (JSON.stringify(body).includes('"name":"run"')) {
+          return Response.json(
+            { error: { message: refusal } },
+            { status: 400 }
+          );
+        }
+        return openAiSays(model.shift());
+      }
+      if (url.pathname.endsWith("/embeddings")) {
+        return { data: [{ index: 0, embedding: new Array(512).fill(0.1) }] };
+      }
+      return { messages: [{ id: `wamid.${Math.random()}` }], success: true };
+    });
+    await add();
+    const chat = await chatWithAi("Hi");
+    for (const message of [
+      "tool_use_failed: Failed to call a function. See 'failed_generation' for run",
+      "This model's maximum context length is 8192 tokens, tools[0] included",
+    ]) {
+      refusal = message;
+      model.push(says("Hello!"));
+      await prisma.crmMessage.deleteMany({ where: { sender: "AI" } });
+      await AiReply.replyNow(chat.id);
+      expect((await answers())[0]?.content).toBe("Hello!");
+      expect((await now())?.isOn).toBe(true);
+    }
+  });
+
   test("a draft only looks things up", async () => {
     const calls = world({ model: [says("Let me see.")] });
     await add();

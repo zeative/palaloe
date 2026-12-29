@@ -964,6 +964,8 @@ export const crmUpdateAiConfigSchema = z
     maxRepliesPerChat: z.number().int().min(0).max(10_000),
     /** The same, in one hour. */
     maxRepliesPerHour: z.number().int().min(0).max(10_000),
+    /** To one group in 24 hours, where the two above are for each person in it. */
+    maxRepliesPerGroup: z.number().int().min(0).max(100_000),
     maxRepliesPerDay: z.number().int().min(0).max(1_000_000),
     autoTitleEnabled: z.boolean(),
     /** The shop's own people: no limit, and theirs are all chats at once. */

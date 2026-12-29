@@ -116,6 +116,7 @@ them your AI may use, in chats and on calls.
 - **In groups too** is off, as everyone there reads the answer.
 - Up to 10 servers, with 40 tools on at each. Fewer is better: the model reads all of them before
   every answer. What a server has is looked up again twice a day, and a new tool starts out off.
+- A server whose tools your model cannot read is switched off, and its line says why.
 - It takes servers over "Streamable HTTP", of the versions with and without a session. One that runs
   as a program on a computer needs a bridge.
 
@@ -133,6 +134,7 @@ answer the AI writes goes to your service first:
   "question": "Is it a good investment?",
   "agent": "Maya",
   "basedOn": [{ "type": "faq", "name": "What does it cost?" }],
+  "files": [{ "name": "INV-2041.pdf", "type": "application/pdf" }],
   "history": [{ "from": "customer", "text": "Is it a good investment?", "at": "…" }],
   "customer": { "…": "as above" },
   "chat": { "…": "as above" },

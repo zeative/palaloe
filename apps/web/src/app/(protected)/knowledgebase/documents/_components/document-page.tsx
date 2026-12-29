@@ -140,13 +140,22 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       ? { title: entry.title, content: entry.content, isActive: entry.isActive }
       : { title: "", content: "", isActive: true },
   });
-  const reading = file.stage === "reading";
+  /** What is on its page is on the way, and will stand here in a moment. */
+  const [isLooking, setIsLooking] = useState(false);
+  const reading = file.stage === "reading" || isLooking;
   const { dirtyFields } = form.formState;
   const isDirty = form.formState.isDirty || files.isDirty;
   const [content, isActive] = useWatch({
     control: form.control,
     name: ["content", "isActive"],
   });
+
+  // Read again meanwhile: these are its words now, and nobody is writing others.
+  const words = entry?.content;
+  useEffect(() => {
+    if (words === undefined || form.formState.dirtyFields.content) return;
+    form.resetField("content", { defaultValue: words });
+  }, [words, form]);
 
   useEffect(() => {
     if (!isDirty || saving) return;
@@ -469,6 +478,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 <FromPage
                   page={page}
                   disabled={saving || reading}
+                  onLook={setIsLooking}
                   onRead={({ url, title, text }) => {
                     // Whatever was being read from a file is not wanted any more.
                     extractToken.current++;
@@ -666,18 +676,25 @@ function FileStatus({
 function FromPage({
   page,
   disabled,
+  onLook,
   onRead,
   onLetGo,
 }: {
   page: string | null;
   disabled: boolean;
+  onLook: (isLooking: boolean) => void;
   onRead: (found: TCrmPage) => void;
   onLetGo: () => void;
 }) {
   const [url, setUrl] = useState("");
   const look = useLookAtPage();
   const read = () => {
-    if (url.trim() && !look.isPending) look.mutate(url, { onSuccess: onRead });
+    if (!url.trim() || look.isPending) return;
+    onLook(true);
+    look.mutate(url, {
+      onSuccess: onRead,
+      onSettled: () => onLook(false),
+    });
   };
   if (page)
     return (

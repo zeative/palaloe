@@ -6,7 +6,7 @@ import {
 import { ulid } from "ulid";
 import { fetchOutside } from "$lib/outside";
 import { log } from "$pkg/logger";
-import { kindOf } from "$pkg/scan/kinds";
+import { kindOf, type TKind } from "$pkg/scan/kinds";
 import * as Storage from "$pkg/storage";
 import { type TChatPlatform, takesFile } from "./ai-prompt";
 import * as Files from "./files.service";
@@ -21,14 +21,7 @@ import * as Files from "./files.service";
 export type TToolFile = {
   /** What it is, as far as its place in the answer tells. */
   label: string;
-} & (
-  | {
-      url: string;
-      /** The origin of the service that gave it, which the owner vouches for. */
-      trusted: string;
-    }
-  | { bytes: Uint8Array; type: string }
-);
+} & ({ url: string } | { bytes: Uint8Array; type: string });
 
 /** Of one answer. More is a catalogue rather than something to send. */
 const MOST_FOUND = 10;
@@ -112,17 +105,20 @@ const inText = (text: string): TSeen[] =>
 /** What of an answer may be a file. */
 export function filesIn(
   { data, text }: { data?: unknown; text: string },
-  service: string
+  /** Those it handed over as such. */
+  along: TToolFile[] = []
 ): TToolFile[] {
   const seen = data && typeof data === "object" ? inData(data) : inText(text);
-  const known = new Set<string>();
-  const trusted = new URL(service).origin;
-  return seen
+  const known = new Set(
+    along.flatMap((file) => ("url" in file ? file.url : []))
+  );
+  const found = seen
     .filter(({ fit }) => fit > 0)
     .filter(({ url }) => !known.has(url) && known.add(url))
     .toSorted((a, b) => b.fit - a.fit)
     .slice(0, MOST_FOUND)
-    .map(({ url, label }) => ({ url, label, trusted }));
+    .map(({ url, label }) => ({ url, label }));
+  return [...along, ...found];
 }
 
 /** For the model, after the answer they were in. `first` is the number of the first. */
@@ -194,7 +190,20 @@ function nameFor(given: string, type: TCrmUploadMediaType) {
   return `${stem || "file"}.${ext}`;
 }
 
-/** The file, kept here to be sent; null when it cannot go out as one. */
+/** Nobody was promised one of these, and not as a link either. */
+const NEVER = new Set<TKind>([
+  "program",
+  "shortcut",
+  "disk",
+  "zip",
+  "archive",
+  "tar",
+  "script",
+]);
+/** What only shows something, and can go out as a link without a closer look. */
+const SHOWS = new Set<TKind>(["image", "media", "pdf"]);
+
+/** The file, kept here to be sent; null when it can only go out as a link. */
 async function bring(
   file: TToolFile,
   platform: TChatPlatform
@@ -204,18 +213,27 @@ async function bring(
       ? await fetchOutside(file.url, {
           most: MOST_BYTES,
           timeoutMs: MOST_MS,
-          trusted: file.trusted,
+          takesPart: true,
         })
-      : { bytes: file.bytes, type: file.type, filename: null };
+      : { bytes: file.bytes, type: file.type, filename: null, isWhole: true };
   const name = got.filename ?? ("url" in file ? lastPart(file.url) : "");
-  const mimeType = typeOf(got.bytes, { type: got.type, name });
+  const mimeType = got.isWhole
+    ? typeOf(got.bytes, { type: got.type, name })
+    : null;
+  const kind = kindOf(got.bytes);
+  if (!mimeType && NEVER.has(kind)) throw new Error(`It is a ${kind}`);
+  if (!got.isWhole) {
+    if (SHOWS.has(kind)) return null;
+    throw new Error("It is too large to look into");
+  }
+  const filename = mimeType ? nameFor(name, mimeType) : name || "file";
+  const about = { name: filename, mimeType: mimeType ?? got.type };
+  if (!(await Files.isSafe(got.bytes, about))) {
+    throw new Error("It may be dangerous");
+  }
   if (!mimeType || !takesFile(platform, mimeType)) return null;
   const { ext, maxBytes } = CRM_UPLOAD_MEDIA[mimeType];
   if (got.bytes.byteLength > maxBytes) return null;
-  const filename = nameFor(name, mimeType);
-  if (!(await Files.isSafe(got.bytes, { name: filename, mimeType }))) {
-    throw new Error("It is dangerous");
-  }
   const url = await Storage.put(
     `attachments/${ulid()}.${ext}`,
     got.bytes,
@@ -239,8 +257,6 @@ export async function bringAll(
     } catch (error) {
       const reason = error instanceof Error ? error.message : "It failed";
       log.warn("A file of a tool was not sent", { reason });
-      // Too large for us is not too large for them.
-      if ("url" in file && /too large/.test(reason)) links.push(file.url);
     }
   }
   return { files, links };

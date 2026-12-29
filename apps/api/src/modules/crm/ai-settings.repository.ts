@@ -200,10 +200,12 @@ export async function setChannelAutomation(
           ...(isInGroups
             ? {
                 status: "AGENT_HANDLED",
-                assignedTo: null,
                 OR: [
                   { answersHere: true },
-                  ...(channel.answersNewGroups ? [{ answersHere: null }] : []),
+                  // Nobody chose: unless someone on the team has it.
+                  ...(channel.answersNewGroups
+                    ? [{ answersHere: null, assignedTo: null }]
+                    : []),
                 ],
               }
             : { status: "AI_HANDLED" }),

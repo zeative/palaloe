@@ -15,9 +15,13 @@ ALTER TABLE "CrmAiAgent" ADD COLUMN     "staysOnTopic" BOOLEAN NOT NULL DEFAULT 
 
 -- AlterTable
 ALTER TABLE "CrmAiConfig" ADD COLUMN     "maxRepliesPerHour" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "maxRepliesPerGroup" INTEGER NOT NULL DEFAULT 200,
 ADD COLUMN     "remembers" BOOLEAN NOT NULL DEFAULT false,
 ADD COLUMN     "resetWord" TEXT,
 ADD COLUMN     "team" TEXT[] DEFAULT ARRAY[]::TEXT[];
+
+-- A group had the limit of a chat until now, and keeps it.
+UPDATE "CrmAiConfig" SET "maxRepliesPerGroup" = "maxRepliesPerChat";
 
 -- AlterTable
 ALTER TABLE "CrmKnowledgeDocument" ADD COLUMN     "readAt" TIMESTAMP(3),

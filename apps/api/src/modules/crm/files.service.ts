@@ -129,9 +129,12 @@ export async function open(
   return Conversations.media(messageId);
 }
 
+/** What an invoice or a payslip may well have. */
+const FINE_TO_SEND: ReadonlySet<TScan["reason"]> = new Set(["locked"]);
+
 /**
  * Whether one that did not come from a customer may go out to them: a file a tool of
- * the AI's came up with, which can be anyone's.
+ * the AI's came up with, which can be anyone's. A doubt is enough not to.
  */
 export async function isSafe(
   bytes: Uint8Array,
@@ -140,8 +143,10 @@ export async function isSafe(
   if (!(await isOn())) return true;
   await room();
   try {
-    const { verdict } = await scanApart(bytes, { ...about, isAll: true });
-    if (verdict === "dangerous") return false;
+    const found = await scanApart(bytes, { ...about, isAll: true });
+    if (found.verdict !== "clean" && !FINE_TO_SEND.has(found.reason)) {
+      return false;
+    }
     return (await Detectors.lookAtFile(bytes))?.verdict !== "dangerous";
   } finally {
     free();

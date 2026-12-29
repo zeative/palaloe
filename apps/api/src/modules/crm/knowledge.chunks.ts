@@ -112,6 +112,8 @@ export function chunkText(
 }
 
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*$/;
+/** Longer than this it is no heading, whatever it starts with. */
+const HEADING_MAX = 300;
 const isTableLine = (line: string) => /^\s*\|.*\|\s*$/.test(line);
 
 type TBlock = { path: string[]; kind: "text" | "table"; lines: string[] };
@@ -132,7 +134,8 @@ function blocksOf(text: string): TBlock[] {
   let isCode = false;
   for (const line of tidy(text).split("\n")) {
     if (line.trimStart().startsWith("```")) isCode = !isCode;
-    const heading = isCode ? null : HEADING.exec(line);
+    const heading =
+      isCode || line.length > HEADING_MAX ? null : HEADING.exec(line);
     if (heading) {
       const level = (heading[1] as string).length;
       while (path.length > 0 && (path.at(-1)?.level ?? 0) >= level) path.pop();

@@ -954,6 +954,8 @@ model CrmAiConfig {
   /// person takes over, so nobody can run up the bill by writing on and on.
   maxRepliesPerChat  Int      @default(50)
   maxRepliesPerHour  Int      @default(0)
+  /// To one group, whoever asks: in there the two above are for each person.
+  maxRepliesPerGroup Int      @default(200)
   maxRepliesPerDay   Int      @default(1000)
   autoTitleEnabled   Boolean  @default(false)
   /// Numbers, usernames and addresses of the shop's own people (contracts,

@@ -69,3 +69,16 @@ export function useForget(contactId: string) {
     onSettled: () => void client.invalidateQueries({ queryKey: key }),
   });
 }
+
+/** Those in a group are on no page of their own. */
+export function useForgetEveryone() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => request<null>("delete", crm.aiMemories),
+    onError,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["ai-global-config"] });
+      void client.invalidateQueries({ queryKey: ["memories"] });
+    },
+  });
+}

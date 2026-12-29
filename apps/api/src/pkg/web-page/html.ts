@@ -167,7 +167,8 @@ const tidy = (line: string) =>
 
 function write(html: string, base: string, within: string | null): string {
   const lines: string[] = [];
-  let line = "";
+  /** In pieces: put together at each of them, a long line would take for ever. */
+  let line: string[] = [];
   /** What a line starts with: a heading's or a list's sign. */
   let mark = "";
   let left: { name: string; depth: number } | null = null;
@@ -182,14 +183,14 @@ function write(html: string, base: string, within: string | null): string {
   let lists = 0;
 
   const end = () => {
-    const text = tidy(line);
+    const text = tidy(line.join(""));
     // Many headings end on a link to themselves.
     const said = mark[0] === "#" ? text.replace(/\s*#$/, "") : text;
     if (said) {
       lines.push(mark + said);
       mark = "";
     }
-    line = "";
+    line = [];
     if (link) link.from = 0;
   };
   const gap = () => {
@@ -201,13 +202,13 @@ function write(html: string, base: string, within: string | null): string {
       if (left || (within && depth === 0)) continue;
       isAfter = false;
       if (isCode) {
-        const parts = readable(piece.text).split("\n");
-        line += parts[0];
-        for (const part of parts.slice(1)) {
-          lines.push(line.trimEnd());
-          line = part;
+        const [first = "", ...rest] = readable(piece.text).split("\n");
+        line.push(first);
+        for (const part of rest) {
+          lines.push(line.join("").trimEnd());
+          line = [part];
         }
-      } else line += readable(piece.text);
+      } else line.push(readable(piece.text));
       continue;
     }
     const { name, isEnd, rest } = piece;
@@ -227,21 +228,21 @@ function write(html: string, base: string, within: string | null): string {
       if (LEFT_OUT.has(name) || isHidden(rest)) {
         left = { name, depth: 1 };
         // Words on both sides of it are not one word.
-        line += " ";
+        line.push(" ");
         continue;
       }
     }
     // Two labels side by side: "Ultra" and "Best value".
-    if (!isEnd && isAfter && !isCode && line) line += " ";
+    if (!isEnd && isAfter && !isCode && line.length > 0) line.push(" ");
     isAfter = isEnd;
     if (name === "a") {
       if (!isEnd) {
         const href = linkOf(attribute(rest, "href"), base);
         link = href ? { href, from: line.length } : null;
       } else if (link) {
-        const text = line.slice(link.from).trim();
+        const text = line.slice(link.from).join("").trim();
         if (text && text.length <= 80 && !link.href.includes(text)) {
-          line = `${line.trimEnd()} (${link.href.replace(/^(mailto|tel):/, "")}) `;
+          line.push(` (${link.href.replace(/^(mailto|tel):/, "")}) `);
         }
         link = null;
       }
@@ -249,9 +250,9 @@ function write(html: string, base: string, within: string | null): string {
     }
     if (name === "pre") {
       if (isEnd === isCode) {
-        if (isEnd && line) lines.push(line.trimEnd());
+        if (isEnd && line.length > 0) lines.push(line.join("").trimEnd());
         else end();
-        line = "";
+        line = [];
         lines.push("```");
         isCode = !isEnd;
         if (isEnd) gap();
@@ -260,8 +261,8 @@ function write(html: string, base: string, within: string | null): string {
     }
     if (isCode) {
       if (name === "br") {
-        lines.push(line.trimEnd());
-        line = "";
+        lines.push(line.join("").trimEnd());
+        line = [];
       }
       continue;
     }
@@ -275,22 +276,22 @@ function write(html: string, base: string, within: string | null): string {
           if (rows++ === 0) lines.push(`|${" --- |".repeat(row.length)}`);
         }
         row = null;
-        line = "";
+        line = [];
       }
       continue;
     }
     if (name === "td" || name === "th") {
       if (isEnd && row) {
-        row.push(tidy(line).replaceAll("|", "/"));
+        row.push(tidy(line.join("")).replaceAll("|", "/"));
       }
-      line = "";
+      line = [];
       if (link) link.from = 0;
       continue;
     }
     if (!BLOCKS.has(name)) continue;
     // Within a cell everything is on one line.
     if (row) {
-      line += " ";
+      line.push(" ");
       continue;
     }
     end();

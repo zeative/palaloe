@@ -92,6 +92,9 @@ const SAYS: Record<
   tool_removed: ({ about }) => ({ text: `deleted the AI's tool ${about}` }),
   mcp_added: ({ about }) => ({ text: `connected the MCP server ${about}` }),
   mcp_changed: ({ about }) => ({ text: `changed the MCP server ${about}` }),
+  memories_cleared: () => ({
+    text: "made the AI forget what it remembers of people",
+  }),
   mcp_removed: ({ about }) => ({ text: `deleted the MCP server ${about}` }),
   reply_check_set: ({ about }) => ({
     text: "set the reply check",

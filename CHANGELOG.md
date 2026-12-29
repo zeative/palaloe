@@ -21,13 +21,14 @@ without a program beside Palaloe. How: [The AI as a bot](https://github.com/zeat
 - **It remembers people,** once you switch it on: what to call them, their size, where they live. It is on
   their page, to be taken out. What was said in private is not brought up in a group.
 - **A word to start over,** such as `/rst`.
-- **A limit an hour,** and in a group one for each person. Your team has none.
+- **Limits for an hour, for each person in a group, and for a group as a whole.** Your team has none.
 - **"Only about your shop"** can be switched off for an agent that helps with other things too.
 
 ### Better
 
 - A page or a document where one line changed is read again for that line, not from the start.
 - Examples of code in a document are kept together.
+- The reply check hears which files go out behind a reply.
 
 ## 0.12.1 - 2026-12-29
 

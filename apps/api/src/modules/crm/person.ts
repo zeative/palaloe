@@ -1,4 +1,8 @@
-import { personKeyOf, type TCrmPlatform } from "@palaloe/contracts";
+import {
+  personKeyOf,
+  type TCrmEmail,
+  type TCrmPlatform,
+} from "@palaloe/contracts";
 import { phoneOf } from "$pkg/whatsapp-web";
 
 /** Who is writing: the same person in a chat of their own and in a group. */
@@ -17,6 +21,22 @@ export type TWriter = {
   /** In a group: the address of who wrote. The contact is the group then. */
   authorId?: string | null;
 };
+/** A message of theirs. Of an email it says how sure the mailbox is of the sender. */
+export type TWritten = { authorId?: string | null; email?: unknown };
+
+/** Whoever wrote this, for `isOfTeam`. */
+export const writerOf = (
+  { platform, contact }: Pick<TWriter, "platform" | "contact">,
+  { authorId = null, email }: TWritten
+): TWriter => ({
+  platform,
+  contact:
+    // Anyone can put an address on a mail; only some mailboxes look into it.
+    platform === "EMAIL" && !(email as TCrmEmail | null)?.isConfirmed
+      ? { ...contact, email: null }
+      : contact,
+  authorId,
+});
 
 /** What is kept about someone goes by this. */
 export function personOf({

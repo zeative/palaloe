@@ -45,9 +45,16 @@ export async function isFor(
 
 /**
  * Those that are there already, on accounts where it only answers the team: theirs go
- * to it, unless a person has them, and the others to the people.
+ * to it, unless a person has them, and the others to the people. Only of `people` when
+ * they are given.
  */
-export async function settle(channelId?: string): Promise<void> {
+export async function settle({
+  channelId,
+  people,
+}: {
+  channelId?: string;
+  people?: string[];
+}): Promise<void> {
   const { team } = await AiSettingsRepository.getConfig();
   const chats = await prisma.crmConversation.findMany({
     where: {
@@ -66,6 +73,7 @@ export async function settle(channelId?: string): Promise<void> {
       .filter(
         (chat) =>
           chat.status !== status &&
+          (!people || isOfTeam(people, chat)) &&
           isOfTeam(team, chat) === (status === "AI_HANDLED")
       )
       .map(({ id }) => id);

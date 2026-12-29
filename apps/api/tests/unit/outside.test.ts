@@ -64,41 +64,68 @@ describe("fetching from outside", () => {
           fetchOutside(`http://${host}:${port}/`, way)
         ).rejects.toThrow();
       }
+      expect(asked).toBe(0);
       // From one that is let through, to one that is not.
-      const door = serve(() => Response.redirect(`${at}/`, 302));
-      const open = new URL(door.at);
+      const door = serve(() => {
+        gate.lets = lets;
+        return Response.redirect(`${at}/`, 302);
+      });
       gate.lets = () => true;
-      await fetchOutside(`${at}/`, way);
-      expect(asked).toBe(1);
-      gate.lets = lets;
-      await expect(
-        fetchOutside(door.at, { ...way, trusted: open.origin })
-      ).rejects.toThrow("not on the internet");
-      expect(asked).toBe(1);
+      await expect(fetchOutside(door.at, way)).rejects.toThrow(
+        "not on the internet"
+      );
+      expect(asked).toBe(0);
       door.server.stop(true);
     } finally {
       server.stop(true);
     }
   });
 
-  test("what the owner vouches for, wherever it is", async () => {
+  test("what it is, and what it is to be called", async () => {
+    gate.lets = () => true;
     const { server, at } = serve(
       () =>
-        new Response("a,b", {
+        new Response(Bun.gzipSync("a,b"), {
           headers: {
             "content-type": "text/csv; charset=UTF-8",
+            // Whether it was asked for or not.
+            "content-encoding": "gzip",
             "content-disposition": `attachment; filename="prices.csv"`,
           },
         })
     );
-    const found = await fetchOutside(`${at}/x`, { ...way, trusted: at });
+    const found = await fetchOutside(`${at}/x`, way);
     expect(new TextDecoder().decode(found.bytes)).toBe("a,b");
     expect(found).toMatchObject({
+      isWhole: true,
       type: "text/csv",
       charset: "utf-8",
       filename: "prices.csv",
       url: `${at}/x`,
     });
+    server.stop(true);
+  });
+
+  test("the beginning of one that is too large, for who asks", async () => {
+    gate.lets = () => true;
+    const { server, at } = serve(({ pathname }) =>
+      pathname === "/says"
+        ? new Response(new Uint8Array(50_000))
+        : new Response(
+            new ReadableStream({
+              pull: (c) => c.enqueue(new Uint8Array(400)),
+            })
+          )
+    );
+    for (const path of ["/says", "/says-not"]) {
+      const { bytes, isWhole } = await fetchOutside(`${at}${path}`, {
+        ...way,
+        takesPart: true,
+      });
+      expect(isWhole).toBe(false);
+      expect(bytes.length).toBeGreaterThan(900);
+      expect(bytes.length).toBeLessThan(5_000);
+    }
     server.stop(true);
   });
 

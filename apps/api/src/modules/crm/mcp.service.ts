@@ -347,17 +347,10 @@ export async function run(
         files: [],
       };
     }
-    const trusted = new URL(server.url).origin;
-    const along = files.map((file) =>
-      "url" in file ? { ...file, trusted } : file
-    );
     return {
       ...readAnswer(text, { data, max: MAX_ANSWER }),
       isFine: true,
-      files: [
-        ...along,
-        ...filesIn({ data: data ?? Service.jsonOf(text), text }, server.url),
-      ],
+      files: filesIn({ data: data ?? Service.jsonOf(text), text }, files),
     };
   } catch (error) {
     problem = wordsOf(error);
@@ -392,16 +385,25 @@ export async function run(
   }
 }
 
+/** About how a tool is described, and so the same for every customer. */
+const ABOUT_TOOLS =
+  /schema|parameters|properties|invalid_function|tools?\s*[.[]\s*\d|functions?\s*[.[]\s*\d/i;
+/** About this one answer: how long the chat is, or how the model went about it. */
+const ABOUT_ANSWER =
+  /tool_use_failed|failed_generation|context|too long|tokens/i;
+
 /**
- * The model would not take these tools, and answered without them. They are switched
- * off, or no customer would get an answer. The one that is to blame is mostly named.
+ * The model would not take these tools, and answered without them. When it is about
+ * the tools they are switched off, or every answer would take twice. The one that is to
+ * blame is mostly named. What a customer can bring about switches nothing off.
  */
 export async function refuse(all: TOffered[], reason: string) {
+  log.warn("A model answered without the tools of MCP servers", { reason });
+  if (!ABOUT_TOOLS.test(reason) || ABOUT_ANSWER.test(reason)) return;
   const named = all.filter(({ as }) => reason.includes(as));
   const ids = new Set(
     (named.length > 0 ? named : all).map(({ server }) => server.id)
   );
-  log.warn("The model does not take the tools of an MCP server", { reason });
   await prisma.mcpServer.updateMany({
     where: { id: { in: [...ids] } },
     data: { isOn: false, problem: `Turned off: ${reason}`.slice(0, 300) },

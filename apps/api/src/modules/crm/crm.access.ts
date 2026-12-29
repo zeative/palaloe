@@ -153,6 +153,7 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   aiAgentById: of("ai"),
   aiConfig: of("ai"),
   aiConfigTools: of("ai"),
+  aiMemories: of("ai"),
   // They send what is known of a customer to an address: whoever connects things.
   ownTools: { see: ["ai"], change: ["connections"] },
   ownToolTry: { see: [], change: ["connections"] },

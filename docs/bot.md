@@ -26,7 +26,8 @@ Switch each group on or off, and **New ones** for those the number is added to l
 stays the way you left it when the AI is turned off for the account and on again.
 
 **Your team** takes numbers, Instagram and TikTok usernames, and email addresses. Someone is on
-it by what the platform itself says of them, never by what they write.
+it by what the platform itself says of them, never by what they write. An email counts once your
+mailbox has confirmed who sent it.
 
 **Only about your shop**, on the agent's page, is on. Off, it helps with other things too.
 
@@ -45,8 +46,11 @@ chat. Palaloe finds them by itself:
 
 What it is, is decided by what is in it. JPG, PNG, MP4, MP3, M4A, OGG, PDF, Word, Excel, CSV and
 text go out as files, as far as the channel takes them and up to WhatsApp's sizes (a photo 5 MB, a
-video 16 MB, a document 25 MB). Anything else goes out as its link. Each is looked at for malware
-first, and none is fetched from inside your network, except from the very address the tool is at.
+video 16 MB, a document 25 MB). Another picture or video, or a larger one, goes out as its link.
+
+Each is looked at first. A program, an archive, or a document with macros goes out neither way, and
+the AI says that it could not send it. The address has to be on the internet: nothing is fetched from
+inside your network. A tool in there can be an MCP server, which hands the file over itself.
 
 ## What it reads
 
@@ -60,7 +64,8 @@ hour, and only what changed there is learned anew. See
 themselves that helps the next time: what to call them, their size, the language they code in. Not
 what they ask or order, and no passwords, numbers of cards or documents, health or faith.
 
-- It is on the contact's page, under **The AI remembers**, where you can take any of it out.
+- It is on the contact's page, under **The AI remembers**, where you can take any of it out. Someone
+  who only writes in a group has no page: **Forget**, beside the switch, clears it for everyone.
 - "Lupain ya" works too. Forty things a person at most; the oldest go first.
 - What was said in a private chat is not brought up in a group.
 - It goes with the contact when you delete them.
@@ -71,6 +76,7 @@ write `/rst all` to do that in every chat at once. What it remembers of people s
 
 ## Limits
 
-In a group each person has a limit of their own, so one of them cannot use it up for the rest. Past
-it the AI says nothing there; in a private chat a person takes over. Your team has none, but for the
-one of the whole day: that is what your bill can be at most.
+In a group each person has the limits of a customer, so one of them cannot use them up for the rest,
+and the group as a whole has one as well. Past any of them the AI says nothing there; in a private
+chat a person takes over. Your team has none, but for the one to everyone: that is what your bill can
+be at most.

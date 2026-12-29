@@ -75,12 +75,12 @@ const says = (reply: string, more: object = {}) => ({
 
 type TOutside = {
   model?: unknown[];
-  tool?: () => unknown;
+  tool?: (body: unknown) => unknown;
 };
 const outside = ({ model = [], tool }: TOutside = {}) => {
   const embedded: string[][] = [];
   const calls = stubFetch(({ url, body }) => {
-    if (url.host === "tools.acme.test") return tool?.();
+    if (url.host === "tools.acme.test") return tool?.(body);
     if (url.pathname.endsWith("/responses")) {
       const next = model.shift();
       if (!next) throw new Error("The model was asked once too often");
@@ -151,6 +151,13 @@ describe("whom it answers", () => {
       status: "AI_HANDLED",
     });
     expect(status).toBe(200);
+    // And it stays there, whatever else is saved.
+    await owner("PUT", crm.aiConfig, {
+      team: [SARI, "628999000222"],
+      ragTopK: 6,
+    });
+    await owner("PATCH", at, { answersTo: "TEAM" });
+    expect((await whose())["628999000111"]).toBe("AI_HANDLED");
   });
 
   test("nobody, by a list of nonsense", async () => {
@@ -219,6 +226,22 @@ describe("what it remembers", () => {
   });
 });
 
+test("all of it is forgotten at once, also of people in groups", async () => {
+  await prisma.crmMemory.createMany({
+    data: [
+      { id: "a", person: "wa:1@lid", fact: "x", inGroup: true },
+      { id: "b", person: "wa:1@lid", fact: "y", inGroup: true },
+      { id: "c", person: "wa:2", fact: "z" },
+    ],
+  });
+  const remembered = async () =>
+    (await owner<{ remembered: number }>("GET", crm.aiConfig)).content
+      .remembered;
+  expect(await remembered()).toBe(2);
+  expect((await owner("DELETE", crm.aiMemories)).status).toBe(200);
+  expect(await remembered()).toBe(0);
+});
+
 describe("starting over", () => {
   test("in a chat of their own, with what came after it answered at once", async () => {
     await owner("PUT", crm.aiConfig, { resetWord: "/rst" });
@@ -239,6 +262,17 @@ describe("starting over", () => {
     // The people on the team still read all of it.
     expect(await prisma.crmMessage.count()).toBe(7);
   });
+});
+
+test("whoever waits while all start over still gets an answer", async () => {
+  await owner("PUT", crm.aiConfig, { resetWord: "/rst" });
+  const { asked } = outside({ model: [says("Ada kak.")] });
+  const chat = await chatWithAi("kaos merah ada?");
+  await prisma.crmConversation.updateMany({
+    data: { aiSince: new Date(Date.now() + 1000) },
+  });
+  await AiReply.replyNow(chat.id);
+  expect(asked()[0]).toContain("kaos merah ada?");
 });
 
 describe("a page on the web", () => {
@@ -406,6 +440,70 @@ describe("a file its tools came up with", () => {
     ]);
   });
 
+  test("no program, and nothing doubtful, not as a link either", async () => {
+    let file = "MZ\x90\0 a program";
+    const at = open(() => new Response(Buffer.from(file, "latin1")));
+    await add();
+    for (const one of [
+      file,
+      "PK\x03\x04 setup.exe",
+      "#!/bin/sh\nrm",
+      `%PDF-1.4\n1 0 obj << /OpenAction << /S /Launch /F (cmd.exe) >> >> endobj`,
+    ]) {
+      file = one;
+      const { sent } = outside({
+        tool: () => ({ download: `${at}/v` }),
+        model: [uses("get_the_invoice", {}), says("Ini", { files: [1] })],
+      });
+      await prisma.crmMessage.deleteMany();
+      const chat = await chatWithAi("kirim dong");
+      await AiReply.replyNow(chat.id);
+      const texts = sent().map(({ text }) => text?.body ?? "");
+      expect(texts.join(" ")).not.toContain(at);
+      // And it says so, rather than "here it is" with nothing behind it.
+      expect(texts.join(" ")).toContain("nggak bisa aku kirim");
+      expect(sent().every(({ type }) => type === "text")).toBe(true);
+    }
+  });
+
+  test("the reply check hears of it, and of a link", async () => {
+    const at = open(({ pathname }) =>
+      pathname.endsWith("pdf") ? new Response(PDF) : new Response("GIF89a")
+    );
+    await add();
+    await owner("PUT", crm.replyCheck, {
+      url: "https://tools.acme.test/check",
+      whenSilent: "hand",
+    });
+    const heard: { reply: string; files: unknown }[] = [];
+    let answer: object = { invoice: `${at}/INV-1.pdf` };
+    const calls = outside({
+      model: [
+        uses("get_the_invoice", {}),
+        says("", { files: [1] }),
+        uses("get_the_invoice", {}),
+        says("Ini", { files: [1] }),
+      ],
+      tool: (body) => {
+        const { type, reply, files } = body as Record<string, never>;
+        if (type !== "reply") return answer;
+        heard.push({ reply, files });
+        return { send: false, reason: "No" };
+      },
+    });
+    const chat = await chatWithAi("invoice");
+    await AiReply.replyNow(chat.id);
+    expect(heard[0]).toEqual({
+      reply: "",
+      files: [{ name: "INV-1.pdf", type: "application/pdf" }],
+    });
+    answer = { image: `${at}/a.gif` };
+    await prisma.crmConversation.updateMany({ data: { status: "AI_HANDLED" } });
+    await AiReply.replyNow(chat.id);
+    expect(heard[1]?.reply).toBe(`Ini\n\n${at}/a.gif`);
+    expect(calls.sent()).toHaveLength(0);
+  });
+
   test("never what is within the network, or was in no answer", async () => {
     let fetched = 0;
     const at = open(() => {
@@ -421,7 +519,10 @@ describe("a file its tools came up with", () => {
     const chat = await chatWithAi(`kirim ${at}/other.pdf`);
     await AiReply.replyNow(chat.id);
     expect(fetched).toBe(0);
-    expect(await written()).toEqual([["Ini", null, false]]);
+    expect(await written()).toEqual([
+      ["Ini", null, false],
+      ["Filenya nggak bisa aku kirim, maaf ya 🙏", null, false],
+    ]);
   });
 });
 

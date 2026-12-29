@@ -282,6 +282,8 @@ export const apiPaths = {
     aiAgentById: "/ai/agents/:id",
     aiConfig: "/ai/config",
     aiConfigTools: "/ai/config/tools",
+    /** DELETE forgets what the AI remembers of everyone. */
+    aiMemories: "/ai/memories",
     /** What the AI can ask of the company's own service. */
     ownTools: "/ai/tools",
     /** POST asks it once, before it is saved. */
@@ -593,6 +595,7 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.aiAgents}/${id}`,
     aiConfig: join(apiPaths.crm.base, apiPaths.crm.aiConfig),
     aiConfigTools: join(apiPaths.crm.base, apiPaths.crm.aiConfigTools),
+    aiMemories: join(apiPaths.crm.base, apiPaths.crm.aiMemories),
     ownTools: join(apiPaths.crm.base, apiPaths.crm.ownTools),
     ownToolTry: join(apiPaths.crm.base, apiPaths.crm.ownToolTry),
     ownToolById: (id: string) =>

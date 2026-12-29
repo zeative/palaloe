@@ -6,13 +6,14 @@ import {
   personKeyOf,
   personLabel,
 } from "@palaloe/contracts";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chips } from "@/components/chips";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { RefreshFailed, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
@@ -34,7 +35,10 @@ import {
 } from "@/services/ai-global-config";
 import type { TAiGlobalConfigResponse } from "@/services/ai-global-config/types";
 import { useAiProviders } from "@/services/ai-providers";
+import { useForgetEveryone } from "@/services/ai-reach";
+import { useChannels } from "@/services/channels";
 import { cn } from "@/utils/classname";
+import { plural } from "@/utils/format";
 
 const GLOBAL_CONFIG_KEY = ["ai-global-config"] as const;
 
@@ -59,6 +63,7 @@ const schema = z.object({
   maxHistoryMessages: whole("a message count"),
   maxRepliesPerHour: limit,
   maxRepliesPerChat: limit,
+  maxRepliesPerGroup: limit,
   maxRepliesPerDay: limit,
   autoTitleEnabled: z.boolean(),
   team: z.array(z.string()),
@@ -81,6 +86,7 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
   maxHistoryMessages: c.maxHistoryMessages,
   maxRepliesPerHour: c.maxRepliesPerHour,
   maxRepliesPerChat: c.maxRepliesPerChat,
+  maxRepliesPerGroup: c.maxRepliesPerGroup,
   maxRepliesPerDay: c.maxRepliesPerDay,
   autoTitleEnabled: c.autoTitleEnabled,
   team: c.team,
@@ -124,6 +130,7 @@ function NumberRow({
     | "maxHistoryMessages"
     | "maxRepliesPerHour"
     | "maxRepliesPerChat"
+    | "maxRepliesPerGroup"
     | "maxRepliesPerDay";
   label: string;
   disabled?: boolean;
@@ -237,6 +244,10 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
 
   const ragEnabled = useWatch({ control: form.control, name: "ragEnabled" });
   const { data: providers } = useAiProviders();
+  const { data: channels } = useChannels();
+  const hasGroups = channels?.some(({ answersGroups }) => answersGroups);
+  const [isForgetting, setIsForgetting] = useState(false);
+  const forget = useForgetEveryone();
   // Claude's models set their own.
   const hasCreativity =
     parseModelRef(providers?.defaultModel ?? "")?.provider !== "anthropic";
@@ -329,6 +340,15 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               name="remembers"
               render={({ field }) => (
                 <Row label="Remembers people">
+                  {data.remembered > 0 ? (
+                    <button
+                      type="button"
+                      className="tap text-muted-foreground hover:text-foreground text-xs"
+                      onClick={() => setIsForgetting(true)}
+                    >
+                      Forget {plural(data.remembered, "person", "people")}
+                    </button>
+                  ) : null}
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -370,6 +390,14 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               label="To one customer, a day"
               isLimit
             />
+            {hasGroups ? (
+              <NumberRow
+                control={form.control}
+                name="maxRepliesPerGroup"
+                label="To one group, a day"
+                isLimit
+              />
+            ) : null}
             <NumberRow
               control={form.control}
               name="maxRepliesPerDay"
@@ -413,6 +441,18 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
           />
         </form>
       </Form>
+      <ConfirmDialog
+        open={isForgetting}
+        onOpenChange={setIsForgetting}
+        title={`Forget ${plural(data.remembered, "person", "people")}?`}
+        description="The AI no longer knows what they told it about themselves. This can't be undone."
+        confirmLabel="Forget"
+        confirmVariant="destructive"
+        isConfirming={forget.isPending}
+        onConfirm={() =>
+          forget.mutate(undefined, { onSettled: () => setIsForgetting(false) })
+        }
+      />
     </>
   );
 }

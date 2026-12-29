@@ -62,6 +62,7 @@ export const ACTIVITIES = {
   mcp_added: "app",
   mcp_changed: "app",
   mcp_removed: "app",
+  memories_cleared: "app",
   reply_check_set: "app",
   reply_check_removed: "app",
   domain_set: "app",

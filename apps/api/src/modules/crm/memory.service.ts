@@ -1,6 +1,7 @@
 import { MEMORIES_MAX, MEMORY_MAX, type TCrmMemory } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { fail, ok, type Result } from "$lib/result";
+import * as Activity from "$modules/activity/service";
 import { prisma } from "$pkg/prisma";
 import * as ContactRepository from "./contact.repository";
 import { personOf } from "./person";
@@ -73,8 +74,15 @@ export async function learn(
   }
 }
 
-export const forgetPerson = (person: string) =>
-  prisma.crmMemory.deleteMany({ where: { person } });
+/** How many people it remembers something of: those in groups are on no page. */
+export const people = async () =>
+  (await prisma.crmMemory.groupBy({ by: ["person"] })).length;
+
+export async function forgetAll(): Promise<Result<null>> {
+  await prisma.crmMemory.deleteMany();
+  await Activity.note("memories_cleared");
+  return ok(null);
+}
 
 // --- On the page of a contact ----------------------------------------------------------
 

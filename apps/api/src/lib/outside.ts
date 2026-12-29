@@ -87,6 +87,8 @@ function carefully(
 
 export type TOutside = {
   bytes: Uint8Array<ArrayBuffer>;
+  /** All of it, rather than the beginning of one that is too large. */
+  isWhole: boolean;
   /** In small letters, without what follows it; "" when it does not say. */
   type: string;
   charset: string | null;
@@ -103,25 +105,24 @@ type TWay = {
   most: number;
   timeoutMs: number;
   accept?: string;
-  /** An origin the owner vouches for, wherever it is. It leads nowhere else. */
-  trusted?: string | null;
+  /** Of one that is larger, its beginning rather than nothing. */
+  takesPart?: boolean;
 };
+/** Of one that is too large: enough to tell what it is. */
+const BEGINNING = 4096;
 
 export async function fetchOutside(
   address: string,
-  { trusted, ...way }: TWay
+  way: TWay
 ): Promise<TOutside> {
   const until = Date.now() + way.timeoutMs;
   let url = new URL(address);
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
     if (!/^https?:$/.test(url.protocol)) throw new OutsideError(NOT_ALLOWED);
-    const isTrusted = trusted === url.origin;
     // A number instead of a name is never looked up.
     const host = url.hostname.replace(/^\[|\]$/g, "");
-    if (!isTrusted && isIP(host) && !gate.lets(host)) {
-      throw new OutsideError(NOT_ALLOWED);
-    }
-    const found = await once(url, { ...way, until, isTrusted });
+    if (isIP(host) && !gate.lets(host)) throw new OutsideError(NOT_ALLOWED);
+    const found = await once(url, { ...way, until });
     if (!("next" in found)) return { ...found, url: url.href };
     if (!URL.canParse(found.next, url.href)) throw new OutsideError(NOT_THERE);
     url = new URL(found.next, url);
@@ -159,8 +160,8 @@ function once(
     most,
     until,
     accept,
-    isTrusted,
-  }: Omit<TWay, "timeoutMs" | "trusted"> & { until: number; isTrusted: boolean }
+    takesPart = false,
+  }: Omit<TWay, "timeoutMs"> & { until: number }
 ): Promise<{ next: string } | Omit<TOutside, "url">> {
   return new Promise((resolve, reject) => {
     const refuse = (error: unknown) => {
@@ -175,7 +176,7 @@ function once(
       {
         // One of its own: a kept connection was not looked at for this address.
         agent: false,
-        ...(isTrusted ? {} : { lookup: carefully as never }),
+        lookup: carefully as never,
         headers: {
           "User-Agent": "Palaloe",
           Accept: accept ?? "*/*",
@@ -202,39 +203,50 @@ function once(
           );
         }
         const tooLarge = new OutsideError("It is too large");
-        if (Number(headers["content-length"]) > most) return refuse(tooLarge);
+        const isLarge = Number(headers["content-length"]) > most;
+        if (isLarge && !takesPart) return refuse(tooLarge);
         const parts: Uint8Array[] = [];
         let size = 0;
+        let isDone = false;
         response.on("data", (part: Uint8Array) => {
+          if (isDone) return;
           size += part.byteLength;
-          if (size > most) return refuse(tooLarge);
+          if (size > most && !takesPart) return refuse(tooLarge);
           parts.push(part);
+          if (size > most || (isLarge && size >= BEGINNING)) {
+            finish(false);
+            request.destroy();
+          }
         });
         response.on("error", refuse);
         response.on("end", () => {
+          if (!isDone) finish(!isLarge);
+        });
+        const finish = (isWhole: boolean) => {
+          isDone = true;
           clearTimeout(late);
           const [type = "", ...more] = (headers["content-type"] ?? "").split(
             ";"
           );
           let bytes: Uint8Array<ArrayBuffer>;
           try {
-            bytes = unpacked(
-              Buffer.concat(parts),
-              headers["content-encoding"],
-              most
-            );
+            const all = Buffer.concat(parts);
+            bytes = isWhole
+              ? unpacked(all, headers["content-encoding"], most)
+              : new Uint8Array(all.subarray(0, BEGINNING));
           } catch {
             return refuse(tooLarge);
           }
           resolve({
             bytes,
+            isWhole,
             type: type.trim().toLowerCase(),
             charset:
               /charset="?([\w-]+)/i.exec(more.join(";"))?.[1]?.toLowerCase() ??
               null,
             filename: nameIn(headers["content-disposition"]),
           });
-        });
+        };
       }
     );
     const late = setTimeout(

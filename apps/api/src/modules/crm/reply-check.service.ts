@@ -122,6 +122,8 @@ export async function look(input: {
   question: string;
   agent: string;
   sources: TCrmMessageSource[];
+  /** What goes out behind it. A link is in the reply itself. */
+  files: { name: string; type: string }[];
   contactId: string;
   chat: OwnTools.TToolChat;
   history: {
@@ -150,6 +152,7 @@ export async function look(input: {
             }
           : { type: "tool", name: source.name }
       ),
+      files: input.files,
       history: input.history
         .filter(({ isDeleted }) => !isDeleted)
         .slice(-HISTORY)
