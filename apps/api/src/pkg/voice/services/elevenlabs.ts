@@ -75,8 +75,8 @@ function listening({ model, languages, pause, isEarly }: TListening) {
 }
 
 /** Nothing for this long, before its first sound and within a line. */
-const FIRST_MS = 6_000;
-const NEXT_MS = 4_000;
+const FIRST_MS = 3_500;
+const NEXT_MS = 3_000;
 /** They hang up on a silent line after 20 s. */
 const ALIVE_MS = 8_000;
 
@@ -170,7 +170,12 @@ function talking(
       const stop = () => now.wake();
       signal.addEventListener("abort", stop);
       try {
-        await now.ready;
+        await Promise.race([
+          now.ready,
+          Bun.sleep(FIRST_MS).then(() => {
+            throw new AiError("It could not be reached", 504, to.provider);
+          }),
+        ]);
         if (signal.aborted) return;
         now.said = [];
         now.socket.send(

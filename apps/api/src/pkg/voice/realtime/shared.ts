@@ -28,12 +28,22 @@ export const fromBase64 = (text: string) =>
 const GONE_MS = [8_000, 10_000];
 
 /** Tells when it has been quiet for long. `isQuiet`: nobody speaks just now. */
-export function whenGone(isQuiet: () => boolean, tell: (what: string) => void) {
+export function whenGone(
+  isQuiet: () => boolean,
+  tell: (what: string) => void,
+  /** It said goodbye, and may have forgotten to hang up. */
+  hangUp: () => void
+) {
   let since = performance.now();
   let asked = 0;
   const timer = setInterval(() => {
     const now = performance.now();
     if (!isQuiet()) since = now;
+    if (asked >= GONE_MS.length) {
+      if (now - since < 3_000) return;
+      asked = 0;
+      hangUp();
+    }
     const most = GONE_MS[asked];
     if (!most || now - since < most) return;
     since = now;

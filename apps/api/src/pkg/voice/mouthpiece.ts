@@ -30,6 +30,8 @@ export function mouthpiece(
   let language = first;
   let talker: TTalker | null = null;
   let isAsked = false;
+  /** They speak another language now: from the next line on. */
+  let isForeign = false;
   let isOver = false;
 
   function open() {
@@ -54,7 +56,9 @@ export function mouthpiece(
   ): AsyncGenerator<Int16Array> {
     const spoken = asSpoken(hasCues ? text : withoutCues(text), language);
     if (!/[\p{L}\p{N}]/u.test(spoken)) return;
-    if (!isAsked) open();
+    if (isForeign) drop();
+    else if (!isAsked) open();
+    isForeign = false;
     // What was written is not as long as what is said for it.
     const scale = text.length / spoken.length;
     // At once, before anybody else says something with it.
@@ -77,22 +81,24 @@ export function mouthpiece(
     for (let tries = 1; ; tries++) {
       let isHeard = false;
       try {
-        const sound = talker
-          ? talker.say({ text, isNew }, signal, reached)
-          : service.say(
-              to,
-              {
-                voice,
-                model,
-                text,
-                language,
-                isSure: true,
-                before: before.slice(-KEPT_TEXT),
-                speed: how.speed,
-                tone: how.tone,
-              },
-              signal
-            );
+        // A line of its own where the connection for all of them failed.
+        const sound =
+          talker && tries === 1
+            ? talker.say({ text, isNew }, signal, reached)
+            : service.say(
+                to,
+                {
+                  voice,
+                  model,
+                  text,
+                  language,
+                  isSure: true,
+                  before: before.slice(-KEPT_TEXT),
+                  speed: how.speed,
+                  tone: how.tone,
+                },
+                signal
+              );
         for await (const pcm of inSamples(sound)) {
           if (signal.aborted) return;
           isHeard = true;
@@ -120,7 +126,7 @@ export function mouthpiece(
     speaks(next: string) {
       if (next === language) return;
       language = next;
-      drop();
+      isForeign = true;
     },
     close() {
       isOver = true;

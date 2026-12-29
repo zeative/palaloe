@@ -58,7 +58,9 @@ const MOST_UNSAID = 3;
 const WORD_MS = 60;
 
 /** Silent for this long while they wait, it says so; then again, and again. */
-const WAIT_MS = [2_000, 3_500, 5_000];
+const WAIT_MS = [2_000, 3_500, 5_000, 6_000, 6_000];
+/** The ear has words of theirs, and never says that they are done. */
+const UNFINISHED_MS = 4_000;
 /** What it looks up takes longer than this, and it said nothing of it. */
 const LOOK_MS = 350;
 /** Nobody says anything: it asks whether they are there, and then says goodbye. */
@@ -94,9 +96,8 @@ type TAnswer = {
   release: () => void;
   /** One line after another. */
   line: Promise<void>;
-  /** Of its lines: how many are still to come, and how many failed in a row. */
+  /** Of its lines: how many are still to come. */
   coming: number;
-  unsaid: number;
   /** It looks something up or does something, which is not begun again. */
   isBusy: boolean;
   /** What they said meanwhile. */
@@ -150,6 +151,13 @@ export async function talk(
   let voiceAt = 0;
   let turnAt = performance.now();
   let isPatient = false;
+  /** Where it was cut off, until that is in the conversation for good. */
+  let untold = "";
+  /** Lines that could not be said, in a row, over all of the call. */
+  let unsaid = 0;
+  /** Words of theirs the ear is not done with, and what was taken for all of them. */
+  let unfinished = "";
+  let taken = "";
   /** How often it asked whether they are still there. */
   let asked = 0;
   let hearing: Awaited<ReturnType<typeof listenWith>> | null = null;
@@ -183,7 +191,6 @@ export async function talk(
       release,
       line: Promise.resolve(),
       coming: 0,
-      unsaid: 0,
       isBusy: false,
       added: [],
       waits: 0,
@@ -231,14 +238,14 @@ export async function talk(
   function add(text: string, now: TAnswer) {
     now.coming++;
     now.line = now.line.then(async () => {
-      if (now.stop.signal.aborted || now.unsaid >= MOST_UNSAID) return;
+      if (now.stop.signal.aborted || unsaid >= MOST_UNSAID) return;
       try {
         await say(text, now);
-        now.unsaid = 0;
+        unsaid = 0;
       } catch (error) {
-        now.unsaid++;
+        unsaid++;
         log.warn("A sentence was not said", { reason: describeError(error) });
-        if (now.unsaid >= MOST_UNSAID && !now.stop.signal.aborted) end(error);
+        if (unsaid >= MOST_UNSAID && !now.stop.signal.aborted) end(error);
       } finally {
         now.coming--;
       }
@@ -278,7 +285,11 @@ export async function talk(
         const isEnd = toolCalls.some(
           ({ function: { name } }) => name === HANG_UP
         );
-        if (isEnd && now.said.length === 0 && !content && phrases) {
+        // A "hmm" is no goodbye.
+        const isMute = now.said.every(({ text }) =>
+          phrases?.wait.includes(text)
+        );
+        if (isEnd && isMute && !content && phrases) {
           add(phrases.bye, now);
         }
         // What it does comes after what it says it will do.
@@ -289,7 +300,7 @@ export async function talk(
         if (toolCalls.length === 0) {
           if (!content) {
             // It had nothing to say, and they wait for something.
-            if (!isAgain) {
+            if (!isAgain && round < MAX_ROUNDS) {
               isAgain = true;
               continue;
             }
@@ -421,12 +432,16 @@ export async function talk(
 
   /** It stops for good. Answers with what to tell the model of it, if anything. */
   function cutOff(): string {
-    letLineGo();
     const now = answer;
-    if (!now) return "";
+    if (!now) {
+      letLineGo();
+      return "";
+    }
     answer = null;
     now.stop.abort();
+    // Before it is let go: that takes up again what was said last.
     const heardMs = now.ms - lengthOf(now.held) - on.interrupted();
+    letLineGo();
     quietAt = performance.now();
     if (heardMs > 0) gone = { now, ms: heardMs, at: quietAt };
     if (now.isKept) return noteOf(now, heardMs);
@@ -481,6 +496,11 @@ export async function talk(
       clearTimeout(later.timer);
       later.timer = answerIn(later.text, REST_MS);
     }
+    if (isLeaving && text && !isFarewell(text, hears)) {
+      // "Eh, satu lagi": nobody is hung up on in the middle of a sentence.
+      isLeaving = false;
+      on.stay?.();
+    }
     if (!answer || !text || isNod(text, hears)) return;
     if (isGreeting && isHello(text)) return;
     if (on.left() > 0) {
@@ -497,7 +517,7 @@ export async function talk(
     if (!text || isNoise(text)) return true;
     if (isLeaving && isFarewell(text, hears)) return true;
     const left = on.left();
-    if (isGreeting && isHello(text) && (left > 0 || !answer?.isKept)) {
+    if (isGreeting && isHello(text) && (left > 0 || answer?.isKept === false)) {
       return true;
     }
     if (!isNod(text, hears)) return false;
@@ -519,12 +539,20 @@ export async function talk(
   }
 
   /** What they said was nothing, and may have stopped it all the same. */
-  function forgetIt() {
+  function forgetIt(text: string) {
     forgetDraft();
     goOn();
+    if (isGreeting && text && answer?.said.length === 0) {
+      // They are there, and wait for its first words.
+      isGreeting = false;
+      turnAt = performance.now();
+    }
     if (answer || isLeaving) return;
     if (messages.at(-1)?.role !== "user") {
-      theySay("(That was only a noise. Go on from where you were cut off.)");
+      theySay(
+        `${untold}(That was only a noise. Go on from where you were cut off.)`
+      );
+      untold = "";
     }
     void think(next());
   }
@@ -579,9 +607,10 @@ export async function talk(
     // Its own words go into the conversation first.
     if (later || (grace > 0 && !answer?.isKept)) return;
     forgetDraft();
+    if (grace === 0) untold = cutOff() || untold;
     const note =
       grace === 0
-        ? cutOff()
+        ? untold
         : answer
           ? noteOf(answer, playedOf(answer) + grace)
           : "";
@@ -613,6 +642,7 @@ export async function talk(
     const ready = draft;
     if (ready && plain(ready.text) === plain(text)) {
       draft = null;
+      untold = "";
       cutOff();
       answer = ready.answer;
       letGo(answer);
@@ -620,7 +650,8 @@ export async function talk(
       return;
     }
     forgetDraft();
-    const note = cutOff();
+    const note = cutOff() || untold;
+    untold = "";
     put(text, note);
     void think(next());
   }
@@ -648,6 +679,16 @@ export async function talk(
     const left = on.left();
     // Held for a moment, it is quiet later than it was thought to be.
     if (left > 0) quietAt = now + left;
+    if (now - Math.max(heardAt, voiceAt) > UNFINISHED_MS) {
+      const text = unfinished;
+      unfinished = "";
+      if (text && !later) {
+        taken = plain(text);
+        if (isPassing(text)) forgetIt(text);
+        else take(text);
+        return;
+      }
+    }
     if (left > 0 || held || later) return;
     if (answer?.isKept) {
       if (!draft && !isLeaving) callOut(now);
@@ -683,8 +724,9 @@ export async function talk(
         : "(They have said nothing for a while. Ask in a few words whether they are still there.)"
     );
     turnAt = now;
-    void think(next()).then(() => {
-      if (!isLast || isLeaving || isOver || asked === 0) return;
+    const one = next();
+    void think(one).then(() => {
+      if (!isLast || isLeaving || isOver || one.stop.signal.aborted) return;
       isLeaving = true;
       void on.run(HANG_UP, "{}");
     });
@@ -734,18 +776,29 @@ export async function talk(
           if (!("said" in heard) || (heard.said && now - heardAt > 2_500)) {
             heardAt = now;
           }
-          if ("hears" in heard) return overhear(listener.part(heard.hears));
+          if ("hears" in heard) {
+            unfinished = listener.part(heard.hears);
+            return overhear(unfinished);
+          }
           if ("maybe" in heard) {
             const text = listener.part(heard.maybe.trim());
+            unfinished = text;
             if (isEarly && !isPassing(text)) guess(text);
             return;
           }
           const said = listener.whole(heard.said.trim());
+          unfinished = "";
+          // It was sure of it after all, once that was answered.
+          const isTaken = taken !== "" && plain(said) === taken;
+          taken = "";
+          if (isTaken) return;
           if (heard.language && said) {
-            const [spoken] = heard.language.toLowerCase().split(/[-_]/);
-            if (spoken) voice.speaks(spoken);
+            const [spoken = ""] = heard.language.toLowerCase().split(/[-_]/);
+            // An "okay" is no change of language.
+            const isSure = said.split(/\s+/).length > 2;
+            if (isSure && hears.includes(spoken)) voice.speaks(spoken);
           }
-          if (isPassing(said)) forgetIt();
+          if (isPassing(said)) forgetIt(said);
           else take(said);
         },
       }

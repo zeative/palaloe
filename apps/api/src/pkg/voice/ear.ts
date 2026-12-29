@@ -21,9 +21,14 @@ const MOST = Math.ceil(20_000 / FRAME_MS);
 /** This much of a voice, and nothing written down for so long: it is deaf. */
 const VOICE_MS = 600;
 const DEAF_MS = 3_000;
-const TRIES_MS = [0, 300, 1_200];
-/** More than this in a minute, and it is of no use. */
-const MOST_OPENED = 8;
+const MOST_DEAF_MS = 30_000;
+/** Between one try to open it and the next, and how long each may take. */
+const TRIES_MS = [0, 300, 1_000, 2_000, 3_000];
+const OPEN_MS = 4_000;
+/** Lost more often than this in a minute, and it is of no use. */
+const MOST_LOST = 8;
+/** After words, this much silence is kept, and no more: it would push them out. */
+const PAUSE = Math.ceil(1_500 / FRAME_MS);
 
 type THearing = Exclude<THeard, null | { failed: string }>;
 
@@ -49,15 +54,20 @@ export async function listenWith(
   let voiceFrom = 0;
   let isSpeaking = false;
   let deafAfter = DEAF_MS;
-  let opened: number[] = [];
+  let deafAt = 0;
+  let quiet = 0;
+  let lost: number[] = [];
   let isOpening = false;
 
   function written() {
     voiceMs = 0;
-    deafAfter = DEAF_MS;
+    // A television has a voice and no words for us: opening another ear for it was in
+    // vain, and is only done less and less often. One that hears at once was not.
+    const since = performance.now() - deafAt;
+    if (since < DEAF_MS || since > 60_000) deafAfter = DEAF_MS;
   }
 
-  async function open(): Promise<void> {
+  async function open(opening?: number): Promise<void> {
     const mine = ++turn;
     const isNow = () => mine === turn && !isOver;
     const old = socket;
@@ -65,6 +75,7 @@ export async function listenWith(
     old?.close();
     voiceMs = 0;
     const next = await connect(to, line, {
+      openMs: opening,
       greet: (send) => {
         if (line.greeting) send(line.greeting);
       },
@@ -88,13 +99,18 @@ export async function listenWith(
     if (!isNow()) return next.close();
     for (const frame of kept) next.send(line.frame(frame));
     socket = next;
+    // What they said is still to be written down, by this one.
+    if (isSpeaking) {
+      voiceMs = VOICE_MS;
+      voiceFrom = performance.now();
+    }
   }
 
-  async function again(reason: string) {
+  async function again(reason: string, isDeaf = false) {
     if (isOver || isOpening) return;
     const now = Date.now();
-    opened = [...opened.filter((at) => now - at < 60_000), now];
-    if (opened.length > MOST_OPENED) return on.lost(reason);
+    lost = lost.filter((at) => now - at < 60_000);
+    if (!isDeaf && lost.push(now) > MOST_LOST) return on.lost(reason);
     log.warn("The ear on a call is opened again", { reason });
     let why = reason;
     isOpening = true;
@@ -102,7 +118,7 @@ export async function listenWith(
       if (wait) await Bun.sleep(wait);
       if (isOver) return;
       try {
-        await open();
+        await open(OPEN_MS);
         isOpening = false;
         return;
       } catch (error) {
@@ -114,27 +130,24 @@ export async function listenWith(
 
   function hear(frame: Int16Array) {
     if (isOver) return;
-    kept.push(frame);
+    const now = performance.now();
     if (isVoice(frame)) {
-      if (voiceMs === 0) voiceFrom = performance.now();
+      if (voiceMs === 0) voiceFrom = now;
       voiceMs += FRAME_MS;
+      quiet = 0;
       isSpeaking = true;
       on.voice();
+    } else quiet++;
+    if (!isSpeaking || quiet <= PAUSE) {
+      kept.push(frame);
+      const most = isSpeaking ? MOST : BEFORE;
+      if (kept.length > most) kept = kept.slice(-most);
     }
-    const most = isSpeaking ? MOST : BEFORE;
-    if (kept.length > most) kept = kept.slice(-most);
     socket?.send(line.frame(frame));
-    if (
-      !isOpening &&
-      voiceMs >= VOICE_MS &&
-      performance.now() - voiceFrom > deafAfter
-    ) {
-      // A radio has a voice and no words: it is asked less and less often.
-      const next = Math.min(deafAfter * 2, 30_000);
-      void again("It heard a voice and wrote nothing down").then(() => {
-        deafAfter = next;
-      });
-    }
+    if (isOpening || voiceMs < VOICE_MS || now - voiceFrom < deafAfter) return;
+    deafAt = now;
+    deafAfter = Math.min(deafAfter * 2, MOST_DEAF_MS);
+    void again("It heard a voice and wrote nothing down", true);
   }
 
   await open();

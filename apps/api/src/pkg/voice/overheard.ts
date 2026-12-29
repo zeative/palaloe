@@ -171,9 +171,7 @@ export function isHalfANumber(text: string): boolean {
     digits = read === null ? "" : digits + read;
   }
   return (
-    /^(?:08|628|8)\d*$/.test(digits) &&
-    digits.length > 2 &&
-    digits.length < PHONE
+    /^(?:08|628)\d*$/.test(digits) && digits.length > 2 && digits.length < PHONE
   );
 }
 

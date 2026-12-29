@@ -465,16 +465,21 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
       one.ready = null;
       return;
     }
-    const conversation = await ConversationRepository.findForSending(
-      call.conversationId
-    );
-    if (conversation) {
-      await escalate(
-        conversation,
-        `The AI could not speak on a call: ${reason}`
-      );
-    }
+    // The line is not left open, whatever comes of telling the team.
     await end(one, "answered");
+    try {
+      const conversation = await ConversationRepository.findForSending(
+        call.conversationId
+      );
+      if (conversation) {
+        await escalate(
+          conversation,
+          `The AI could not speak on a call: ${reason}`
+        );
+      }
+    } catch (error) {
+      log.error("The team was not told of a call", { error });
+    }
   };
   try {
     const conversation = await ConversationRepository.findForSending(
@@ -594,13 +599,18 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
           if (name === "search_knowledge") {
             return lookUp(args, settings, isSample(conversation.id));
           }
-          const answer = await runTool(name, args, context);
-          if (context.escalation) {
-            const { reason } = context.escalation;
-            context.escalation = null;
-            await escalate(conversation, reason);
+          try {
+            const answer = await runTool(name, args, context);
+            if (context.escalation) {
+              const { reason } = context.escalation;
+              context.escalation = null;
+              await escalate(conversation, reason);
+            }
+            return answer;
+          } catch (error) {
+            log.error("A tool failed on a call", { tool: name, error });
+            return JSON.stringify({ error: "It did not work" });
           }
-          return answer;
         },
         lost: (reason) => void giveUp(reason),
         timed: ({ think, speak }) => one.waits.push([think, speak]),

@@ -627,13 +627,12 @@ describe("an ear that keeps its connection and writes nothing down", () => {
       await phone.answered();
       const { framesHeard } = phone;
       await speak(phone, 1_500);
-      await speak(phone, 2_400, 0);
+      await speak(phone, 1_000, 0);
       expect(phone.earsOpened).toBe(1);
-      await speak(phone, 1_500);
-      await Bun.sleep(200);
+      await speak(phone, 1_200, 0);
       expect(phone.earsOpened).toBe(2);
-      // Nothing they said is only with the deaf one.
-      expect(phone.framesHeard - framesHeard).toBeGreaterThan(120);
+      // What they said is not only with the deaf one.
+      expect(phone.framesHeard - framesHeard).toBeGreaterThan(75);
       await phone.customer("yang item masih ada?");
       await phone.saying("Ada kak");
       expect(phone.overAt).toBeNull();
@@ -646,6 +645,7 @@ describe("an ear that keeps its connection and writes nothing down", () => {
       await phone.answered();
       await speak(phone, 14_000);
       expect(phone.earsOpened).toBeLessThanOrEqual(3);
+      // Nor is a call ended for it.
       expect(phone.overAt).toBeNull();
     }
   );
@@ -741,6 +741,189 @@ describe("a long call", () => {
       }
       const turns = phone.asked.at(-1)?.turns.join("\n") ?? "";
       expect(turns).toContain("JX123");
+    }
+  );
+});
+
+/** A television in the room: a voice, and nothing that an ear writes down. */
+function television(phone: TPhone) {
+  let isOn = true;
+  const plays = async () => {
+    for (let at = 0; isOn && phone.overAt === null; at += 60) {
+      const level = at % 1_200 < 900 ? 1_500 : 60;
+      phone.hear(
+        Int16Array.from({ length: 960 }, (_, i) =>
+          Math.round(level * Math.sin(i / 5))
+        )
+      );
+      await Bun.sleep(60);
+    }
+  };
+  void plays();
+  return () => {
+    isOn = false;
+  };
+}
+
+describe("what a review of it found", () => {
+  const bye = (_q: string, _t: string[], n: number) =>
+    n === 1
+      ? HELLO
+      : n === 2
+        ? {
+            text: "Sama-sama kak, ditunggu orderannya. Dadah!",
+            tool: "hang_up",
+            argsMs: 50,
+          }
+        : "Oh iya, ada kak.";
+  scene(
+    "nobody is hung up on while they speak, right after its goodbye",
+    { model: bye },
+    async (phone) => {
+      await phone.answered();
+      await phone.customer("oke makasih ya kak");
+      await phone.answered(300);
+      await phone.customer(
+        "eh kak satu lagi kalau topi yang warna biru itu masih ada nggak ya stoknya"
+      );
+      await phone.answered(2_500);
+      expect(phone.overAt).toBeNull();
+      expect(phone.heard().at(-1)).toContain("Oh iya");
+    }
+  );
+  scene(
+    "nor when they come back during the last goodbye of a silent call",
+    {
+      model: (_q, turns, n) =>
+        n === 1
+          ? HELLO
+          : turns.at(-1)?.includes("Still nothing")
+            ? "Ya udah kak, aku tutup dulu ya, kalau butuh apa-apa telepon lagi aja. Dadah!"
+            : turns.at(-1)?.includes("said nothing")
+              ? "Halo kak, masih di sana?"
+              : "Ada kak, tinggal dua.",
+    },
+    async (phone) => {
+      await phone.saying("aku tutup dulu", 900, 60_000);
+      await phone.customer("eh maaf kak tadi lagi ada tamu");
+      await phone.answered(2_500);
+      expect(phone.overAt).toBeNull();
+      expect(phone.heard().at(-1)).toContain("tinggal dua");
+    }
+  );
+  scene(
+    "a television behind them ends no call",
+    { model: says("Ada kak, harganya seratus lima puluh ribu ya.") },
+    async (phone) => {
+      const off = television(phone);
+      await phone.answered(300);
+      for (let i = 0; i < 9; i++) {
+        await phone.customer("kalau yang ini berapa");
+        await phone.answered(400);
+      }
+      off();
+      expect(phone.overAt).toBeNull();
+      expect(phone.earsOpened).toBeLessThan(8);
+    }
+  );
+  scene(
+    "a voice that says nothing at all is told to the team soon",
+    { model: says("Ada kak."), voiceFails: () => "refused" },
+    async (phone) => {
+      await Bun.sleep(3_000);
+      await phone.customer("Halo?");
+      await phone.customer("yang item masih ada?");
+      await Bun.sleep(4_000);
+      expect(phone.lost).not.toBeNull();
+    }
+  );
+  for (const words of ["Halo", "selamat siang kak"]) {
+    scene(
+      `"${words}" right after its greeting is answered`,
+      { model: says("Iya kak, gimana?") },
+      async (phone) => {
+        await phone.answered(300);
+        await phone.customer(words);
+        await phone.answered(800);
+        expect(phone.asked.at(-1)?.turns.at(-1)).toBe(`user: ${words}`);
+        expect(phone.lines.map(({ text }) => text)).toContain(words);
+      }
+    );
+  }
+  scene(
+    "a breath in the middle, and it still knows where it was cut off",
+    { model: says(LONG, "Oke kak.") },
+    async (phone) => {
+      await phone.answered();
+      await phone.customer("yang item masih ada?");
+      await phone.saying("Harganya", 900);
+      await phone.customer("ongkirnya berapa");
+      await Bun.sleep(300);
+      await phone.customer("ke Bandung");
+      await phone.answered();
+      const last = phone.asked.at(-1)?.turns.at(-1) ?? "";
+      expect(last).toContain("cut off after");
+      expect(last).toContain("ongkirnya berapa ke Bandung");
+      expect(last).not.toContain("gudang");
+    }
+  );
+  scene(
+    "the ear takes their words back: it is told where it was",
+    { model: says(LONG, "Oke kak.") },
+    async (phone) => {
+      await phone.answered();
+      await phone.customer("yang item masih ada?");
+      await phone.saying("Harganya", 900);
+      const event = "eager_end_of_turn";
+      const text = "bu ini ditaruh di mana";
+      phone.earSays({ message_type: "partial_transcript", text });
+      await Bun.sleep(200);
+      phone.earSays({ message_type: event, text });
+      await Bun.sleep(200);
+      phone.earSays({ message_type: "committed_transcript", text: "" });
+      await phone.answered();
+      expect(phone.asked.at(-1)?.turns.at(-1)).toContain("cut off after");
+    }
+  );
+  scene(
+    "a hmm is no goodbye",
+    {
+      model: (_q, _t, n) =>
+        n === 1 ? HELLO : { tool: "hang_up", argsMs: 50, firstWord: 2_800 },
+    },
+    async (phone) => {
+      await phone.answered();
+      await phone.customer("udah kak matikan aja");
+      await phone.answered(4_000);
+      expect(phone.heard().join(" ")).toContain("Dadah!");
+    }
+  );
+  scene(
+    "the ear is lost before it was sure of what they said: it is answered",
+    { model: says("Bisa kak.") },
+    async (phone) => {
+      await phone.answered(300);
+      phone.earSays({
+        message_type: "eager_end_of_turn",
+        text: "yang item ada",
+      });
+      await Bun.sleep(60);
+      phone.dropEar();
+      await phone.saying("Bisa kak", 100, 8_000);
+    }
+  );
+  scene(
+    "the first request hangs: whoever says halo hears that somebody is there",
+    {
+      model: (_q, _t, n) =>
+        n === 1 ? { text: "x", firstWord: 60_000 } : HELLO,
+    },
+    async (phone) => {
+      await Bun.sleep(1_500);
+      await phone.customer("Halo?");
+      const after = phone.now();
+      await phone.answered(300);
+      expect(phone.waited(after)).toBeLessThan(3_200);
     }
   );
 });

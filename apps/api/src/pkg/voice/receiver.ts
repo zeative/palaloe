@@ -123,6 +123,11 @@ export class Receiver {
     if (this.isFree) return;
     const at = this.unwrapped(timestamp);
     this.next ??= at;
+    // More than a second behind: their clock began again, and with it their voice.
+    if (at < this.next - MOST) {
+      this.early.clear();
+      this.next = at;
+    }
     if (at < this.next) return;
     this.early.set(at, { sequence, payload });
     while (this.early.size > 0) {

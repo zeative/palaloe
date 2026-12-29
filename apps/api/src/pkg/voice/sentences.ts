@@ -92,7 +92,8 @@ export const toSay = (text: string) =>
     .replace(EMOJI_AS_END, "$1. ")
     .replace(EMOJIS, "")
     .replace(/["“”„]/g, "")
-    .replace(/[ \t]+[—–-][ \t]+/g, ", ")
+    // A dash is a breath, but between two figures it is "until".
+    .replace(/(?<!\d)[ \t]+[—–-][ \t]+|[ \t]+[—–-][ \t]+(?!\d|Rp)/g, ", ")
     // A list is said with commas.
     .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, "")
     .replace(/([\p{L}\p{N}])[ \t]*\n+[ \t]*(?=\S)/gu, "$1, ")

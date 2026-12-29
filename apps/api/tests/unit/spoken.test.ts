@@ -37,7 +37,7 @@ describe("said the way people say it", () => {
       "Buka jam sembilan pagi sampai jam sembilan malam setiap hari.",
     ],
     ["jam 10.30 pagi", "jam sepuluh tiga puluh pagi"],
-    ["pukul 19:00 WIB", "pukul tujuh malam WIB"],
+    ["pukul 19:00 WIB", "jam tujuh malam WIB"],
     ["sampai 2-3 hari", "sampai dua sampai tiga hari"],
     ["diskon 10%", "diskon sepuluh persen"],
     [
@@ -54,9 +54,32 @@ describe("said the way people say it", () => {
     ["beratnya 1,5 kg", "beratnya satu koma lima kilo"],
     ["kaos, celana, dll.", "kaos, celana, dan lain-lain"],
     ["kode KL-02", "kode KL-kosong dua"],
+    // However a price is written, it is that price.
+    ["Rp1.5jt", "satu juta lima ratus ribu"],
+    ["Rp1,250,000", "satu juta dua ratus lima puluh ribu"],
+    ["Rp50-60rb", "lima puluh ribu sampai enam puluh ribu"],
+    ["4,1 juta", "empat juta seratus ribu"],
+    ["64,9rb", "enam puluh empat ribu sembilan ratus"],
+    ["Rp100.000 - Rp150.000", "seratus ribu sampai seratus lima puluh ribu"],
+    ["Rp189.000/potong", "seratus delapan puluh sembilan ribu per potong"],
+    [
+      "12.5% atau 10-20%",
+      "dua belas koma lima persen atau sepuluh sampai dua puluh persen",
+    ],
+    ["Buka 09.00 - 21.00", "Buka jam sembilan pagi sampai jam sembilan malam"],
+    ["jam 9.00-5.00 sore", "jam sembilan sampai jam lima sore"],
+    // Which half of the day nobody told.
+    ["jam 2.30", "jam dua tiga puluh"],
+    [
+      "+62 812-3456-7890",
+      "kosong delapan satu dua, tiga empat lima enam, tujuh delapan sembilan kosong",
+    ],
+    ["021-5551234", "kosong dua satu, lima lima lima, satu dua tiga empat"],
+    ["hotline 1500-123", "hotline satu lima kosong kosong, satu dua tiga"],
+    ["05 Januari", "lima Januari"],
   ];
   test.each(WANTED)("%s", (text, wanted) => {
-    expect(say(text)).toBe(wanted);
+    expect(say(toSay(text))).toBe(wanted);
   });
 
   test("what is no figure is left alone, and so are other languages", () => {
@@ -65,6 +88,11 @@ describe("said the way people say it", () => {
       "ukuran XL",
       "[chuckles] iya",
       "COD bisa",
+      "5G",
+      "v1.2.3",
+      "10.30",
+      "24/7",
+      "SENJA10",
     ]) {
       expect(say(text)).toBe(text);
     }
@@ -117,4 +145,12 @@ test("nothing is said that nobody would say", () => {
     "Kemeja ada, lihat"
   );
   expect(withoutCues("[chuckles] Iya, bener.")).toBe("Iya, bener.");
+});
+
+test("odd text is read in no time", () => {
+  for (const piece of ["1.", "1-", "Rp", "0 ", "9", "1,", " - ", "jam "]) {
+    const from = performance.now();
+    say(toSay(piece.repeat(20_000)));
+    expect(performance.now() - from).toBeLessThan(500);
+  }
 });

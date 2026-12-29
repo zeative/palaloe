@@ -248,9 +248,14 @@ test("once it said goodbye it says no more, unless they do", async () => {
   await until(() => did.ran.length === 1);
   await Bun.sleep(50);
   expect(types()).not.toContain("response.create");
-  await theySay("eh satu lagi kak");
+  // Told goodbye as well, it hangs up after all.
+  await theySay("Dadah kak.");
+  await until(() => did.ran.length === 2);
+  expect(types()).not.toContain("response.create");
+  await theySay("eh satu lagi kak", { id: "u2" });
   await until(() => types().includes("response.create"));
-  expect(did.stays).toBe(1);
+  expect(did.stays).toBeGreaterThan(1);
+  expect(did.ran.length).toBe(2);
   line.close();
 });
 

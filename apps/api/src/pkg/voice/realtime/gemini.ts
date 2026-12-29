@@ -189,7 +189,11 @@ export async function gemini(
   );
   const gone = whenGone(
     () => on.left() === 0 && !isAnswering && !isLeaving && !line.customer,
-    (text) => send({ realtimeInput: { text } })
+    (text) => send({ realtimeInput: { text } }),
+    () => {
+      isLeaving = true;
+      void on.run(HANG_UP, "{}");
+    }
   );
   const stop = () => {
     gone.stop();

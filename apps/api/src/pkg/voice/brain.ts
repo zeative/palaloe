@@ -19,7 +19,9 @@ export type TBrain = {
 };
 
 /** Nobody waits on the phone for longer than this for a first word, or a next one. */
-const SILENT_MS = 8_000;
+const SILENT_MS = 6_000;
+/** The owner wants it to think as long as it likes. */
+const THINKING_MS = 20_000;
 /** Between one try and the next. */
 const WAITS_MS = [250, 700, 1_500];
 
@@ -53,6 +55,7 @@ export async function ask(
     signal.addEventListener("abort", abort, { once: true });
     let written = "";
     let late: ReturnType<typeof setTimeout> | undefined;
+    const most = input.thinking ? SILENT_MS : THINKING_MS;
     const expect = () => {
       clearTimeout(late);
       late = setTimeout(
@@ -60,7 +63,7 @@ export async function ask(
           stop.abort(
             new DOMException("It did not answer in time", "TimeoutError")
           ),
-        SILENT_MS
+        most
       );
     };
     expect();

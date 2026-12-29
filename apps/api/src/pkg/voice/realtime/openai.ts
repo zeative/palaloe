@@ -32,6 +32,8 @@ const EAGERNESS: Record<TCallPause, string> = {
 const NOD_MS = 1_100;
 /** For the words of what was said over it, which come late. */
 const READ_MS = 2_500;
+/** Silent for as long as somebody speaks over it, but not for ever. */
+const HELD_MS = 5_000;
 const MOST_FAILED = 3;
 
 /** Something they said: whether it was over its words, and what it was. */
@@ -39,6 +41,8 @@ type TTheirs = {
   isOver: boolean;
   /** Longer than anybody says "iya". */
   isLong: boolean;
+  /** It had said goodbye, and waits to hear whether they did too. */
+  isAfterBye: boolean;
   timer?: ReturnType<typeof setTimeout>;
   isJudged: boolean;
 };
@@ -127,8 +131,14 @@ export async function openAi(
     (what) => {
       tell(what);
       respond();
-    }
+    },
+    leave
   );
+  /** Once all of it is heard. */
+  function leave() {
+    isLeaving = true;
+    void on.run(HANG_UP, "{}");
+  }
 
   function stop() {
     isOver = true;
@@ -155,9 +165,10 @@ export async function openAi(
 
   /** It is silent, and is told how much of it they heard. */
   function cut() {
-    on.hold(false);
     const total = spoken.reduce((sum, { ms }) => sum + ms, 0);
+    // Before it is let go: that takes up again what was said last.
     let heard = total - on.interrupted();
+    on.hold(false);
     if (answering) {
       dropped.add(answering);
       send({ type: "response.cancel" });
@@ -192,6 +203,8 @@ export async function openAi(
     if (isPassing || how.interrupt === "never") {
       on.hold(false);
       if (!isPassing) whenQuiet(answer);
+      // It was about to hang up, and was only told goodbye as well.
+      else if (one.isAfterBye) leave();
       return;
     }
     if (text !== null && isBusy && !isStopping(text, how.interrupt, hears)) {
@@ -265,12 +278,14 @@ export async function openAi(
       case "input_audio_buffer.speech_started": {
         gone.heard();
         const one: TTheirs = {
-          isOver: on.left() > 0 || answering !== null,
+          isOver: on.left() > 0 || answering !== null || isLeaving,
           isLong: false,
+          isAfterBye: isLeaving,
           isJudged: false,
         };
         speaking = one;
         theirs.set(id, one);
+        if (isLeaving) on.stay?.();
         if (!one.isOver || how.interrupt === "never") break;
         if (how.interrupt === "easily") {
           one.isJudged = true;
@@ -281,6 +296,8 @@ export async function openAi(
           if (isOver || performance.now() - voiceAt > 250) return;
           one.isLong = true;
           on.hold(true);
+          // It may be somebody next to them, or a television.
+          one.timer = setTimeout(() => !isOver && on.hold(false), HELD_MS);
         }, NOD_MS);
         break;
       }
@@ -335,10 +352,10 @@ export async function openAi(
         const calls = output.filter(({ type }) => type === "function_call");
         if (calls.length > 0 && response.status !== "cancelled") {
           isAsked = false;
-          void run(
+          run(
             calls,
             output.some(({ type }) => type === "message")
-          );
+          ).catch(() => respond());
           break;
         }
         if (isAsked) {
