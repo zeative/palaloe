@@ -6,6 +6,7 @@
 export * from "./account";
 export * from "./activity";
 export * from "./ai-providers";
+export * from "./ai-reach";
 export * from "./api-keys";
 export * from "./appearance";
 export * from "./automations";
@@ -21,6 +22,7 @@ export * from "./fields";
 export * from "./labels";
 export * from "./links";
 export * from "./mcp";
+export * from "./mcp-servers";
 export * from "./native";
 export * from "./onboarding";
 export * from "./open";

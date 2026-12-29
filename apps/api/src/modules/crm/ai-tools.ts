@@ -9,8 +9,10 @@ import * as Store from "$pkg/store";
 import type { TChatPlatform } from "./ai-prompt";
 import * as Deals from "./deals.service";
 import * as Events from "./events.service";
+import * as McpServers from "./mcp.service";
 import * as OwnTools from "./own-tools.service";
 import * as Tasks from "./tasks.service";
+import * as ToolFiles from "./tool-files";
 
 /**
  * What the AI may do while it answers a customer: look up products and the
@@ -38,7 +40,15 @@ export type TToolContext = {
   used: Set<TCrmAiTool>;
   /** The company's own (own-tools.service.ts), and which of them answered. */
   own: OwnTool[];
+  /** Those of MCP servers, and until when they may take. */
+  mcp: McpServers.TOffered[];
+  until: number;
   usedOwn: Set<string>;
+  /**
+   * Files that were in an answer, for it to send. `first` is the number of the first
+   * of them. Null where nothing can be sent: on the phone, and in a draft.
+   */
+  found: { files: ToolFiles.TToolFile[]; first: number } | null;
   chat: OwnTools.TToolChat;
 };
 
@@ -369,20 +379,29 @@ export function customerTools(configs: TCrmAiToolConfig[]): TTool[] {
     }));
 }
 
+/** Files of all the tools of one answer. */
+const MOST_FOUND = 30;
+
 /** Runs one tool call; a failure is answered to the model, not thrown. */
 export async function runTool(
   name: string,
   rawArguments: string,
   ctx: TToolContext
 ): Promise<string> {
+  const isOffered = ctx.offered.has(name);
   const spec =
-    ctx.offered.has(name) && Object.hasOwn(TOOL_CATALOG, name)
+    isOffered && Object.hasOwn(TOOL_CATALOG, name)
       ? TOOL_CATALOG[name as TCrmAiTool]
       : undefined;
-  const own = ctx.offered.has(name)
-    ? ctx.own.find(({ key }) => key === name)
-    : undefined;
-  if (!spec && !own) return JSON.stringify({ error: `Unknown tool ${name}` });
+  const own =
+    isOffered && !spec ? ctx.own.find(({ key }) => key === name) : undefined;
+  const mcp =
+    isOffered && !spec && !own
+      ? ctx.mcp.find(({ as }) => as === name)
+      : undefined;
+  if (!spec && !own && !mcp) {
+    return JSON.stringify({ error: `Unknown tool ${name}` });
+  }
   let args: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(rawArguments || "{}");
@@ -392,11 +411,24 @@ export async function runTool(
   } catch {
     return JSON.stringify({ error: "The arguments were not valid JSON" });
   }
-  if (!spec && own) {
-    const said = await OwnTools.run(own, args, ctx);
-    if (said.isFine) ctx.usedOwn.add(own.name);
+  if (own || mcp) {
+    const said = own
+      ? await OwnTools.run(own, args, ctx)
+      : await McpServers.run(mcp as McpServers.TOffered, args, ctx);
+    if (said.isFine) {
+      ctx.usedOwn.add(
+        own ? own.name : `${mcp?.server.name}: ${mcp?.tool.title}`
+      );
+    }
     if (said.handOver) ctx.escalation = { reason: said.handOver };
-    return said.answer;
+    if (!said.isFine || !ctx.found) return said.answer;
+    const files = said.files.slice(0, MOST_FOUND - ctx.found.files.length);
+    const lines = ToolFiles.linesOf(
+      files,
+      ctx.found.first + ctx.found.files.length
+    );
+    ctx.found.files.push(...files);
+    return `${said.answer}${lines}`;
   }
   try {
     return JSON.stringify(await (spec as TToolSpec).run(args, ctx)).slice(

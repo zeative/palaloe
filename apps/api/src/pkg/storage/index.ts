@@ -138,6 +138,21 @@ export async function keep(key: string, bytes: Uint8Array): Promise<void> {
   await Bun.write(path.join(FOLDER, key), bytes);
 }
 
+/** One of ours to send, at an address like those that are uploaded have. */
+export async function put(
+  key: string,
+  bytes: Uint8Array,
+  type: string
+): Promise<string> {
+  if (inBucket()) {
+    await clientOf(keys()).write(key, bytes, { type });
+    return publicAddress(keys().publicUrl, key);
+  }
+  if (!hasFolder) throw new Error("There is nowhere to keep files");
+  await Bun.write(path.join(FOLDER, key), bytes);
+  return apiUrl.crm.file(key);
+}
+
 // --- Reading it -------------------------------------------------------------------
 
 /** "/crm/files/attachments/01J….jpg" is a file here; null for anything else. */

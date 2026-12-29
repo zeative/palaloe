@@ -265,10 +265,13 @@ describe("over its words", () => {
     "bukan yang item kak yang putih",
     (phone) => {
       expect(isCut(phone)).toBe(true);
-      // It was cut in its first sentence: the model must not think it told them the sizes.
-      expect(phone.asked.at(-1)?.turns.at(-2)).not.toContain(
-        "ukurannya M sama L"
-      );
+      // It was cut in its first sentence: the model must not think it told them the
+      // sizes. What it had written by then is short of them, or stands there whole
+      // with a word on how much of it was heard.
+      const [mine = "", theirs = ""] =
+        phone.asked.at(-1)?.turns.slice(-2) ?? [];
+      const heard = /You were cut off after: "([^"]*)"/.exec(theirs)?.[1];
+      expect(heard ?? mine).not.toContain("ukurannya M sama L");
     }
   );
   over("stops", "tunggu bentar", (phone) => expect(isCut(phone)).toBe(true));

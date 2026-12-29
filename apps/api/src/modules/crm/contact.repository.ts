@@ -9,6 +9,7 @@ import type { TContactListQuery } from "./crm.validation";
 import * as Events from "./events.service";
 import { firstStage } from "./labels.service";
 import type { TMarketplace } from "./marketplace.repository";
+import { personOf } from "./person";
 import { isSample } from "./sample-id";
 
 /** What a contact row exposes; the platform IDs stay on the server. */
@@ -287,14 +288,18 @@ export async function remove(id: string) {
   const contact = (await Webhooks.wants("contact.deleted"))
     ? await Shapes.contact(id)
     : null;
-  const row = await prisma.crmContact.delete({
+  const { noWhatsapp, waUserId } = await prisma.crmContact.delete({
     where: { id },
-    select: { id: true },
+    select: { noWhatsapp: true, waUserId: true },
+  });
+  // What the AI remembers of them goes along.
+  await prisma.crmMemory.deleteMany({
+    where: { person: personOf({ contact: { id, noWhatsapp, waUserId } }) },
   });
   if (contact && !isSample(id)) {
     Webhooks.tell("contact.deleted", Events.doerNow(), async () => ({
       contact,
     }));
   }
-  return row;
+  return { id };
 }

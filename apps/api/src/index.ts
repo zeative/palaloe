@@ -18,6 +18,7 @@ import {
   scheduleKnowledgeIndexer,
   stopKnowledgeIndexer,
 } from "$modules/crm/knowledge.indexer";
+import { schedulePages, stopPages } from "$modules/crm/knowledge.pages";
 import {
   scheduleMarketplaceJobs,
   stopMarketplaceJobs,
@@ -89,6 +90,8 @@ scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);
 scheduleKnowledgeIndexer();
 onShutdown("knowledge indexer", stopKnowledgeIndexer);
+schedulePages();
+onShutdown("pages", stopPages);
 // Stopped after everything below, whose last words it still has to pass on.
 Webhooks.schedule();
 onShutdown("webhooks", Webhooks.stop);

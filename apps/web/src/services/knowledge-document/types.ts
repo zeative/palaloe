@@ -11,6 +11,10 @@ export type TKnowledgeDocumentResponse = {
   charLength: number;
   vectorStatus: string;
   files: TCrmKnowledgeFile[];
+  /** The page it is read from; when that was, and why it did not work out. */
+  url: string | null;
+  readAt: string | null;
+  readProblem: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -26,7 +30,9 @@ export type TGetAllKnowledgeDocumentRequest = {
 
 export type TCreateKnowledgeDocumentRequest = {
   title: string;
-  content: string;
+  /** Left out with a `url`: it is read from there. */
+  content?: string;
+  url?: string;
   type: "DOCUMENT" | "FAQ";
   question?: string;
   files?: TCrmKnowledgeFile[];
@@ -36,6 +42,8 @@ export type TCreateKnowledgeDocumentRequest = {
 export type TUpdateKnowledgeDocumentRequest = {
   title?: string;
   content?: string;
+  /** Null: from now on it is written here. */
+  url?: null;
   question?: string;
   files?: TCrmKnowledgeFile[];
   isActive?: boolean;

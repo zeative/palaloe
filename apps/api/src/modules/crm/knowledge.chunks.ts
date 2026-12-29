@@ -128,14 +128,19 @@ function blocksOf(text: string): TBlock[] {
     }
     return current;
   };
+  // "# install it" in an example of code is no heading.
+  let isCode = false;
   for (const line of tidy(text).split("\n")) {
-    const heading = HEADING.exec(line);
+    if (line.trimStart().startsWith("```")) isCode = !isCode;
+    const heading = isCode ? null : HEADING.exec(line);
     if (heading) {
       const level = (heading[1] as string).length;
       while (path.length > 0 && (path.at(-1)?.level ?? 0) >= level) path.pop();
       path.push({ level, text: heading[2] as string });
       current = null;
-    } else open(isTableLine(line) ? "table" : "text").lines.push(line);
+    } else {
+      open(!isCode && isTableLine(line) ? "table" : "text").lines.push(line);
+    }
   }
   return blocks;
 }

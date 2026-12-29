@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/error-state";
 import { Pager } from "@/components/list";
 import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
 import { Page, RefreshFailed } from "@/components/page";
+import { placeOf } from "@/components/service";
 import { StatusGlyph } from "@/components/status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/utils/classname";
@@ -58,6 +59,22 @@ function Sheet({
         </p>
       </div>
       <div className="mt-2.5 flex h-7 items-center gap-1.5">
+        {entry.url ? (
+          <span
+            title={entry.readProblem ?? placeOf(entry.url)}
+            className="text-subtle-foreground shrink-0"
+          >
+            <Icon
+              icon={
+                entry.readProblem
+                  ? "solar:unlink-minimalistic-linear"
+                  : "solar:global-linear"
+              }
+              className="size-3.5"
+              aria-label="From the web"
+            />
+          </span>
+        ) : null}
         <Link
           href={href}
           className="min-w-0 flex-1 truncate text-sm font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--ring)_50%,transparent)]"

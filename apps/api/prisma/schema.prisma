@@ -237,6 +237,12 @@ enum CrmReplyGuardMode {
   ACTIVE
 }
 
+/// TEAM: only the people in CrmAiConfig.team.
+enum CrmAiAudience {
+  EVERYONE
+  TEAM
+}
+
 enum CrmMarketplaceShopStatus {
   ACTIVE
   /// The seller has to authorize again: the refresh token is spent or
@@ -280,8 +286,14 @@ model CrmChannel {
   replyGuardMode    CrmReplyGuardMode @default(OFF)
   /// Whether a number linked by its QR code brings its groups along.
   groups            Boolean           @default(true)
-  /// Whether the AI answers in them, when it is tagged or replied to.
+  /// Whether the AI answers in them, when it is called: a tag, a reply to what it
+  /// wrote, or a message that starts with one of these words.
   answersGroups     Boolean           @default(false)
+  callWords         String[]          @default([])
+  /// Also in groups that come later. Those there are have it by their own status.
+  answersNewGroups  Boolean           @default(true)
+  /// Whose private chats go to the AI by themselves.
+  answersTo         CrmAiAudience     @default(EVERYONE)
   /// Whether newsletters and notifications to a mailbox come in as well.
   automatic         Boolean           @default(false)
   /// Who picks up when a customer calls.
@@ -618,6 +630,11 @@ model CrmConversation {
   /// The last message before the AI handed the thread over; no foreign key.
   escalationMessageId String?
   escalatedAt         DateTime?
+  /// The AI knows nothing of what was said before: someone started over.
+  aiSince             DateTime?
+  /// Of a group: whether someone chose the AI to answer there, or not to. Null: as
+  /// CrmChannel.answersNewGroups says. `status` is what is so right now.
+  answersHere         Boolean?
   lastMessageAt       DateTime              @default(now())
   /// Last message from the customer: WhatsApp and Instagram only allow free
   /// replies for 24 hours after it.
@@ -891,6 +908,8 @@ model CrmAiAgent {
   isFormal            Boolean      @default(false)
   /// Two things to say go out as two messages, rather than as one.
   splitsReplies       Boolean      @default(true)
+  /// Declines what has nothing to do with the shop.
+  staysOnTopic        Boolean      @default(true)
   welcomeMessage      String?
   fallbackMessage     String?
   escalationMessage   String?
@@ -934,8 +953,16 @@ model CrmAiConfig {
   /// Answers in 24 hours, to one customer and to all; 0 is no limit. Past them a
   /// person takes over, so nobody can run up the bill by writing on and on.
   maxRepliesPerChat  Int      @default(50)
+  maxRepliesPerHour  Int      @default(0)
   maxRepliesPerDay   Int      @default(1000)
   autoTitleEnabled   Boolean  @default(false)
+  /// Numbers, usernames and addresses of the shop's own people (contracts,
+  /// personSchema): no limit for them.
+  team               String[] @default([])
+  /// What someone writes to start over with the AI, like "/rst"; null: nothing.
+  resetWord          String?
+  /// Whether it writes down what people tell about themselves (CrmMemory).
+  remembers          Boolean  @default(false)
   /// [{ name, enabled, accessLevel }] over the tools in ai-tools.ts.
   toolConfigs        Json     @default("[]")
   createdAt          DateTime @default(now())
@@ -1002,6 +1029,30 @@ model OwnTool {
   runs         Int      @default(0)
   /// Why the last time failed.
   problem      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// An MCP server whose tools the AI may use (contracts, mcp.ts).
+model McpServer {
+  id           String   @id
+  name         String
+  when         String   @default("")
+  url          String
+  encryptedKey String?
+  /// All it has, as it said last: TKnownTool[] ($pkg/mcp).
+  tools        Json     @default("[]")
+  /// The names of those the AI may use.
+  on           String[]
+  inGroups     Boolean  @default(false)
+  /// It is told who is writing.
+  tellsWho     Boolean  @default(false)
+  isOn         Boolean  @default(true)
+  runs         Int      @default(0)
+  /// Why the last time failed.
+  problem      String?
+  /// When its tools were last asked for.
+  lookedAt     DateTime @default(now())
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -1219,6 +1270,11 @@ model CrmKnowledgeDocument {
   indexError   String?
   chunkCount   Int              @default(0)
   charLength   Int              @default(0)
+  /// The page its content comes from, which is read again by itself; when that was
+  /// last, and why it did not work out.
+  url          String?
+  readAt       DateTime?
+  readProblem  String?
   /// What the AI may send with it: TCrmKnowledgeFile[] in the contracts.
   files        Json             @default("[]")
   /// sha256 of what was embedded: an edit that changes nothing skips it.
@@ -1231,6 +1287,7 @@ model CrmKnowledgeDocument {
 
   @@index([type, createdAt])
   @@index([vectorStatus])
+  @@index([readAt])
 }
 
 model CrmKnowledgeChunk {
@@ -1246,6 +1303,19 @@ model CrmKnowledgeChunk {
   document CrmKnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId, position])
+}
+
+/// Something the AI remembers of a person, in the same words in every chat of theirs.
+model CrmMemory {
+  id        String   @id
+  /// Who: personOf in modules/crm/person.ts. People in a group are no contacts.
+  person    String
+  fact      String
+  /// Said where others read along; the rest is not brought up there.
+  inGroup   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([person, createdAt])
 }
 
 /// What the knowledge guard decided on an AI reply, for review in Palaloe.

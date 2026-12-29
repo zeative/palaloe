@@ -22,6 +22,9 @@ const DOCUMENT_SELECT = {
   chunkCount: true,
   charLength: true,
   files: true,
+  url: true,
+  readAt: true,
+  readProblem: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CrmKnowledgeDocumentSelect;
@@ -68,6 +71,8 @@ export async function create(data: {
   question: string | null;
   content: string;
   files?: TCrmKnowledgeFile[];
+  /** The page it was read from just now. */
+  url?: string;
   isActive: boolean;
   createdById: string;
   /** Learned from a chat of the sample shop: it leaves with the shop. */
@@ -78,6 +83,7 @@ export async function create(data: {
     data: {
       id: sample ? sampleId() : ulid(),
       ...document,
+      ...(data.url ? { readAt: new Date() } : {}),
       charLength: data.content.length,
       vectorStatus: data.isActive ? "PENDING" : "DISABLED",
     },
@@ -95,6 +101,38 @@ export async function update(
     select: DOCUMENT_SELECT,
   });
 }
+
+/** Unless it was given another page meanwhile. How many it was: one or none. */
+export const updatePage = (
+  id: string,
+  url: string,
+  data: Prisma.CrmKnowledgeDocumentUpdateManyMutationInput
+) =>
+  prisma.crmKnowledgeDocument
+    .updateMany({ where: { id, url }, data })
+    .then(({ count }) => count);
+
+/** Pages that were not looked at since, the longest ago first. */
+export const stalePages = (before: Date, take: number) =>
+  prisma.crmKnowledgeDocument
+    .findMany({
+      where: {
+        url: { not: null },
+        isActive: true,
+        OR: [{ readAt: null }, { readAt: { lt: before } }],
+      },
+      orderBy: { readAt: { sort: "asc", nulls: "first" } },
+      take,
+      select: { id: true },
+    })
+    .then((rows) => rows.map(({ id }) => id));
+
+/** What it was cut into, with what that means to `embeddingModel`. */
+export const chunksOf = (documentId: string, embeddingModel: string) =>
+  prisma.crmKnowledgeChunk.findMany({
+    where: { documentId, embeddingModel },
+    select: { content: true, embedding: true },
+  });
 
 /** What may be sent with these, while they are in use. */
 export async function filesOf(ids: string[]) {
@@ -222,11 +260,6 @@ export async function requeueStale(embeddingModel: string) {
 }
 
 /**
- * Every retrievable chunk with its document, for the in-memory index. Also of
- * a document that is waiting to be read again: until then it is found as it
- * was, rather than not at all.
- */
-/**
  * All that is switched on, when it is no more than `most` characters; null when
  * it is.
  */
@@ -250,6 +283,11 @@ export async function allActive(most: number) {
   });
 }
 
+/**
+ * Every retrievable chunk with its document, for the in-memory index. Also of
+ * a document that is waiting to be read again: until then it is found as it
+ * was, rather than not at all.
+ */
 export async function searchableChunks() {
   return prisma.crmKnowledgeChunk.findMany({
     where: { document: { isActive: true } },

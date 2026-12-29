@@ -1,6 +1,7 @@
 import { CRM_AI_LANGUAGE_AUTO } from "@palaloe/contracts";
 import { ulid } from "ulid";
 import type {
+  CrmAiAudience,
   CrmReplyGuardMode,
   Prisma,
 } from "$generated/prisma/client/client";
@@ -153,9 +154,26 @@ export async function setChannelAutomation(
     chatbotEnabled?: boolean;
     replyGuardMode?: CrmReplyGuardMode;
     answersGroups?: boolean;
+    answersNewGroups?: boolean;
+    callWords?: string[];
+    answersTo?: CrmAiAudience;
   }
 ) {
   return prisma.$transaction(async (tx) => {
+    const groups = { channelId: id, contact: { isGroup: true } };
+    if (data.answersNewGroups !== undefined) {
+      // It is about those to come: the ones that are there stay as they are.
+      for (const isOn of [true, false]) {
+        await tx.crmConversation.updateMany({
+          where: {
+            ...groups,
+            answersHere: null,
+            channel: { answersNewGroups: isOn },
+          },
+          data: { answersHere: isOn },
+        });
+      }
+    }
     const channel = await tx.crmChannel.update({
       where: { id },
       data,
@@ -169,7 +187,8 @@ export async function setChannelAutomation(
         data: { status: "AGENT_HANDLED" },
       });
     }
-    // A group is not waiting for anyone, so those there are go along at once.
+    // A group is not waiting for anyone, so those there are go along at once, but for
+    // those someone took it out of.
     const isInGroups = channel.chatbotEnabled && channel.answersGroups;
     if (
       data.answersGroups !== undefined ||
@@ -177,10 +196,16 @@ export async function setChannelAutomation(
     ) {
       await tx.crmConversation.updateMany({
         where: {
-          channelId: id,
-          contact: { isGroup: true },
+          ...groups,
           ...(isInGroups
-            ? { status: "AGENT_HANDLED", assignedTo: null }
+            ? {
+                status: "AGENT_HANDLED",
+                assignedTo: null,
+                OR: [
+                  { answersHere: true },
+                  ...(channel.answersNewGroups ? [{ answersHere: null }] : []),
+                ],
+              }
             : { status: "AI_HANDLED" }),
         },
         data: { status: isInGroups ? "AI_HANDLED" : "AGENT_HANDLED" },

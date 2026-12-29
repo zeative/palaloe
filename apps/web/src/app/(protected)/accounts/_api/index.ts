@@ -1,3 +1,4 @@
+import type { TCrmAiAudience } from "@palaloe/contracts";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { TMarketplacePlatform } from "@/constants/platforms";
 import { api, getParams, type TListParams } from "@/utils/api";
@@ -46,6 +47,9 @@ export const useUpdateChannelAutomationToggles = () => {
       chatbotEnabled?: boolean;
       replyGuardMode?: ReplyGuardMode;
       answersGroups?: boolean;
+      answersNewGroups?: boolean;
+      callWords?: string[];
+      answersTo?: TCrmAiAudience;
     }) => {
       const { data } = await api.patch(
         `/crm/channels/${id}/automation-toggles`,

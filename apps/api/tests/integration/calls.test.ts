@@ -352,7 +352,7 @@ describe("the AI on the phone", () => {
     await until(() => told.length > 0);
     await owner("POST", crm.callEnd(call.id));
     // A minute on the phone is one answer, and here is the other.
-    AiSpent.note(call.conversationId);
+    AiSpent.note({ conversationId: call.conversationId });
 
     await rings("C2");
     await Bun.sleep(5_000);

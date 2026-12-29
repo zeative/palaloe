@@ -221,6 +221,31 @@ export async function everything(
 
 // --- Indexing -------------------------------------------------------------
 
+/**
+ * What each passage means. Of a page where one price changed, only that passage is
+ * asked for again; `before` is the document whose passages may be kept.
+ */
+async function vectorsFor(
+  embedder: Ai.TEmbedder,
+  chunks: string[],
+  before: string | null,
+  reading: string
+): Promise<Map<string, number[]>> {
+  const kept = before
+    ? await KnowledgeRepository.chunksOf(before, reading)
+    : [];
+  const known = new Map(
+    kept
+      .filter(({ embedding }) => embedding.length > 0)
+      .map(({ content, embedding }) => [content, embedding])
+  );
+  const fresh = [...new Set(chunks)].filter((chunk) => !known.has(chunk));
+  if (fresh.length === 0) return known;
+  const vectors = await Ai.embed(embedder, fresh);
+  for (const [i, chunk] of fresh.entries()) known.set(chunk, vectors[i] ?? []);
+  return known;
+}
+
 /** Embeds one document, or clears it when it is switched off. */
 export async function indexDocument(id: string): Promise<void> {
   const doc = await KnowledgeRepository.findById(id);
@@ -243,11 +268,13 @@ export async function indexDocument(id: string): Promise<void> {
       await KnowledgeRepository.setStatus(id, "FAILED", "The entry is empty");
       return;
     }
-    const vectors = embedder ? await Ai.embed(embedder, chunks) : [];
+    const vectors = embedder
+      ? await vectorsFor(embedder, chunks, doc.indexedHash ? id : null, reading)
+      : new Map<string, number[]>();
     await KnowledgeRepository.replaceChunks(id, {
-      chunks: chunks.map((content, i) => ({
+      chunks: chunks.map((content) => ({
         content,
-        embedding: vectors[i] ?? [],
+        embedding: vectors.get(content) ?? [],
       })),
       embeddingModel: reading,
       indexedHash: hash,

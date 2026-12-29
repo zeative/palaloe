@@ -14,6 +14,7 @@ import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import { isLive, stateOf, whyNot } from "$pkg/connections";
 import * as Providers from "./ai-providers.service";
+import * as AiReach from "./ai-reach.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import { mergeToolConfigs } from "./ai-tools";
 import type { TAgentListQuery } from "./crm.validation";
@@ -115,6 +116,7 @@ export async function updateConfig(
         }
       : {}),
   });
+  if (rest.team) await AiReach.settle();
   return ok(await configView(row));
 }
 
@@ -196,6 +198,9 @@ export function channelView(row: TChannelRow): TCrmChannel {
     agentConfig: row.agentConfig,
     chatbotEnabled: row.chatbotEnabled,
     answersGroups: row.answersGroups,
+    answersNewGroups: row.answersNewGroups,
+    callWords: row.callWords,
+    answersTo: row.answersTo,
     replyGuardMode: row.replyGuardMode,
     marketplace: marketplaceView(row.marketplaceShop),
     createdAt: row.createdAt.toISOString(),
@@ -240,10 +245,16 @@ export async function setChannelAutomation(
   if (data.chatbotEnabled && !(await Providers.isReady())) {
     return fail(Providers.NOT_READY, 409);
   }
-  if (data.answersGroups && !isViaPhone(existing)) {
+  const isAboutGroups =
+    data.answersGroups ||
+    data.answersNewGroups !== undefined ||
+    data.callWords !== undefined;
+  if (isAboutGroups && !isViaPhone(existing)) {
     return fail("Only a number linked by its QR code has groups", 422);
   }
   const channel = await AiSettingsRepository.setChannelAutomation(id, data);
+  if (data.answersTo === "TEAM" || data.chatbotEnabled)
+    await AiReach.settle(id);
   return ok(channelView(channel));
 }
 

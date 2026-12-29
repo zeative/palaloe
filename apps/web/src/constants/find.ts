@@ -69,10 +69,11 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
   "/dashboard": { words: "report statistics numbers laporan statistik" },
   "/ai-agents": {
     words:
-      "agent persona prompt instruction personality bot tone language split messages asisten gaya bahasa pecah pisah pesan",
+      "agent persona prompt instruction personality bot tone language split messages topic asisten gaya bahasa pecah pisah pesan",
   },
   "/knowledgebase/documents": {
-    words: "document knowledge upload file pdf website dokumen pengetahuan",
+    words:
+      "document knowledge upload file pdf website web page address url link docs dokumen pengetahuan halaman situs dokumentasi",
   },
   "/knowledgebase/faqs": {
     words: "faq question answer knowledge pertanyaan jawaban tanya",
@@ -83,7 +84,7 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       [
         "answers-on",
         "Where the AI answers",
-        "turn on off channel account whatsapp instagram agent group groups grup nyalain matikan aktif silent",
+        "turn on off channel account whatsapp instagram agent group groups grup nyalain matikan aktif silent private who tag call word prefix siapa pribadi panggil",
       ],
       [
         "knowledge",
@@ -92,13 +93,18 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
       ],
       [
         "replies",
-        "Length and creativity",
-        "tokens long short memory temperature panjang pendek kreatif ingat",
+        "Length, memory, starting over",
+        "tokens long short memory remember temperature creativity reset rst command panjang pendek kreatif ingat ingatan ulang perintah",
       ],
       [
         "limits",
-        "Most replies a day",
-        "limit cost bill spend batas maksimal biaya tagihan boros",
+        "Most replies",
+        "limit cost bill spend hour day abuse spam batas maksimal biaya tagihan boros jam hari",
+      ],
+      [
+        "team",
+        "Your team's numbers",
+        "admin owner founder number vip unlimited tim nomor bebas",
       ],
       [
         "reply-check",
@@ -114,6 +120,11 @@ const PAGES: Record<string, { words: string; parts?: readonly TPart[] }> = {
         "own-tools",
         "Your own tools",
         "custom logic function n8n http service lookup membership integration integrasi logika sendiri",
+      ],
+      [
+        "mcp-servers",
+        "MCP servers",
+        "mcp model context protocol server tools connector plugin sambungkan hubungkan",
       ],
       [
         "tools",

@@ -282,7 +282,6 @@ async function handleMessage(
     refreshExternalId: true,
     at,
     sender,
-    isForPeople: inGroup && !channel.answersGroups,
   });
   const quoted = asString(payload.replied_to_id);
   const quote = await quoteOf(
@@ -324,7 +323,8 @@ async function handleMessage(
         quote.quotedSender === "AI" ||
         asArray(payload.mentions).some(
           (who) => phoneOf(asString(who)) === phone
-        ),
+        ) ||
+        (await AiReply.isCalled(content, channel.callWords)),
     });
   }
   if (!isOurs && !inGroup) {

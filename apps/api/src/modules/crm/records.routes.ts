@@ -31,6 +31,7 @@ import { companyListQuerySchema } from "./crm.validation";
 import * as Stages from "./deal-stages.service";
 import * as Deals from "./deals.service";
 import * as Fields from "./fields.service";
+import * as Memory from "./memory.service";
 import * as Notes from "./notes.service";
 import * as Tasks from "./tasks.service";
 import * as Timeline from "./timeline.service";
@@ -90,6 +91,19 @@ router.post(paths.contactFill, async (c) =>
   can(callerOf(c).access, "inbox")
     ? send(c, await ContactFill.read(idOf(c)))
     : refuseRole(c)
+);
+
+// --- What the AI remembers of them -------------------------------------------------
+
+router.get(paths.contactMemories, async (c) =>
+  send(c, await Memory.list(idOf(c)))
+);
+router.delete(paths.contactMemory, async (c) =>
+  send(
+    c,
+    await Memory.remove(idOf(c), c.req.param("memoryId") as string),
+    "Forgotten"
+  )
 );
 
 // --- Companies ----------------------------------------------------------------------

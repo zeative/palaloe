@@ -17,8 +17,13 @@ export type TAiGlobalConfigResponse = {
   ragMinScore: number;
   maxHistoryMessages: number;
   maxRepliesPerChat: number;
+  maxRepliesPerHour: number;
   maxRepliesPerDay: number;
   autoTitleEnabled: boolean;
+  /** The shop's own people, by number, username or address. */
+  team: string[];
+  resetWord: string | null;
+  remembers: boolean;
   toolConfigs: ToolConfigItem[];
   createdAt: string;
   updatedAt: string;
@@ -33,7 +38,11 @@ export type TUpdateAiGlobalConfigRequest = {
   ragMinScore?: number;
   maxHistoryMessages?: number;
   maxRepliesPerChat?: number;
+  maxRepliesPerHour?: number;
   maxRepliesPerDay?: number;
   autoTitleEnabled?: boolean;
+  team?: string[];
+  resetWord?: string | null;
+  remembers?: boolean;
   toolConfigs?: ToolConfigItem[];
 };

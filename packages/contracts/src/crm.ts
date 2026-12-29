@@ -6,6 +6,13 @@
  */
 import { z } from "zod";
 import { modelRefSchema } from "./ai-providers";
+import {
+  CRM_AI_AUDIENCES,
+  callWordsSchema,
+  resetWordSchema,
+  type TCrmAiAudience,
+  teamSchema,
+} from "./ai-reach";
 import { CALL_MODES, type TCallMode } from "./calls";
 import type { TCompanyRef } from "./companies";
 import type { TDealStage, TDealSum } from "./deals";
@@ -886,6 +893,8 @@ export const CRM_AI_LIMITS = {
   knowledgeQuestion: 500,
   /** Characters of one document; longer text is split into documents. */
   knowledgeContent: 100_000,
+  /** Of a page on the web, which nobody can split. */
+  knowledgePage: 400_000,
 } as const;
 
 const crmAiAgentFields = {
@@ -897,6 +906,8 @@ const crmAiAgentFields = {
   isFormal: z.boolean(),
   /** Two things to say go out as two messages, rather than as one. */
   splitsReplies: z.boolean(),
+  /** Declines what has nothing to do with the shop. */
+  staysOnTopic: z.boolean(),
   welcomeMessage: optionalText(CRM_AI_LIMITS.message),
   fallbackMessage: optionalText(CRM_AI_LIMITS.message),
   escalationMessage: optionalText(CRM_AI_LIMITS.message),
@@ -919,6 +930,7 @@ export const crmCreateAiAgentSchema = z.strictObject({
   language: crmAiAgentFields.language.default(CRM_AI_LANGUAGE_AUTO),
   isFormal: crmAiAgentFields.isFormal.default(false),
   splitsReplies: crmAiAgentFields.splitsReplies.default(true),
+  staysOnTopic: crmAiAgentFields.staysOnTopic.default(true),
   isActive: crmAiAgentFields.isActive.default(true),
 });
 export type TCrmCreateAiAgentRequest = z.input<typeof crmCreateAiAgentSchema>;
@@ -950,8 +962,16 @@ export const crmUpdateAiConfigSchema = z
     maxHistoryMessages: z.number().int().min(0).max(50),
     /** Of the AI's answers in 24 hours, to one customer and to all. 0: no limit. */
     maxRepliesPerChat: z.number().int().min(0).max(10_000),
+    /** The same, in one hour. */
+    maxRepliesPerHour: z.number().int().min(0).max(10_000),
     maxRepliesPerDay: z.number().int().min(0).max(1_000_000),
     autoTitleEnabled: z.boolean(),
+    /** The shop's own people: no limit, and theirs are all chats at once. */
+    team: teamSchema,
+    /** What someone writes to start over with it. */
+    resetWord: resetWordSchema,
+    /** It writes down what people tell about themselves. */
+    remembers: z.boolean(),
     toolConfigs: z.array(crmAiToolConfigSchema).max(CRM_AI_TOOLS.length),
   })
   .partial();
@@ -967,6 +987,31 @@ const knowledgeContent = z
   .trim()
   .min(1)
   .max(CRM_AI_LIMITS.knowledgeContent);
+
+/** A page anyone can open. Where it leads is looked at when it is read. */
+export const pageUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter an address")
+  .max(2000)
+  .transform((text, ctx) => {
+    const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(text)
+      ? text
+      : `https://${text}`;
+    const url = URL.canParse(full) ? new URL(full) : null;
+    const isFine =
+      url &&
+      /^https?:$/.test(url.protocol) &&
+      url.hostname.includes(".") &&
+      !url.username &&
+      !url.password;
+    if (!isFine) {
+      ctx.addIssue({ code: "custom", message: "This is not an address" });
+      return z.NEVER;
+    }
+    url.hash = "";
+    return url.href;
+  });
 
 export const CRM_KNOWLEDGE_FILES_MAX = 5;
 /** A photo or a file that goes with what was written, for the AI to send. */
@@ -986,12 +1031,28 @@ export const crmCreateKnowledgeSchema = z
   .strictObject({
     type: z.enum(CRM_KNOWLEDGE_TYPES),
     title: knowledgeTitle,
-    content: knowledgeContent,
+    /** Left out for a page: it is read from there, and again by itself. */
+    content: knowledgeContent.optional(),
+    url: pageUrlSchema.optional(),
     files: knowledgeFiles.default([]),
     question: optionalText(CRM_AI_LIMITS.knowledgeQuestion),
     isActive: z.boolean().default(true),
   })
   .superRefine((value, ctx) => {
+    if (value.content === undefined && !value.url) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "Write what the AI should know",
+      });
+    }
+    if (value.type === "FAQ" && value.url) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["url"],
+        message: "An FAQ has no page of its own",
+      });
+    }
     if (value.type === "FAQ" && !value.question) {
       ctx.addIssue({
         code: "custom",
@@ -1034,10 +1095,16 @@ export const crmReadKnowledgeSchema = z.strictObject({
 export type TCrmReadKnowledgeRequest = z.input<typeof crmReadKnowledgeSchema>;
 export type TCrmKnowledgeRead = { text: string };
 
+/** What is on a page, before it is added. */
+export const crmLookAtPageSchema = z.strictObject({ url: pageUrlSchema });
+export type TCrmPage = { url: string; title: string; text: string };
+
 export const crmUpdateKnowledgeSchema = z
   .strictObject({
     title: knowledgeTitle,
     content: knowledgeContent,
+    /** Another page, or null: from now on it is written here. */
+    url: pageUrlSchema.nullable(),
     files: knowledgeFiles,
     question: optionalText(CRM_AI_LIMITS.knowledgeQuestion),
     isActive: z.boolean(),
@@ -1058,6 +1125,9 @@ export const crmChannelAutomationSchema = z
     chatbotEnabled: z.boolean(),
     replyGuardMode: z.enum(CRM_REPLY_GUARD_MODES),
     answersGroups: z.boolean(),
+    answersNewGroups: z.boolean(),
+    callWords: callWordsSchema,
+    answersTo: z.enum(CRM_AI_AUDIENCES),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
@@ -1166,8 +1236,14 @@ export type TCrmChannel = {
   agentConfigId: string | null;
   agentConfig: { id: string; name: string } | null;
   chatbotEnabled: boolean;
-  /** In its groups as well, when it is tagged or replied to. */
+  /** In its groups as well, when it is called: tagged, replied to, or by a word. */
   answersGroups: boolean;
+  /** In groups that come later too. */
+  answersNewGroups: boolean;
+  /** What a message to it in a group starts with. */
+  callWords: string[];
+  /** Whose private chats go to it by themselves. */
+  answersTo: TCrmAiAudience;
   replyGuardMode: TCrmReplyGuardMode;
   /** The connected shop behind a marketplace channel; null for Meta channels. */
   marketplace: TCrmMarketplaceShop | null;

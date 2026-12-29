@@ -13,6 +13,7 @@ import * as Providers from "./ai-providers.service";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import type { TKnowledgeListQuery } from "./crm.validation";
 import * as KnowledgeIndexer from "./knowledge.indexer";
+import * as Pages from "./knowledge.pages";
 import * as KnowledgeRepository from "./knowledge.repository";
 
 type TCreateInput = Omit<z.output<typeof crmCreateKnowledgeSchema>, "files"> & {
@@ -48,12 +49,15 @@ export async function create(
 ): Promise<Result<{ id: string }>> {
   const strange = strangeFile(data.files);
   if (strange) return strange;
+  const page = data.url ? await Pages.look(data.url) : null;
+  if (page && !page.ok) return page;
   const doc = await KnowledgeRepository.create({
     type: data.type,
     title: data.title,
     // A document has no question; an FAQ's is required by the schema.
     question: data.type === "FAQ" ? data.question : null,
-    content: data.content,
+    content: page?.data.text ?? data.content ?? "",
+    ...(page ? { url: page.data.url } : {}),
     files: data.files,
     isActive: data.isActive,
     createdById: authorId,
@@ -77,7 +81,16 @@ export async function update(
     ]);
   }
 
-  const content = data.content ?? existing.content;
+  if (data.url && existing.type === "FAQ") {
+    return fail("An FAQ has no page of its own", 400);
+  }
+  if (existing.url && data.url === undefined && data.content !== undefined) {
+    return fail("This is read from its page. Change it there.", 409);
+  }
+  const page = data.url ? await Pages.look(data.url) : null;
+  if (page && !page.ok) return page;
+
+  const content = page?.data.text ?? data.content ?? existing.content;
   const isActive = data.isActive ?? existing.isActive;
   const doc = await KnowledgeRepository.update(id, {
     ...(data.title === undefined ? {} : { title: data.title }),
@@ -85,6 +98,13 @@ export async function update(
       ? {}
       : { question: data.question }),
     ...(data.files ? { files: data.files } : {}),
+    ...(data.url === undefined
+      ? {}
+      : {
+          url: data.url,
+          readAt: data.url ? new Date() : null,
+          readProblem: null,
+        }),
     content,
     charLength: content.length,
     isActive,
@@ -110,6 +130,8 @@ export async function reindex(id: string): Promise<Result<unknown>> {
   if (!existing.isActive) {
     return fail("Switch the entry on before indexing it", 409);
   }
+  const page = await Pages.refresh(id, { isAsked: true });
+  if (!page.ok) return page;
   const doc = await KnowledgeRepository.update(id, {
     vectorStatus: "PENDING",
     indexError: null,

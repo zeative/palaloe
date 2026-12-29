@@ -7,13 +7,17 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
 import { RowMenu } from "@/components/list";
 import { useAiOff } from "@/components/onboarding/ai-off-notice";
+import { OutLink } from "@/components/out-link";
 import { Page } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
+import { hostOf, placeOf } from "@/components/service";
+import { StatusGlyph } from "@/components/status";
 import { Time } from "@/components/time";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +32,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -35,6 +40,7 @@ import {
   createKnowledgeDocument,
   updateKnowledgeDocument,
 } from "@/services/knowledge-document";
+import type { TCrmPage } from "@palaloe/contracts";
 import { UPLOAD_TYPES } from "@/services/upload";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
@@ -52,6 +58,7 @@ import {
   errorMessage,
   fieldErrors,
   useKnowledgeEntry,
+  useLookAtPage,
   type KnowledgeEntry,
 } from "../../_components/api";
 import {
@@ -114,6 +121,9 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
     onDeleted: () => router.push(BACK.href),
   });
   const [file, setFile] = useState<FileState>({ stage: "idle" });
+  /** The page its words come from. They are changed there, and not here. */
+  const [page, setPage] = useState<string | null>(entry?.url ?? null);
+  const [confirmOwn, setConfirmOwn] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -156,6 +166,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       return;
     }
     const token = ++extractToken.current;
+    setPage(null);
     setOriginal(picked);
     setFile({
       stage: "reading",
@@ -215,7 +226,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       if (!entry) {
         const res = await createKnowledgeDocument({
           title: values.title.trim(),
-          content: values.content,
+          ...(page ? { url: page } : { content: values.content }),
           type: "DOCUMENT",
           files: files.value,
           isActive: values.isActive,
@@ -250,6 +261,20 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       setSaving(false);
     }
   });
+
+  /** Its words stay, and are written here from now on. */
+  const letGo = async () => {
+    if (!entry) return;
+    try {
+      await updateKnowledgeDocument(entry.id, { url: null });
+      setPage(null);
+      await queryClient.invalidateQueries({ queryKey: KB_KEY });
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't change the document."));
+    } finally {
+      setConfirmOwn(false);
+    }
+  };
 
   /** Said at once, not saved with the words. */
   const toggle = async (next: boolean) => {
@@ -286,6 +311,19 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                         aria-hidden
                       />
                       Read again
+                    </DropdownMenuItem>
+                    {page ? null : <DropdownMenuSeparator />}
+                  </>
+                ) : null}
+                {page ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => setConfirmOwn(true)}>
+                      <Icon
+                        icon="solar:pen-linear"
+                        className="size-4"
+                        aria-hidden
+                      />
+                      Write it here instead
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>
@@ -332,12 +370,34 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 <span
                   className={cn(
                     "tabular-nums",
-                    content.length > DOCUMENT_MAX && "text-destructive",
+                    !page &&
+                      content.length > DOCUMENT_MAX &&
+                      "text-destructive",
                   )}
                 >
                   {nf.format(content.length)} characters
                 </span>
               </Fact>
+              {entry && page ? (
+                <Fact label="Page">
+                  <OutLink href={page}>{hostOf(page)}</OutLink>
+                </Fact>
+              ) : null}
+              {entry && page ? (
+                <Fact label="Looked at">
+                  {entry.readProblem ? (
+                    <span
+                      title={entry.readProblem}
+                      className="flex min-w-0 items-center gap-1.5"
+                    >
+                      <StatusGlyph shape="failed" className="size-3.5" />
+                      <span className="line-clamp-2">{entry.readProblem}</span>
+                    </span>
+                  ) : (
+                    <Time value={entry.readAt} />
+                  )}
+                </Fact>
+              ) : null}
               {entry ? (
                 <Fact label="Changed">
                   <Time value={entry.updatedAt} />
@@ -406,6 +466,27 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     if (picked) void handleFile(picked);
                   }}
                 />
+                <FromPage
+                  page={page}
+                  disabled={saving || reading}
+                  onRead={({ url, title, text }) => {
+                    // Whatever was being read from a file is not wanted any more.
+                    extractToken.current++;
+                    setFile({ stage: "idle" });
+                    setPage(url);
+                    if (!form.getValues("title").trim()) {
+                      form.setValue("title", title, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }
+                    form.setValue("content", text, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  }}
+                  onLetGo={() => setPage(null)}
+                />
                 <FileStatus
                   file={file}
                   onLetSend={
@@ -448,9 +529,12 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     <textarea
                       {...field}
                       placeholder="What the AI should know"
-                      readOnly={reading}
+                      readOnly={reading || page !== null}
                       disabled={saving}
-                      className="placeholder:text-subtle-foreground/70 touch:text-base field-sizing-content min-h-64 w-full resize-none bg-transparent text-[0.9375rem] leading-7 outline-none"
+                      className={cn(
+                        "placeholder:text-subtle-foreground/70 touch:text-base field-sizing-content min-h-64 w-full resize-none bg-transparent text-[0.9375rem] leading-7 outline-none",
+                        page && "text-muted-foreground",
+                      )}
                     />
                   </FormControl>
                   <FormMessage />
@@ -471,6 +555,14 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
         </Page>
       </form>
       {actions.dialogs}
+      <ConfirmDialog
+        open={confirmOwn}
+        onOpenChange={setConfirmOwn}
+        title="Write it here instead?"
+        description="It keeps these words, and no longer follows the page."
+        confirmLabel="Write it here"
+        onConfirm={letGo}
+      />
     </Form>
   );
 }
@@ -565,6 +657,92 @@ function FileStatus({
           className="h-1"
           aria-label="Reading"
         />
+      ) : null}
+    </div>
+  );
+}
+
+/** Instead of a file: a page, which is read again by itself every hour. */
+function FromPage({
+  page,
+  disabled,
+  onRead,
+  onLetGo,
+}: {
+  page: string | null;
+  disabled: boolean;
+  onRead: (found: TCrmPage) => void;
+  onLetGo: () => void;
+}) {
+  const [url, setUrl] = useState("");
+  const look = useLookAtPage();
+  const read = () => {
+    if (url.trim() && !look.isPending) look.mutate(url, { onSuccess: onRead });
+  };
+  if (page)
+    return (
+      <p className="flex min-h-9 items-center gap-2 text-sm">
+        <Icon
+          icon="solar:global-linear"
+          className="text-muted-foreground size-4 shrink-0"
+          aria-hidden
+        />
+        <span className="min-w-0 truncate font-medium">{placeOf(page)}</span>
+        <span className="text-subtle-foreground shrink-0 text-xs">
+          Read again every hour
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Another page"
+          className="text-subtle-foreground ml-auto"
+          onClick={onLetGo}
+        >
+          <Icon icon="solar:close-linear" aria-hidden />
+        </Button>
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-2">
+        <Input
+          type="url"
+          inputMode="url"
+          value={url}
+          disabled={disabled}
+          aria-label="Address of a page"
+          aria-invalid={look.isError}
+          placeholder="Or a web address"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            look.reset();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            // It reads the page, and does not add the document yet.
+            event.preventDefault();
+            read();
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="shrink-0"
+          disabled={disabled || !url.trim()}
+          isLoading={look.isPending}
+          onClick={read}
+        >
+          Read
+        </Button>
+      </div>
+      {look.error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {look.error.errors?.[0]?.message ?? look.error.message}
+        </p>
       ) : null}
     </div>
   );

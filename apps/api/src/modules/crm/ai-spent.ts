@@ -8,21 +8,24 @@
 
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_KEPT = 100_000;
-const spent: { at: number; conversationId: string }[] = [];
+/** In a group each has a limit of their own: `author` is who asked. */
+type TWhere = { conversationId?: string; author?: string };
+const spent: ({ at: number } & TWhere)[] = [];
 
-export function note(conversationId: string, now = Date.now()): void {
-  spent.push({ at: now, conversationId });
+export function note(where: TWhere, now = Date.now()): void {
+  spent.push({ at: now, ...where });
   let old = 0;
   while (old < spent.length && now - (spent[old]?.at ?? 0) > DAY_MS) old++;
   if (spent.length - old > MAX_KEPT) old = spent.length - MAX_KEPT;
   if (old > 0) spent.splice(0, old);
 }
 
-/** Since then, in one chat or in all of them. */
-export const since = (from: Date, conversationId?: string): number =>
+/** Since then, for one of them, in one chat, or in all. */
+export const since = (from: Date, { conversationId, author }: TWhere = {}) =>
   spent.reduce(
     (sum, one) =>
       one.at > from.getTime() &&
+      (author === undefined || one.author === author) &&
       (conversationId === undefined || one.conversationId === conversationId)
         ? sum + 1
         : sum,

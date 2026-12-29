@@ -66,6 +66,7 @@ const schema = z.object({
   language: z.string().min(1, "Choose a language"),
   isFormal: z.boolean(),
   splitsReplies: z.boolean(),
+  staysOnTopic: z.boolean(),
   welcomeMessage: z.string(),
   fallbackMessage: z.string(),
   escalationMessage: z.string(),
@@ -94,6 +95,7 @@ const DEFAULTS: FormValues = {
   language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
   splitsReplies: true,
+  staysOnTopic: true,
   welcomeMessage: "",
   fallbackMessage: "",
   escalationMessage: "",
@@ -114,6 +116,7 @@ const toValues = (a: Agent): FormValues => ({
   language: a.language || "en",
   isFormal: a.isFormal ?? true,
   splitsReplies: a.splitsReplies ?? true,
+  staysOnTopic: a.staysOnTopic ?? true,
   welcomeMessage: a.welcomeMessage ?? "",
   fallbackMessage: a.fallbackMessage ?? "",
   escalationMessage: a.escalationMessage ?? "",
@@ -137,6 +140,7 @@ const toBody = (v: FormValues) => ({
   language: v.language,
   isFormal: v.isFormal,
   splitsReplies: v.splitsReplies,
+  staysOnTopic: v.staysOnTopic,
   welcomeMessage: text(v.welcomeMessage),
   fallbackMessage: text(v.fallbackMessage),
   escalationMessage: text(v.escalationMessage),
@@ -434,6 +438,19 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                         checked={field.value}
                         onCheckedChange={field.onChange}
                         aria-label="Splits long replies into several messages"
+                      />
+                    </Fact>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="staysOnTopic"
+                  render={({ field }) => (
+                    <Fact label="Only about your shop">
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-label="Declines what has nothing to do with your shop"
                       />
                     </Fact>
                   )}

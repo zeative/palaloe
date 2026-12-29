@@ -1,4 +1,5 @@
 import {
+  afterCall,
   CRM_AI_LANGUAGE_AUTO,
   isGenuineEmail,
   type TCrmEmail,
@@ -20,13 +21,16 @@ import {
   type TConversationForSending,
 } from "./conversation.service";
 import * as Events from "./events.service";
+import * as Memory from "./memory.service";
 import * as Outbound from "./outbound";
 import * as OwnTools from "./own-tools.service";
+import { isOfTeam, personOf } from "./person";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
 import * as ReplyCheck from "./reply-check.service";
 import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
+import * as ToolFiles from "./tool-files";
 import * as VoiceNotes from "./voice-notes.service";
 import { isIndonesian } from "./word-search";
 
@@ -42,8 +46,12 @@ import { isIndonesian } from "./word-search";
  * It stands down whenever a person is involved: a thread taken over, closed
  * or escalated, or answered by the team in the meantime, is left alone.
  *
- * In a group people talk to each other. It answers who calls it there, by a tag or
- * by a reply to what it wrote, and it stays: nothing it cannot do ends it for all.
+ * In a group people talk to each other. It answers who calls it there: by a tag, by a
+ * reply to what it wrote, or by a word the shop chose. And it stays: nothing it cannot
+ * do ends it for all.
+ *
+ * Someone may start over with it, by writing the word for that: it then knows nothing
+ * of what was said before.
  *
  * Everything runs in this process; a restart drops pending replies, and the
  * customer's next message starts a new one.
@@ -58,6 +66,14 @@ const TAG = /@\d{6,}/g;
 const DEFAULT_ESCALATION_TEXT: Record<string, string> = {
   id: "Baik kak, aku sambungkan ke tim kami ya. Mohon ditunggu sebentar 🙏",
   en: "Sure, I'm passing you to our team. They'll be with you shortly 🙏",
+};
+
+const STARTED_OVER: Record<string, { one: string; all: string }> = {
+  id: {
+    one: "Oke, kita mulai dari awal ya 👍",
+    all: "Oke, semua chat mulai dari awal 👍",
+  },
+  en: { one: "Okay, starting over 👍", all: "Okay, all chats start over 👍" },
 };
 
 /** Which of the two they would rather read. */
@@ -186,24 +202,38 @@ async function stillOurs(conversationId: string, lastSeenId: string) {
   return conversation;
 }
 
-const DAY_MS = 24 * 60 * 60_000;
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
 
 /**
  * Why the AI has answered enough for now; null while it has not. Every answer costs
  * the shop, sent or not, and a customer can write as often as they like.
  */
-export async function tooMany(conversationId: string): Promise<string | null> {
-  const { maxRepliesPerChat, maxRepliesPerDay } =
+export async function tooMany(
+  conversation: Pick<TConversationForSending, "id" | "platform" | "contact">,
+  /** In a group: whoever asked. The limit there is each one's own. */
+  author: string | null = null
+): Promise<string | null> {
+  const { team, maxRepliesPerChat, maxRepliesPerHour, maxRepliesPerDay } =
     await AiSettingsRepository.getConfig();
-  const since = new Date(Date.now() - DAY_MS);
-  if (
-    maxRepliesPerChat > 0 &&
-    (await ConversationRepository.aiRepliesSince(since, conversationId)) +
-      AiSpent.since(since, conversationId) >=
-      maxRepliesPerChat
-  ) {
-    return `The AI answered here ${maxRepliesPerChat} times in a day, which is its limit`;
+  const { id: conversationId } = conversation;
+  const theirs = async (since: Date) =>
+    author
+      ? (await ConversationRepository.aiAnswersTo(author, since)) +
+        AiSpent.since(since, { author })
+      : (await ConversationRepository.aiRepliesSince(since, conversationId)) +
+        AiSpent.since(since, { conversationId });
+  if (!isOfTeam(team, { ...conversation, authorId: author })) {
+    for (const [most, ms, time] of [
+      [maxRepliesPerHour, HOUR_MS, "an hour"],
+      [maxRepliesPerChat, DAY_MS, "a day"],
+    ] as const) {
+      if (most > 0 && (await theirs(new Date(Date.now() - ms))) >= most) {
+        return `The AI answered ${author ? "them" : "here"} ${most} times in ${time}, which is its limit`;
+      }
+    }
   }
+  const since = new Date(Date.now() - DAY_MS);
   if (
     maxRepliesPerDay > 0 &&
     (await ConversationRepository.aiRepliesSince(since)) +
@@ -247,13 +277,14 @@ export async function replyNow(conversationId: string): Promise<void> {
   const recent = theirs(
     await ConversationRepository.recentMessages(
       conversationId,
-      settings.historySize + MAX_PENDING
+      settings.historySize + MAX_PENDING,
+      conversation.aiSince
     )
   );
   if (!contact.isGroup) {
     const lastReplyAt = recent.findLastIndex((m) => m.sender !== "USER");
     const pending = recent.slice(lastReplyAt + 1).slice(-MAX_PENDING);
-    await answer(conversation, settings, recent, pending);
+    await hear(conversation, settings, recent, pending);
     return;
   }
 
@@ -267,9 +298,85 @@ export async function replyNow(conversationId: string): Promise<void> {
       .slice(-MAX_PENDING);
     // What was said after it is not what they asked about.
     const until = recent.findIndex(({ id }) => id === pending.at(-1)?.id);
-    await answer(conversation, settings, recent.slice(0, until + 1), pending);
+    await hear(conversation, settings, recent.slice(0, until + 1), pending);
   }
 }
+
+/** What someone says to it in a group, without how they called it. */
+export const withoutCall = (text: string, words: readonly string[]) => {
+  // The tag itself, "@6281234567890", asks nothing.
+  const said = text.replace(TAG, "").trim();
+  return afterCall(said, words) ?? said;
+};
+
+/** "one": this chat starts over; "all": every one does, which is for the team. */
+export function startsOver(
+  text: string,
+  word: string | null,
+  callWords: readonly string[] = []
+): "one" | "all" | null {
+  if (!word) return null;
+  const said = withoutCall(text, callWords).toLowerCase().replace(/\s+/g, " ");
+  if (said === word) return "one";
+  return [`${word} all`, `${word} semua`].includes(said) ? "all" : null;
+}
+
+/** Whether a message in a group is meant for it, by the word it starts with. */
+export async function isCalled(text: string, callWords: readonly string[]) {
+  if (afterCall(text, callWords) !== null) return true;
+  const { resetWord } = await AiSettingsRepository.getConfig();
+  return startsOver(text, resetWord, callWords) !== null;
+}
+
+/** Answers what is pending, or what of it came after they started over. */
+async function hear(
+  conversation: TConversationForSending,
+  settings: Awaited<ReturnType<typeof settingsFor>>,
+  history: THistory,
+  pending: THistory
+): Promise<void> {
+  const { resetWord, team } = await AiSettingsRepository.getConfig();
+  const { callWords } = conversation.channel;
+  const wayOf = ({ content }: THistory[number]) =>
+    startsOver(content, resetWord, callWords);
+  const at = pending.findLastIndex((message) => wayOf(message) !== null);
+  const said = pending[at];
+  if (!said) {
+    await answer(conversation, settings, history, pending);
+    return;
+  }
+  const isAll =
+    wayOf(said) === "all" &&
+    isOfTeam(team, { ...conversation, authorId: said.authorId });
+  await ConversationRepository.startOver(
+    said.createdAt,
+    isAll ? undefined : conversation.id
+  );
+  const rest = pending.slice(at + 1);
+  if (rest.length > 0) {
+    const later = history.filter(({ createdAt }) => createdAt > said.createdAt);
+    await answer(conversation, settings, later, rest);
+    return;
+  }
+  const current = await stillOurs(conversation.id, said.id);
+  if (!current) return;
+  const words =
+    STARTED_OVER[languageFor(settings, history, conversation)] ??
+    (STARTED_OVER.en as { one: string; all: string });
+  await send(current, isAll ? words.all : words.one, {
+    isSplit: false,
+    ...(conversation.contact.isGroup ? { quoted: said } : {}),
+  });
+}
+
+const languageFor = (
+  { persona }: Awaited<ReturnType<typeof settingsFor>>,
+  history: THistory,
+  { contact }: TConversationForSending
+) =>
+  persona.language === CRM_AI_LANGUAGE_AUTO
+    ? theirLanguage(history, contact.noWhatsapp)
+    : persona.language;
 
 /** Answers what is pending, the end of this history. */
 async function answer(
@@ -286,7 +393,8 @@ async function answer(
   const { isGroup } = conversation.contact;
   const giveUp = isGroup ? keepQuiet : escalate;
 
-  const enough = await tooMany(conversationId);
+  const author = isGroup ? lastSeen.authorId : null;
+  const enough = await tooMany(conversation, author);
   if (enough) {
     await giveUp(conversation, enough);
     return;
@@ -309,11 +417,14 @@ async function answer(
     await VoiceNotes.hear(history);
     const question = pending
       .map((m) => (m.mediaType ? textOf(m) : m.content).trim())
-      // The tag itself, "@6281234567890", asks nothing.
-      .map((text) => (isGroup ? text.replace(TAG, "").trim() : text))
+      .map((text) => (isGroup ? withoutCall(text, channel.callWords) : text))
       .filter(Boolean)
       .join("\n");
     const guardMode = channel.replyGuardMode;
+    const person = personOf({
+      contact: conversation.contact,
+      authorId: author,
+    });
 
     isPaid = true;
     const composed = await compose({
@@ -322,6 +433,7 @@ async function answer(
       settings,
       history: history.slice(-(settings.historySize + pending.length)),
       question,
+      person,
       ...(isGroup
         ? {
             asker: {
@@ -353,11 +465,7 @@ async function answer(
       }).catch(() => undefined);
     }
 
-    const { language: chosen } = settings.persona;
-    const language =
-      chosen === CRM_AI_LANGUAGE_AUTO
-        ? theirLanguage(history, conversation.contact.noWhatsapp)
-        : chosen;
+    const language = languageFor(settings, history, conversation);
     let answer = composed.text;
     if (composed.escalation) {
       answer =
@@ -366,7 +474,9 @@ async function answer(
     }
     // What the shop wrote for a handover says nothing of a file.
     const files = composed.escalation ? [] : composed.files;
-    if (!answer && files.length === 0) answer = settings.fallbackMessage ?? "";
+    if (!answer && files.length + composed.found.length === 0) {
+      answer = settings.fallbackMessage ?? "";
+    }
 
     // The company's own say on it. What the shop wrote itself needs none.
     let heldBack: string | null = null;
@@ -384,6 +494,15 @@ async function answer(
       });
       if (looked.send) answer = looked.text;
       else heldBack = looked.reason;
+    }
+
+    if (!silenced && heldBack === null && !composed.escalation) {
+      const own = await ToolFiles.bringAll(composed.found, platform);
+      files.push(...own.files);
+      // On a marketplace a link elsewhere is against its rules.
+      if (own.links.length > 0 && platform !== "TIKTOK_SHOP") {
+        answer = [answer, ...own.links].filter(Boolean).join("\n\n");
+      }
     }
 
     // Make sure nobody stepped in while the model was thinking.
@@ -432,6 +551,9 @@ async function answer(
       ...(isGroup ? { quoted: lastSeen } : {}),
     });
     if (!isOut) return;
+    if (composed.learned) {
+      await Memory.learn(person, { ...composed.learned, inGroup: isGroup });
+    }
     if (composed.escalation) {
       await escalate(current, composed.escalation.reason);
     }
@@ -442,7 +564,9 @@ async function answer(
     const current = await stillOurs(conversationId, lastSeen.id);
     if (current) await giveUp(current, `The AI could not answer: ${reason}`);
   } finally {
-    if (isPaid && !isSent) AiSpent.note(conversationId);
+    if (isPaid && !isSent) {
+      AiSpent.note({ conversationId, ...(author ? { author } : {}) });
+    }
     Realtime.publish(platform, "ai_typing_stop", { conversationId });
   }
 }

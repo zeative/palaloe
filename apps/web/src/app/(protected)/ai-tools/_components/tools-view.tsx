@@ -33,6 +33,7 @@ import { CanEditProvider, useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { plural } from "@/utils/format";
+import { McpServers } from "./mcp-servers";
 import { ToolEditor } from "./tool-editor";
 
 /** To start from: the hard part of the first one is to think of it. */
@@ -119,6 +120,7 @@ export function ToolsView() {
             <span className="text-subtle-foreground text-sm">None</span>
           )}
         </Section>
+        <McpServers />
       </CanEditProvider>
       <BuiltIn />
       {editing ? (

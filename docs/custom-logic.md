@@ -5,11 +5,12 @@ system has to hear of a sale. They do not go into Palaloe. They stay in a servic
 own, and Palaloe talks to it over HTTP, so you can change them any day and still update
 Palaloe with one press.
 
-There are four doors:
+There are five doors:
 
 | | What for | Where |
 |---|---|---|
 | [Tools for the AI](#tools-for-the-ai) | The AI asks your system something, or has it do something | AI, Tools |
+| [MCP servers](#mcp-servers) | The same, with tools somebody has made already | AI, Tools |
 | [A check on every reply](#a-check-on-every-reply) | Your system sees each answer of the AI before the customer does | AI, Chats |
 | [Webhooks](#webhooks) | Your system hears what happens | Settings, Webhooks |
 | [The API](api.md) | Your system reads and changes what is in Palaloe | Settings, API |
@@ -88,6 +89,8 @@ own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
 - **"It changes something there"** is for tools that book, cancel or pay. The AI does not use
   them for a draft, which someone may never send. It may still ask twice: let `id`, or what is
   being booked, tell you.
+- **Files.** An address of a file in your answer can go out as that file: `{ "invoice": {
+  "pdf": "https://…/INV-2041.pdf" } }`. [How it finds them](bot.md#what-it-can-do).
 - An answer other than 2xx, or none, is told to the AI as "it failed". The tool's line on the
   page says why.
 - `isTest` is true when it comes from "Try it", or from the sample shop.
@@ -95,6 +98,26 @@ own words, so name things clearly: `{ "plan": "Gold", "until": "2027-03-01" }`.
   `chat.isGroup` is true, `chat.from` is whoever asked, or null when WhatsApp hides their
   number, and `customer` is null. Everyone in the group reads what it makes of your answer.
   `handOver` takes the AI out of the whole group until a person gives it back.
+
+## MCP servers
+
+Many services come with an [MCP](https://modelcontextprotocol.io) server: a box of tools, each
+with a description for an AI. Enter its address, and a key if it wants one, and choose which of
+them your AI may use, in chats and on calls.
+
+- **What only looks up or adds is on from the start.** What changes or deletes is off, and so is
+  what does not say: a customer may talk the AI into it. The server says which is which, so
+  switch on only what you would let any customer do.
+- **The key** is sent as `Authorization: Bearer …` and kept encrypted. Signing in to a server with an
+  account is not possible yet.
+- **Tell it who is writing** sends who it is, as the platform says, in `_meta` of each call:
+  `io.github.zeative.palaloe/customer`, `/chat` and `/isTest`, in the shapes above. What the AI
+  passes as arguments is only what someone typed.
+- **In groups too** is off, as everyone there reads the answer.
+- Up to 10 servers, with 40 tools on at each. Fewer is better: the model reads all of them before
+  every answer. What a server has is looked up again twice a day, and a new tool starts out off.
+- It takes servers over "Streamable HTTP", of the versions with and without a session. One that runs
+  as a program on a computer needs a bridge.
 
 ## A check on every reply
 

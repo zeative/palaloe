@@ -47,8 +47,9 @@ Linked devices, or type a code there instead. Messages sent and read on the phon
 up here too. So do its groups, which can be switched off for each number. Status updates
 are left out.
 
-**The AI in groups** is off until you switch on "In groups" for that number, under AI,
-Chats. It answers whoever tags the number or replies to what the AI wrote, and quotes
+**The AI in groups** is off until you switch on "Groups" for that number, under AI,
+Chats, where you also choose which. It answers whoever tags the number, replies to what
+the AI wrote or starts with [a word you chose](bot.md#whom-it-answers), and quotes
 them; the rest is people talking to each other. It tells nobody's orders there and hands
 nothing over: where it has no answer it says so, or nothing. Your team can write in
 between. "Take over" keeps it out of that one group, and the switch in the chat lets it

@@ -37,8 +37,11 @@ import { MESSAGE_SELECT } from "./conversation.repository";
 import type { TConversationForSending } from "./conversation.service";
 import * as Events from "./events.service";
 import * as KnowledgeIndexer from "./knowledge.indexer";
+import * as McpServers from "./mcp.service";
+import * as Memory from "./memory.service";
 import * as Outbound from "./outbound";
 import * as OwnTools from "./own-tools.service";
+import { personOf } from "./person";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
 import { textOf } from "./text-of";
@@ -272,7 +275,7 @@ export async function rings(input: {
     const isRinging = () => one.call.state === "ringing" && !one.call.by;
     const pickUp = async () => {
       // It goes on ringing for the team.
-      const enough = await tooMany(conversation.id);
+      const enough = await tooMany({ ...conversation, contact: full.contact });
       if (enough) {
         log.warn("The AI lets a call ring", { reason: enough });
         return;
@@ -503,6 +506,9 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
       })
       .filter(Boolean)
       .join("\n");
+    const memories = settings.remembers
+      ? await Memory.of(personOf(conversation), { inGroup: false })
+      : [];
     // Turned off, there is nothing to know and nothing to look up.
     const knowledge = settings.rag
       ? await KnowledgeIndexer.everything(BY_HEART, isSample(conversation.id))
@@ -511,9 +517,15 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
       isDraft: false,
       isGroup: conversation.contact.isGroup,
     });
+    const mcp = McpServers.offered(settings.mcp, {
+      isDraft: false,
+      isGroup: conversation.contact.isGroup,
+      own,
+    });
     const tools = [
       ...settings.tools,
       ...own.map(OwnTools.asTool),
+      ...mcp.map(McpServers.asTool),
       ...(knowledge === null ? [SEARCH] : []),
       HANG_UP,
     ];
@@ -535,7 +547,11 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
       offered: new Set(tools.map((tool) => tool.function.name)),
       used: new Set(),
       own,
+      mcp,
+      // The call goes on; each of them has little time as it is.
+      until: Number.POSITIVE_INFINITY,
       usedOwn: new Set(),
+      found: null,
       chat: OwnTools.chatOf(conversation, { isCall: true }),
     };
     const voice = await Voice.open(
@@ -545,7 +561,8 @@ async function brief(one: TLive, talker: TAiTalker): Promise<void> {
           persona: settings.persona,
           customerName: conversation.contact.name || null,
           toolNames: tools.map((tool) => tool.function.name),
-          ownTools: own,
+          ownTools: [...own, ...McpServers.linesOf(mcp)],
+          memories: memories.map(({ fact }) => fact),
           about: isTheirs ? null : (one.about ?? ""),
           language: spoken.language,
           isOnly: spoken.hears.length === 1,
@@ -634,7 +651,7 @@ function countMinutes(one: TLive, talker: TAiTalker, minutes = 0) {
   if (minutes === 0 && talker.isCounted) return;
   talker.isCounted = true;
   if (minutes < AI_CALL_MINUTES) {
-    AiSpent.note(one.call.conversationId);
+    AiSpent.note({ conversationId: one.call.conversationId });
     after(one, 60_000, () => countMinutes(one, talker, minutes + 1));
     return;
   }

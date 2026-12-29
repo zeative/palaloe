@@ -23,6 +23,7 @@ import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
 import * as Web from "$pkg/whatsapp-web";
 import * as Providers from "./ai-providers.service";
+import * as AiReach from "./ai-reach.service";
 import * as AiReply from "./ai-reply";
 import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
@@ -39,16 +40,19 @@ import * as TiktokService from "./tiktok.service";
 
 /**
  * Where a new or reopened conversation lands: with the AI when the channel
- * has AI replies on (and a provider is connected), else with the team.
+ * has AI replies on (and a provider is connected), else with the team. Without a
+ * contact: whether the AI can answer there at all.
  */
 export async function openStatusFor(
-  channelId: string
+  channelId: string,
+  contactId?: string
 ): Promise<"AI_HANDLED" | "AGENT_HANDLED"> {
   const channel = await ChannelRepository.findById(channelId);
   // Never Shopee: its chat API terms prohibit chatbot replies.
   return channel?.chatbotEnabled &&
     channel.type !== "SHOPEE" &&
-    (await Providers.isReady())
+    (await Providers.isReady()) &&
+    (!contactId || (await AiReach.isFor(channel, contactId)))
     ? "AI_HANDLED"
     : "AGENT_HANDLED";
 }
@@ -522,6 +526,10 @@ export async function updateStatus(
     ...(data.status === "AI_HANDLED" || data.status === "RESOLVED"
       ? { escalationResolved: true }
       : {}),
+    // It stays that way when the AI is turned off for the account and on again.
+    ...(isGroup && data.status !== "RESOLVED"
+      ? { answersHere: data.status === "AI_HANDLED" }
+      : {}),
     ...(data.status === "RESOLVED" ? { unreadCount: 0 } : {}),
   });
   Realtime.publish(conversation.platform, "conversation_updated", {
@@ -543,10 +551,10 @@ export async function reset(id: string): Promise<Result<unknown>> {
   await ConversationRepository.clearMessages(id);
   await Activity.note("chat_cleared", { about: conversation.contact.name });
   const updated = await ConversationRepository.update(id, {
-    status:
-      conversation.contact.isGroup && !conversation.channel.answersGroups
-        ? "AGENT_HANDLED"
-        : await openStatusFor(conversation.channelId),
+    status: await openStatusFor(
+      conversation.channelId,
+      conversation.contact.id
+    ),
     assignedTo: null,
     escalationReason: null,
     escalationResolved: false,

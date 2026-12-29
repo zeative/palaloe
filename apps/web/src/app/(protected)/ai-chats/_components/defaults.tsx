@@ -1,12 +1,18 @@
 "use client";
 
-import { parseModelRef } from "@palaloe/contracts";
+import {
+  TEAM_MAX,
+  parseModelRef,
+  personKeyOf,
+  personLabel,
+} from "@palaloe/contracts";
 import { useEffect } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Chips } from "@/components/chips";
 import { ErrorState } from "@/components/error-state";
 import { RefreshFailed, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
@@ -51,9 +57,17 @@ const schema = z.object({
   ragTopK: whole("a number of passages"),
   ragMinScore: z.number().min(0).max(1),
   maxHistoryMessages: whole("a message count"),
+  maxRepliesPerHour: limit,
   maxRepliesPerChat: limit,
   maxRepliesPerDay: limit,
   autoTitleEnabled: z.boolean(),
+  team: z.array(z.string()),
+  resetWord: z
+    .string()
+    .trim()
+    .max(30, "30 letters at most")
+    .refine((word) => word.length !== 1, "Two letters at least"),
+  remembers: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -65,9 +79,13 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
   ragTopK: c.ragTopK,
   ragMinScore: c.ragMinScore,
   maxHistoryMessages: c.maxHistoryMessages,
+  maxRepliesPerHour: c.maxRepliesPerHour,
   maxRepliesPerChat: c.maxRepliesPerChat,
   maxRepliesPerDay: c.maxRepliesPerDay,
   autoTitleEnabled: c.autoTitleEnabled,
+  team: c.team,
+  resetWord: c.resetWord ?? "",
+  remembers: c.remembers,
 });
 
 const errorMessage = (err: unknown) =>
@@ -104,6 +122,7 @@ function NumberRow({
     | "defaultMaxTokens"
     | "ragTopK"
     | "maxHistoryMessages"
+    | "maxRepliesPerHour"
     | "maxRepliesPerChat"
     | "maxRepliesPerDay";
   label: string;
@@ -303,21 +322,87 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             <NumberRow
               control={form.control}
               name="maxHistoryMessages"
-              label="Messages it remembers"
+              label="Messages it looks back on"
+            />
+            <FormField
+              control={form.control}
+              name="remembers"
+              render={({ field }) => (
+                <Row label="Remembers people">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </Row>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="resetWord"
+              render={({ field }) => (
+                <Row label="Word to start over">
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      placeholder="/rst"
+                      className="h-8 w-28 text-right"
+                    />
+                  </FormControl>
+                </Row>
+              )}
             />
           </Section>
-          <Section id="limits" title="At most, a day">
+          <Section id="limits" title="Replies, at most">
+            <NumberRow
+              control={form.control}
+              name="maxRepliesPerHour"
+              label="To one customer, an hour"
+              isLimit
+            />
             <NumberRow
               control={form.control}
               name="maxRepliesPerChat"
-              label="Replies to one customer"
+              label="To one customer, a day"
               isLimit
             />
             <NumberRow
               control={form.control}
               name="maxRepliesPerDay"
-              label="Replies to everyone"
+              label="To everyone, a day"
               isLimit
+            />
+          </Section>
+          <Section
+            id="team"
+            title={
+              <>
+                Your team
+                <span className="text-subtle-foreground ml-2 text-xs font-normal">
+                  No limit for them
+                </span>
+              </>
+            }
+          >
+            <FormField
+              control={form.control}
+              name="team"
+              render={({ field }) => (
+                <Chips
+                  label="Number, username or email of someone on your team"
+                  value={field.value}
+                  onChange={field.onChange}
+                  read={personKeyOf}
+                  show={personLabel}
+                  wrong="Enter a number, a username or an email address"
+                  max={TEAM_MAX}
+                  placeholder="+62 812-3456-7890"
+                />
+              )}
             />
           </Section>
 
