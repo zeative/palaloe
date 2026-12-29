@@ -1,5 +1,6 @@
 import {
   CALL_FRAME,
+  CALL_RATE,
   CRM_AI_LANGUAGE_AUTO,
   isViaPhone,
   type TCall,
@@ -22,14 +23,14 @@ import type { TLine, TLineHandlers } from "$pkg/voice/line";
 import { bytesOf, Mouth, samplesOf } from "$pkg/voice/pcm";
 import { listenForCalls } from "$pkg/whatsapp-web";
 import * as WebCalls from "$pkg/whatsapp-web/calls";
+import { buildCallPrompt } from "./ai-call-prompt";
 import { settingsFor } from "./ai-compose";
-import { buildCallPrompt } from "./ai-prompt";
 import * as Providers from "./ai-providers.service";
 import { escalate, tooMany } from "./ai-reply";
 import * as AiSpent from "./ai-spent";
 import { runTool, type TToolContext } from "./ai-tools";
 import * as Automations from "./automation.engine";
-import { languagesOf } from "./call-language";
+import { languagesOf, phrasesIn } from "./call-language";
 import * as ChannelRepository from "./channel.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { MESSAGE_SELECT } from "./conversation.repository";
@@ -57,6 +58,14 @@ import { announceMessage, touchConversation } from "./webhook.service";
 const RING_MS = 60_000;
 /** Time for someone on the team to be quicker than the AI. */
 const AI_WAITS_MS = 4_000;
+/** Of that, what it takes the AI to have its first words ready. */
+const AI_PREPARES_MS = 2_800;
+/** Kept of what they say before the AI listens, in frames: ten seconds. */
+const EARLY = 167;
+/** By then somebody was heard, or the sound does not get here. */
+const DEAF_MS = 15_000;
+/** What it says last is heard to the end. */
+const GOODBYE_MS = 1_500;
 /** By then it is no question any more. */
 const AI_CALL_MINUTES = 30;
 /** A browser that lost its connection gets this long to come back. */
@@ -76,7 +85,30 @@ type TTalker =
       hangUp: (() => void) | null;
       gone: ReturnType<typeof setTimeout> | null;
     }
-  | { kind: "ai"; voice: Voice.TVoice | null };
+  | TAiTalker;
+
+type TAiTalker = {
+  kind: "ai";
+  voice: Voice.TVoice | null;
+  isBriefed: boolean;
+  /** What they said before it could hear. */
+  early: Int16Array[];
+  /** Its first words, thought of while the phone still rings. */
+  sound: Int16Array[];
+  lines: TCall["lines"];
+  leaving: ReturnType<typeof setTimeout> | null;
+  isCounted: boolean;
+};
+const newAi = (): TAiTalker => ({
+  kind: "ai",
+  voice: null,
+  isBriefed: false,
+  early: [],
+  sound: [],
+  lines: [],
+  leaving: null,
+  isCounted: false,
+});
 
 type TLive = {
   call: TCall;
@@ -92,6 +124,9 @@ type TLive = {
   line: TLine | null;
   mouth: Mouth;
   talker: TTalker | null;
+  /** The AI, getting ready to pick up. */
+  ready: TAiTalker | null;
+  isHeard: boolean;
   timers: Set<ReturnType<typeof setTimeout>>;
   /** Nobody is told of it: calls are off on this account. */
   isQuiet: boolean;
@@ -110,6 +145,7 @@ const after = (one: TLive, ms: number, run: () => void) => {
   }, ms);
   timer.unref();
   one.timers.add(timer);
+  return timer;
 };
 
 function tell({ call, isQuiet }: TLive) {
@@ -174,8 +210,14 @@ async function begin(
     external: input.external,
     ringing: input.ringing ?? null,
     line: null,
-    mouth: new Mouth((frame) => one.line?.say(frame)),
+    mouth: new Mouth(
+      (frame) => one.line?.say(frame),
+      undefined,
+      () => one.line?.isSteady === true
+    ),
     talker: null,
+    ready: null,
+    isHeard: false,
     timers: new Set(),
     isQuiet: input.isQuiet ?? false,
     about: input.about ?? null,
@@ -227,17 +269,24 @@ export async function rings(input: {
     created
   );
   if (channel.calls === "AI") {
-    after(one, AI_WAITS_MS, () => {
-      const pickUp = async () => {
-        // It goes on ringing for the team.
-        const enough = await tooMany(conversation.id);
-        if (enough) {
-          log.warn("The AI lets a call ring", { reason: enough });
-          return;
-        }
-        if (one.call.state !== "ringing" || one.call.by) return;
-        await answerAs(one, "ai");
-      };
+    const isRinging = () => one.call.state === "ringing" && !one.call.by;
+    const pickUp = async () => {
+      // It goes on ringing for the team.
+      const enough = await tooMany(conversation.id);
+      if (enough) {
+        log.warn("The AI lets a call ring", { reason: enough });
+        return;
+      }
+      if (!isRinging()) return;
+      prepare(one);
+      after(one, AI_PREPARES_MS, () => {
+        if (!isRinging()) return;
+        answerAs(one, "ai").catch((error) =>
+          log.error("The AI could not pick up", { error })
+        );
+      });
+    };
+    after(one, AI_WAITS_MS - AI_PREPARES_MS, () => {
       pickUp().catch((error) =>
         log.error("The AI could not pick up", { error })
       );
@@ -245,11 +294,20 @@ export async function rings(input: {
   }
 }
 
+/** It knows whom it speaks to, and what to say first, by the time it picks up. */
+function prepare(one: TLive) {
+  one.ready = newAi();
+  void brief(one, one.ready);
+}
+
 const handlers = (one: TLive): TLineHandlers => ({
   heard: (frame) => {
     const { talker } = one;
+    one.isHeard ||= frame.some((sample) => Math.abs(sample) > 200);
     if (talker?.kind === "person") talker.play?.(bytesOf(frame));
-    else talker?.voice?.hear(frame);
+    else if (talker?.voice) talker.voice.hear(frame);
+    // Their "halo?" while it gets ready is heard as well.
+    else if (talker && talker.early.push(frame) > EARLY) talker.early.shift();
   },
   answered: () => {
     if (one.call.state === "active" || one.call.state === "ended") return;
@@ -257,8 +315,12 @@ const handlers = (one: TLive): TLineHandlers => ({
     one.call.answeredAt = new Date().toISOString();
     one.mouth.start();
     tell(one);
-    // It speaks once someone listens.
-    if (one.talker?.kind === "ai" && !one.talker.voice) void brief(one);
+    after(one, DEAF_MS, () => {
+      if (!one.isHeard) log.warn("Nothing is heard on a call");
+    });
+    if (one.talker?.kind !== "ai") return;
+    if (!one.talker.isBriefed) void brief(one, one.talker);
+    countMinutes(one, one.talker);
   },
   ended: () => void end(one, one.call.answeredAt ? "answered" : "missed"),
 });
@@ -286,9 +348,14 @@ async function answerAs(one: TLive, who: "ai" | string): Promise<void> {
 function plugIn(one: TLive, who: "ai" | string) {
   unplug(one);
   one.mouth.clear();
+  if (who !== "ai") giveBack(one);
   if (who === "ai") {
     one.mouth.most = Number.POSITIVE_INFINITY;
-    one.talker = { kind: "ai", voice: null };
+    const ai = one.ready ?? newAi();
+    one.ready = null;
+    one.talker = ai;
+    for (const pcm of ai.sound.splice(0)) one.mouth.add(pcm);
+    one.call.lines.push(...ai.lines.splice(0));
   } else {
     one.mouth.most = LATE_MS;
     one.talker = {
@@ -305,11 +372,18 @@ function plugIn(one: TLive, who: "ai" | string) {
 function unplug(one: TLive) {
   const { talker } = one;
   one.talker = null;
+  if (talker?.kind === "ai" && talker.leaving) clearTimeout(talker.leaving);
   if (talker?.kind === "ai") talker.voice?.close();
   else if (talker) {
     if (talker.gone) clearTimeout(talker.gone);
     talker.hangUp?.();
   }
+}
+
+/** Somebody was quicker: the AI is not needed. */
+function giveBack(one: TLive) {
+  one.ready?.voice?.close();
+  one.ready = null;
 }
 
 /** Nobody at the other end: the customer is not left with silence. */
@@ -363,32 +437,49 @@ const SEARCH: TTool = {
     },
   },
 };
+const msOf = (sound: Int16Array[]) =>
+  (sound.reduce((sum, { length }) => sum + length, 0) / CALL_RATE) * 1000;
+
 const HANG_UP: TTool = {
   type: "function",
   function: {
     name: Voice.HANG_UP,
-    description: "Ends the call. Only after you both said goodbye.",
+    description:
+      "Ends the call. Call it together with your goodbye, once they are done.",
     parameters: { type: "object", properties: {} },
   },
 };
 
 /** Tells the AI who it speaks for and to, and lets it begin. */
-async function brief(one: TLive): Promise<void> {
-  const { talker, call } = one;
-  if (talker?.kind !== "ai") return;
+async function brief(one: TLive, talker: TAiTalker): Promise<void> {
+  const { call } = one;
+  talker.isBriefed = true;
+  /** On the line, or about to be. */
+  const isOn = () => one.talker === talker;
+  const isWanted = () => isOn() || one.ready === talker;
   const giveUp = async (reason: string) => {
     log.error("The AI could not speak on a call", { reason });
-    if (one.talker !== talker) return;
-    const conversation = await ConversationRepository.findForSending(
-      call.conversationId
-    );
-    if (conversation) {
-      await escalate(
-        conversation,
-        `The AI could not speak on a call: ${reason}`
-      );
+    if (!isWanted()) return;
+    // It is told once more when it picks up.
+    if (!isOn()) {
+      one.ready = null;
+      return;
     }
+    // The line is not left open, whatever comes of telling the team.
     await end(one, "answered");
+    try {
+      const conversation = await ConversationRepository.findForSending(
+        call.conversationId
+      );
+      if (conversation) {
+        await escalate(
+          conversation,
+          `The AI could not speak on a call: ${reason}`
+        );
+      }
+    } catch (error) {
+      log.error("The team was not told of a call", { error });
+    }
   };
   try {
     const conversation = await ConversationRepository.findForSending(
@@ -458,6 +549,7 @@ async function brief(one: TLive): Promise<void> {
           about: isTheirs ? null : (one.about ?? ""),
           language: spoken.language,
           isOnly: spoken.hears.length === 1,
+          hasCues: Voice.hasCues(speaker),
           knowledge,
           history,
           now: new Date(),
@@ -467,56 +559,67 @@ async function brief(one: TLive): Promise<void> {
           : "They have just picked up. Greet them, say who you are and why you call.",
         ...(isTheirs && how.greeting ? { greeting: how.greeting } : {}),
         ...spoken,
+        phrases: phrasesIn(spoken.language),
         tools,
       },
       {
         speak: (pcm) => {
-          if (one.talker === talker) one.mouth.add(pcm);
+          if (isOn()) one.mouth.add(pcm);
+          else talker.sound.push(pcm);
         },
         interrupted: () => {
-          if (one.talker !== talker) return 0;
-          const { pending } = one.mouth;
-          one.mouth.clear();
+          const pending = isOn() ? one.mouth.pending : msOf(talker.sound);
+          if (isOn()) one.mouth.clear();
+          else talker.sound = [];
           return pending;
         },
-        left: () => (one.talker === talker ? one.mouth.pending : 0),
+        left: () => (isOn() ? one.mouth.pending : msOf(talker.sound)),
         hold: (isHeld) => {
-          if (one.talker === talker) one.mouth.isHeld = isHeld;
+          if (isOn()) one.mouth.isHeld = isHeld;
         },
         said: (line) => {
-          if (!line.text.trim() || call.lines.length >= MAX_LINES) return;
-          call.lines.push({ ...line, text: line.text.trim().slice(0, 2000) });
-          tell(one);
+          const text = line.text.trim().slice(0, 2000);
+          const lines = isOn() ? call.lines : talker.lines;
+          if (!text || lines.length >= MAX_LINES) return;
+          lines.push({ ...line, text });
+          if (isOn()) tell(one);
+        },
+        stay: () => {
+          if (talker.leaving) clearTimeout(talker.leaving);
+          talker.leaving = null;
         },
         run: async (name, args) => {
           if (name === Voice.HANG_UP) {
             // What it is still saying is heard to the end.
-            after(one, one.mouth.pending + 1_500, () => {
-              if (one.talker === talker) void end(one, "answered");
+            talker.leaving = after(one, one.mouth.pending + GOODBYE_MS, () => {
+              if (isOn()) void end(one, "answered");
             });
             return JSON.stringify({ done: true });
           }
           if (name === "search_knowledge") {
             return lookUp(args, settings, isSample(conversation.id));
           }
-          const answer = await runTool(name, args, context);
-          if (context.escalation) {
-            const { reason } = context.escalation;
-            context.escalation = null;
-            await escalate(conversation, reason);
+          try {
+            const answer = await runTool(name, args, context);
+            if (context.escalation) {
+              const { reason } = context.escalation;
+              context.escalation = null;
+              await escalate(conversation, reason);
+            }
+            return answer;
+          } catch (error) {
+            log.error("A tool failed on a call", { tool: name, error });
+            return JSON.stringify({ error: "It did not work" });
           }
-          return answer;
         },
         lost: (reason) => void giveUp(reason),
         timed: ({ think, speak }) => one.waits.push([think, speak]),
       }
     );
     // Taken over, or over, while it was being told.
-    if (one.talker !== talker) voice.close();
-    else {
-      talker.voice = voice;
-      countMinutes(one, talker);
-    }
+    if (!isWanted()) return voice.close();
+    talker.voice = voice;
+    for (const frame of talker.early.splice(0)) voice.hear(frame);
   } catch (error) {
     await giveUp(error instanceof Error ? error.message : "Unknown error");
   }
@@ -526,8 +629,10 @@ async function brief(one: TLive): Promise<void> {
  * A minute on the phone is paid for like an answer in a chat, and counts as one. Who
  * goes on for half an hour is somebody for the team.
  */
-function countMinutes(one: TLive, talker: TTalker, minutes = 0) {
+function countMinutes(one: TLive, talker: TAiTalker, minutes = 0) {
   if (one.talker !== talker || one.call.outcome) return;
+  if (minutes === 0 && talker.isCounted) return;
+  talker.isCounted = true;
   if (minutes < AI_CALL_MINUTES) {
     AiSpent.note(one.call.conversationId);
     after(one, 60_000, () => countMinutes(one, talker, minutes + 1));
@@ -572,6 +677,7 @@ async function end(one: TLive, outcome: TCallOutcome): Promise<void> {
   for (const timer of one.timers) clearTimeout(timer);
   one.mouth.stop();
   unplug(one);
+  giveBack(one);
   void one.line?.hangUp();
   tell(one);
   if (one.waits.length > 0) {
@@ -803,6 +909,8 @@ export async function start(
   });
   one.call.by = by === "ai" ? "ai" : { userId };
   plugIn(one, by === "ai" ? "ai" : userId);
+  // Its first words are ready when they pick up.
+  if (one.talker?.kind === "ai") void brief(one, one.talker);
   tell(one);
   try {
     if (isViaPhone(channel)) {

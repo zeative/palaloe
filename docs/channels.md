@@ -127,7 +127,12 @@ before you choose it.
 | **OpenAI, Gemini** | one model of theirs does all of it | |
 
 With "Automatic" the first of these that is connected speaks. A voice that grew up in your
-language sounds best in it; the list has those on top.
+language sounds best in it; the list has those on top, and says what each was recorded for.
+Take one made for conversation: one from an advert sounds like an advert on the phone, too.
+
+ElevenLabs' v4 models act out what they say, at a pace of their own, so they have no "Speed" and
+no "Style". They stay on the line for the whole call, which is what makes one sentence carry on
+from the last.
 
 ### How long they wait
 
@@ -140,10 +145,14 @@ press it again:
 | **Answers with** | The most. A small, quick model is the one for calls; chats keep theirs |
 | **Thinks before it speaks** | "No" is the quickest. A model that cannot do without thinks as little as it can |
 | **Waits when they pause** | How long it is quiet before it answers. "Short" interrupts people who think out loud |
-| **Can be interrupted** | "Normal" takes some words that mean something, or one like "stop" or "tunggu". An "iya", a cough, a radio and its own voice from their speaker do not stop it. After a single word it finishes its sentence and answers |
+| **Can be interrupted** | "Normal" takes some words that mean something, or one like "stop" or "tunggu". An "iya", a cough, a radio and its own voice from their speaker do not stop it. After a single word it finishes its sentence and answers. Gemini goes by the sound alone |
 | **Starts before they finish** | It thinks when they seem done and speaks once they are. An answer in vain costs its tokens. ElevenLabs, Cartesia and Deepgram |
 | **Speaks with**, **Hears with** | The ones marked "Fast" are made for this. Who hears need not be who speaks |
 | **First words** | Written by you, they are said at once, with no model in between |
+
+While something takes long it says "hmm" and then that it takes a moment. When nobody says
+anything for eight seconds it asks whether they are still there, and hangs up with a goodbye when
+nothing comes after that. Someone who asked it to wait gets longer.
 
 What a shop wrote down in documents and FAQs is known by heart on a call, up to about
 fifteen pages. Beyond that the AI looks things up while they wait, which takes another second.

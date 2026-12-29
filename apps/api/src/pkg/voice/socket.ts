@@ -14,12 +14,15 @@ export function connect(
     isReady,
     handle,
     lost,
+    openMs = OPEN_MS,
   }: {
     greet?: (send: TSend) => void;
     /** Left out where nothing is said before the first words. */
     isReady?: (event: TEvent) => boolean;
     handle: (event: TEvent, send: TSend) => void;
     lost: (reason: string) => void;
+    /** Where somebody waits, the next try is worth more than a late answer. */
+    openMs?: number;
   }
 ): Promise<{ send: TSend; close: () => void }> {
   return new Promise((resolve, reject) => {
@@ -52,7 +55,7 @@ export function connect(
       clearTimeout(late);
       resolve({ send, close });
     };
-    const late = setTimeout(() => fail("It did not answer in time"), OPEN_MS);
+    const late = setTimeout(() => fail("It did not answer in time"), openMs);
     socket.onopen = () => {
       greet?.(send);
       if (!isReady) open();

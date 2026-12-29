@@ -1,11 +1,19 @@
 import {
+  actsOut,
   CALL_RATE,
   type TCallPause,
   type TVoiceModel,
 } from "@palaloe/contracts";
-import { asString, isObject, LIST_TIMEOUT_MS } from "$pkg/ai";
+import {
+  AiError,
+  asString,
+  isObject,
+  LIST_TIMEOUT_MS,
+  type TAiConnection,
+  type TJson,
+} from "$pkg/ai";
 import { bytesOf } from "../pcm";
-import type { TListed, TListening, TService } from "../types";
+import type { TListed, TListening, TService, TTalker } from "../types";
 import {
   bytesIn,
   formOf,
@@ -29,6 +37,7 @@ const QUICK = [
 ];
 /** Takes the language from the text and refuses to be told. */
 const NO_LANGUAGE = "eleven_multilingual_v2";
+const acts = (model: string | null) => actsOut(model ?? QUICK[0] ?? "");
 
 /** How long it is quiet, and how sure it is, before a turn is over. */
 const PAUSES: Record<
@@ -65,6 +74,195 @@ function listening({ model, languages, pause, isEarly }: TListening) {
   return query;
 }
 
+/** Nothing for this long, before its first sound and within a line. */
+const FIRST_MS = 3_500;
+const NEXT_MS = 3_000;
+/** They hang up on a silent line after 20 s. */
+const ALIVE_MS = 8_000;
+
+/** https://elevenlabs.io/docs/api-reference/text-to-dialogue/ttd-websocket */
+function talking(
+  to: TAiConnection,
+  {
+    voice,
+    model,
+    language,
+    tone,
+  }: Parameters<NonNullable<TService["talker"]>>[1]
+): TTalker {
+  const query = new URLSearchParams({
+    model_id: model ?? QUICK[0] ?? "",
+    output_format: `pcm_${CALL_RATE}`,
+    language_code: language,
+    sync_alignment: "true",
+  });
+  type TSession = {
+    socket: WebSocket;
+    ready: Promise<void>;
+    /** What it said and nobody took yet. */
+    said: TJson[];
+    wake: () => void;
+    isGone: boolean;
+  };
+  let isOver = false;
+  let session = open();
+
+  function open(): TSession {
+    const socket = new WebSocket(
+      `${to.baseUrl.replace(/^http/, "ws")}/v1/text-to-dialogue/stream-input?${query}`,
+      { headers: headers(to.apiKey) } as unknown as string[]
+    );
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    // Whoever says something hears of it; nobody may be waiting.
+    promise.catch(() => undefined);
+    const mine: TSession = {
+      socket,
+      ready: promise,
+      said: [],
+      wake: () => undefined,
+      isGone: false,
+    };
+    const gone = (reason: string) => {
+      if (mine.isGone) return;
+      mine.isGone = true;
+      reject(new AiError(reason, 502, to.provider));
+      mine.wake();
+    };
+    socket.onopen = () => {
+      socket.send(
+        JSON.stringify({
+          voices: [voice],
+          ...(tone && {
+            voice_settings: {
+              stability: tone.stability,
+              ...(model?.startsWith("eleven_v3")
+                ? {}
+                : { similarity: tone.similarity }),
+            },
+          }),
+        })
+      );
+      resolve();
+    };
+    socket.onmessage = ({ data }) => {
+      const event: unknown = JSON.parse(String(data));
+      if (isObject(event)) mine.said.push(event);
+      mine.wake();
+    };
+    socket.onerror = () => gone("It could not be reached");
+    socket.onclose = ({ code, reason }) =>
+      gone(reason || `It hung up (${code})`);
+    return mine;
+  }
+
+  const alive = setInterval(() => {
+    const { socket } = session;
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send('{"keep_alive":true}');
+    }
+  }, ALIVE_MS);
+  alive.unref();
+
+  return {
+    async *say({ text, isNew }, signal, reached) {
+      if (session.isGone && !isOver) session = open();
+      const now = session;
+      const stop = () => now.wake();
+      signal.addEventListener("abort", stop);
+      try {
+        await Promise.race([
+          now.ready,
+          Bun.sleep(FIRST_MS).then(() => {
+            throw new AiError("It could not be reached", 504, to.provider);
+          }),
+        ]);
+        if (signal.aborted) return;
+        now.said = [];
+        now.socket.send(
+          JSON.stringify({
+            inputs: [{ text: `${text} `, voice_id: voice, new_turn: isNew }],
+            flush: true,
+          })
+        );
+        let ms = 0;
+        let letters = 0;
+        while (!signal.aborted) {
+          const event = now.said.shift();
+          if (!event) {
+            if (now.isGone) await now.ready.then(() => hungUp(to));
+            const isLate = await quietFor(now, ms ? NEXT_MS : FIRST_MS);
+            if (isLate) {
+              throw new AiError("It stopped speaking", 504, to.provider);
+            }
+            continue;
+          }
+          if (event.error) {
+            throw new AiError(
+              asString(event.message) ?? asString(event.error) ?? "It refused",
+              502,
+              to.provider
+            );
+          }
+          const sound = asString(event.audio);
+          if (sound) {
+            const bytes = new Uint8Array(Buffer.from(sound, "base64"));
+            letters += timed(event.alignment, (count, at) =>
+              reached(Math.min(text.length, letters + count), ms + at)
+            );
+            ms += bytes.length / 2 / (CALL_RATE / 1000);
+            yield bytes;
+          }
+          if (event.is_final_audio_for_turn === true) return;
+        }
+      } finally {
+        signal.removeEventListener("abort", stop);
+      }
+    },
+    close() {
+      isOver = true;
+      clearInterval(alive);
+      session.isGone = true;
+      session.socket.close();
+      session.wake();
+    },
+  };
+}
+
+const hungUp = (to: TAiConnection): never => {
+  throw new AiError("It hung up", 502, to.provider);
+};
+
+/** Resolves to whether nothing came for `ms`. */
+function quietFor(one: { wake: () => void }, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const late = setTimeout(() => resolve(true), ms);
+    one.wake = () => {
+      clearTimeout(late);
+      resolve(false);
+    };
+  });
+}
+
+/** Tells of each word when it is over; answers with how many letters there were. */
+function timed(
+  alignment: unknown,
+  tell: (letters: number, ms: number) => void
+): number {
+  if (!isObject(alignment)) return 0;
+  const {
+    chars,
+    char_start_times_ms: starts,
+    char_durations_ms: lasts,
+  } = alignment;
+  if (!Array.isArray(chars) || !Array.isArray(starts)) return 0;
+  for (const [i, char] of chars.entries()) {
+    if (char !== " " && i < chars.length - 1) continue;
+    const last = Array.isArray(lasts) && char !== " " ? Number(lasts[i]) : 0;
+    tell(i + 1, Number(starts[i]) + (last || 0));
+  }
+  return chars.length;
+}
+
 export const elevenlabs: TService = {
   async voices(to, language) {
     const found: TListed[] = [];
@@ -91,7 +289,7 @@ export const elevenlabs: TService = {
           name: asString(one.name)?.split(" - ")[0]?.trim() || id,
           traits: [
             ...(isTheirs ? ["Yours"] : []),
-            ...words(labels.gender, labels.accent),
+            ...words(labels.gender, labels.accent, labels.use_case),
           ],
           language: speaks.includes(language)
             ? language
@@ -155,11 +353,15 @@ export const elevenlabs: TService = {
     },
   }),
 
+  talker: (to, how) => (acts(how.model) ? talking(to, how) : null),
+  hasCues: acts,
+
   async *say(
     to,
     { voice, text, before, model, language, isSure, speed, tone },
     signal
   ) {
+    const isActing = acts(model);
     yield* bytesIn(
       await send(
         to,
@@ -178,10 +380,10 @@ export const elevenlabs: TService = {
               : {}),
             ...(before ? { previous_text: before } : {}),
             // Left out, the voice keeps the ones its owner gave it.
-            ...(tone || speed !== 1
+            ...(tone || (speed !== 1 && !isActing)
               ? {
                   voice_settings: {
-                    speed,
+                    ...(isActing ? {} : { speed }),
                     ...(tone && {
                       stability: tone.stability,
                       similarity_boost: tone.similarity,

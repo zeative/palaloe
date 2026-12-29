@@ -204,7 +204,16 @@ export async function speaking(
   const config = await AiSettingsRepository.getConfig();
   const how = callSettings(config.callSettings);
   const chosen = parseVoiceRef(config.voice);
-  const brain = (await usable(how.model)) ?? own ?? (await resolve(null));
+  const brains = [await usable(how.model), own, await resolve(null)].filter(
+    (one) => one !== null
+  );
+  const [first] = brains;
+  // Another one to ask, for when the first is down.
+  const spare = brains.find(
+    ({ to, model }) =>
+      to.provider !== first?.to.provider || model !== first.model
+  );
+  const brain = first ? { ...first, spare } : null;
   for (const speaker of chosen ? [chosen.speaker, ...SPEAKERS] : SPEAKERS) {
     const to = await connectionTo(speaker);
     if (!to || !(SPEAKER_CAN[speaker].hears || brain)) continue;

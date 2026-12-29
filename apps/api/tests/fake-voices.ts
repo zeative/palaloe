@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
  */
 
 type TWho = "elevenlabs" | "cartesia" | "deepgram" | "inworld";
-type TSocket = ServerWebSocket<{ who: TWho }>;
+type TSocket = ServerWebSocket<{ who: TWho; voice?: URLSearchParams }>;
 type TJson = Record<string, unknown>;
 
 /** 100 ms of sound for each character that is said. */
@@ -79,7 +79,50 @@ export function fakeVoices() {
     );
   };
 
-  const server = Bun.serve<{ who: TWho }, never>({
+  /** ElevenLabs' voice that stays on the line: what is said comes with its timing. */
+  const talkers: { voices: string[]; settings: unknown; query: string }[] = [];
+  const speakOn = (socket: TSocket, event: TJson) => {
+    if (Array.isArray(event.voices)) {
+      talkers.push({
+        voices: event.voices,
+        settings: event.voice_settings,
+        query: String(socket.data.voice),
+      });
+    }
+    const [input] = (event.inputs ?? []) as {
+      text: string;
+      new_turn: boolean;
+    }[];
+    if (!input) return;
+    const text = input.text.trim();
+    said.push({
+      who: "elevenlabs",
+      text,
+      body: {
+        voice: talkers.at(-1)?.voices[0],
+        model_id: socket.data.voice?.get("model_id"),
+        language_code: socket.data.voice?.get("language_code"),
+        new_turn: input.new_turn,
+      },
+      query: String(socket.data.voice),
+    });
+    for (let at = 0; at < text.length; at += 7) {
+      const chars = [...text.slice(at, at + 7)];
+      socket.send(
+        JSON.stringify({
+          audio: Buffer.from(soundOf(chars.join(""))).toString("base64"),
+          alignment: {
+            chars,
+            char_start_times_ms: chars.map((_, i) => i * MS_A_CHARACTER),
+            char_durations_ms: chars.map(() => MS_A_CHARACTER),
+          },
+        })
+      );
+    }
+    socket.send('{"is_final_audio_for_turn":true}');
+  };
+
+  const server = Bun.serve<{ who: TWho; voice?: URLSearchParams }, never>({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(request, self) {
@@ -108,6 +151,12 @@ export function fakeVoices() {
       if (path === "/chat/completions") return chat(await json());
       // ElevenLabs
       if (path === "/v1/speech-to-text/realtime") return ear("elevenlabs");
+      if (path === "/v1/text-to-dialogue/stream-input") {
+        const voice = new URLSearchParams(search);
+        return self.upgrade(request, { data: { who: "elevenlabs", voice } })
+          ? undefined
+          : new Response("no", { status: 400 });
+      }
       if (path === "/v1/speech-to-text") {
         const form = await request.formData();
         const file = form.get("file") as File;
@@ -248,6 +297,7 @@ export function fakeVoices() {
     },
     websocket: {
       open(socket) {
+        if (socket.data.voice) return;
         sockets.push(socket);
         const hello = {
           elevenlabs: { message_type: "session_started", session_id: "s" },
@@ -258,7 +308,8 @@ export function fakeVoices() {
         if (hello) socket.send(JSON.stringify(hello));
       },
       message(socket, message) {
-        if (socket.data.who === "elevenlabs") {
+        if (socket.data.voice) speakOn(socket, JSON.parse(String(message)));
+        else if (socket.data.who === "elevenlabs") {
           const event = JSON.parse(String(message));
           if (event.message_type === "input_audio_chunk") frames++;
         } else if (typeof message !== "string") frames++;
@@ -321,6 +372,11 @@ export function fakeVoices() {
     })[who];
 
   return {
+    talkers,
+    /** The ears lose their connection. */
+    hangUp: () => {
+      for (const socket of sockets) socket.close(1011, "internal error");
+    },
     ears,
     url: `http://127.0.0.1:${server.port}`,
     said,

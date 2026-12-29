@@ -389,6 +389,54 @@ describe("the AI on the phone", () => {
     await owner("POST", crm.callEnd(call?.id as string));
   }, 20_000);
 
+  test("has its first words ready while the phone still rings", async () => {
+    await setCalls("AI");
+    await rings();
+    await until(() => told.find(({ type }) => type === "response.create"));
+    const [ringing] = await now();
+    expect(ringing).toMatchObject({ state: "ringing", by: null, lines: [] });
+    // It has thought of them, and nobody hears or reads them yet.
+    says({ type: "response.created", response: { id: "r1" } });
+    says({
+      type: "response.output_audio.delta",
+      item_id: "i1",
+      delta: Buffer.from(new Int16Array(24_000).fill(900).buffer).toString(
+        "base64"
+      ),
+    });
+    says({
+      type: "response.output_audio_transcript.done",
+      transcript: "Halo, dengan Kopi Senja.",
+    });
+    await Bun.sleep(300);
+    expect((await now())[0]).toMatchObject({ state: "ringing", lines: [] });
+    const picked = await until(async () =>
+      (await now()).find(({ state }) => state === "active")
+    );
+    expect(picked).toMatchObject({
+      by: "ai",
+      lines: [{ who: "us", text: "Halo, dengan Kopi Senja." }],
+    });
+    // One line to the model, not a second one after it picked up.
+    expect(told.filter(({ type }) => type === "response.create")).toHaveLength(
+      1
+    );
+    await owner("POST", crm.callEnd(picked.id));
+    await until(() => model?.readyState !== WebSocket.OPEN);
+  }, 20_000);
+
+  test("lets go of it when somebody on the team is quicker", async () => {
+    await setCalls("AI");
+    await rings();
+    await until(() => told.find(({ type }) => type === "response.create"));
+    const [call] = await now();
+    const id = call?.id as string;
+    expect((await owner("POST", crm.callAnswer(id))).status).toBe(200);
+    await until(() => model?.readyState !== WebSocket.OPEN);
+    expect((await now())[0]?.by).not.toBe("ai");
+    await owner("POST", crm.callEnd(id));
+  }, 20_000);
+
   test("picks up, speaks, looks things up, and gives way to a person", async () => {
     // More than anyone knows by heart.
     await write("Buka setiap hari. ".repeat(2000));
@@ -439,7 +487,10 @@ describe("the AI on the phone", () => {
       },
     });
     const looked = await until(() =>
-      told.find(({ type }) => type === "conversation.item.create")
+      told.find(
+        ({ item }) =>
+          (item as TEvent | undefined)?.type === "function_call_output"
+      )
     );
     expect(looked.item).toMatchObject({
       type: "function_call_output",

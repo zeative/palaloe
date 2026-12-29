@@ -17,9 +17,10 @@ import {
   type TAiConnection,
   type TJson,
 } from "$pkg/ai";
-import { inSamples } from "./pcm";
+import { inSamples, steady } from "./pcm";
 import { type TBrain, talk } from "./pipeline";
-import { converse, GEMINI, modelsOf, voicesOf } from "./realtime";
+import { converse, modelsOf, voicesOf } from "./realtime";
+import { GEMINI } from "./realtime/gemini";
 import { cartesia } from "./services/cartesia";
 import { deepgram } from "./services/deepgram";
 import { elevenlabs } from "./services/elevenlabs";
@@ -88,7 +89,10 @@ async function listed(
   if (known && Date.now() - known.at < LIST_MS) return known.voices;
   const all = (await serviceOf(to.provider)?.voices(to, language)) ?? [];
   const rank = (one: TListed) =>
-    (speaks(one, language) ? 0 : 2) + (one.traits.includes("Yours") ? 0 : 1);
+    (speaks(one, language) ? 0 : 4) +
+    (one.traits.includes("Yours") ? 0 : 2) +
+    // One recorded for adverts sounds like one on the phone, too.
+    (one.traits.includes("Conversational") ? 0 : 1);
   const voices = all.toSorted((a, b) => rank(a) - rank(b));
   lists.set(key, { at: Date.now(), voices });
   return voices;
@@ -151,6 +155,22 @@ export const ears = (provider: TVoiceProvider) => SERVICES[provider].ears;
 // --- On the phone ---------------------------------------------------------
 
 export async function open(
+  speaking: TSpeaking,
+  brief: TBrief,
+  on: THandlers
+): Promise<TVoice> {
+  const voice = await begin(speaking, brief, on);
+  const line = steady(voice.hear);
+  return {
+    hear: line.hear,
+    close() {
+      line.stop();
+      voice.close();
+    },
+  };
+}
+
+async function begin(
   { to, voice, brain, ear, how }: TSpeaking,
   brief: TBrief,
   on: THandlers
@@ -177,6 +197,10 @@ export async function open(
     on
   );
 }
+
+/** Whether its voice can be told to chuckle, and does not read that out loud. */
+export const hasCues = ({ to, how }: TSpeaking): boolean =>
+  serviceOf(to.provider)?.hasCues?.(how.speech[to.provider] ?? null) ?? false;
 
 const SAY_MS = 25_000;
 
@@ -219,7 +243,11 @@ export async function say(
       };
       converse(
         to,
-        { voice, model, how: { speed: sound.speed, pause: "normal" } },
+        {
+          voice,
+          model,
+          how: { speed: sound.speed, pause: "normal", interrupt: "never" },
+        },
         {
           instructions:
             "You read out loud what you are given, and nothing else.",

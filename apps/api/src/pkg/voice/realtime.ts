@@ -1,14 +1,9 @@
-import {
-  CALL_RATE,
-  type TCallLine,
-  type TCallPause,
-  type TCallSettings,
-  type TVoiceModel,
-} from "@palaloe/contracts";
-import { asString, isObject, type TAiConnection } from "$pkg/ai";
+import type { TCallLine, TVoiceModel } from "@palaloe/contracts";
+import { asString, describeError, isObject, type TAiConnection } from "$pkg/ai";
 import { log } from "$pkg/logger";
-import { bytesOf, resampler, samplesOf } from "./pcm";
-import { connect, type TEvent } from "./socket";
+import { GEMINI, gemini } from "./realtime/gemini";
+import { openAi } from "./realtime/openai";
+import type { TAs } from "./realtime/shared";
 import type { TBrief, THandlers, TListed, TVoice } from "./types";
 
 /**
@@ -16,10 +11,8 @@ import type { TBrief, THandlers, TListed, TVoice } from "./types";
  * each have for it. What they hear and say comes back as text too.
  */
 
-const OUT_RATE = 24_000;
 const LIST_MS = 10_000;
 const MODEL_MS = 60 * 60_000;
-export const GEMINI = "https://generativelanguage.googleapis.com";
 
 const headersOf = (to: TAiConnection): Record<string, string> =>
   to.provider === "openai"
@@ -108,309 +101,73 @@ export async function modelsOf(to: TAiConnection): Promise<TVoiceModel[]> {
   return listed;
 }
 
-type TAs = {
-  voice: string | null;
-  /** Null for the newest. */
-  model: string | null;
-  how: Pick<TCallSettings, "speed" | "pause">;
-};
+/** A line that breaks this often is not worth opening once more. */
+const MOST_OPENED = 3;
+const HISTORY = 40;
 
+/** All that was said, for whoever takes over from a line that broke. */
+const soFar = (lines: TCallLine[]) =>
+  [
+    "## This call so far",
+    "The line broke for a moment, and you go on with the same call. Do not greet them or introduce yourself again.",
+    ...lines
+      .slice(-HISTORY)
+      .map(({ who, text }) => `${who === "us" ? "You" : "They"}: ${text}`),
+  ].join("\n");
+
+/**
+ * The call goes on when the line to the model breaks, or when its time is up: another
+ * one is opened, and told what was said.
+ */
 export async function converse(
   to: TAiConnection,
-  as: TAs,
+  { model: chosen, ...as }: TAs & { model: string | null },
   brief: TBrief,
   on: THandlers
 ): Promise<TVoice> {
-  const model = as.model ?? (await modelsOf(to))[0]?.id ?? "";
-  return to.provider === "openai"
-    ? openAi(to, model, as, brief, on)
-    : gemini(to, model, as, brief, on);
-}
+  const model = chosen ?? (await modelsOf(to))[0]?.id ?? "";
+  const engine = to.provider === "openai" ? openAi : gemini;
+  const lines: TCallLine[] = [];
+  let now: TVoice | null = null;
+  let opened = 0;
+  let isOver = false;
 
-/** What they are to do first; nothing when the customer begins. */
-const openingOf = ({ opening, greeting }: TBrief) =>
-  opening !== null && greeting ? `Say exactly this: "${greeting}"` : opening;
-
-const base64 = (pcm: Int16Array) =>
-  Buffer.from(bytesOf(pcm)).toString("base64");
-const fromBase64 = (text: string) => samplesOf(Buffer.from(text, "base64"));
-
-const EAGERNESS: Record<TCallPause, string> = {
-  short: "high",
-  normal: "auto",
-  long: "low",
-};
-
-/** https://developers.openai.com/api/docs/guides/realtime-conversations */
-async function openAi(
-  to: TAiConnection,
-  model: string,
-  { voice, how }: TAs,
-  brief: TBrief,
-  on: THandlers
-): Promise<TVoice> {
-  const { instructions, tools, hears } = brief;
-  const up = resampler(CALL_RATE, OUT_RATE);
-  const down = resampler(OUT_RATE, CALL_RATE);
-  const format = { type: "audio/pcm", rate: OUT_RATE };
-  const session = (more: TEvent) => ({
-    type: "session.update",
-    session: { type: "realtime", ...more },
-  });
-  const { send, close } = await connect(
-    to,
-    {
-      url: `${to.baseUrl}/realtime?model=${encodeURIComponent(model)}`,
-      headers: headersOf(to),
-    },
-    {
-      lost: on.lost,
-      greet: (say) =>
-        say(
-          session({
-            instructions,
-            output_modalities: ["audio"],
-            audio: {
-              input: {
-                format,
-                noise_reduction: { type: "near_field" },
-                turn_detection: {
-                  type: "semantic_vad",
-                  eagerness: EAGERNESS[how.pause],
-                  interrupt_response: true,
-                  create_response: true,
-                },
-              },
-              output: {
-                format,
-                voice: voice ?? "marin",
-                ...(how.speed !== 1 ? { speed: how.speed } : {}),
-              },
-            },
-            tools: tools.map(({ function: tool }) => ({
-              type: "function",
-              ...tool,
-            })),
-            tool_choice: "auto",
-          })
-        ),
-      isReady: (event) => event.type === "session.updated",
-      handle(event, say) {
-        switch (event.type) {
-          case "response.output_audio.delta":
-            on.speak(down(fromBase64(asString(event.delta) ?? "")));
-            break;
-          case "input_audio_buffer.speech_started":
-            on.interrupted();
-            break;
-          case "response.output_audio_transcript.done":
-            on.said({ who: "us", text: asString(event.transcript) ?? "" });
-            break;
-          case "conversation.item.input_audio_transcription.completed":
-            on.said({
-              who: "customer",
-              text: asString(event.transcript) ?? "",
-            });
-            break;
-          case "error":
-            log.warn("The AI on the phone complained", {
-              reason: isObject(event.error) ? event.error.code : null,
-            });
-            break;
-          case "response.done": {
-            const response = isObject(event.response) ? event.response : {};
-            const output = Array.isArray(response.output)
-              ? response.output
-              : [];
-            const calls = output.filter(
-              (item) => isObject(item) && item.type === "function_call"
-            ) as TEvent[];
-            if (calls.length === 0) break;
-            void Promise.all(
-              calls.map(async (call) =>
-                say({
-                  type: "conversation.item.create",
-                  item: {
-                    type: "function_call_output",
-                    call_id: call.call_id,
-                    output: await on.run(
-                      asString(call.name) ?? "",
-                      asString(call.arguments) ?? "{}"
-                    ),
-                  },
-                })
-              )
-            ).then(() => say({ type: "response.create" }));
-          }
-        }
+  const open = (brief: TBrief): Promise<TVoice> =>
+    engine(to, model, as, brief, {
+      ...on,
+      said: (line) => {
+        lines.push(line);
+        on.said(line);
       },
+      lost: (reason) => void again(reason),
+    });
+
+  async function again(reason: string) {
+    now = null;
+    if (isOver) return;
+    if (lines.length === 0 || ++opened > MOST_OPENED) return on.lost(reason);
+    log.warn("The line to the AI on a call is opened again", { reason });
+    try {
+      const isOurTurn = lines.at(-1)?.who === "customer";
+      const next = await open({
+        ...brief,
+        instructions: `${brief.instructions}\n\n${soFar(lines)}`,
+        greeting: undefined,
+        opening: isOurTurn ? "Answer what they said last." : null,
+      });
+      if (isOver) next.close();
+      else now = next;
+    } catch (error) {
+      if (!isOver) on.lost(describeError(error));
     }
-  );
-  // On its own: a key without this model still gets to talk.
-  send(
-    session({
-      audio: {
-        input: {
-          transcription: {
-            model: "gpt-transcribe",
-            ...(hears.length === 1 ? { language: hears[0] } : {}),
-          },
-        },
-      },
-    })
-  );
-  const opening = openingOf(brief);
-  if (opening !== null) {
-    send({ type: "response.create", response: { instructions: opening } });
   }
-  return {
-    hear: (frame) =>
-      send({ type: "input_audio_buffer.append", audio: base64(up(frame)) }),
-    close,
-  };
-}
 
-/** Gemini speaks everything as an American would, unless told whose it is. */
-const LOCALE: Record<string, string> = { id: "id-ID", en: "en-US" };
-/** How long it is quiet before it answers; left out, it decides. */
-const SILENCE_MS: Record<TCallPause, number | null> = {
-  short: 300,
-  normal: null,
-  long: 1500,
-};
-
-/** https://aistudio.google.com/docs/live-api/get-started-websocket */
-async function gemini(
-  to: TAiConnection,
-  model: string,
-  { voice, how }: TAs,
-  brief: TBrief,
-  on: THandlers
-): Promise<TVoice> {
-  const { instructions, language, tools } = brief;
-  const silenceMs = SILENCE_MS[how.pause];
-  const down = resampler(OUT_RATE, CALL_RATE);
-  // Words come in pieces; a line is what one of them said in one go.
-  const line = { customer: "", us: "" };
-  const finish = (who: TCallLine["who"]) => {
-    const text = line[who].trim();
-    line[who] = "";
-    if (text) on.said({ who, text });
-  };
-  const { send, close } = await connect(
-    to,
-    {
-      url: `${GEMINI}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`,
-      headers: headersOf(to),
-    },
-    {
-      lost: on.lost,
-      greet: (say) =>
-        say({
-          setup: {
-            model: `models/${model}`,
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: voice ?? "Zephyr" },
-                },
-                ...(LOCALE[language] ? { languageCode: LOCALE[language] } : {}),
-              },
-            },
-            systemInstruction: { parts: [{ text: instructions }] },
-            ...(silenceMs
-              ? {
-                  realtimeInputConfig: {
-                    automaticActivityDetection: {
-                      silenceDurationMs: silenceMs,
-                    },
-                  },
-                }
-              : {}),
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            ...(tools.length > 0
-              ? {
-                  tools: [
-                    {
-                      functionDeclarations: tools.map(
-                        ({ function: tool }) => tool
-                      ),
-                    },
-                  ],
-                }
-              : {}),
-          },
-        }),
-      isReady: (event) => "setupComplete" in event,
-      handle(event, say) {
-        const content = isObject(event.serverContent)
-          ? event.serverContent
-          : {};
-        const turn = isObject(content.modelTurn) ? content.modelTurn : {};
-        for (const part of Array.isArray(turn.parts) ? turn.parts : []) {
-          const sound = isObject(part) ? part.inlineData : null;
-          const data = isObject(sound) ? asString(sound.data) : undefined;
-          if (data) on.speak(down(fromBase64(data)));
-        }
-        const words = (value: unknown) =>
-          isObject(value) ? (asString(value.text) ?? "") : "";
-        const heard = words(content.inputTranscription);
-        const spoken = words(content.outputTranscription);
-        if (heard) {
-          finish("us");
-          line.customer += heard;
-        }
-        if (spoken) {
-          finish("customer");
-          line.us += spoken;
-        }
-        if (content.interrupted === true) on.interrupted();
-        if (content.turnComplete === true) {
-          finish("customer");
-          finish("us");
-        }
-        if (isObject(event.toolCall)) {
-          const calls = (
-            Array.isArray(event.toolCall.functionCalls)
-              ? event.toolCall.functionCalls
-              : []
-          ).filter(isObject);
-          void Promise.all(
-            calls.map(async ({ id, name, args }) => ({
-              id,
-              name,
-              response: {
-                result: await on.run(
-                  asString(name) ?? "",
-                  JSON.stringify(args ?? {})
-                ),
-              },
-            }))
-          ).then((functionResponses) =>
-            say({ toolResponse: { functionResponses } })
-          );
-        }
-      },
-    }
-  );
-  const opening = openingOf(brief);
-  if (opening !== null) send({ realtimeInput: { text: opening } });
+  now = await open(brief);
   return {
-    hear: (frame) =>
-      send({
-        realtimeInput: {
-          audio: {
-            data: base64(frame),
-            mimeType: `audio/pcm;rate=${CALL_RATE}`,
-          },
-        },
-      }),
+    hear: (frame) => now?.hear(frame),
     close() {
-      finish("customer");
-      finish("us");
-      close();
+      isOver = true;
+      now?.close();
     },
   };
 }
