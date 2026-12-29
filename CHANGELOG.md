@@ -2,6 +2,48 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.12.0 - 2026-12-29
+
+**The AI on the phone talks like someone, not like an announcement.** We called it over and over,
+with real models and real voices, and took out what made it sound like a machine, go silent, or
+hang up.
+
+### New
+
+- **It talks instead of reading out.** It reacts first, says one thing at a time, and uses the
+  words people use on the phone. In Indonesian it says "nggak" and "udah", and "sembilan puluh lima
+  ribu" for Rp95.000.
+- **One melody for the whole answer.** ElevenLabs' v4 voices stay on the line for the call, so a
+  sentence carries on from the one before. They can chuckle and sigh where it fits.
+- **It is there when it picks up.** Its first words are ready while the phone still rings, and a
+  "halo?" at the start is heard.
+- **It knows that you wait.** A "hmm", then "one second", when something takes long. When nobody says
+  anything it asks whether they are still there, and then says goodbye.
+- **OpenAI's voice does not stop for a cough any more,** and "Can be interrupted" is there for it and
+  Gemini as well.
+
+### Better
+
+- **Spoken over, it knows to the word how far it got,** and does not take the rest for said.
+- An "iya", "nggak apa-apa" or "wkwk" lets it go on; "cukup" or "loh kok mahal" stops it. A phone
+  number said in parts is waited for.
+- What a customer adds while it looks something up is answered with it. Nothing is looked up, or
+  handed over, twice.
+- Every voice is as loud as the next, and nothing clicks when it is cut off.
+- Voices made for conversation come first in the list, and each says what it was recorded for.
+- Claude Sonnet 5.6 starts to speak sooner.
+
+### Fixed
+
+- **Calls that went silent and then ended.** An ear that stops writing down what it hears is replaced
+  in the middle of the call, and hears again what was said meanwhile. The same when a line breaks.
+- **OpenAI greeted in English** and without the shop's name, unless "First words" were filled in.
+- Claude could refuse to go on after it was spoken over, and the call ended.
+- A model that is busy or does not answer is asked again, and then the one from your chats. When
+  nothing helps the customer hears that a colleague will write, instead of a dead line.
+- A bad connection through Meta no longer swallows parts of words.
+- Speed and Style are hidden for voices that do not listen to them.
+
 ## 0.11.1 - 2026-12-29
 
 **Update now if a mailbox is connected, and soon if none is.** We went through Palaloe looking for

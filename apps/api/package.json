@@ -1,6 +1,6 @@
 {
   "name": "@palaloe/api",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -8,7 +8,7 @@
     "dev": "bun run --watch ./src/index.ts",
     "start": "bun run ./src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test tests/unit",
+    "test": "bun test --max-concurrency 64 tests/unit",
     "test:integration": "bun test tests/integration",
     "generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",

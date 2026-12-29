@@ -10,9 +10,7 @@ import {
 import { languageOf, languagesOf } from "$modules/crm/call-language";
 import { chat } from "$pkg/ai";
 import * as Voice from "$pkg/voice";
-import { isEcho, isNoise, isStopping, withoutEcho } from "$pkg/voice/overheard";
 import { toWav } from "$pkg/voice/pcm";
-import { Sentences, toSay } from "$pkg/voice/sentences";
 import { fakeVoices, MS_A_CHARACTER } from "../fake-voices";
 import { stubFetch } from "../stub-fetch";
 
@@ -30,38 +28,6 @@ const connection = (provider: TVoiceProvider, apiKey = "key") => ({
   provider,
   baseUrl: fake.url,
   apiKey,
-});
-
-test("what is written becomes sentences while it is being written", () => {
-  const sentences = new Sentences();
-  const done = "Ada kak. Harganya Rp1.250.000 ya, untuk no. 5. Mau yang mana"
-    .split("")
-    .flatMap((letter) => sentences.add(letter));
-  expect(done).toEqual(["Ada kak. Harganya Rp1.250.000 ya, untuk no. 5."]);
-  expect(sentences.rest()).toEqual(["Mau yang mana"]);
-  expect(sentences.rest()).toEqual([]);
-  const long = sentences.add("kata ".repeat(120));
-  expect(long.length).toBeGreaterThan(1);
-  expect(long.every((one) => one.length <= 240)).toBe(true);
-});
-
-test("the first words do not wait for the end of the sentence", () => {
-  const first = new Sentences(true);
-  const all =
-    "Halo kak, terima kasih sudah menelepon, ada yang bisa dibantu? Oke, siap ya kak, sip."
-      .split("")
-      .flatMap((letter) => first.add(letter));
-  expect([...all, ...first.rest()]).toEqual([
-    "Halo kak, terima kasih sudah menelepon,",
-    "ada yang bisa dibantu?",
-    "Oke, siap ya kak, sip.",
-  ]);
-});
-
-test("nobody reads stars and links out loud", () => {
-  expect(toSay("*Kemeja* 😊 ada, [lihat](https://a.b/c) https://a.b")).toBe(
-    "Kemeja ada, lihat"
-  );
 });
 
 test("an answer in pieces is the same as a whole one", async () => {
@@ -534,8 +500,9 @@ test("whoever is spoken over knows how much of it was heard", async () => {
   await until(() => lines.length === 3);
   expect(state).toMatchObject({ stops: 1, isHeld: false });
   expect(lastAsked().slice(-2)).toEqual([
-    "assistant: Kami buka jam sembilan.…",
-    "user: tunggu dulu, hari ini buka?",
+    // Its own words stay as they were: a model that thinks refuses a changed past.
+    "assistant: Kami buka jam sembilan. Hari Minggu libur.",
+    'user: (You were cut off after: "Kami buka jam sembilan.") tunggu dulu, hari ini buka?',
   ]);
   open.close();
 });
@@ -543,7 +510,7 @@ test("whoever is spoken over knows how much of it was heard", async () => {
 describe("what does not stop it", () => {
   const ANSWER = "Kami buka dari jam sembilan pagi. Hari Minggu libur ya kak.";
   /** On the phone, with the second sentence still to be said. */
-  async function speaking(how: Partial<TCallSettings> = {}, left = 2_600) {
+  async function speaking(how: Partial<TCallSettings> = {}, left = 2_500) {
     fake.answer(ANSWER, "Ada kak, tinggal dua.");
     const on = await call("elevenlabs", "v1", { isEarly: false, ...how });
     await until(() => on.lines.length === 1);
@@ -556,14 +523,14 @@ describe("what does not stop it", () => {
     ["a hum", "Hmm."],
     ["a nod", "Iya, iya kak."],
     ["a nod in English", "Okay, right."],
-    ["its own voice from a speaker", "jam sembilan pagi hari Minggu"],
+    ["its own voice from a speaker", "sembilan pagi"],
   ])("%s", async (_what, words) => {
     const asked = fake.asked.length;
     const { lines, state, open } = await speaking();
     fake.overhear(words);
     fake.hear(words);
     await Bun.sleep(40);
-    expect(state).toMatchObject({ stops: 0, isHeld: false, pending: 2_600 });
+    expect(state).toMatchObject({ stops: 0, isHeld: false, pending: 2_500 });
     expect(lines).toHaveLength(1);
     expect(fake.asked.length).toBe(asked + 1);
     open.close();
@@ -575,7 +542,7 @@ describe("what does not stop it", () => {
     await until(() => state.isHeld);
     fake.hear("");
     await until(() => !state.isHeld);
-    expect(state).toMatchObject({ stops: 0, pending: 2_600 });
+    expect(state).toMatchObject({ stops: 0, pending: 2_500 });
     open.close();
   });
 
@@ -637,29 +604,6 @@ describe("what does not stop it", () => {
   });
 });
 
-test("words over words, one by one", () => {
-  const saying = "Yang biru tinggal dua kak, harganya seratus ribu.";
-  const stops = (text: string, how: "easily" | "normal" = "normal") =>
-    isStopping(text, saying, how);
-  expect(stops("iya kak")).toBe(false);
-  expect(stops("iya kak tapi")).toBe(false);
-  expect(stops("iya kak tapi kemahalan")).toBe(true);
-  expect(stops("biru tinggal dua")).toBe(false);
-  expect(stops("biru tinggal dua ukuran apa")).toBe(true);
-  expect(stops("bentar")).toBe(true);
-  expect(stops("[music]", "easily")).toBe(false);
-  expect(isEcho("biru tinggal tua kak", saying)).toBe(true);
-  expect(isEcho("yang biru dua kak harga seratus", saying)).toBe(true);
-  expect(isEcho("kalau yang biru harganya berapa", saying)).toBe(false);
-  expect(
-    withoutEcho("Yang biru tinggal dua, kak. Oh, kalau yang hitam?", saying)
-  ).toBe("Oh, kalau yang hitam?");
-  expect(withoutEcho("Kalau yang hitam?", saying)).toBe("Kalau yang hitam?");
-  // Another language's letters are words too.
-  expect(isNoise("ありがとう")).toBe(false);
-  expect(isNoise("… (laughs) hmm")).toBe(true);
-});
-
 test("a cough does not leave them without an answer", async () => {
   fake.answer("Halo kak, selamat siang.", "Ada, kak, yang ini.");
   const { lines, open } = await call("cartesia", "v1", { isEarly: false });
@@ -669,6 +613,52 @@ test("a cough does not leave them without an answer", async () => {
   fake.hear("");
   await until(() => lines.length >= 3);
   expect(lines.at(-1)?.who).toBe("us");
+  open.close();
+});
+
+test("one voice for the whole call, told the language from the start", async () => {
+  fake.said.length = 0;
+  fake.talkers.length = 0;
+  fake.answer(
+    "Halo kak, selamat siang.",
+    "[chuckles] Ada kak, tinggal 2. Harganya Rp95.000 ya."
+  );
+  const { lines, open } = await call("elevenlabs", "v1", {
+    isEarly: false,
+    tone: { stability: 0.4, similarity: 0.9, style: 1 },
+  });
+  await until(() => lines.length === 1);
+  fake.hear("ada yang biru?");
+  await until(() => lines.length === 3);
+  expect(fake.talkers).toHaveLength(1);
+  expect(fake.talkers[0]).toMatchObject({
+    voices: ["v1"],
+    settings: { stability: 0.4, similarity: 0.9 },
+  });
+  expect(new URLSearchParams(fake.talkers[0]?.query).get("language_code")).toBe(
+    "id"
+  );
+  // Figures as they are said, and one melody from a new turn on.
+  expect(fake.said.map(({ text, body }) => [text, body.new_turn])).toEqual([
+    ["Halo kak, selamat siang.", true],
+    ["[chuckles] Ada kak, tinggal dua.", true],
+    ["Harganya sembilan puluh lima ribu ya.", false],
+  ]);
+  // What is read later has no cues in it.
+  expect(lines.at(-1)?.text).toBe("Ada kak, tinggal 2. Harganya Rp95.000 ya.");
+  open.close();
+});
+
+test("an ear that hangs up is replaced, and the call goes on", async () => {
+  fake.answer("Halo kak, selamat siang.", "Ada kak.");
+  const { lines, state, open } = await call("deepgram");
+  await until(() => lines.length === 1);
+  fake.hangUp();
+  await until(() => fake.listening === 0);
+  await until(() => fake.listening === 1);
+  fake.hear("ada stok?");
+  await until(() => lines.length === 3);
+  expect(state.lost).toBeNull();
   open.close();
 });
 

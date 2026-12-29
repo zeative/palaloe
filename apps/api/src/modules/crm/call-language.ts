@@ -3,6 +3,7 @@ import {
   type CALL_LANGUAGES,
   type TCallSettings,
 } from "@palaloe/contracts";
+import type { TPhrases } from "$pkg/voice/types";
 
 /**
  * What is spoken on a call. An ear that is told nothing takes Indonesian on a
@@ -124,3 +125,76 @@ export function wordsIn(own: string) {
   const [hello, question] = WORDS[language] as [string, string];
   return { language, hello, question };
 }
+
+/**
+ * What it says when there is no time to think of something. "Hmm" is one in every
+ * language, and what it says for the ones that are not here.
+ */
+const PHRASES: Record<string, TPhrases> = {
+  id: {
+    wait: ["Hmm...", "Sebentar ya...", "Masih dicek ya, dikit lagi..."],
+    again: "Maaf, gimana tadi?",
+    bye: "Oke, makasih ya. Dadah!",
+    sorry:
+      "Aduh, maaf ya, sambungannya lagi ada gangguan. Nanti tim kami lanjut di chat, ya.",
+  },
+  en: {
+    wait: ["Hmm...", "One second...", "Still looking, almost there..."],
+    again: "Sorry, what was that?",
+    bye: "Alright, thank you. Bye!",
+    sorry:
+      "I'm so sorry, something is wrong with the line. My colleagues will get back to you in the chat.",
+  },
+  ms: {
+    wait: ["Hmm...", "Sekejap ya...", "Masih semak ni, sikit lagi..."],
+    again: "Maaf, apa tadi?",
+    bye: "Baik, terima kasih ya. Bye!",
+    sorry:
+      "Maaf ya, talian ada gangguan. Nanti pasukan kami sambung dalam chat.",
+  },
+  es: {
+    wait: ["Hmm...", "Un momento...", "Sigo mirando, ya casi..."],
+    again: "Perdona, ¿cómo dices?",
+    bye: "Vale, muchas gracias. ¡Hasta luego!",
+    sorry:
+      "Lo siento mucho, hay un problema con la línea. Mis compañeros te escriben por el chat.",
+  },
+  pt: {
+    wait: ["Hmm...", "Só um momento...", "Ainda estou vendo, quase lá..."],
+    again: "Desculpe, como disse?",
+    bye: "Certo, muito obrigado. Até logo!",
+    sorry:
+      "Desculpe, há um problema na linha. A nossa equipa continua no chat.",
+  },
+  fr: {
+    wait: ["Hmm...", "Un instant...", "Je regarde encore, j'y suis presque..."],
+    again: "Pardon, vous disiez ?",
+    bye: "Très bien, merci beaucoup. Au revoir !",
+    sorry:
+      "Je suis désolé, il y a un problème sur la ligne. Mes collègues vous répondent dans le chat.",
+  },
+  de: {
+    wait: ["Hmm...", "Einen Moment...", "Ich schaue noch, gleich hab ich's..."],
+    again: "Entschuldigung, wie bitte?",
+    bye: "Alles klar, vielen Dank. Tschüss!",
+    sorry:
+      "Es tut mir leid, die Leitung ist gestört. Meine Kollegen melden sich im Chat.",
+  },
+  it: {
+    wait: ["Hmm...", "Un attimo...", "Sto ancora guardando, ci siamo quasi..."],
+    again: "Scusa, come dicevi?",
+    bye: "Va bene, grazie mille. Ciao!",
+    sorry:
+      "Mi dispiace, c'è un problema sulla linea. I miei colleghi ti rispondono in chat.",
+  },
+  nl: {
+    wait: ["Hmm...", "Momentje...", "Ik kijk nog even, bijna..."],
+    again: "Sorry, wat zei je?",
+    bye: "Oké, bedankt. Dag!",
+    sorry:
+      "Het spijt me, er is iets mis met de lijn. Mijn collega's reageren in de chat.",
+  },
+};
+
+export const phrasesIn = (language: string): TPhrases =>
+  PHRASES[language] ?? { ...(PHRASES.en as TPhrases), wait: ["Hmm..."] };

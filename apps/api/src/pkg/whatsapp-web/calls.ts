@@ -13,11 +13,11 @@ export const canCall = Engine.canCall;
 
 type TStatus = { call_id?: string; audio_token?: string; state?: string };
 
-const ASK_MS = 700;
+const ASK_MS = 250;
 
 async function attach(
   deviceId: string,
-  { call_id: id, audio_token: token }: TStatus,
+  { call_id: id, audio_token: token, state }: TStatus,
   on: TLineHandlers
 ): Promise<TLine> {
   if (!id || !token) throw new WhatsappWebError("The call did not start", 502);
@@ -30,33 +30,54 @@ async function attach(
   socket.binaryType = "arraybuffer";
   let isOver = false;
   let isReady = false;
+  let isPickedUp = false;
+  /** Both ends can hear: a word before that is lost. */
+  const begin = () => {
+    if (isReady && isPickedUp && !isOver) on.answered();
+  };
   let asking: ReturnType<typeof setInterval> | null = null;
+  const stopAsking = () => {
+    if (asking) clearInterval(asking);
+    asking = null;
+  };
   const over = () => {
     if (isOver) return;
     isOver = true;
-    if (asking) clearInterval(asking);
+    stopAsking();
     on.ended();
   };
   socket.onopen = () => socket.send(token);
   socket.onclose = over;
   socket.onerror = over;
   socket.onmessage = ({ data }) => {
-    if (typeof data === "string") isReady = true;
-    else on.heard(samplesOf(new Uint8Array(data as ArrayBuffer)));
+    if (typeof data === "string") {
+      isReady = true;
+      begin();
+    } else on.heard(samplesOf(new Uint8Array(data as ArrayBuffer)));
   };
-  // It says when someone picked up only if it is asked.
-  asking = setInterval(async () => {
-    const status = await call<TStatus>("GET", "/call/status", {
-      deviceId,
-    }).catch(() => null);
-    if (!status || status.call_id !== id) return;
-    if (status.state === "connecting" || status.state === "active") {
-      if (asking) clearInterval(asking);
-      asking = null;
-      on.answered();
-    } else if (status.state === "ended") over();
-  }, ASK_MS);
+  const isUp = (now?: string) => now === "connecting" || now === "active";
+  // One of theirs that we answer is up already.
+  if (isUp(state)) isPickedUp = true;
+  // Otherwise it says when someone picked up only if it is asked.
+  else {
+    let isAsked = false;
+    asking = setInterval(async () => {
+      if (isAsked) return;
+      isAsked = true;
+      const status = await call<TStatus>("GET", "/call/status", {
+        deviceId,
+      }).catch(() => null);
+      isAsked = false;
+      if (!asking || !status || status.call_id !== id) return;
+      if (isUp(status.state)) {
+        stopAsking();
+        isPickedUp = true;
+        begin();
+      } else if (status.state === "ended") over();
+    }, ASK_MS);
+  }
   return {
+    isSteady: true,
     say: (frame) => {
       if (isReady && !isOver) socket.send(bytesOf(frame));
     },

@@ -173,17 +173,15 @@ export function Conversation({
             onChange={(pause) => change({ pause })}
           />
         </Row>
-        {can.hears ? null : (
-          <Row label="Can be interrupted">
-            <Segmented
-              label="Can be interrupted"
-              options={INTERRUPTS}
-              value={calls.interrupt}
-              disabled={!canEdit}
-              onChange={(interrupt) => change({ interrupt })}
-            />
-          </Row>
-        )}
+        <Row label="Can be interrupted">
+          <Segmented
+            label="Can be interrupted"
+            options={INTERRUPTS}
+            value={calls.interrupt}
+            disabled={!canEdit}
+            onChange={(interrupt) => change({ interrupt })}
+          />
+        </Row>
         {can.hears ? null : (
           <Row label="Thinks before it speaks">
             <Segmented

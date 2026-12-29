@@ -10,6 +10,7 @@ import {
   AiError,
   type TAiConnection,
   type TChatInput,
+  type TChatMessage,
   type TChatResult,
   type TModels,
 } from "./types";
@@ -47,6 +48,16 @@ export const chat = (
   to: TAiConnection,
   input: TChatInput
 ): Promise<TChatResult> => engine(to).chat(to, input);
+
+/**
+ * For after its past was changed: Claude refuses thoughts that came of another one.
+ * The same list where there is nothing to forget.
+ */
+export const withoutThoughts = (
+  to: TAiConnection,
+  messages: TChatMessage[]
+): TChatMessage[] =>
+  to.provider === "anthropic" ? Claude.withoutThoughts(messages) : messages;
 
 export const listModels = (to: TAiConnection): Promise<TModels> =>
   engine(to).listModels(to);

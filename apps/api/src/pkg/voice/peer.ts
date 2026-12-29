@@ -1,5 +1,6 @@
 import { CALL_FRAME, CALL_RATE } from "@palaloe/contracts";
-import { resampler, samplesOf } from "./pcm";
+import { resampler } from "./pcm";
+import { Receiver } from "./receiver";
 
 /**
  * One end of a WebRTC call with nothing but sound in it: how WhatsApp's calls
@@ -31,7 +32,7 @@ export async function openPeer(on: {
   // Neither is loaded before the first call.
   const [
     { MediaStreamTrack, RTCPeerConnection, RTCRtpCodecParameters, ...rtp },
-    { Encoder, Decoder },
+    { Encoder },
   ] = await Promise.all([
     import("werift"),
     import("@evan/opus/wasm/index.mjs"),
@@ -42,9 +43,7 @@ export async function openPeer(on: {
       sample_rate: OPUS_RATE,
       application: "voip",
     }),
-    decoder: new Decoder({ channels: 1, sample_rate: OPUS_RATE }),
     up: resampler(CALL_RATE, OPUS_RATE),
-    down: resampler(OPUS_RATE, CALL_RATE),
   };
   const pc = new RTCPeerConnection({
     iceServers: [],
@@ -64,6 +63,18 @@ export async function openPeer(on: {
   const track = new MediaStreamTrack({ kind: "audio" });
   const transceiver = pc.addTransceiver(track, { direction: "sendrecv" });
 
+  let heard = new Int16Array(0);
+  const receiver = new Receiver((pcm) => {
+    const all = new Int16Array(heard.length + pcm.length);
+    all.set(heard);
+    all.set(pcm, heard.length);
+    let at = 0;
+    for (; at + CALL_FRAME <= all.length; at += CALL_FRAME) {
+      on.heard(all.slice(at, at + CALL_FRAME));
+    }
+    heard = all.slice(at);
+  });
+
   let isClosed = false;
   let isConnected = false;
   const giveUp = setTimeout(() => {
@@ -77,6 +88,7 @@ export async function openPeer(on: {
   function close() {
     isClosed = true;
     clearTimeout(giveUp);
+    receiver.close();
     void pc.close();
   }
   pc.connectionStateChange.subscribe((state) => {
@@ -86,24 +98,10 @@ export async function openPeer(on: {
     } else if (state === "failed" || state === "closed") lose();
   });
 
-  let heard = new Int16Array(0);
   transceiver.onTrack.subscribe((remote) =>
-    remote.onReceiveRtp.subscribe((packet) => {
-      if (packet.payload.length === 0) return;
-      let pcm: Int16Array;
-      try {
-        pcm = opus.down(samplesOf(opus.decoder.decode(packet.payload)));
-      } catch {
-        return; // a damaged packet
-      }
-      const all = new Int16Array(heard.length + pcm.length);
-      all.set(heard);
-      all.set(pcm, heard.length);
-      let at = 0;
-      for (; at + CALL_FRAME <= all.length; at += CALL_FRAME) {
-        on.heard(all.slice(at, at + CALL_FRAME));
-      }
-      heard = all.slice(at);
+    remote.onReceiveRtp.subscribe(({ header, payload }) => {
+      if (payload.length === 0) return;
+      receiver.packet(header.sequenceNumber, header.timestamp, payload);
     })
   );
 

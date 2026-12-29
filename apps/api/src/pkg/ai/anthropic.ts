@@ -135,6 +135,27 @@ export function toTurns(messages: TChatMessage[]): {
 
 // --- Thinking ---------------------------------------------------------------
 
+/**
+ * The conversation without what it thought. A thought is signed over all that was said
+ * before it, and one whose past was changed since is refused, and the question with it.
+ * The same list when there is none.
+ */
+export function withoutThoughts(messages: TChatMessage[]): TChatMessage[] {
+  let isLess = false;
+  const all = messages.map((message) => {
+    if (message.role !== "assistant" || !Array.isArray(message.raw)) {
+      return message;
+    }
+    const raw = (message.raw as Anthropic.ContentBlockParam[]).filter(
+      ({ type }) => type !== "thinking" && type !== "redacted_thinking"
+    );
+    if (raw.length === message.raw.length) return message;
+    isLess = true;
+    return { ...message, raw: raw.length > 0 ? raw : undefined };
+  });
+  return isLess ? all : messages;
+}
+
 type TThinking = Pick<
   Anthropic.MessageCreateParamsNonStreaming,
   "thinking" | "output_config"
@@ -142,6 +163,16 @@ type TThinking = Pick<
 const LOW = { output_config: { effort: "low" as const } };
 const BETWEEN: TThinking = { thinking: { type: "between_tools" }, ...LOW };
 const DISABLED: TThinking = { thinking: { type: "disabled" }, ...LOW };
+
+/** These cannot be told not to, only to be brief about it. */
+const alwaysThinks = (model: string) =>
+  /(?:sonnet|haiku)-5-[6-9]|opus-5-[5-9]|fable|mythos/.test(model);
+/**
+ * What Anthropic tells them where every second counts: it halves what they think.
+ * https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6#reduce-thinking
+ */
+const BRIEFLY =
+  "Use absolutely minimal thinking, however long or hard the request is. Go on instinct and reply immediately. Even one line of thinking is a noticeable delay. The one exception is arithmetic that takes several steps: always work that out in your thinking, using only numbers. Your reply should still be complete. If you're missing information, look it up before you reply.";
 
 /**
  * Every generation is told not to think in a way of its own, and refuses those
@@ -153,10 +184,8 @@ function waysToThinkLess(
   thinking: "off" | "little"
 ): TThinking[] {
   if (/haiku-4|sonnet-4-5/.test(model)) return [{}];
-  if (thinking === "little") return [LOW, {}];
-  if (/sonnet-5-[5-9]/.test(model)) return [BETWEEN, DISABLED, LOW, {}];
-  // These always think.
-  if (/opus-5-[5-9]|fable|mythos/.test(model)) return [LOW, {}];
+  if (thinking === "little" || alwaysThinks(model)) return [LOW, {}];
+  if (/sonnet-5-5/.test(model)) return [BETWEEN, LOW, {}];
   return [DISABLED, BETWEEN, LOW, {}];
 }
 /** Which of them a model took. */
@@ -190,7 +219,11 @@ export async function chat(
   to: TAiConnection,
   input: TChatInput
 ): Promise<TChatResult> {
-  const { system, turns } = toTurns(input.messages);
+  const { system: told, turns } = toTurns(input.messages);
+  const system =
+    input.thinking === "off" && alwaysThinks(input.model)
+      ? `${told}\n\n${BRIEFLY}`.trim()
+      : told;
   try {
     const { messages: api } = client(to, input.timeoutMs ?? CHAT_TIMEOUT_MS);
     const request: Anthropic.MessageCreateParamsNonStreaming = {

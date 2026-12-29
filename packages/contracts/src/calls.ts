@@ -161,6 +161,21 @@ export const SPEAKER_CAN: Record<
   openai: { hears: true, speed: true, tone: [] },
   google: { hears: true, tone: [] },
 };
+/** ElevenLabs' models that act out what they say, and stay on the line for a call. */
+export const actsOut = (model: string) =>
+  /^eleven_v(?:[4-9]|3_conv)/.test(model);
+/** The same for one of its models; null for the one it takes by itself. */
+export function modelCan(speaker: TSpeaker, model: string | null) {
+  const can = SPEAKER_CAN[speaker];
+  if (speaker !== "elevenlabs" || !actsOut(model ?? "eleven_v4_turbo")) {
+    return can;
+  }
+  // Its pace and its style come with the words.
+  const tone: readonly (keyof TCallTone)[] = model?.startsWith("eleven_v3")
+    ? ["stability"]
+    : ["stability", "similarity"];
+  return { ...can, speed: undefined, tone };
+}
 /** They say when someone seems done, before it is sure. */
 export const HEARS_EARLY: readonly TVoiceProvider[] = [
   "elevenlabs",

@@ -3,8 +3,8 @@
 import {
   AI_PROVIDER_INFO,
   CALL_SPEED,
+  modelCan,
   PLAIN_TONE,
-  SPEAKER_CAN,
   type TAiProviders,
   type TCallTone,
   type TProvider,
@@ -57,8 +57,8 @@ export function Voice({
   const canEdit = useCanEdit();
   const { calls } = data.voice;
   const models = useVoiceModels();
-  const can = SPEAKER_CAN[speaker];
   const speech = models.data?.speech.find((one) => one.speaker === speaker);
+  const can = modelCan(speaker, calls.speech[speaker] ?? speech?.usual ?? null);
   return (
     <Section id="voice" title="Voice">
       <SpeaksWith data={data} onConnect={onConnect} />
