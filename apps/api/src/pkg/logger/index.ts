@@ -10,6 +10,8 @@ export type TRequestContext = {
   who?: { id: string; name: string } | null;
   /** Or which of the company's own systems, by its key (modules/open). */
   via?: { id: string; name: string } | null;
+  /** What the caller reads: chosen on their browser, and what that asks for. */
+  language?: { chosen: string | null; accepts: string | null };
 };
 
 /**

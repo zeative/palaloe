@@ -20,6 +20,7 @@ export * from "./detectors";
 export * from "./domain";
 export * from "./fields";
 export * from "./labels";
+export * from "./language";
 export * from "./links";
 export * from "./mcp";
 export * from "./mcp-servers";

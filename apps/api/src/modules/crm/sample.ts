@@ -1,9 +1,11 @@
 import type { TCrmMessageSource } from "@palaloe/contracts";
 import type { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
+import { languageOf } from "$pkg/install";
 import { prisma } from "$pkg/prisma";
 import * as KnowledgeIndexer from "./knowledge.indexer";
 import { SAMPLE_PREFIX, sampleId } from "./sample-id";
+import { sampleIn } from "./sample-words";
 
 /**
  * A made-up clothing shop, to look around in before a real channel is
@@ -485,10 +487,17 @@ export async function load(ownerId: string): Promise<Result<string[]>> {
   const dealStages = await prisma.crmDealStage.findMany({
     orderBy: { position: "asc" },
   });
-  const rows = shop(
-    ownerId,
-    next?.id ?? null,
-    dealStages.map(({ id }) => id)
+  const owner = await prisma.user.findUniqueOrThrow({
+    where: { id: ownerId },
+    select: { language: true },
+  });
+  const rows = sampleIn(
+    shop(
+      ownerId,
+      next?.id ?? null,
+      dealStages.map(({ id }) => id)
+    ),
+    await languageOf(owner)
   );
   await prisma.$transaction([
     prisma.crmAiAgent.create({ data: rows.agent }),

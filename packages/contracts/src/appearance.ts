@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGE_CODES, type TLanguage } from "./language";
 
 /**
  * How an install looks: its own name, pictures and colours, and what its link
@@ -49,6 +50,8 @@ export const updateAppearanceSchema = z
     tint: colour.nullable(),
     corners: z.enum(APPEARANCE_CORNERS),
     theme: z.enum(APPEARANCE_THEMES),
+    /** For whoever has not chosen one. Null: what their browser asks for. */
+    language: z.enum(LANGUAGE_CODES).nullable(),
     /** Who answers for the customers' data: both, or there is no policy page. */
     operatorName: z
       .string()
@@ -121,6 +124,7 @@ export type TAppearance = {
   tint: string | null;
   corners: TAppearanceCorners;
   theme: TAppearanceTheme;
+  language: TLanguage | null;
   /** Who runs this install, as its privacy policy names them. */
   operatorName: string | null;
   operatorEmail: string | null;
@@ -137,6 +141,7 @@ export const DEFAULT_APPEARANCE: TAppearance = {
   tint: null,
   corners: "soft",
   theme: "light",
+  language: null,
   operatorName: null,
   operatorEmail: null,
   linkTitle: null,

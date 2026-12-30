@@ -1,5 +1,6 @@
 /** Signing in, your own account, and the team that shares the inbox. */
 import { z } from "zod";
+import { LANGUAGE_CODES, type TLanguage } from "./language";
 import type { TAccess } from "./roles";
 
 /** A person on the team, as every endpoint shows them: never a password. */
@@ -12,6 +13,8 @@ export type TUser = {
   roleName: string;
   access: TAccess;
   createdAt: string;
+  /** What they read the app in; null: the shop's, or their browser's. */
+  language: TLanguage | null;
   /** Has a second step. In the team's list only, for whoever may change it. */
   hasTwoStep?: boolean;
 };
@@ -61,6 +64,8 @@ export const createOwnerSchema = z.strictObject({
   fullName,
   email,
   password: newPassword,
+  /** Theirs from now on, and that of what an install starts with. */
+  language: z.enum(LANGUAGE_CODES).optional(),
 });
 export type TCreateOwnerRequest = z.input<typeof createOwnerSchema>;
 
@@ -82,7 +87,11 @@ export const signInCodeSchema = z.strictObject({
 export type TSignInCodeRequest = z.input<typeof signInCodeSchema>;
 
 export const updateProfileSchema = z
-  .strictObject({ fullName, email })
+  .strictObject({
+    fullName,
+    email,
+    language: z.enum(LANGUAGE_CODES).nullable(),
+  })
   .partial();
 export type TUpdateProfileRequest = z.input<typeof updateProfileSchema>;
 
