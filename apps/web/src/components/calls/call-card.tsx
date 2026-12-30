@@ -7,6 +7,7 @@ import {
 } from "@palaloe/contracts";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { formatDate } from "@/utils/format";
 import { CallLines } from "./call-lines";
@@ -27,14 +28,16 @@ export function callLook({ direction, outcome }: TCallRecord) {
 }
 export function callTitle(
   { direction, outcome, by }: TCallRecord,
-  caller = by === "ai" ? "The AI" : "You",
+  caller = by === "ai" ? t("The AI") : t("You"),
 ) {
-  if (outcome === null) return "On a call";
+  if (outcome === null) return t("On a call");
   if (outcome === "missed")
-    return direction === "in" ? "Missed call" : "No answer";
-  if (outcome === "declined") return "Declined";
-  if (outcome === "failed") return "Didn't go through";
-  return direction === "in" ? "They called" : `${caller} called`;
+    return direction === "in" ? t("Missed call") : t("No answer");
+  if (outcome === "declined") return t("Declined");
+  if (outcome === "failed") return t("Didn't go through");
+  return direction === "in"
+    ? t("They called")
+    : t("{who} called", { who: caller });
 }
 
 /** A call in the chat. */
@@ -48,8 +51,8 @@ export function CallCard({
   const [open, setOpen] = useState(false);
   const { icon, tone } = callLook(call);
   const about = [
-    call.outcome === "elsewhere" && "on the phone",
-    call.by === "ai" && call.direction === "in" && "with the AI",
+    call.outcome === "elsewhere" && t("on the phone"),
+    call.by === "ai" && call.direction === "in" && t("with the AI"),
     call.seconds > 0 && callLength(call.seconds),
   ].filter(Boolean);
   return (
@@ -75,7 +78,7 @@ export function CallCard({
             onClick={() => setOpen(!open)}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-2 w-fit rounded-sm text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
           >
-            {open ? "Hide what was said" : "What was said"}
+            {open ? t("Hide what was said") : t("What was said")}
           </button>
           {open ? (
             <div className="mt-2">
@@ -105,10 +108,12 @@ export function MayCallCard({
         aria-hidden
       />
       {answer === null
-        ? "May we call you?"
+        ? t("May we call you?")
         : answer === "no"
-          ? "They'd rather not be called"
-          : `You may call${until ? ` until ${formatDate(until)}` : ""}`}
+          ? t("They'd rather not be called")
+          : until
+            ? t("You may call until {day}", { day: formatDate(until) })
+            : t("You may call")}
     </p>
   );
 }

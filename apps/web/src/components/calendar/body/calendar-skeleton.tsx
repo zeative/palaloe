@@ -1,5 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Mode } from "../calendar-types";
+import { t } from "@/i18n";
 
 // Fixed pattern (not random) so server and client render the same frame.
 const CHIPS_PER_CELL = [
@@ -20,7 +21,7 @@ export function CalendarSkeleton({ mode }: { mode: Mode }) {
       <div
         className="overflow-hidden"
         aria-busy="true"
-        aria-label="Loading calendar"
+        aria-label={t("Loading calendar")}
       >
         <div className="grid min-w-[720px] grid-cols-7 border-b">
           {Array.from({ length: 7 }).map((_, i) => (
@@ -51,7 +52,7 @@ export function CalendarSkeleton({ mode }: { mode: Mode }) {
     <div
       className="h-[min(68svh,720px)] min-h-[420px] overflow-hidden"
       aria-busy="true"
-      aria-label="Loading calendar"
+      aria-label={t("Loading calendar")}
     >
       <div className="flex border-b py-2">
         <div className="w-14 shrink-0" />

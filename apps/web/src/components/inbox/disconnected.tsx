@@ -17,11 +17,12 @@ import {
   isMarketplacePlatform,
   logoOf,
 } from "@/constants/platforms";
+import { inWords, said, t } from "@/i18n";
 import { useMay } from "@/stores/auth";
 import { besideLogo } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 
-const ASK = "Ask whoever looks after the connections.";
+const ASK = inWords(() => t("Ask whoever looks after the connections."));
 
 /** What is wrong with an account that is off, and what puts it right. */
 function useRepair(account: TCrmChannel) {
@@ -32,8 +33,11 @@ function useRepair(account: TCrmChannel) {
   const behind = connectionBehind(account);
   return {
     /** Why it stopped, where that is known. */
-    problem: account.connected ? account.token?.problem : null,
-    label: isViaPhone(account) ? "Scan again" : "Connect again",
+    problem:
+      account.connected && account.token?.problem
+        ? said(account.token.problem)
+        : null,
+    label: isViaPhone(account) ? t("Scan again") : t("Connect again"),
     isBusy: pendingPlatform === platform,
     /** Null for whoever may not. */
     putRight: mayConnect
@@ -56,9 +60,9 @@ export function Disconnected({ account }: { account: TCrmChannel }) {
     <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="min-w-0">
         <span className="text-foreground font-medium">
-          {problem ?? `${account.name} isn't connected.`}
+          {problem ?? t("{name} isn't connected.", { name: account.name })}
         </span>{" "}
-        {putRight ? null : ASK}
+        {putRight ? null : ASK()}
       </span>
       {putRight ? (
         <Button size="xs" isLoading={isBusy} onClick={putRight}>
@@ -81,8 +85,8 @@ export function AccountOff({
   return (
     <EmptyState
       icon={<Icon icon={logoOf(account)} className="grayscale" aria-hidden />}
-      title={`${besideLogo(account.name)} isn't connected`}
-      description={problem ?? (putRight ? null : ASK)}
+      title={t("{name} isn't connected", { name: besideLogo(account.name) })}
+      description={problem ?? (putRight ? null : ASK())}
       secondary={
         putRight ? (
           <Button size="sm" isLoading={isBusy} onClick={putRight}>
@@ -117,7 +121,7 @@ export function AccountOffBar({
         className="text-muted-foreground size-4.5 shrink-0"
         aria-hidden
       />
-      <span className="min-w-0 flex-1 truncate">Not connected</span>
+      <span className="min-w-0 flex-1 truncate">{t("Not connected")}</span>
       {putRight ? (
         <Button size="xs" isLoading={isBusy} onClick={putRight}>
           {label}

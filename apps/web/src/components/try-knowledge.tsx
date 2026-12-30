@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 import { CanEditProvider } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
@@ -42,7 +43,7 @@ function Question({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg" aria-describedby={undefined}>
         <DialogHeader className="pb-0">
-          <DialogTitle>Try a question</DialogTitle>
+          <DialogTitle>{t("Try a question")}</DialogTitle>
         </DialogHeader>
         <form
           className="flex gap-2"
@@ -55,8 +56,8 @@ function Question({ onClose }: { onClose: () => void }) {
             autoFocus
             value={question}
             maxLength={500}
-            aria-label="Question"
-            placeholder="How long does delivery take?"
+            aria-label={t("Question")}
+            placeholder={t("How long does delivery take?")}
             onChange={(event) => setQuestion(event.target.value)}
           />
           <Button
@@ -64,7 +65,7 @@ function Question({ onClose }: { onClose: () => void }) {
             isLoading={search.isPending}
             disabled={!question.trim()}
           >
-            Search
+            {t("Search")}
           </Button>
         </form>
         {search.error ? (
@@ -84,7 +85,7 @@ function Question({ onClose }: { onClose: () => void }) {
                   className="text-muted-foreground size-5"
                   aria-hidden
                 />
-                Nothing answers this
+                {t("Nothing answers this")}
               </p>
             ) : null}
             {used.map((one, i) => (
@@ -93,7 +94,7 @@ function Question({ onClose }: { onClose: () => void }) {
             {rest.length > 0 ? (
               <>
                 <p className="text-subtle-foreground flex items-center gap-3 px-2 pt-3 pb-1 text-xs">
-                  Not close enough
+                  {t("Not close enough")}
                   <span className="bg-border h-px flex-1" />
                 </p>
                 {rest.map((one, i) => (

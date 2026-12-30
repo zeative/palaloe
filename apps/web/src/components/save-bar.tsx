@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
@@ -25,7 +26,7 @@ export function SaveBar({
       )}
     >
       <div className="bg-foreground text-background shadow-elevated pointer-events-auto flex items-center gap-1 rounded-xl py-1.5 pr-1.5 pl-4 text-sm">
-        <span className="mr-2">Unsaved</span>
+        <span className="mr-2">{t("Unsaved")}</span>
         <Button
           type="button"
           variant="ghost"
@@ -34,10 +35,10 @@ export function SaveBar({
           disabled={saving}
           onClick={onDiscard}
         >
-          Discard
+          {t("Discard")}
         </Button>
         <Button type="submit" variant="secondary" size="xs" isLoading={saving}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </div>

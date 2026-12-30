@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { said, t, tx } from "@/i18n";
 import { useChannels, useSetTakes } from "@/services/channels";
 import {
   dropLink,
@@ -27,6 +28,7 @@ import { cn } from "@/utils/classname";
 const Said = ({ children }: { children: React.ReactNode }) => (
   <span className="text-foreground font-medium">{children}</span>
 );
+const theirs = (text: string) => <Said>{text}</Said>;
 
 /**
  * A number on the phone in your hand: scan, and it is in. Next to the code, how
@@ -58,12 +60,13 @@ export function LinkNumber({ onLinked }: { onLinked: (id: string) => void }) {
           onClick={() => (phone ? setPhone(null) : setTyping(true))}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mx-auto w-fit rounded-sm text-xs font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
         >
-          {phone ? "Scan a QR code instead" : "Can't scan? Use a code"}
+          {phone ? t("Scan a QR code instead") : t("Can't scan? Use a code")}
         </button>
       )}
       <p className="text-subtle-foreground border-t pt-4 text-xs text-pretty">
-        Not Meta&apos;s official way: WhatsApp can block a number that writes to
-        many strangers.
+        {t(
+          "Not Meta's official way: WhatsApp can block a number that writes to many strangers.",
+        )}
       </p>
     </div>
   );
@@ -112,7 +115,7 @@ function Waiting({
               isLoading={isStarting}
               onClick={again}
             >
-              Try again
+              {t("Try again")}
             </Button>
           </div>
         ) : connection ? (
@@ -120,7 +123,7 @@ function Waiting({
         ) : link?.code ? (
           <p
             className="font-display text-foreground text-[2.25rem] leading-none font-bold tracking-[0.06em] tabular-nums"
-            aria-label={`Code ${link.code}`}
+            aria-label={t("Code {code}", { code: link.code })}
           >
             {link.code}
           </p>
@@ -129,7 +132,7 @@ function Waiting({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={link.qr}
-            alt="QR code to scan with WhatsApp"
+            alt={t("QR code to scan with WhatsApp")}
             width={208}
             height={208}
             className="shadow-elevated size-52 rounded-xl bg-white p-1.5 [image-rendering:pixelated]"
@@ -140,23 +143,17 @@ function Waiting({
       </div>
       <ol className="text-muted-foreground flex flex-col gap-2 text-sm">
         {[
-          <>
-            Open <Said>WhatsApp</Said> on your phone
-          </>,
-          <>
-            Go to <Said>Settings</Said>, or the <Said>⋮</Said> menu, then{" "}
-            <Said>Linked devices</Said>
-          </>,
-          phone ? (
-            <>
-              Tap <Said>Link a device</Said>, then{" "}
-              <Said>Link with phone number instead</Said>, and type the code
-            </>
-          ) : (
-            <>
-              Tap <Said>Link a device</Said> and point it here
-            </>
+          tx("Open <b>WhatsApp</b> on your phone", { b: theirs }),
+          tx(
+            "Go to <b>Settings</b>, or the <b>⋮</b> menu, then <b>Linked devices</b>",
+            { b: theirs },
           ),
+          phone
+            ? tx(
+                "Tap <b>Link a device</b>, then <b>Link with phone number instead</b>, and type the code",
+                { b: theirs },
+              )
+            : tx("Tap <b>Link a device</b> and point it here", { b: theirs }),
         ].map((line, i) => (
           <li key={i} className="flex gap-3">
             <span
@@ -190,11 +187,15 @@ function TypeNumber({
         event.preventDefault();
         const digits = value.replace(/\D/g, "");
         if (!/^[1-9]\d{7,14}$/.test(digits))
-          setError("With its country code, such as +62 812 3456 7890");
+          setError(t("With its country code, such as +62 812 3456 7890"));
         else onNumber(digits);
       }}
     >
-      <Field id="link-phone" label="The number on that phone" error={error}>
+      <Field
+        id="link-phone"
+        label={t("The number on that phone")}
+        error={error}
+      >
         <Input
           id="link-phone"
           type="tel"
@@ -212,10 +213,10 @@ function TypeNumber({
       </Field>
       <div className="flex gap-2">
         <Button type="submit" size="sm">
-          Get a code
+          {t("Get a code")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-          Back
+          {t("Back")}
         </Button>
       </div>
     </form>
@@ -252,7 +253,9 @@ export function LinkedNumber({
           className="mt-0.5"
         />
         <span className="min-w-0">
-          {connection.problem ?? `Linked as +${phone}`}
+          {connection.problem
+            ? said(connection.problem)
+            : t("Linked as +{phone}", { phone })}
         </span>
       </div>
       {connection.problem ? null : (
@@ -262,8 +265,9 @@ export function LinkedNumber({
             className="mt-px size-3.5 shrink-0"
             aria-hidden
           />
-          Open WhatsApp on the phone at least every two weeks, or it signs this
-          out.
+          {t(
+            "Open WhatsApp on the phone at least every two weeks, or it signs this out.",
+          )}
         </p>
       )}
       {channel ? (
@@ -272,7 +276,7 @@ export function LinkedNumber({
           takes="groups"
           icon="solar:users-group-rounded-linear"
         >
-          Group chats
+          {t("Group chats")}
         </TakesSwitch>
       ) : null}
       {channel ? <WhoPicksUp channel={channel} /> : null}
@@ -282,7 +286,7 @@ export function LinkedNumber({
           size="sm"
           onClick={onLinkAgain}
         >
-          Link again
+          {t("Link again")}
         </Button>
         <Button
           variant="ghost"
@@ -290,7 +294,7 @@ export function LinkedNumber({
           className="text-destructive hover:text-destructive ml-auto"
           onClick={() => setAsking(true)}
         >
-          Disconnect
+          {t("Disconnect")}
         </Button>
       </div>
       <DisconnectConnection

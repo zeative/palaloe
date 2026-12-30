@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { said, t } from "@/i18n";
 import { useTryVoice, useVoices } from "@/services/voices";
 
 /** Rows drawn at once; the search finds the others. */
@@ -89,8 +90,8 @@ export function VoicePicker({
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search voices"
-            aria-label="Search voices"
+            placeholder={t("Search voices")}
+            aria-label={t("Search voices")}
             className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </div>
@@ -101,7 +102,7 @@ export function VoicePicker({
               className="text-muted-foreground w-full px-2 py-6 text-center text-sm"
               onClick={() => void refetch()}
             >
-              Couldn&apos;t load the voices. Try again
+              {t("Couldn't load the voices. Try again")}
             </button>
           ) : !data ? (
             <div className="flex flex-col gap-1.5 p-1" aria-busy="true">
@@ -118,7 +119,7 @@ export function VoicePicker({
                     className={`${press} pl-2`}
                     onClick={() => pick(VOICE_AUTO)}
                   >
-                    <span className="flex-1">Automatic</span>
+                    <span className="flex-1">{t("Automatic")}</span>
                     {value === VOICE_AUTO ? <Tick /> : null}
                   </button>
                 </div>
@@ -135,7 +136,7 @@ export function VoicePicker({
                     </p>
                     {problem ? (
                       <p className="text-destructive px-2 py-1.5 text-xs">
-                        {problem}
+                        {said(problem)}
                       </p>
                     ) : null}
                     {shown.map(({ id, name, about }) => {
@@ -145,7 +146,9 @@ export function VoicePicker({
                         <div key={ref} className={row}>
                           <button
                             type="button"
-                            aria-label={isOn ? "Stop" : `Listen to ${name}`}
+                            aria-label={
+                              isOn ? t("Stop") : t("Listen to {name}", { name })
+                            }
                             className="tap text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-10 grid size-7 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
                             onClick={() => void hello.play(ref)}
                           >
@@ -181,7 +184,7 @@ export function VoicePicker({
                     })}
                     {hidden > 0 ? (
                       <p className="text-subtle-foreground px-2 py-1.5 text-xs">
-                        {hidden} more, search to find them
+                        {t("{n} more, search to find them", { n: hidden })}
                       </p>
                     ) : null}
                   </section>
@@ -189,7 +192,7 @@ export function VoicePicker({
               )}
               {missing.length > 0 ? (
                 <p className="text-subtle-foreground px-2 pt-2.5 pb-1 text-xs">
-                  Connect another
+                  {t("Connect another")}
                 </p>
               ) : null}
               {missing.map((speaker) => (
@@ -216,7 +219,7 @@ export function VoicePicker({
               ))}
               {query && groups.every(({ shown }) => shown.length === 0) ? (
                 <p className="text-muted-foreground px-2 py-6 text-center text-sm">
-                  No voice like that
+                  {t("No voice like that")}
                 </p>
               ) : null}
             </>
@@ -231,6 +234,6 @@ const Tick = () => (
   <Icon
     icon="solar:check-linear"
     className="size-4 shrink-0"
-    aria-label="Chosen"
+    aria-label={t("Chosen")}
   />
 );

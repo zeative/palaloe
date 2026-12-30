@@ -1,5 +1,7 @@
 // Dates in the inbox, always in the agent's own time zone.
 
+import { datesIn, t } from "@/i18n";
+
 const clock = (d: Date) =>
   d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -25,9 +27,9 @@ export function formatTime(iso: string) {
 export function formatPeriod(iso: string) {
   const d = parse(iso);
   const days = d ? daysAgo(d) : Infinity;
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return days < 7 ? "This week" : "Earlier";
+  if (days <= 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  return days < 7 ? t("This week") : t("Earlier");
 }
 
 /** The time column of the list, under its stretch: "10:43", "Mon", "3 Nov". */
@@ -36,9 +38,9 @@ export function formatListTime(iso: string) {
   if (!d) return "";
   const days = daysAgo(d);
   if (days <= 1) return clock(d);
-  if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  if (days < 7) return d.toLocaleDateString(datesIn(), { weekday: "short" });
   const thisYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString("en-GB", {
+  return d.toLocaleDateString(datesIn(), {
     day: "numeric",
     month: "short",
     ...(thisYear ? {} : { year: "2-digit" }),
@@ -50,11 +52,11 @@ export function formatWait(iso: string) {
   const d = parse(iso);
   if (!d) return "";
   const minutes = Math.floor((Date.now() - d.getTime()) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return t("now");
+  if (minutes < 60) return t("{n}m", { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+  if (hours < 24) return t("{n}h", { n: hours });
+  return t("{n}d", { n: Math.floor(hours / 24) });
 }
 
 /** The divider between days: "Today", "Yesterday", "Monday 3 November". */
@@ -62,10 +64,10 @@ export function formatDay(iso: string) {
   const d = parse(iso);
   if (!d) return "";
   const days = daysAgo(d);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
+  if (days <= 0) return t("Today");
+  if (days === 1) return t("Yesterday");
   const thisYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString("en-GB", {
+  return d.toLocaleDateString(datesIn(), {
     weekday: "long",
     day: "numeric",
     month: "long",

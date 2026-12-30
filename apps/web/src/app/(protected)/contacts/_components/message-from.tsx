@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { logoOf } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { isOffered, useChannels } from "@/services/channels";
 import { besideLogo } from "@/utils/account-tags";
 import { useOpenChat } from "../_api";
@@ -124,7 +125,7 @@ export function MessageItem({ contact }: { contact: TCrmContact }) {
         className="size-4"
         aria-hidden
       />
-      Message
+      {t("Message|write to them")}
     </>
   );
   return ways.length < 2 ? (

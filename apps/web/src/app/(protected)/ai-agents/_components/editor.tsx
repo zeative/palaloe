@@ -32,6 +32,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { inWords, t } from "@/i18n";
 import {
   createAiAgentConfig,
   updateAiAgentConfig,
@@ -85,13 +86,14 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 type FieldName = keyof FormValues;
 
-const DEFAULTS: FormValues = {
+const DEFAULTS = inWords((): FormValues => ({
   name: "",
   description: "",
   agentType: "CUSTOM",
   isActive: true,
-  systemPrompt:
+  systemPrompt: t(
     "You are the customer service agent for our store. Answer briefly, warmly and clearly.",
+  ),
   language: CRM_AI_LANGUAGE_AUTO,
   isFormal: false,
   splitsReplies: true,
@@ -105,7 +107,7 @@ const DEFAULTS: FormValues = {
   temperatureOverride: null,
   maxTokensOverride: null,
   ragEnabledOverride: null,
-};
+}));
 
 const toValues = (a: Agent): FormValues => ({
   name: a.name ?? "",
@@ -274,7 +276,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isEdit = agent !== null;
-  const [initial] = useState(() => (agent ? toValues(agent) : DEFAULTS));
+  const [initial] = useState(() => (agent ? toValues(agent) : DEFAULTS()));
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial,
@@ -325,7 +327,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
         );
         form.reset(values);
         refresh(agent.id);
-        toast.success("Saved");
+        toast.success(t("Saved"));
         return;
       }
       const res = await createAiAgentConfig(
@@ -338,7 +340,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
       );
     } catch (err) {
       showServerErrors(err);
-      toast.error(`Couldn't save ${values.name || "the agent"}`, {
+      toast.error(t("Couldn't save the agent"), {
         description: errorMessage(err),
       });
     }
@@ -354,7 +356,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
       refresh(agent.id);
     } catch (err) {
       form.setValue("isActive", !next);
-      toast.error(`Couldn't turn it ${next ? "on" : "off"}`, {
+      toast.error(next ? t("Couldn't turn it on") : t("Couldn't turn it off"), {
         description: errorMessage(err),
       });
     }
@@ -365,11 +367,11 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
     <Form {...form}>
       <form onSubmit={onSubmit} noValidate className="contents">
         <Page
-          back={{ href: "/ai-agents", label: "Agents" }}
-          title={agent?.name ?? "New agent"}
+          back={{ href: "/ai-agents", label: t("Agents") }}
+          title={agent?.name ?? t("New agent")}
           actions={
             agent ? (
-              <RowMenu label="More actions">
+              <RowMenu label={t("More actions")}>
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   onSelect={() => removal.ask(agent)}
@@ -379,12 +381,12 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                     className="size-4"
                     aria-hidden
                   />
-                  Delete
+                  {t("Delete")}
                 </DropdownMenuItem>
               </RowMenu>
             ) : (
               <Button type="submit" size="sm" isLoading={isSubmitting}>
-                Create
+                {t("Create")}
               </Button>
             )
           }
@@ -394,19 +396,19 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
               {agent ? <AnswersOn agentId={agent.id} /> : null}
               <section>
                 <h2 className="text-subtle-foreground mb-1 text-xs font-medium">
-                  How it speaks
+                  {t("How it speaks")}
                 </h2>
                 <FormField
                   control={form.control}
                   name="language"
                   render={({ field }) => (
-                    <Fact label="Language">
+                    <Fact label={t("Language")}>
                       <Segmented
-                        label="Language"
+                        label={t("Language")}
                         className="h-8"
                         value={field.value}
                         onChange={field.onChange}
-                        options={LANGUAGES}
+                        options={LANGUAGES()}
                       />
                     </Fact>
                   )}
@@ -415,15 +417,15 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   control={form.control}
                   name="isFormal"
                   render={({ field }) => (
-                    <Fact label="Tone">
+                    <Fact label={t("Tone")}>
                       <Segmented
-                        label="Tone"
+                        label={t("Tone")}
                         className="h-8"
                         value={field.value ? "formal" : "casual"}
                         onChange={(tone) => field.onChange(tone === "formal")}
                         options={[
-                          { value: "casual", label: "Casual" },
-                          { value: "formal", label: "Formal" },
+                          { value: "casual", label: t("Casual") },
+                          { value: "formal", label: t("Formal") },
                         ]}
                       />
                     </Fact>
@@ -433,11 +435,13 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   control={form.control}
                   name="splitsReplies"
                   render={({ field }) => (
-                    <Fact label="Splits long replies">
+                    <Fact label={t("Splits long replies")}>
                       <Switch
                         checked={field.value}
                         onCheckedChange={field.onChange}
-                        aria-label="Splits long replies into several messages"
+                        aria-label={t(
+                          "Splits long replies into several messages",
+                        )}
                       />
                     </Fact>
                   )}
@@ -446,11 +450,13 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   control={form.control}
                   name="staysOnTopic"
                   render={({ field }) => (
-                    <Fact label="Only about your shop">
+                    <Fact label={t("Only about your shop")}>
                       <Switch
                         checked={field.value}
                         onCheckedChange={field.onChange}
-                        aria-label="Declines what has nothing to do with your shop"
+                        aria-label={t(
+                          "Declines what has nothing to do with your shop",
+                        )}
                       />
                     </Fact>
                   )}
@@ -458,7 +464,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
               </section>
               <section>
                 <h2 className="text-subtle-foreground mb-1 text-xs font-medium">
-                  Model
+                  {t("Model")}
                 </h2>
                 <FormField
                   control={form.control}
@@ -468,7 +474,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                       <ModelPicker
                         value={field.value}
                         onChange={field.onChange}
-                        emptyLabel="Same as the others"
+                        emptyLabel={t("Same as the others")}
                         className="w-full"
                       />
                     </FormItem>
@@ -479,7 +485,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                     control={form.control}
                     name="temperatureOverride"
                     render={({ field }) => (
-                      <Fact label="Creativity">
+                      <Fact label={t("Creativity")}>
                         {field.value === null ? (
                           <Button
                             type="button"
@@ -488,7 +494,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                             className={PILL}
                             onClick={() => field.onChange(0.7)}
                           >
-                            Default
+                            {t("Default")}
                           </Button>
                         ) : (
                           <>
@@ -499,7 +505,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                               step={0.1}
                               value={[field.value]}
                               onValueChange={(val) => field.onChange(val[0])}
-                              aria-label="Creativity"
+                              aria-label={t("Creativity")}
                             />
                             <span className="w-6 text-right text-sm tabular-nums">
                               {field.value.toFixed(1)}
@@ -508,7 +514,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              aria-label="Back to the default"
+                              aria-label={t("Back to the default")}
                               onClick={() => field.onChange(null)}
                               className="text-muted-foreground -mr-1.5"
                             >
@@ -524,13 +530,13 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   control={form.control}
                   name="maxTokensOverride"
                   render={({ field }) => (
-                    <Fact label="Longest reply, tokens">
+                    <Fact label={t("Longest reply, tokens")}>
                       <FormControl>
                         <Input
                           type="number"
                           inputMode="numeric"
                           min={1}
-                          placeholder="Default"
+                          placeholder={t("Default")}
                           className="h-8 w-20 text-right tabular-nums"
                           name={field.name}
                           ref={field.ref}
@@ -552,13 +558,13 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   control={form.control}
                   name="ragEnabledOverride"
                   render={({ field }) => (
-                    <Fact label="Reads your documents">
+                    <Fact label={t("Reads your documents")}>
                       <Switch
                         checked={field.value ?? true}
                         onCheckedChange={(reads) =>
                           field.onChange(reads ? null : false)
                         }
-                        aria-label="Reads your documents and FAQs"
+                        aria-label={t("Reads your documents and FAQs")}
                       />
                     </Fact>
                   )}
@@ -577,11 +583,11 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   name="name"
                   render={({ field }) => (
                     <FormItem className="gap-0">
-                      <FormLabel className="sr-only">Name</FormLabel>
+                      <FormLabel className="sr-only">{t("Name")}</FormLabel>
                       <FormControl>
                         <input
                           {...field}
-                          placeholder="Name your agent"
+                          placeholder={t("Name your agent")}
                           autoComplete="off"
                           autoFocus={!isEdit}
                           className={cn(
@@ -600,12 +606,12 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
                   render={({ field }) => (
                     <FormItem className="gap-0">
                       <FormLabel className="sr-only">
-                        Note for the team
+                        {t("Note for the team")}
                       </FormLabel>
                       <FormControl>
                         <input
                           {...field}
-                          placeholder="What it is for"
+                          placeholder={t("What it is for")}
                           autoComplete="off"
                           className={cn(
                             ON_PAGE,
@@ -620,49 +626,49 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
               <Switch
                 checked={on}
                 onCheckedChange={toggle}
-                aria-label="This agent answers customers"
+                aria-label={t("This agent answers customers")}
               />
             </header>
 
             <Prose
               control={form.control}
               name="systemPrompt"
-              label="Instructions"
-              placeholder="You answer customers of…"
+              label={t("Instructions")}
+              placeholder={t("You answer customers of…")}
             />
             <Prose
               control={form.control}
               name="knowledgeContext"
-              label="Always knows"
-              placeholder="Opening hours, address, payment…"
+              label={t("Always knows")}
+              placeholder={t("Opening hours, address, payment…")}
             />
             <Prose
               control={form.control}
               name="forbiddenTopics"
-              label="Never talks about"
-              placeholder="Politics, other shops…"
+              label={t("Never talks about")}
+              placeholder={t("Politics, other shops…")}
             />
             <section className="flex flex-col gap-3">
               <h2 className="text-subtle-foreground text-xs font-medium">
-                Says
+                {t("Says")}
               </h2>
               <Reply
                 control={form.control}
                 name="welcomeMessage"
-                when="First hello"
-                placeholder="Hi! How can we help?"
+                when={t("First hello")}
+                placeholder={t("Hi! How can we help?")}
               />
               <Reply
                 control={form.control}
                 name="fallbackMessage"
-                when="Doesn't know"
-                placeholder="Let me check that with the team."
+                when={t("Doesn't know")}
+                placeholder={t("Let me check that with the team.")}
               />
               <Reply
                 control={form.control}
                 name="escalationMessage"
-                when="Hands over"
-                placeholder="One of us will take it from here."
+                when={t("Hands over")}
+                placeholder={t("One of us will take it from here.")}
               />
             </section>
             {isEdit ? (
@@ -682,7 +688,7 @@ function AgentEditor({ agent }: { agent: Agent | null }) {
 
 function Loading() {
   return (
-    <Page back={{ href: "/ai-agents", label: "Agents" }} title="Agent">
+    <Page back={{ href: "/ai-agents", label: t("Agents") }} title={t("Agent")}>
       <div
         className="mx-auto flex w-full max-w-[44rem] flex-col gap-9 px-10 pt-9"
         aria-busy="true"
@@ -710,20 +716,20 @@ export function EditAgent({ id }: { id: string }) {
   const agent = data?.content;
   if (isLoading) return <Loading />;
   if (!agent) {
-    const back = { href: "/ai-agents", label: "Agents" };
+    const back = { href: "/ai-agents", label: t("Agents") };
     const gone = (error as { status?: number } | null)?.status === 404;
     return (
-      <Page back={back} title="Agent">
+      <Page back={back} title={t("Agent")}>
         {isError && !gone ? (
           <ErrorState
-            title="Couldn't load this agent"
+            title={t("Couldn't load this agent")}
             onRetry={() => void refetch()}
           />
         ) : (
           <EmptyState
             icon={<AgentFace seed={id} on={false} size={40} />}
-            title="This agent is gone"
-            action={{ label: "All agents", href: back.href }}
+            title={t("This agent is gone")}
+            action={{ label: t("All agents"), href: back.href }}
           />
         )}
       </Page>

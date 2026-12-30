@@ -23,6 +23,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { connectionBehind } from "@palaloe/contracts";
+import { said, t } from "@/i18n";
 import { useCallActions, useCallReadiness } from "@/services/calls";
 import { useMay } from "@/stores/auth";
 
@@ -53,8 +54,8 @@ export function CallButton({
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-7"
-            title="Call"
-            aria-label={`Call ${name}`}
+            title={t("Call")}
+            aria-label={t("Call {name}", { name })}
           >
             <Icon icon="solar:phone-linear" />
           </Button>
@@ -75,7 +76,7 @@ export function CallButton({
                   className="size-4"
                   aria-hidden
                 />
-                Call
+                {t("Call")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!ready.canAi}
@@ -86,7 +87,7 @@ export function CallButton({
                   className="size-4"
                   aria-hidden
                 />
-                Let the AI call…
+                {t("Let the AI call…")}
               </DropdownMenuItem>
               {ready.canAi ? null : (
                 <DropdownMenuItem asChild>
@@ -94,7 +95,7 @@ export function CallButton({
                     href="/ai-calls"
                     className="text-muted-foreground text-xs"
                   >
-                    It needs a voice first
+                    {t("It needs a voice first")}
                   </Link>
                 </DropdownMenuItem>
               )}
@@ -102,7 +103,7 @@ export function CallButton({
           ) : (
             <>
               <p className="text-muted-foreground px-2 py-1.5 text-xs text-pretty">
-                {ready.reason}
+                {ready.reason ? said(ready.reason) : null}
               </p>
               {ready.asks ? (
                 <DropdownMenuItem onSelect={() => ask.mutate(chatId)}>
@@ -111,7 +112,7 @@ export function CallButton({
                     className="size-4"
                     aria-hidden
                   />
-                  Ask them
+                  {t("Ask them")}
                 </DropdownMenuItem>
               ) : isOff && mayConnect && behind ? (
                 <DropdownMenuItem
@@ -122,7 +123,7 @@ export function CallButton({
                     className="size-4"
                     aria-hidden
                   />
-                  Turn on calls
+                  {t("Turn on calls")}
                 </DropdownMenuItem>
               ) : null}
             </>
@@ -164,15 +165,19 @@ function Briefing({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>What should the AI call {name} about?</DialogTitle>
+          <DialogTitle>
+            {t("What should the AI call {name} about?", { name })}
+          </DialogTitle>
         </DialogHeader>
         <Textarea
           autoFocus
           rows={4}
           value={about}
           maxLength={1000}
-          aria-label="What it calls about"
-          placeholder="Remind them that the transfer for their order hasn't come in, and ask if they still want it."
+          aria-label={t("What it calls about")}
+          placeholder={t(
+            "Remind them that the transfer for their order hasn't come in, and ask if they still want it.",
+          )}
           onChange={(event) => setAbout(event.target.value)}
         />
         <DialogFooter>
@@ -183,7 +188,7 @@ function Briefing({
             onClick={() => onCall(about.trim())}
           >
             <Icon icon="solar:phone-linear" aria-hidden />
-            Call
+            {t("Call")}
           </Button>
         </DialogFooter>
       </DialogContent>

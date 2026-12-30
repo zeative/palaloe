@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /** Word and Excel files are zip archives of XML: this opens one. */
 
 const END = 0x06054b50;
@@ -13,7 +15,8 @@ export async function openZip(file: Blob): Promise<TZip & { names: string[] }> {
   const view = new DataView(bytes);
   let end = bytes.byteLength - 22;
   while (end >= 0 && view.getUint32(end, true) !== END) end--;
-  if (end < 0) throw new Error("This file is damaged, or is something else.");
+  if (end < 0)
+    throw new Error(t("This file is damaged, or is something else."));
 
   const decoder = new TextDecoder();
   const entries = new Map<
@@ -35,7 +38,7 @@ export async function openZip(file: Blob): Promise<TZip & { names: string[] }> {
     });
     at += 46 + name + extra + comment;
   }
-  if (total > MAX_BYTES) throw new Error("This file is too large to read.");
+  if (total > MAX_BYTES) throw new Error(t("This file is too large to read."));
 
   const read = async (name: string) => {
     const entry = entries.get(name);

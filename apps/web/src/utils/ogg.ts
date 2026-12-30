@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /**
  * Chrome and Safari record speech as Opus in a WebM file; WhatsApp plays a
  * voice message from Opus in an Ogg file. Same sound, another envelope: the
@@ -27,7 +29,7 @@ function readWebm(file: Uint8Array): {
     const first = file[at];
     let length = 1;
     while (length <= 8 && !(first & (0x80 >> (length - 1)))) length++;
-    if (length > 8) throw new Error("Not a WebM file");
+    if (length > 8) throw new Error(t("Not a WebM file"));
     let value = keepsMark ? first : first & (0xff >> length);
     let isUnknown = (first & (0xff >> length)) === 0xff >> length;
     for (let i = 1; i < length; i++) {
@@ -51,7 +53,7 @@ function readWebm(file: Uint8Array): {
     else if (id === SIMPLE_BLOCK || id === BLOCK)
       packets.push(data.subarray(4));
   }
-  if (!head || packets.length === 0) throw new Error("Nothing was recorded");
+  if (!head || packets.length === 0) throw new Error(t("Nothing was recorded"));
   return { head, packets };
 }
 

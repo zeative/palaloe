@@ -16,12 +16,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { CHANNEL_PLATFORM } from "@/constants/platforms";
+import { t, tn } from "@/i18n";
 import { useAutomationActions, useAutomations } from "@/services/automations";
 import { useChannels } from "@/services/channels";
 import type { TChannel } from "@/stores/channel";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
-import { plural } from "@/utils/format";
 import { AutomationEditor } from "./editor";
 import {
   ActionLine,
@@ -86,13 +86,18 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
   return (
     <Page
       actions={
-        all?.length ? <AddButton onClick={add}>New automation</AddButton> : null
+        all?.length ? (
+          <AddButton onClick={add}>{t("New automation")}</AddButton>
+        ) : null
       }
     >
       {channel && hasAccount === false ? (
         <ConnectFirst channel={channel} />
       ) : isError && !data ? (
-        <ErrorState title="Couldn't load them" onRetry={() => void refetch()} />
+        <ErrorState
+          title={t("Couldn't load them")}
+          onRetry={() => void refetch()}
+        />
       ) : !all ? (
         <div className={cn(COLUMN, "pt-4")}>
           <Skeleton className="h-28 w-full rounded-2xl" />
@@ -110,11 +115,13 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
               aria-hidden
             />
           }
-          title={channel ? "Answer comments with a DM" : "No automations yet"}
-          action={{ label: "New automation", onClick: add }}
+          title={
+            channel ? t("Answer comments with a DM") : t("No automations yet")
+          }
+          action={{ label: t("New automation"), onClick: add }}
         >
           <Starters
-            title="Or start from one"
+            title={t("Or start from one")}
             items={examples}
             onPick={({ draft }) => open(draft)}
           />
@@ -143,8 +150,8 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(isOpen) => !isOpen && setRemoving(null)}
-        title="Delete this one?"
-        confirmLabel="Delete"
+        title={t("Delete this one?")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -169,14 +176,14 @@ function Card({
   const { turn } = useAutomationActions();
   const { id, trigger, conditions, actions, posts, isActive, runs, problem } =
     automation;
-  const { icon, label } = TRIGGERS[trigger];
+  const { icon, label } = TRIGGERS()[trigger];
   return (
     <li className="group hover:border-input rounded-2xl border transition-colors">
       <button
         type="button"
         onClick={onEdit}
         disabled={!canEdit}
-        aria-label={canEdit ? `Change: ${label}` : label}
+        aria-label={canEdit ? t("Change: {name}", { name: label }) : label}
         className={cn(
           "focus-visible:ring-ring/50 grid w-full items-center gap-x-4 gap-y-3 rounded-t-2xl p-4 text-left transition-opacity focus-visible:ring-2 focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1.3fr)]",
           !isActive && "opacity-50",
@@ -214,15 +221,17 @@ function Card({
           </span>
         ) : (
           <span className="text-subtle-foreground flex-1 tabular-nums">
-            {runs > 0 ? `Ran ${plural(runs, "time")}` : "Hasn't run yet"}
+            {runs > 0
+              ? tn(runs, "Ran {n} time", "Ran {n} times")
+              : t("Hasn't run yet")}
           </span>
         )}
         {canEdit ? (
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label="Delete"
-            title="Delete"
+            aria-label={t("Delete")}
+            title={t("Delete")}
             className="text-muted-foreground"
             onClick={onRemove}
           >
@@ -231,7 +240,7 @@ function Card({
         ) : null}
         <Switch
           checked={isActive}
-          aria-label={isActive ? "Turn off" : "Turn on"}
+          aria-label={isActive ? t("Turn off") : t("Turn on")}
           onCheckedChange={(on) => turn.mutate({ id, isActive: on })}
         />
       </div>

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { CONNECTION_GUIDE } from "@/constants/connections";
+import { t, tx } from "@/i18n";
 import { useDomain, useDomainActions } from "@/services/domain";
 import { CanEditProvider, useAuth, useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -39,7 +40,7 @@ function Address() {
       <div className="mx-auto w-full max-w-[36rem] px-(--gutter) pt-[8vh] pb-14">
         {isError && !domain ? (
           <ErrorState
-            title="Couldn't load the domain"
+            title={t("Couldn't load the domain")}
             onRetry={() => void refetch()}
           />
         ) : !domain ? (
@@ -88,7 +89,7 @@ function NameIt({
       }}
     >
       <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-balance">
-        Open it at your own address
+        {t("Open it at your own address")}
       </h2>
       <div className="flex w-full flex-col gap-2">
         <div className="shadow-float focus-within:shadow-float-on bg-card flex h-14 items-center gap-1 rounded-2xl pr-2 pl-4 transition-shadow">
@@ -99,7 +100,7 @@ function NameIt({
             autoFocus
             value={host}
             placeholder="inbox.example.com"
-            aria-label="Domain"
+            aria-label={t("Domain")}
             aria-invalid={!!error}
             autoCapitalize="none"
             autoCorrect="off"
@@ -118,7 +119,7 @@ function NameIt({
             isLoading={set.isPending}
             disabled={!host.trim()}
           >
-            Use it
+            {t("Use it")}
           </Button>
         </div>
         {error ? (
@@ -129,14 +130,17 @@ function NameIt({
       </div>
       {onCancel ? (
         <Button variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       ) : domain.address ? (
         <p className="text-muted-foreground text-sm">
-          Now at{" "}
-          <span className="text-foreground font-medium">
-            {domain.address.replace(/^https?:\/\//, "")}
-          </span>
+          {tx("Now at {address}", {
+            address: (
+              <span className="text-foreground font-medium">
+                {domain.address.replace(/^https?:\/\//, "")}
+              </span>
+            ),
+          })}
         </p>
       ) : null}
     </form>
@@ -150,7 +154,7 @@ const Works = () => (
       className="size-4"
       aria-hidden
     />
-    It works, and it&apos;s secure
+    {t("It works, and it's secure")}
   </p>
 );
 
@@ -171,7 +175,7 @@ function Given({ domain }: { domain: TDomain }) {
           aria-hidden
         />
         <h2 className="font-display max-w-full text-2xl font-bold tracking-[-0.03em] break-words">
-          {address?.replace(/^https?:\/\//, "") ?? "No domain yet"}
+          {address?.replace(/^https?:\/\//, "") ?? t("No domain yet")}
         </h2>
         {isReached ? <Works /> : null}
         {another ? (
@@ -181,21 +185,31 @@ function Given({ domain }: { domain: TDomain }) {
             isLoading={use.isPending}
             onClick={() => use.mutate()}
           >
-            Use {here?.replace("https://", "")} instead
+            {t("Use {address} instead", {
+              address: here?.replace("https://", ""),
+            })}
           </Button>
         ) : null}
       </div>
       {from === "found" && !isReached ? (
         <p className="text-muted-foreground max-w-md text-sm text-pretty">
-          Messages can&apos;t get in at this address yet. Point it at the
-          service <Code>proxy</Code>, port <Code>80</Code>, where you deployed
-          this.
+          {tx(
+            "Messages can't get in at this address yet. Point it at the service {service}, port {port}, where you deployed this.",
+            { service: <Code>proxy</Code>, port: <Code>80</Code> },
+          )}
         </p>
       ) : (
         <p className="text-muted-foreground max-w-md text-sm text-pretty">
-          {address ? "For another one, add" : "Add"} a domain where you deployed
-          this, to the service <Code>proxy</Code>, port <Code>80</Code>. Open it
-          there once, and it&apos;s known here.
+          {tx(
+            address
+              ? t(
+                  "For another one, add a domain where you deployed this, to the service {service}, port {port}. Open it there once, and it's known here.",
+                )
+              : t(
+                  "Add a domain where you deployed this, to the service {service}, port {port}. Open it there once, and it's known here.",
+                ),
+            { service: <Code>proxy</Code>, port: <Code>80</Code> },
+          )}
         </p>
       )}
       {domain.paste.length > 0 ? <PasteAgain domain={domain} /> : null}
@@ -233,12 +247,12 @@ function Named({
             <>
               <Button asChild className="mt-1">
                 <a href={`https://${domain.host}/login`}>
-                  Open it
+                  {t("Open it")}
                   <Icon icon="solar:arrow-right-linear" aria-hidden />
                 </a>
               </Button>
               <p className="text-muted-foreground text-xs">
-                You sign in once more there.
+                {t("You sign in once more there.")}
               </p>
             </>
           ) : (
@@ -250,7 +264,7 @@ function Named({
       {isReady ? null : (
         <ol className="flex flex-col">
           <Step
-            title="Point it here"
+            title={t("Point it here")}
             state={isHere ? "done" : "now"}
             action={
               domain.provider && !isHere ? (
@@ -263,14 +277,16 @@ function Named({
             {isHere ? null : <Record domain={domain} />}
           </Step>
           <Step
-            title="Make it secure"
+            title={t("Make it secure")}
             state={domain.state === "certificate" ? "now" : "later"}
           >
             {domain.state === "certificate" ? (
               <Waiting>
                 {domain.isSlow
-                  ? "Still no certificate. Ports 80 and 443 have to be open on the server, and in its firewall."
-                  : "Getting the certificate. About a minute."}
+                  ? t(
+                      "Still no certificate. Ports 80 and 443 have to be open on the server, and in its firewall.",
+                    )
+                  : t("Getting the certificate. About a minute.")}
               </Waiting>
             ) : null}
           </Step>
@@ -281,7 +297,7 @@ function Named({
 
       <div className="flex justify-center gap-2">
         <Button variant="outline" size="sm" onClick={onChange}>
-          Change
+          {t("Change")}
         </Button>
         <Button
           variant="ghost"
@@ -289,19 +305,21 @@ function Named({
           className="text-destructive hover:text-destructive"
           onClick={() => setAsking(true)}
         >
-          Remove
+          {t("Remove")}
         </Button>
       </div>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={`Stop using ${domain.host}?`}
+        title={t("Stop using {host}?", { host: domain.host })}
         description={
           isReady
-            ? "Channels stop delivering here until they are told the new address."
-            : "You can add it again at any time."
+            ? t(
+                "Channels stop delivering here until they are told the new address.",
+              )
+            : t("You can add it again at any time.")
         }
-        confirmLabel="Remove"
+        confirmLabel={t("Remove")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() =>
@@ -358,17 +376,18 @@ function Record({ domain }: { domain: TDomain }) {
   if (isUnknown)
     return (
       <Waiting>
-        Nobody owns this domain yet, or it was bought just now. Check the
-        spelling.
+        {t(
+          "Nobody owns this domain yet, or it was bought just now. Check the spelling.",
+        )}
       </Waiting>
     );
   return (
     <>
       <dl className="grid grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)] overflow-hidden rounded-2xl border">
         {[
-          ["Type", "A"],
-          ["Name", record.name],
-          ["Points to", record.value],
+          [t("Type"), "A"],
+          [t("Name"), record.name],
+          [t("Points to"), record.value],
         ].map(([label, value], i) => (
           <div
             key={label}
@@ -380,13 +399,10 @@ function Record({ domain }: { domain: TDomain }) {
             <dt className="text-subtle-foreground text-xs">{label}</dt>
             <dd className="flex h-7 min-w-0 items-center justify-between gap-1 pr-1 font-medium tabular-nums">
               <span className="truncate">
-                {value ?? "Your server's IP address"}
+                {value ?? t("Your server's IP address")}
               </span>
               {value && i > 0 ? (
-                <CopyButton
-                  value={value}
-                  label={`the ${label?.toLowerCase()}`}
-                />
+                <CopyButton value={value} label={label!} />
               ) : null}
             </dd>
           </div>
@@ -394,15 +410,17 @@ function Record({ domain }: { domain: TDomain }) {
       </dl>
       {provider?.name === "Cloudflare" ? (
         <p className="text-muted-foreground text-xs">
-          Either proxy setting works, orange or grey.
+          {t("Either proxy setting works, orange or grey.")}
         </p>
       ) : null}
       <Waiting>
         {leadsTo?.includes(":")
-          ? `Take out its AAAA record, ${leadsTo}: it leads somewhere else`
+          ? t("Take out its AAAA record, {address}: it leads somewhere else", {
+              address: leadsTo,
+            })
           : leadsTo
-            ? `${host} still leads to ${leadsTo}`
-            : "Waiting for the record. Minutes, usually."}
+            ? t("{host} still leads to {address}", { host, address: leadsTo })
+            : t("Waiting for the record. Minutes, usually.")}
       </Waiting>
     </>
   );
@@ -413,18 +431,20 @@ function PasteAgain({ domain }: { domain: TDomain }) {
   const setUp = useAddChannel((state) => state.setUp);
   return (
     <div className="flex w-full flex-col gap-2 rounded-2xl border px-4 py-3.5 text-left">
-      <p className="text-sm font-medium">Give these the new address too</p>
+      <p className="text-sm font-medium">
+        {t("Give these the new address too")}
+      </p>
       <ul className="flex flex-col">
         {domain.paste.map((service) => (
           <li key={service} className="flex items-center gap-3 py-1.5 text-sm">
             <Icon
-              icon={CONNECTION_GUIDE[service].logo}
+              icon={CONNECTION_GUIDE()[service].logo}
               className="size-5"
               aria-hidden
             />
-            <span className="flex-1">{CONNECTION_GUIDE[service].label}</span>
+            <span className="flex-1">{CONNECTION_GUIDE()[service].label}</span>
             <Button variant="outline" size="xs" onClick={() => setUp(service)}>
-              Show it
+              {t("Show it")}
             </Button>
           </li>
         ))}

@@ -43,47 +43,47 @@ export function useChannelEntries(): TChannelEntry[] {
 
   return useMemo(
     () =>
-      CHANNEL_AREAS.filter(
-        ({ channel }) => added.includes(channel!) || channel === here,
-      ).flatMap((area): TChannelEntry[] => {
-        const channel = area.channel!;
-        const isHere = channel === here;
-        const accounts = (channels ?? []).filter(
-          ({ type, sample }) => !sample && type === CHANNEL_PLATFORM[channel],
-        );
-        const base = area.items[0].url;
-        if (accounts.length < 2)
-          return [
-            {
-              key: area.id,
+      CHANNEL_AREAS()
+        .filter(({ channel }) => added.includes(channel!) || channel === here)
+        .flatMap((area): TChannelEntry[] => {
+          const channel = area.channel!;
+          const isHere = channel === here;
+          const accounts = (channels ?? []).filter(
+            ({ type, sample }) => !sample && type === CHANNEL_PLATFORM[channel],
+          );
+          const base = area.items[0].url;
+          if (accounts.length < 2)
+            return [
+              {
+                key: area.id,
+                area,
+                href: base,
+                title: area.title,
+                address: accounts[0] && accountAddress(accounts[0]),
+                isOff: accounts.length === 1 && !accounts[0].canSend,
+                active: isHere,
+              },
+            ];
+          const wanted = asked ?? last[channel];
+          const open = accounts.some(({ id }) => id === wanted)
+            ? wanted
+            : accounts[0].id;
+          return accounts.map((account) => {
+            const { id, canSend } = account;
+            const title = besideLogo(account.name);
+            const address = accountAddress(account);
+            return {
+              key: id,
               area,
-              href: base,
-              title: area.title,
-              address: accounts[0] && accountAddress(accounts[0]),
-              isOff: accounts.length === 1 && !accounts[0].canSend,
-              active: isHere,
-            },
-          ];
-        const wanted = asked ?? last[channel];
-        const open = accounts.some(({ id }) => id === wanted)
-          ? wanted
-          : accounts[0].id;
-        return accounts.map((account) => {
-          const { id, canSend } = account;
-          const title = besideLogo(account.name);
-          const address = accountAddress(account);
-          return {
-            key: id,
-            area,
-            href: `${base}?account=${id}`,
-            title,
-            address: title.includes(address) ? undefined : address,
-            accountId: id,
-            isOff: !canSend,
-            active: isHere && id === open,
-          };
-        });
-      }),
+              href: `${base}?account=${id}`,
+              title,
+              address: title.includes(address) ? undefined : address,
+              accountId: id,
+              isOff: !canSend,
+              active: isHere && id === open,
+            };
+          });
+        }),
     [added, channels, here, asked, last],
   );
 }

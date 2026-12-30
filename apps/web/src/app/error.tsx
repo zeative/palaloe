@@ -2,6 +2,7 @@
 
 import { AppMark } from "@/components/app-mark";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** Shown instead of a page that could not be drawn, most often without the API. */
 export default function ErrorPage() {
@@ -13,10 +14,10 @@ export default function ErrorPage() {
       />
       <AppMark size={44} />
       <h1 className="font-display mt-5 text-xl font-bold tracking-[-0.02em]">
-        This page didn&apos;t load
+        {t("This page didn't load")}
       </h1>
       <p className="text-muted-foreground mt-0.5 text-sm">
-        The server may be restarting.
+        {t("The server may be restarting.")}
       </p>
       {/* What failed ran on the server, so only a new request runs it again. */}
       <Button
@@ -24,7 +25,7 @@ export default function ErrorPage() {
         className="mt-4"
         onClick={() => window.location.reload()}
       >
-        Try again
+        {t("Try again")}
       </Button>
     </main>
   );

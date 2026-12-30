@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { REPOSITORY } from "@/constants/brand";
+import { inWords, t } from "@/i18n";
 import { useAddedChannels } from "@/services/channels";
 import {
   GUIDE_STEPS,
@@ -65,12 +66,18 @@ import {
   waitingLook,
 } from "./waiting";
 
-const IN_GROUPS = new Set(["Campaigns", "Templates"]);
+const IN_GROUPS = inWords(() => new Set([t("Campaigns"), t("Templates")]));
 
 const waitingText = ({ unread, escalated }: TWaiting, isTasks: boolean) =>
   [
-    escalated > 0 && `${escalated} ${isTasks ? "late" : "escalated"}`,
-    unread > 0 && `${unread} ${isTasks ? "today" : "unread"}`,
+    escalated > 0 &&
+      (isTasks
+        ? t("{n} late", { n: escalated })
+        : t("{n} escalated", { n: escalated })),
+    unread > 0 &&
+      (isTasks
+        ? t("{n} today", { n: unread })
+        : t("{n} unread", { n: unread })),
   ]
     .filter(Boolean)
     .map((part) => ` · ${part}`)
@@ -106,7 +113,7 @@ function RailLink({
   const name = [
     accountId ? `${area.title} ${title}` : title,
     address,
-    isOff && "not connected",
+    isOff && t("not connected"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -134,7 +141,7 @@ function RailLink({
             size="micro"
             className="absolute right-0 bottom-0.5"
           />
-          {area.id === INBOX_AREA.id ? (
+          {area.id === INBOX_AREA().id ? (
             <WaitingCount
               waiting={waiting}
               className="ring-rail absolute -top-1 -right-1 ring-2"
@@ -153,7 +160,7 @@ function RailLink({
       </TooltipTrigger>
       <TooltipContent side="right">
         {name}
-        {area.id === SETTINGS_AREA.id
+        {area.id === SETTINGS_AREA().id
           ? null
           : waitingText(waiting, area.id === "tasks")}
         {note}
@@ -190,7 +197,7 @@ function AreaPages({
       <ContextMenuItem asChild>
         <a href={first} target="_blank" rel="noreferrer">
           <Icon icon="solar:arrow-right-up-linear" aria-hidden />
-          Open in a new tab
+          {t("Open in a new tab")}
         </a>
       </ContextMenuItem>
       {pages.length > 1 ? <ContextMenuSeparator /> : null}
@@ -224,7 +231,7 @@ function FindButton() {
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label="Find a page or a setting"
+          aria-label={t("Find a page or a setting")}
           aria-keyshortcuts="Meta+K Control+K"
           onClick={() => setOpen(true)}
           className={RAIL_BUTTON_CLASS}
@@ -233,7 +240,7 @@ function FindButton() {
         </button>
       </TooltipTrigger>
       <TooltipContent side="right">
-        Find a setting · {isMac() ? "⌘K" : "Ctrl K"}
+        {t("Find a setting")} · {isMac() ? "⌘K" : "Ctrl K"}
       </TooltipContent>
     </Tooltip>
   );
@@ -252,7 +259,7 @@ function Bell() {
         <Link
           prefetch={false}
           href="/profile/notifications"
-          aria-label="Notifications"
+          aria-label={t("Notifications")}
           className={RAIL_BUTTON_CLASS}
         >
           <Icon
@@ -263,7 +270,8 @@ function Bell() {
         </Link>
       </TooltipTrigger>
       <TooltipContent side="right">
-        Notifications{isOff ? " · off" : ""}
+        {t("Notifications")}
+        {isOff ? ` · ${t("off")}` : ""}
       </TooltipContent>
     </Tooltip>
   );
@@ -285,8 +293,8 @@ export function AppSidebar() {
   const showGuide =
     done < GUIDE_STEPS.length &&
     !guideHidden &&
-    isOpen(GUIDE_AREA.items[0], may);
-  const onGuide = current?.area.id === GUIDE_AREA.id;
+    isOpen(GUIDE_AREA().items[0], may);
+  const onGuide = current?.area.id === GUIDE_AREA().id;
   // Only what someone added, and the one that is open whatever it is.
   const added = useAddedChannels();
   const entries = useChannelEntries().filter(({ area }) => openArea(area, may));
@@ -294,10 +302,10 @@ export function AppSidebar() {
   // Off the map it lists the last channel.
   const panel =
     current?.area ??
-    CHANNEL_AREAS.find(
+    CHANNEL_AREAS().find(
       (area) => area.channel === channel && added.includes(channel),
     ) ??
-    INBOX_AREA;
+    INBOX_AREA();
 
   // Pages outside a channel (Accounts) open on the one last visited.
   const visited = current?.area.channel;
@@ -309,22 +317,22 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="overflow-hidden border-none!">
       <div className="flex h-full">
         <nav
-          aria-label="Areas"
+          aria-label={t("Areas")}
           className="bg-rail custom-scrollbar flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto pt-3.5 pb-3"
         >
           <Link
             prefetch={false}
             href={firstPage(may)}
-            aria-label={`${name}, go to the first page`}
+            aria-label={t("{name}, go to the first page", { name })}
             className="focus-visible:ring-sidebar-ring/50 mb-2.5 max-w-10 shrink-0 rounded-[9px] focus-visible:ring-2 focus-visible:outline-none"
           >
             <AppMark size={32} className="max-w-10!" />
           </Link>
           {may("inbox") ? (
             <RailLink
-              area={INBOX_AREA}
-              active={current?.area.id === INBOX_AREA.id}
-              waiting={waitingIn(INBOX_AREA)}
+              area={INBOX_AREA()}
+              active={current?.area.id === INBOX_AREA().id}
+              waiting={waitingIn(INBOX_AREA())}
             />
           ) : null}
           {entries.map(({ key, area, ...entry }) => (
@@ -339,12 +347,13 @@ export function AppSidebar() {
               }
             />
           ))}
-          {added.length < CHANNEL_AREAS.length && may("connections", "edit") ? (
+          {added.length < CHANNEL_AREAS().length &&
+          may("connections", "edit") ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Add a channel"
+                  aria-label={t("Add a channel")}
                   onClick={pickChannel}
                   className={RAIL_BUTTON_CLASS}
                 >
@@ -355,11 +364,11 @@ export function AppSidebar() {
                   />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right">Add a channel</TooltipContent>
+              <TooltipContent side="right">{t("Add a channel")}</TooltipContent>
             </Tooltip>
           ) : null}
           <span className="bg-input my-1.5 h-px w-4 shrink-0" />
-          {openAreas(WORKSPACE_AREAS, may).map((area) => (
+          {openAreas(WORKSPACE_AREAS(), may).map((area) => (
             <RailLink
               key={area.id}
               area={area}
@@ -371,9 +380,15 @@ export function AppSidebar() {
           <FindButton />
           {showGuide ? (
             <RailLink
-              area={GUIDE_AREA}
+              area={GUIDE_AREA()}
               active={onGuide}
-              note={` · ${done} of ${GUIDE_STEPS.length} done`}
+              note={
+                " " +
+                t("· {done} of {total} done", {
+                  done,
+                  total: GUIDE_STEPS.length,
+                })
+              }
             />
           ) : null}
           {shown.showGithub ? (
@@ -383,7 +398,7 @@ export function AppSidebar() {
                   href={REPOSITORY}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="Open source on GitHub"
+                  aria-label={t("Open source on GitHub")}
                   className={RAIL_BUTTON_CLASS}
                 >
                   <Icon
@@ -394,19 +409,23 @@ export function AppSidebar() {
                 </a>
               </TooltipTrigger>
               <TooltipContent side="right">
-                Open source on GitHub
+                {t("Open source on GitHub")}
                 {stars === null ? "" : ` · ${starsOf(stars)}`}
               </TooltipContent>
             </Tooltip>
           ) : null}
           <Bell />
           <RailLink
-            area={openAreas([SETTINGS_AREA], may)[0]}
+            area={openAreas([SETTINGS_AREA()], may)[0]}
             // Something is out: which version is on its page.
             waiting={updates?.isNew ? { unread: 1, escalated: 0 } : NOTHING}
-            note={updates?.isNew ? ` · ${updates.latest} is out` : ""}
+            note={
+              updates?.isNew
+                ? " " + t("· {version} is out", { version: updates.latest })
+                : ""
+            }
             active={
-              current?.area.id === SETTINGS_AREA.id || (onGuide && !showGuide)
+              current?.area.id === SETTINGS_AREA().id || (onGuide && !showGuide)
             }
           />
           <AccountMenu />
@@ -420,8 +439,8 @@ export function AppSidebar() {
             <p className="truncate text-sm font-semibold">{panel.title}</p>
             <button
               type="button"
-              aria-label="Close the side panel"
-              title="Close the side panel"
+              aria-label={t("Close the side panel")}
+              title={t("Close the side panel")}
               onClick={toggleSidebar}
               className="text-subtle-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring/50 grid size-7 shrink-0 place-items-center rounded-md opacity-0 transition-[color,background-color,opacity] duration-(--duration-fast) group-hover/panel:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none"
             >
@@ -439,7 +458,7 @@ export function AppSidebar() {
               groupsOf(
                 panel.items
                   // Campaigns and templates list what is on them, below.
-                  .filter(({ title }) => !IN_GROUPS.has(title))
+                  .filter(({ title }) => !IN_GROUPS().has(title))
                   .filter((item) => isOpen(item, may)),
               ).map(({ name: group, items }) => (
                 <Segment key={group ?? ""} name={group}>
@@ -460,7 +479,7 @@ export function AppSidebar() {
                             />
                           }
                           note={
-                            panel.channel && item.title === "Inbox" ? (
+                            panel.channel && item.title === t("Inbox") ? (
                               <WaitingCount waiting={waitingIn(panel)} />
                             ) : item.url === "/updates" && updates?.isNew ? (
                               <Badge variant="brand">{updates.latest}</Badge>

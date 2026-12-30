@@ -18,6 +18,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { roleName } from "@/constants/features";
+import { t, tx } from "@/i18n";
 import {
   TEAM_KEY,
   listTeam,
@@ -55,7 +57,7 @@ export function TeamView() {
     mutationFn: (person: TUser) => removeMember(person.id),
     onSuccess: (_answer, { fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
-      toast.success(`${fullName} was removed`);
+      toast.success(t("{name} was removed", { name: fullName }));
       setRemoving(null);
     },
     onError: (error) => toast.error((error as unknown as TApiError).message),
@@ -65,7 +67,9 @@ export function TeamView() {
     mutationFn: (person: TUser) => turnOffTwoStepOf(person.id),
     onSuccess: (_answer, { fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
-      toast.success(`${fullName} signs in with the password alone now`);
+      toast.success(
+        t("{name} signs in with the password alone now", { name: fullName }),
+      );
     },
     onError: (error) => toast.error((error as unknown as TApiError).message),
   });
@@ -75,13 +79,15 @@ export function TeamView() {
       count={team?.length}
       actions={
         mayChange ? (
-          <AddButton onClick={() => setEditing("new")}>Add someone</AddButton>
+          <AddButton onClick={() => setEditing("new")}>
+            {t("Add someone")}
+          </AddButton>
         ) : null
       }
     >
       {isError ? (
         <ErrorState
-          title="Couldn't load the team"
+          title={t("Couldn't load the team")}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -122,15 +128,15 @@ export function TeamView() {
                         )}
                         {isSelf ? (
                           <span className="text-subtle-foreground font-sans text-xs font-normal tracking-normal">
-                            you
+                            {t("you")}
                           </span>
                         ) : null}
                         {person.hasTwoStep ? (
-                          <span title="Signs in with two steps">
+                          <span title={t("Signs in with two steps")}>
                             <Icon
                               icon="solar:shield-check-linear"
                               className="text-subtle-foreground size-3.5 translate-y-0.5"
-                              aria-label="Signs in with two steps"
+                              aria-label={t("Signs in with two steps")}
                             />
                           </span>
                         ) : null}
@@ -140,21 +146,29 @@ export function TeamView() {
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end">
-                      <span className="text-sm">{person.roleName}</span>
+                      <span className="text-sm">
+                        {roleName(person.role, person.roleName)}
+                      </span>
                       <span className="text-subtle-foreground text-xs max-sm:hidden">
-                        since <Time value={person.createdAt} as="date" />
+                        {tx("since {time}", {
+                          time: <Time value={person.createdAt} as="date" />,
+                        })}
                       </span>
                     </div>
                     {canHandle(person) && !isSelf ? (
                       <span className="relative z-10">
-                        <RowMenu label={`Actions for ${person.fullName}`}>
+                        <RowMenu
+                          label={t("Actions for {name}", {
+                            name: person.fullName,
+                          })}
+                        >
                           <DropdownMenuItem onSelect={() => setEditing(person)}>
                             <Icon
                               icon="solar:pen-linear"
                               className="size-4"
                               aria-hidden
                             />
-                            Edit
+                            {t("Edit")}
                           </DropdownMenuItem>
                           {person.hasTwoStep ? (
                             <DropdownMenuItem
@@ -165,7 +179,7 @@ export function TeamView() {
                                 className="size-4"
                                 aria-hidden
                               />
-                              Turn off two-step
+                              {t("Turn off two-step")}
                             </DropdownMenuItem>
                           ) : null}
                           <DropdownMenuSeparator />
@@ -178,7 +192,7 @@ export function TeamView() {
                               className="size-4"
                               aria-hidden
                             />
-                            Remove
+                            {t("Remove")}
                           </DropdownMenuItem>
                         </RowMenu>
                       </span>
@@ -202,9 +216,9 @@ export function TeamView() {
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(open) => !open && !remove.isPending && setRemoving(null)}
-        title={`Remove ${removing?.fullName}?`}
-        description="Their open chats go back to Unassigned."
-        confirmLabel="Remove"
+        title={t("Remove {name}?", { name: removing?.fullName })}
+        description={t("Their open chats go back to Unassigned.")}
+        confirmLabel={t("Remove")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {

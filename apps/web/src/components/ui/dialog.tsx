@@ -2,6 +2,7 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as React from "react";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { focusOnOpen } from "@/utils/touch";
 import { Icon } from "@/components/icon";
@@ -74,7 +75,7 @@ function DialogContent({
           {showCloseButton && (
             <DialogPrimitive.Close className="touch:size-10 touch:top-3 touch:right-2.5 text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
               <Icon icon="solar:close-linear" className="size-4" aria-hidden />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("Close")}</span>
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>
@@ -118,7 +119,7 @@ function DialogCancel(
       className="max-md:hidden"
       {...props}
     >
-      Cancel
+      {t("Cancel")}
     </Button>
   );
 }

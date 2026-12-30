@@ -33,17 +33,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSettled } from "@/hooks/use-settled";
+import { inWords, t } from "@/i18n";
 import type { TChat } from "@/services/inbox";
 import { type TApiError, getParams, request } from "@/utils/api";
 import { ContactAvatar } from "./contact-avatar";
 
 /** What WhatsApp has of its own to send, and how each is offered. */
-export const NATIVE: Record<TNativeType, { label: string; icon: string }> = {
-  contact: { label: "Contact", icon: "solar:user-rounded-linear" },
-  location: { label: "Location", icon: "solar:map-point-linear" },
-  poll: { label: "Poll", icon: "solar:chart-square-linear" },
-  buttons: { label: "Reply buttons", icon: "solar:reply-linear" },
-};
+export const NATIVE = inWords(
+  (): Record<TNativeType, { label: string; icon: string }> => ({
+    contact: { label: t("Contact"), icon: "solar:user-rounded-linear" },
+    location: { label: t("Location"), icon: "solar:map-point-linear" },
+    poll: { label: t("Poll"), icon: "solar:chart-square-linear" },
+    buttons: { label: t("Reply buttons"), icon: "solar:reply-linear" },
+  }),
+);
 
 /** Which of them a chat takes. The API refuses the others. */
 export function nativesOf({ platform, channel }: TChat): TNativeType[] {
@@ -78,7 +81,7 @@ export function SendNative({
         {type ? (
           <>
             <DialogHeader>
-              <DialogTitle>{NATIVE[type].label}</DialogTitle>
+              <DialogTitle>{NATIVE()[type].label}</DialogTitle>
             </DialogHeader>
             {type === "contact" ? (
               <PickContacts onSend={send} />
@@ -135,8 +138,8 @@ function PickContacts({ onSend }: { onSend: TSend }) {
       <Input
         autoFocus
         value={search}
-        placeholder="Name or number"
-        aria-label="Search contacts"
+        placeholder={t("Name or number")}
+        aria-label={t("Search contacts")}
         onChange={(event) => setSearch(event.target.value)}
       />
       <ul
@@ -176,7 +179,7 @@ function PickContacts({ onSend }: { onSend: TSend }) {
         ) : null}
         {data && people.length === 0 && !isNumber ? (
           <li className="text-muted-foreground px-2 py-8 text-center text-sm">
-            Nobody by that name
+            {t("Nobody by that name")}
           </li>
         ) : null}
       </ul>
@@ -185,7 +188,9 @@ function PickContacts({ onSend }: { onSend: TSend }) {
           disabled={picked.length === 0}
           onClick={() => onSend({ type: "contact", people: picked }, "")}
         >
-          {picked.length > 1 ? `Send ${picked.length} contacts` : "Send"}
+          {picked.length > 1
+            ? t("Send {n} contacts", { n: picked.length })
+            : t("Send")}
         </Button>
       </DialogFooter>
     </>
@@ -269,7 +274,7 @@ function PickPlace({ onSend }: { onSend: TSend }) {
             resolve({ latitude, longitude, name: null }),
           () =>
             reject({
-              message: "Your browser didn't say where you are.",
+              message: t("Your browser didn't say where you are."),
               errors: [],
             }),
           { enableHighAccuracy: true, timeout: 15_000 },
@@ -316,7 +321,9 @@ function PickPlace({ onSend }: { onSend: TSend }) {
                   {one.name ??
                     `${one.latitude.toFixed(5)}, ${one.longitude.toFixed(5)}`}
                 </span>
-                <span className="text-muted-foreground text-xs">Send</span>
+                <span className="text-muted-foreground text-xs">
+                  {t("Send")}
+                </span>
               </button>
             </li>
           ))}
@@ -324,7 +331,7 @@ function PickPlace({ onSend }: { onSend: TSend }) {
       ) : null}
       <Field
         id="place-link"
-        label="Google Maps link"
+        label={t("Google Maps link")}
         error={error?.message}
         action={
           "geolocation" in navigator ? (
@@ -336,7 +343,7 @@ function PickPlace({ onSend }: { onSend: TSend }) {
               isLoading={here.isPending}
               onClick={() => here.mutate()}
             >
-              Where I am now
+              {t("Where I am now")}
             </Button>
           ) : null
         }
@@ -366,12 +373,12 @@ function PickPlace({ onSend }: { onSend: TSend }) {
             />
             {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}
           </p>
-          <Field id="place-name" label="Name" optional>
+          <Field id="place-name" label={t("Name")} optional>
             <Input
               id="place-name"
               value={name}
               maxLength={120}
-              placeholder="Kopi Senja, Bandung"
+              placeholder={t("Kopi Senja, Bandung")}
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
@@ -379,7 +386,7 @@ function PickPlace({ onSend }: { onSend: TSend }) {
       ) : null}
       <DialogFooter>
         <Button type="submit" disabled={!place} isLoading={find.isPending}>
-          Send
+          {t("Send")}
         </Button>
       </DialogFooter>
     </form>
@@ -410,8 +417,8 @@ function Options({
           key={i}
           value={value}
           maxLength={maxLength}
-          placeholder={placeholders[i] ?? "Another"}
-          aria-label={`Answer ${i + 1}`}
+          placeholder={placeholders[i] ?? t("Another")}
+          aria-label={t("Answer {n}", { n: i + 1 })}
           onChange={(event) => {
             const next = [...shown];
             next[i] = event.target.value;
@@ -451,31 +458,34 @@ function MakePoll({ onSend }: { onSend: TSend }) {
         if (!problem) onSend(poll, "");
       }}
     >
-      <Field id="poll-question" label="Question">
+      <Field id="poll-question" label={t("Question")}>
         <Input
           id="poll-question"
           autoFocus
           value={question}
           maxLength={255}
-          placeholder="When do you want to pick it up?"
+          placeholder={t("When do you want to pick it up?")}
           onChange={(event) => setQuestion(event.target.value)}
         />
       </Field>
-      <Field label="Answers" error={tried ? (problem ?? undefined) : undefined}>
+      <Field
+        label={t("Answers")}
+        error={tried ? (problem ?? undefined) : undefined}
+      >
         <Options
           values={options}
           onChange={setOptions}
           most={12}
           maxLength={100}
-          placeholders={["This morning", "This afternoon"]}
+          placeholders={[t("This morning"), t("This afternoon")]}
         />
       </Field>
       <label className="flex cursor-pointer items-center justify-between text-sm font-medium">
-        More than one answer
+        {t("More than one answer")}
         <Switch checked={isMultiple} onCheckedChange={setIsMultiple} />
       </label>
       <DialogFooter>
-        <Button type="submit">Send</Button>
+        <Button type="submit">{t("Send")}</Button>
       </DialogFooter>
     </form>
   );
@@ -490,9 +500,9 @@ function MakeButtons({ text, onSend }: { text: string; onSend: TSend }) {
     options: options.filter((option) => option.trim()),
   };
   const problem = !message.trim()
-    ? "Write what the buttons answer"
+    ? t("Write what the buttons answer")
     : native.options.length === 0
-      ? "Name at least one button"
+      ? t("Name at least one button")
       : problemOf(native);
   return (
     <form
@@ -503,28 +513,31 @@ function MakeButtons({ text, onSend }: { text: string; onSend: TSend }) {
         if (!problem) onSend(native, message);
       }}
     >
-      <Field id="buttons-text" label="Message">
+      <Field id="buttons-text" label={t("Message")}>
         <Textarea
           id="buttons-text"
           autoFocus
           rows={3}
           value={message}
           maxLength={1024}
-          placeholder="Shall we send it today?"
+          placeholder={t("Shall we send it today?")}
           onChange={(event) => setMessage(event.target.value)}
         />
       </Field>
-      <Field label="Buttons" error={tried ? (problem ?? undefined) : undefined}>
+      <Field
+        label={t("Buttons")}
+        error={tried ? (problem ?? undefined) : undefined}
+      >
         <Options
           values={options}
           onChange={setOptions}
           most={3}
           maxLength={20}
-          placeholders={["Yes, send it", "Later"]}
+          placeholders={[t("Yes, send it"), t("Later")]}
         />
       </Field>
       <DialogFooter>
-        <Button type="submit">Send</Button>
+        <Button type="submit">{t("Send")}</Button>
       </DialogFooter>
     </form>
   );

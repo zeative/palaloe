@@ -24,6 +24,7 @@ import {
   type TFieldGuide,
   answeredBy,
 } from "@/constants/connections";
+import { inWords, said, t } from "@/i18n";
 import { useConnectionActions } from "@/services/connections";
 import type { TApiError } from "@/utils/api";
 import { formatDate } from "@/utils/format";
@@ -57,7 +58,7 @@ export function ConnectionForm({
   onConnected?: (id: string) => void;
 }) {
   const { service: id } = connection;
-  const guide = CONNECTION_GUIDE[id];
+  const guide = CONNECTION_GUIDE()[id];
   const guides = guide.fields as Record<string, TFieldGuide>;
   const rules = CONNECTION_FIELDS[id] as Record<string, TConnectionField>;
   const uid = useId();
@@ -132,16 +133,22 @@ export function ConnectionForm({
     : Infinity;
   const ends =
     connection.expiresAt && left < SOON
-      ? `The token ${left < 0 ? "ended" : "ends"} on ${formatDate(connection.expiresAt)}`
+      ? left < 0
+        ? t("The token ended on {day}", {
+            day: formatDate(connection.expiresAt),
+          })
+        : t("The token ends on {day}", {
+            day: formatDate(connection.expiresAt),
+          })
       : null;
 
-  const said =
-    connection.problem ??
+  const state =
+    (connection.problem && said(connection.problem)) ??
     (connection.source === "server"
-      ? "Connected with the keys on the server"
+      ? t("Connected with the keys on the server")
       : // An account's name is over all of this already.
         connection.on && !hasAccounts(id)
-        ? (connection.name ?? "Connected")
+        ? (connection.name ?? t("Connected"))
         : null);
 
   const send = (from = sameAs) =>
@@ -174,7 +181,7 @@ export function ConnectionForm({
           // The secrets are gone from this page, as they are from everywhere.
           setValues({ ...(now?.values ?? {}) });
           setOpen(false);
-          toast.success(`${guide.label} connected`, {
+          toast.success(t("{name} connected", { name: guide.label }), {
             description: now?.name ?? undefined,
           });
           if (made) onConnected?.(made);
@@ -193,20 +200,22 @@ export function ConnectionForm({
         }}
         className="flex flex-col gap-4"
       >
-        {said || ends ? (
+        {state || ends ? (
           <p className="flex items-start gap-2 text-sm">
             {connection.problem ? (
               <StatusGlyph shape="failed" className="mt-0.5" />
             ) : null}
             <span className="min-w-0">
-              {said}
+              {state}
               {ends ? <span className="text-warning block">{ends}</span> : null}
             </span>
           </p>
         ) : null}
         {isNew && !ask && like && like.length > 0 ? (
           <div className="bg-muted/60 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 text-sm">
-            <span className="min-w-0 flex-1 basis-40">On the same app as</span>
+            <span className="min-w-0 flex-1 basis-40">
+              {t("On the same app as")}
+            </span>
             {like.map((one) => (
               <Button
                 key={one.id}
@@ -228,7 +237,7 @@ export function ConnectionForm({
         {open && guide.presets ? (
           <Segmented
             wide
-            label="Which service"
+            label={t("Which service")}
             value={presetId ?? ""}
             onChange={(next) => {
               const picked = guide.presets?.find((one) => one.id === next);
@@ -316,7 +325,7 @@ export function ConnectionForm({
                     hint
                       ? `••••••••${hint}`
                       : (about.placeholder ??
-                        (rule.secret ? "Paste it here" : undefined))
+                        (rule.secret ? t("Paste it here") : undefined))
                   }
                   inputMode={about.inputMode}
                   aria-invalid={error ? true : undefined}
@@ -350,7 +359,11 @@ export function ConnectionForm({
               size="sm"
               isLoading={connect.isPending}
             >
-              {!connection.on ? "Connect" : touched ? "Save" : "Check again"}
+              {!connection.on
+                ? t("Connect")
+                : touched
+                  ? t("Save")
+                  : t("Check again")}
             </Button>
           ) : (
             <Button
@@ -361,7 +374,7 @@ export function ConnectionForm({
               disabled={connect.isPending}
               onClick={() => setOpen(true)}
             >
-              Change the keys
+              {t("Change the keys")}
             </Button>
           )}
           {/* Checking keeps what was checked, and the server's stay there. */}
@@ -372,7 +385,7 @@ export function ConnectionForm({
               size="sm"
               isLoading={connect.isPending}
             >
-              Check again
+              {t("Check again")}
             </Button>
           )}
           {connection.source === "app" ? (
@@ -383,7 +396,7 @@ export function ConnectionForm({
               className="text-destructive hover:text-destructive ml-auto"
               onClick={() => setAsking(true)}
             >
-              Disconnect
+              {t("Disconnect")}
             </Button>
           ) : null}
         </div>
@@ -402,7 +415,7 @@ export function ConnectionForm({
 }
 
 /** In the middle of a sentence. */
-const NAMED: Record<TConnection, string> = {
+const NAMED = inWords((): Record<TConnection, string> => ({
   whatsapp: "WhatsApp",
   "whatsapp-web": "WhatsApp",
   instagram: "Instagram",
@@ -410,26 +423,27 @@ const NAMED: Record<TConnection, string> = {
   tiktok: "TikTok",
   shopee: "Shopee",
   "tiktok-shop": "TikTok Shop",
-  store: "your store",
-  storage: "the bucket",
-  email: "email",
-  mailbox: "the mailbox",
-};
+  store: t("your store"),
+  storage: t("the bucket"),
+  email: t("email"),
+  mailbox: t("the mailbox"),
+}));
 
-const WHAT_ENDS: Record<TConnection, string> = {
-  whatsapp: "New messages stop coming in. The old ones stay.",
-  "whatsapp-web": "New messages stop coming in. The old ones stay.",
-  instagram: "New messages stop coming in. The old ones stay.",
-  discord: "New messages stop coming in. The old ones stay.",
-  tiktok: "New messages and comments stop coming in. The old ones stay.",
-  shopee: "Its shops stop getting new chats.",
-  "tiktok-shop": "Its shops stop getting new chats.",
-  store: "The AI can no longer look up products and orders.",
-  storage:
+const WHAT_ENDS = inWords((): Record<TConnection, string> => ({
+  whatsapp: t("New messages stop coming in. The old ones stay."),
+  "whatsapp-web": t("New messages stop coming in. The old ones stay."),
+  instagram: t("New messages stop coming in. The old ones stay."),
+  discord: t("New messages stop coming in. The old ones stay."),
+  tiktok: t("New messages and comments stop coming in. The old ones stay."),
+  shopee: t("Its shops stop getting new chats."),
+  "tiktok-shop": t("Its shops stop getting new chats."),
+  store: t("The AI can no longer look up products and orders."),
+  storage: t(
     "New files are kept on this server. The ones in the bucket stay there.",
-  email: "Nobody can reset their password by email.",
-  mailbox: "New mail stops coming in. The old ones stay.",
-};
+  ),
+  email: t("Nobody can reset their password by email."),
+  mailbox: t("New mail stops coming in. The old ones stay."),
+}));
 
 export function DisconnectConnection({
   connection,
@@ -446,15 +460,16 @@ export function DisconnectConnection({
   const [shown, setShown] = useState(connection);
   if (connection && connection !== shown) setShown(connection);
   const name = shown
-    ? ((hasAccounts(shown.service) ? shown.name : null) ?? NAMED[shown.service])
+    ? ((hasAccounts(shown.service) ? shown.name : null) ??
+      NAMED()[shown.service])
     : "";
   return (
     <ConfirmDialog
       open={connection !== null}
       onOpenChange={(open) => !open && !disconnect.isPending && onClose()}
-      title={`Disconnect ${name}?`}
-      description={shown ? WHAT_ENDS[shown.service] : ""}
-      confirmLabel="Disconnect"
+      title={t("Disconnect {name}?", { name })}
+      description={shown ? WHAT_ENDS()[shown.service] : ""}
+      confirmLabel={t("Disconnect")}
       confirmVariant="destructive"
       isConfirming={disconnect.isPending}
       onConfirm={async () => {

@@ -25,8 +25,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { inWords, t, tn } from "@/i18n";
 import { cn } from "@/utils/classname";
-import { nf, plural } from "@/utils/format";
 import {
   useGetReplyGuardLogs,
   type ReplyGuardVerdict,
@@ -34,16 +34,18 @@ import {
 
 export type GuardLogChannel = { id: string; name: string; type?: TPlatform };
 
-const VERDICT: Record<
-  ReplyGuardVerdict,
-  { label: string; shape: TStatusShape; tone?: TStatusTone }
-> = {
-  answer: { label: "Answered", shape: "done" },
-  off_topic: { label: "Off topic", shape: "off" },
-  no_knowledge: { label: "Not covered", shape: "off" },
-  no_answer: { label: "No answer", shape: "off" },
-  unavailable: { label: "Check failed", shape: "failed", tone: "neutral" },
-};
+const VERDICT = inWords(
+  (): Record<
+    ReplyGuardVerdict,
+    { label: string; shape: TStatusShape; tone?: TStatusTone }
+  > => ({
+    answer: { label: t("Answered"), shape: "done" },
+    off_topic: { label: t("Off topic"), shape: "off" },
+    no_knowledge: { label: t("Not covered"), shape: "off" },
+    no_answer: { label: t("No answer"), shape: "off" },
+    unavailable: { label: t("Check failed"), shape: "failed", tone: "neutral" },
+  }),
+);
 
 // What the guard silences once the channel is switched to Active.
 const SILENCING: ReplyGuardVerdict[] = [
@@ -81,7 +83,7 @@ export function ReplyGuardLogsDialog({
             {logo ? (
               <Icon icon={logo} className="size-4 shrink-0" aria-hidden />
             ) : null}
-            {channel?.name}, last {days} days
+            {t("{name}, last {days} days", { name: channel?.name, days })}
           </DialogTitle>
         </DialogHeader>
 
@@ -89,13 +91,13 @@ export function ReplyGuardLogsDialog({
           <Skeleton className="h-64 rounded-lg" />
         ) : isError && !data ? (
           <ErrorState
-            title="Couldn't load the log"
+            title={t("Couldn't load the log")}
             onRetry={() => void refetch()}
           />
         ) : !summary || summary.total === 0 ? (
           <EmptyState
             icon={<Icon icon="solar:shield-check-bold-duotone" aria-hidden />}
-            title="Nothing logged yet"
+            title={t("Nothing logged yet")}
           />
         ) : (
           <div
@@ -106,22 +108,26 @@ export function ReplyGuardLogsDialog({
             aria-busy={isFetching}
           >
             <p className="text-muted-foreground text-sm">
-              {plural(summary.total, "message")}, {nf.format(wouldSilence)} it
-              would leave to your team
+              {tn(
+                summary.total,
+                "{n} message, {left} it would leave to your team",
+                "{n} messages, {left} it would leave to your team",
+                { left: wouldSilence },
+              )}
             </p>
             <div className="min-h-0 overflow-auto rounded-lg border">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Message</TableHead>
-                    <TableHead>Decision</TableHead>
-                    <TableHead className="text-right">Match</TableHead>
-                    <TableHead className="text-right">When</TableHead>
+                    <TableHead>{t("Message")}</TableHead>
+                    <TableHead>{t("Decision")}</TableHead>
+                    <TableHead className="text-right">{t("Match")}</TableHead>
+                    <TableHead className="text-right">{t("When")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.entries.map((entry) => {
-                    const { label, ...look } = VERDICT[entry.verdict] ?? {
+                    const { label, ...look } = VERDICT()[entry.verdict] ?? {
                       label: entry.verdict,
                       shape: "off" as const,
                     };
@@ -130,7 +136,7 @@ export function ReplyGuardLogsDialog({
                         <TableCell className="max-w-72 truncate">
                           {entry.message || (
                             <span className="text-subtle-foreground">
-                              A picture
+                              {t("A picture")}
                             </span>
                           )}
                         </TableCell>

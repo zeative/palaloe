@@ -7,6 +7,7 @@ import { Icon } from "@/components/icon";
 import { RowMenu } from "@/components/list";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { useTaskActions, useTasks } from "@/services/tasks";
 import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -58,7 +59,7 @@ export function TaskRow({
   );
   const menu = canEdit ? (
     <span className="touch:opacity-100 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
-      <RowMenu label={`Actions for ${task.title}`}>
+      <RowMenu label={t("Actions for {name}", { name: task.title })}>
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onSelect={() => remove.mutate(task)}
@@ -68,7 +69,7 @@ export function TaskRow({
             className="size-4"
             aria-hidden
           />
-          Delete
+          {t("Delete")}
         </DropdownMenuItem>
       </RowMenu>
     </span>
@@ -82,7 +83,7 @@ export function TaskRow({
     >
       <label className="touch:size-10 -ml-1.5 grid size-8 shrink-0 cursor-pointer place-items-center">
         <Checkbox
-          aria-label={`Done: ${task.title}`}
+          aria-label={t("Done: {name}", { name: task.title })}
           checked={isDone}
           disabled={!canEdit}
           onChange={(event) =>
@@ -98,7 +99,7 @@ export function TaskRow({
             readOnly={!canEdit}
             rows={1}
             maxLength={200}
-            aria-label="What to do"
+            aria-label={t("What to do")}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={keep}
             onKeyDown={(event) => {
@@ -120,7 +121,7 @@ export function TaskRow({
             <Icon
               icon="solar:sparkles-linear"
               className="text-brand-text mt-0.75 size-3.5 shrink-0"
-              aria-label="Nobody on the team made it"
+              aria-label={t("Nobody on the team made it")}
             />
           ) : null}
         </span>
@@ -145,7 +146,7 @@ export function TaskRow({
       >
         <PersonPicker
           compact
-          label="Whose it is"
+          label={t("Whose it is")}
           value={task.assignedTo}
           disabled={!canEdit || isDone}
           onChange={(assignedTo) => change.mutate({ id: task.id, assignedTo })}
@@ -204,8 +205,8 @@ export function AddTask({
         value={title}
         maxLength={200}
         autoFocus={autoFocus}
-        aria-label="Add a task"
-        placeholder="Add a task"
+        aria-label={t("Add a task")}
+        placeholder={t("Add a task")}
         onChange={(event) => setTitle(event.target.value)}
         className="placeholder:text-subtle-foreground touch:h-11 touch:text-base h-9 min-w-0 flex-1 bg-transparent text-sm outline-none"
       />
@@ -214,7 +215,7 @@ export function AddTask({
           <DuePicker value={due} onChange={setDue} />
           <PersonPicker
             compact
-            label="Whose it is"
+            label={t("Whose it is")}
             value={who}
             onChange={setWho}
           />
@@ -223,7 +224,7 @@ export function AddTask({
             disabled={add.isPending}
             className="bg-primary text-primary-foreground touch:h-9 h-7 rounded-md px-2.5 text-xs font-medium disabled:opacity-50"
           >
-            Add
+            {t("Add")}
           </button>
         </>
       ) : null}

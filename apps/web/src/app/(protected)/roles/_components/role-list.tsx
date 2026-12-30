@@ -8,9 +8,10 @@ import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
 import { Page } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
+import { roleName } from "@/constants/features";
+import { t, tn } from "@/i18n";
 import { useRoles } from "@/services/roles";
 import { useAuth } from "@/stores/auth";
-import { plural } from "@/utils/format";
 
 /** Every role, with what it opens. The owner makes more of them. */
 export function RoleList() {
@@ -21,13 +22,13 @@ export function RoleList() {
       count={roles?.length}
       actions={
         user.role === OWNER ? (
-          <AddButton href="/roles/new">New role</AddButton>
+          <AddButton href="/roles/new">{t("New role")}</AddButton>
         ) : null
       }
     >
       {isError && !roles ? (
         <ErrorState
-          title="Couldn't load the roles"
+          title={t("Couldn't load the roles")}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -51,11 +52,11 @@ export function RoleList() {
                     <span className="flex min-w-0 flex-1 flex-col gap-2">
                       <span className="flex items-baseline gap-2">
                         <span className="font-display truncate text-[1.0625rem] leading-6 font-bold tracking-[-0.02em]">
-                          {name}
+                          {roleName(id, name)}
                         </span>
                         {people > 0 ? (
                           <span className="text-subtle-foreground shrink-0 text-xs">
-                            {plural(people, "person", "people")}
+                            {tn(people, "{n} person", "{n} people")}
                           </span>
                         ) : null}
                       </span>

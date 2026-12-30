@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import type { ContactRow } from "@/app/(protected)/contacts/_types/contact";
 import { useDeleteContact } from "../../_api";
 import { serverMessage } from "./contact-form";
+import { t } from "@/i18n";
 
 export default function ConfirmDeleteContact({
   open,
@@ -32,7 +33,7 @@ export default function ConfirmDeleteContact({
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const remove = useDeleteContact();
-  const name = contact?.name || "this contact";
+  const name = contact?.name || t("this contact");
 
   const close = (next: boolean) => {
     if (remove.isPending) return;
@@ -46,11 +47,13 @@ export default function ConfirmDeleteContact({
     try {
       await remove.mutateAsync(contact.id);
       await queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      toast.success(`${name} deleted`);
+      toast.success(t("Deleted {name}", { name }));
       onDeleted?.(contact);
       onOpenChange(false);
     } catch (err) {
-      setError(serverMessage(err, "Couldn't delete this contact. Try again."));
+      setError(
+        serverMessage(err, t("Couldn't delete this contact. Try again.")),
+      );
     }
   };
 
@@ -58,9 +61,9 @@ export default function ConfirmDeleteContact({
     <AlertDialog open={open} onOpenChange={close}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
+          <AlertDialogTitle>{t("Delete {name}?", { name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Their chats, notes and tasks go with them. Their deals stay.
+            {t("Their chats, notes and tasks go with them. Their deals stay.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
@@ -70,7 +73,7 @@ export default function ConfirmDeleteContact({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={remove.isPending}>
-            Cancel
+            {t("Cancel")}
           </AlertDialogCancel>
           <Button
             variant="destructive"
@@ -78,7 +81,7 @@ export default function ConfirmDeleteContact({
             disabled={remove.isPending || !contact}
             isLoading={remove.isPending}
           >
-            Delete
+            {t("Delete")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

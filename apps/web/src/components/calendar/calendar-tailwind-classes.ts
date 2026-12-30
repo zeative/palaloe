@@ -1,3 +1,5 @@
+import { inWords, t } from "@/i18n";
+
 // Full literal class names only: Tailwind can't see classes built from `bg-${color}-500`.
 type EventColorClasses = { dot: string; chip: string; text: string };
 
@@ -43,12 +45,12 @@ export const eventColor = (color: string) =>
   EVENT_COLORS[color] ?? EVENT_COLORS.blue;
 
 // Also consumed by `@/components/form/color-picker`; keep the shape.
-export const colorOptions = [
-  { value: "blue", label: "Blue", class: { base: "bg-blue-500" } },
-  { value: "indigo", label: "Indigo", class: { base: "bg-indigo-500" } },
-  { value: "pink", label: "Pink", class: { base: "bg-pink-500" } },
-  { value: "red", label: "Red", class: { base: "bg-red-500" } },
-  { value: "orange", label: "Orange", class: { base: "bg-orange-500" } },
-  { value: "amber", label: "Amber", class: { base: "bg-amber-500" } },
-  { value: "emerald", label: "Emerald", class: { base: "bg-emerald-500" } },
-];
+export const colorOptions = inWords(() => [
+  { value: "blue", label: t("Blue"), class: { base: "bg-blue-500" } },
+  { value: "indigo", label: t("Indigo"), class: { base: "bg-indigo-500" } },
+  { value: "pink", label: t("Pink"), class: { base: "bg-pink-500" } },
+  { value: "red", label: t("Red"), class: { base: "bg-red-500" } },
+  { value: "orange", label: t("Orange"), class: { base: "bg-orange-500" } },
+  { value: "amber", label: t("Amber"), class: { base: "bg-amber-500" } },
+  { value: "emerald", label: t("Emerald"), class: { base: "bg-emerald-500" } },
+]);

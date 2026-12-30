@@ -3,14 +3,18 @@
 import type { TCrmMessageSource } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
+import { inWords, t } from "@/i18n";
 
-const TOOL_LABEL = {
-  search_products: "Product search",
-  check_order: "Order lookup",
-  save_deal: "Deal",
-  remind_team: "Reminder",
-  escalate_to_human: "Handover",
-} as const;
+const TOOL_LABEL = inWords(
+  () =>
+    ({
+      search_products: t("Product search"),
+      check_order: t("Order lookup"),
+      save_deal: t("Deal"),
+      remind_team: t("Reminder"),
+      escalate_to_human: t("Handover"),
+    }) as const,
+);
 
 /** What an AI answer was based on, each entry a click away. */
 export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
@@ -28,7 +32,7 @@ export function AiSources({ sources }: { sources: TCrmMessageSource[] }) {
         const label = isKnowledge
           ? source.title
           : source.type === "tool"
-            ? TOOL_LABEL[source.name]
+            ? TOOL_LABEL()[source.name]
             : source.name;
         const body = (
           <>

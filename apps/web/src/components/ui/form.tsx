@@ -12,6 +12,7 @@ import {
   useFormContext,
 } from "react-hook-form";
 
+import { said } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { Label } from "@/components/ui/label";
 
@@ -153,7 +154,7 @@ const FormMessage = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField();
-  const body = error ? String(error?.message) : children;
+  const body = error ? said(String(error?.message)) : children;
 
   if (!body) {
     return null;

@@ -13,13 +13,17 @@ import { ProofDialog } from "@/components/proof-dialog";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { FEATURE_META, LEVEL_LABEL } from "@/constants/features";
+import { inWords, t } from "@/i18n";
 import { useAnswerApp } from "@/services/mcp";
 import { cn } from "@/utils/classname";
 
-const LEVELS = [
-  { value: "view", label: "View only" },
-  { value: "edit", label: "View and edit" },
-] as const;
+const LEVELS = inWords(
+  () =>
+    [
+      { value: "view", label: t("View only") },
+      { value: "edit", label: t("View and edit") },
+    ] as const,
+);
 
 export function ConnectForm({
   ask,
@@ -49,13 +53,13 @@ export function ConnectForm({
     >
       <FormAlert>
         {open.length === 0
-          ? "Your role has nothing it could open"
+          ? t("Your role has nothing it could open")
           : (answer.error?.message ?? null)}
       </FormAlert>
       {canEdit ? (
         <Segmented
-          label="How far it may go"
-          options={LEVELS}
+          label={t("How far it may go")}
+          options={LEVELS()}
           value={level}
           onChange={setLevel}
           disabled={isDone}
@@ -64,7 +68,7 @@ export function ConnectForm({
       ) : null}
       <ul className="grid grid-cols-2 gap-x-3 gap-y-2.5">
         {open.map((feature) => {
-          const { label, icon } = FEATURE_META[feature];
+          const { label, icon } = FEATURE_META()[feature];
           const isEdit = level === "edit" && access[feature] === "edit";
           return (
             <li key={feature} className="flex items-center gap-2 text-sm">
@@ -80,7 +84,7 @@ export function ConnectForm({
               </span>
               <span className="min-w-0 leading-tight">{label}</span>
               <span className="sr-only">
-                {LEVEL_LABEL[isEdit ? "edit" : "view"]}
+                {LEVEL_LABEL()[isEdit ? "edit" : "view"]}
               </span>
             </li>
           );
@@ -88,7 +92,7 @@ export function ConnectForm({
       </ul>
       {level === "edit" && access.inbox === "edit" ? (
         <p className="text-muted-foreground text-xs">
-          It can write to customers as you.
+          {t("It can write to customers as you.")}
         </p>
       ) : null}
       <div className="flex flex-col gap-2">
@@ -98,7 +102,7 @@ export function ConnectForm({
           isLoading={isDone && says !== null}
           disabled={isDone || open.length === 0}
         >
-          Connect
+          {t("Connect")}
         </Button>
         <Button
           type="button"
@@ -108,7 +112,7 @@ export function ConnectForm({
           disabled={isDone}
           onClick={() => answer.mutate({ ask, level: null })}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
       <p className="text-subtle-foreground truncate text-center text-xs">

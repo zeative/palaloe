@@ -32,6 +32,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { t, tn, tx } from "@/i18n";
 import {
   getAiGlobalConfig,
   updateAiGlobalConfig,
@@ -42,15 +43,13 @@ import { useForgetEveryone } from "@/services/ai-reach";
 import { useChannels } from "@/services/channels";
 import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
 import { cn } from "@/utils/classname";
-import { plural } from "@/utils/format";
 
 const GLOBAL_CONFIG_KEY = ["ai-global-config"] as const;
 
-const whole = (label: string) =>
-  z
-    .number({ error: `Enter ${label}` })
-    .int(`${label} must be a whole number`)
-    .positive(`${label} must be above 0`);
+const whole = z
+  .number("Enter a whole number")
+  .int("Enter a whole number")
+  .positive("Use a number above 0");
 
 /** Empty is no limit, which the API has as 0. */
 const limit = z
@@ -60,11 +59,11 @@ const limit = z
 
 const schema = z.object({
   defaultTemperature: z.number().min(0).max(2),
-  defaultMaxTokens: whole("a token limit"),
+  defaultMaxTokens: whole,
   ragEnabled: z.boolean(),
-  ragTopK: whole("a number of passages"),
+  ragTopK: whole,
   ragMinScore: z.number().min(0).max(1),
-  maxHistoryMessages: whole("a message count"),
+  maxHistoryMessages: whole,
   maxRepliesPerHour: limit,
   maxRepliesPerChat: limit,
   maxRepliesPerGroup: limit,
@@ -99,7 +98,7 @@ const toValues = (c: TAiGlobalConfigResponse): FormValues => ({
 });
 
 const errorMessage = (err: unknown) =>
-  (err as { message?: string } | null)?.message || "Something went wrong";
+  (err as { message?: string } | null)?.message || t("Something went wrong");
 
 /** One setting on a line; what went wrong with it stands under the control. */
 function Row({
@@ -157,7 +156,7 @@ function NumberRow({
               name={field.name}
               ref={field.ref}
               onBlur={field.onBlur}
-              placeholder={isLimit ? "None" : undefined}
+              placeholder={isLimit ? t("None|no limit") : undefined}
               value={
                 Number.isNaN(field.value) || (isLimit && field.value === 0)
                   ? ""
@@ -275,10 +274,10 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
         } else {
           form.reset(values);
         }
-        toast.success("Saved");
+        toast.success(t("Saved"));
       },
       onError: (err) =>
-        toast.error("Couldn't save the AI settings", {
+        toast.error(t("Couldn't save the AI settings"), {
           description: errorMessage(err),
         }),
     });
@@ -295,14 +294,14 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
           noValidate
         >
           <Section
-            title={<span className="sr-only">What it looks up</span>}
+            title={<span className="sr-only">{t("What it looks up")}</span>}
             className="pt-0! md:pt-0!"
           >
             <FormField
               control={form.control}
               name="ragEnabled"
               render={({ field }) => (
-                <Row label="Look up documents and FAQs">
+                <Row label={t("Look up documents and FAQs")}>
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -315,25 +314,25 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             <NumberRow
               control={form.control}
               name="ragTopK"
-              label="Passages per question"
+              label={t("Passages per question")}
               disabled={!ragEnabled}
             />
             <SliderRow
               control={form.control}
               name="ragMinScore"
-              label="Closest match only"
+              label={t("Closest match only")}
               max={1}
               step={0.05}
               digits={2}
               disabled={!ragEnabled}
             />
           </Section>
-          <Section id="replies" title="Replies">
+          <Section id="replies" title={t("Replies")}>
             {hasCreativity ? (
               <SliderRow
                 control={form.control}
                 name="defaultTemperature"
-                label="Creativity"
+                label={t("Creativity")}
                 max={2}
                 step={0.1}
                 digits={1}
@@ -342,25 +341,29 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             <NumberRow
               control={form.control}
               name="defaultMaxTokens"
-              label="Longest reply, in tokens"
+              label={t("Longest reply, in tokens")}
             />
             <NumberRow
               control={form.control}
               name="maxHistoryMessages"
-              label="Messages it looks back on"
+              label={t("Messages it looks back on")}
             />
             <FormField
               control={form.control}
               name="remembers"
               render={({ field }) => (
-                <Row label="Remembers people">
+                <Row label={t("Remembers people")}>
                   {data.remembered > 0 ? (
                     <button
                       type="button"
                       className="tap text-muted-foreground hover:text-foreground text-xs"
                       onClick={() => setIsForgetting(true)}
                     >
-                      Forget {plural(data.remembered, "person", "people")}
+                      {tn(
+                        data.remembered,
+                        "Forget {n} person",
+                        "Forget {n} people",
+                      )}
                     </button>
                   ) : null}
                   <FormControl>
@@ -376,7 +379,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               control={form.control}
               name="resetWord"
               render={({ field }) => (
-                <Row label="Word to start over">
+                <Row label={t("Word to start over")}>
                   <FormControl>
                     <Input
                       {...field}
@@ -391,31 +394,31 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               )}
             />
           </Section>
-          <Section id="limits" title="Replies, at most">
+          <Section id="limits" title={t("Replies, at most")}>
             <NumberRow
               control={form.control}
               name="maxRepliesPerHour"
-              label="To one customer, an hour"
+              label={t("To one customer, an hour")}
               isLimit
             />
             <NumberRow
               control={form.control}
               name="maxRepliesPerChat"
-              label="To one customer, a day"
+              label={t("To one customer, a day")}
               isLimit
             />
             {hasGroups ? (
               <NumberRow
                 control={form.control}
                 name="maxRepliesPerGroup"
-                label="To one group, a day"
+                label={t("To one group, a day")}
                 isLimit
               />
             ) : null}
             <NumberRow
               control={form.control}
               name="maxRepliesPerDay"
-              label="To everyone, a day"
+              label={t("To everyone, a day")}
               isLimit
             />
           </Section>
@@ -423,10 +426,13 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
             id="team"
             title={
               <>
-                Your team
-                <span className="text-subtle-foreground ml-2 text-xs font-normal">
-                  No limit for them
-                </span>
+                {tx("Your team<span>No limit for them</span>", {
+                  span: (text) => (
+                    <span className="text-subtle-foreground ml-2 text-xs font-normal">
+                      {text}
+                    </span>
+                  ),
+                })}
               </>
             }
           >
@@ -435,7 +441,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
               name="team"
               render={({ field }) => (
                 <Chips
-                  label="Number, username or email of someone on your team"
+                  label={t("Number, username or email of someone on your team")}
                   value={field.value}
                   onChange={field.onChange}
                   read={personKeyOf}
@@ -451,7 +457,7 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
                       />
                     ) : null;
                   }}
-                  wrong="Enter a number, a username or an email address"
+                  wrong={t("Enter a number, a username or an email address")}
                   max={TEAM_MAX}
                   placeholder="+62 812-3456-7890"
                 />
@@ -469,9 +475,11 @@ function DefaultsForm({ data }: { data: TAiGlobalConfigResponse }) {
       <ConfirmDialog
         open={isForgetting}
         onOpenChange={setIsForgetting}
-        title={`Forget ${plural(data.remembered, "person", "people")}?`}
-        description="The AI no longer knows what they told it about themselves. This can't be undone."
-        confirmLabel="Forget"
+        title={tn(data.remembered, "Forget {n} person?", "Forget {n} people?")}
+        description={t(
+          "The AI no longer knows what they told it about themselves. This can't be undone.",
+        )}
+        confirmLabel={t("Forget")}
         confirmVariant="destructive"
         isConfirming={forget.isPending}
         onConfirm={() =>
@@ -491,7 +499,7 @@ export function Defaults() {
   if (isLoading)
     return (
       <div aria-busy="true">
-        {["Replies", "Knowledge"].map((title) => (
+        {[t("Replies"), t("Knowledge")].map((title) => (
           <Section key={title} title={title} bodyClassName="gap-3">
             {["w-1/3", "w-1/2", "w-2/5"].map((width) => (
               <div key={width} className="flex h-8 items-center">
@@ -506,7 +514,7 @@ export function Defaults() {
   if (!data)
     return (
       <ErrorState
-        title="Couldn't load the AI settings"
+        title={t("Couldn't load the AI settings")}
         onRetry={() => void refetch()}
       />
     );
@@ -514,7 +522,7 @@ export function Defaults() {
     <>
       {isError ? (
         <RefreshFailed
-          what="the AI settings"
+          what={t("the AI settings")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />

@@ -35,6 +35,7 @@ import {
   PASTE_AT,
 } from "@/constants/connections";
 import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
+import { inWords, t, tx } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { blank, connectionOf, useConnections } from "@/services/connections";
 import { useOnboarding } from "@/services/onboarding";
@@ -68,6 +69,13 @@ const Said = ({ children }: { children: React.ReactNode }) => (
   <span className="text-foreground font-medium">{children}</span>
 );
 
+/** The other site's words, in a sentence of ours. */
+const theirs = (text: string) => <Said>{text}</Said>;
+const to = (href: string) =>
+  function Linked(text: string) {
+    return <Out href={href}>{text}</Out>;
+  };
+
 /** A webhook that can never be called is the usual reason nothing arrives. */
 export function Unreachable() {
   return (
@@ -78,23 +86,29 @@ export function Unreachable() {
         aria-hidden
       />
       <span>
-        No message can reach this server yet: it has no public address.{" "}
-        <Link
-          href="/domain"
-          className="font-medium underline underline-offset-4"
-        >
-          Give it a domain
-        </Link>
-        , or{" "}
-        <a
-          href={`${DOCS}/channels.md#trying-it-on-your-own-computer`}
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium underline underline-offset-4"
-        >
-          try it on your own computer
-        </a>
-        .
+        {tx(
+          "No message can reach this server yet: it has no public address. <link>Give it a domain</link>, or <own>try it on your own computer</own>.",
+          {
+            link: (text) => (
+              <Link
+                href="/domain"
+                className="font-medium underline underline-offset-4"
+              >
+                {text}
+              </Link>
+            ),
+            own: (text) => (
+              <a
+                href={`${DOCS}/channels.md#trying-it-on-your-own-computer`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium underline underline-offset-4"
+              >
+                {text}
+              </a>
+            ),
+          },
+        )}
       </span>
     </p>
   );
@@ -125,7 +139,7 @@ function Step({
         {done ? (
           <>
             <StatusGlyph shape="done" className="size-5" />
-            <span className="sr-only">Done</span>
+            <span className="sr-only">{t("Done")}</span>
           </>
         ) : (
           <span className="bg-background shadow-key text-muted-foreground grid size-6 place-items-center rounded-md border text-xs font-semibold tabular-nums">
@@ -163,31 +177,33 @@ function MetaWebhook({
   const pasteAt =
     channel === "whatsapp"
       ? {
-          where: "WhatsApp, Configuration",
+          where: t("WhatsApp, Configuration"),
           url: META_PAGES.whatsappWebhook(connection.values),
         }
       : {
-          where: "Instagram, API setup, Configure webhooks",
+          where: t("Instagram, API setup, Configure webhooks"),
           url: META_PAGES.instagramSetup(connection.values),
         };
   return (
     <>
       <Text>
-        {connection.heard ? (
-          "Meta delivers them to this address."
-        ) : connection.on ? (
-          <>
-            Paste both at Meta, save, then switch on <Said>messages</Said>.
-          </>
-        ) : (
-          "Filled in at Meta for you, once it has the keys."
-        )}
+        {connection.heard
+          ? t("Meta delivers them to this address.")
+          : connection.on
+            ? tx("Paste both at Meta, save, then switch on <b>messages</b>.", {
+                b: theirs,
+              })
+            : t("Filled in at Meta for you, once it has the keys.")}
       </Text>
       {url ? (
-        <CopyValue label="Callback URL" value={url} pasteAt={pasteAt} />
+        <CopyValue label={t("Callback URL")} value={url} pasteAt={pasteAt} />
       ) : null}
       {verifyToken ? (
-        <CopyValue label="Verify token" value={verifyToken} pasteAt={pasteAt} />
+        <CopyValue
+          label={t("Verify token")}
+          value={verifyToken}
+          pasteAt={pasteAt}
+        />
       ) : null}
     </>
   );
@@ -213,27 +229,30 @@ function MetaSteps({
   const hasPolicy = appearance.operatorName && appearance.operatorEmail;
   return (
     <Steps>
-      <Step n={1} title="Make an app at Meta" done={connection.on}>
+      <Step n={1} title={t("Make an app at Meta")} done={connection.on}>
         {connection.on ? null : id === "whatsapp" ? (
           <Text>
-            <Out href={META_PAGES.createApp}>Create an app</Out> and choose{" "}
-            <Said>Connect with customers through WhatsApp</Said>. Then{" "}
-            <Out href={META_PAGES.numbers}>add your number</Out>: one the
-            WhatsApp app isn&apos;t using.
+            {tx(
+              "<app>Create an app</app> and choose <b>Connect with customers through WhatsApp</b>. Then <number>add your number</number>: one the WhatsApp app isn't using.",
+              {
+                app: to(META_PAGES.createApp),
+                b: theirs,
+                number: to(META_PAGES.numbers),
+              },
+            )}
           </Text>
         ) : (
           <Text>
-            <Out href={META_PAGES.createApp}>Create an app</Out>, add{" "}
-            <Said>Instagram</Said>, open{" "}
-            <Said>API setup with Unified login</Said> and{" "}
-            <Said>Create new configuration</Said>. Your account has to be a
-            professional one.
+            {tx(
+              "<app>Create an app</app>, add <b>Instagram</b>, open <b>API setup with Unified login</b> and <b>Create new configuration</b>. Your account has to be a professional one.",
+              { app: to(META_PAGES.createApp), b: theirs },
+            )}
           </Text>
         )}
       </Step>
       <Step
         n={2}
-        title="Paste its keys"
+        title={t("Paste its keys")}
         done={connection.on && !connection.problem}
       >
         <ConnectionForm
@@ -243,7 +262,7 @@ function MetaSteps({
           onConnected={onConnected}
         />
       </Step>
-      <Step n={3} title="Have messages sent here" done={connection.heard}>
+      <Step n={3} title={t("Have messages sent here")} done={connection.heard}>
         <MetaWebhook
           channel={id}
           connections={connections}
@@ -251,30 +270,34 @@ function MetaSteps({
           reachable={onboarding.reachable}
         />
       </Step>
-      <Step n={4} title="Write to yourself">
+      <Step n={4} title={t("Write to yourself")}>
         <Text>
-          {id === "whatsapp" ? "From your own phone." : "From another account."}
+          {id === "whatsapp"
+            ? t("From your own phone.")
+            : t("From another account.")}
         </Text>
         <Text>
-          Nothing? <Said>Publish</Said> the app at Meta. It asks for a privacy
-          policy:{" "}
-          {hasPolicy ? (
-            <Link
-              href="/privacy-policy"
-              target="_blank"
-              className="text-foreground font-medium underline underline-offset-4"
-            >
-              yours is here
-            </Link>
-          ) : (
-            <Link
-              href="/appearance"
-              className="text-foreground font-medium underline underline-offset-4"
-            >
-              make yours here
-            </Link>
+          {tx(
+            hasPolicy
+              ? t(
+                  "Nothing? <b>Publish</b> the app at Meta. It asks for a privacy policy: <policy>yours is here</policy>.",
+                )
+              : t(
+                  "Nothing? <b>Publish</b> the app at Meta. It asks for a privacy policy: <policy>make yours here</policy>.",
+                ),
+            {
+              b: theirs,
+              policy: (text) => (
+                <Link
+                  href={hasPolicy ? "/privacy-policy" : "/appearance"}
+                  target={hasPolicy ? "_blank" : undefined}
+                  className="text-foreground font-medium underline underline-offset-4"
+                >
+                  {text}
+                </Link>
+              ),
+            },
           )}
-          .
         </Text>
       </Step>
     </Steps>
@@ -283,29 +306,32 @@ function MetaSteps({
 
 // --- Marketplaces -------------------------------------------------------------
 
-const MARKETPLACE_APP = {
-  tiktok: {
-    href: "https://business-api.tiktok.com/portal/apps",
-    site: "TikTok for Business",
-    kind: "an app with TikTok Accounts and Business Messaging",
-    signIn: "Sign in with your account",
-    another: "Add another account",
-  },
-  shopee: {
-    href: "https://open.shopee.com",
-    site: "Shopee Open Platform",
-    kind: "a “Seller In House System” app with the Chat API approved",
-    signIn: "Sign in as the seller",
-    another: "Add another shop",
-  },
-  "tiktok-shop": {
-    href: "https://partner.tiktokshop.com",
-    site: "TikTok Shop Partner Center",
-    kind: "an app with the customer service scope",
-    signIn: "Sign in as the seller",
-    another: "Add another shop",
-  },
-} as const;
+const MARKETPLACE_APP = inWords(
+  () =>
+    ({
+      tiktok: {
+        href: "https://business-api.tiktok.com/portal/apps",
+        site: "TikTok for Business",
+        kind: t("an app with TikTok Accounts and Business Messaging"),
+        signIn: t("Sign in with your account"),
+        another: t("Add another account"),
+      },
+      shopee: {
+        href: "https://open.shopee.com",
+        site: "Shopee Open Platform",
+        kind: t("a “Seller In House System” app with the Chat API approved"),
+        signIn: t("Sign in as the seller"),
+        another: t("Add another shop"),
+      },
+      "tiktok-shop": {
+        href: "https://partner.tiktokshop.com",
+        site: "TikTok Shop Partner Center",
+        kind: t("an app with the customer service scope"),
+        signIn: t("Sign in as the seller"),
+        another: t("Add another shop"),
+      },
+    }) as const,
+);
 
 type TConnect = {
   /** Sends the seller to the marketplace to say yes. */
@@ -329,37 +355,43 @@ function MarketplaceSteps({
   const { data: channels } = useChannels();
   const platform = CHANNEL_PLATFORM[id] as MarketplacePlatform;
   const info = marketplaces?.[platform];
-  const app = MARKETPLACE_APP[id];
+  const app = MARKETPLACE_APP()[id];
   const signedIn = channels?.some(
     ({ type, connected }) => connected && type === platform,
   );
   return (
     <Steps>
-      <Step n={1} title="Make your own app" done={connection.on}>
+      <Step n={1} title={t("Make your own app")} done={connection.on}>
         {connection.on ? null : (
           <Text>
-            On <Out href={app.href}>{app.site}</Out>, create {app.kind}. Their
-            approval can take a while.
+            {tx("On {site}, create {kind}. Their approval can take a while.", {
+              site: <Out href={app.href}>{app.site}</Out>,
+              kind: app.kind,
+            })}
           </Text>
         )}
       </Step>
-      <Step n={2} title="Paste its keys" done={connection.on}>
+      <Step n={2} title={t("Paste its keys")} done={connection.on}>
         <ConnectionForm connection={connection} />
       </Step>
-      <Step n={3} title={`Tell the app where ${name} is`} done={signedIn}>
+      <Step
+        n={3}
+        title={t("Tell the app where {name} is", { name })}
+        done={signedIn}
+      >
         {onboarding.reachable ? null : <Unreachable />}
         {info?.redirectUrl ? (
           <CopyValue
-            label="Redirect URL"
+            label={t("Redirect URL")}
             value={info.redirectUrl}
-            pasteAt={PASTE_AT[id].redirect}
+            pasteAt={PASTE_AT()[id].redirect}
           />
         ) : null}
-        {info?.webhookUrl && PASTE_AT[id].webhook ? (
+        {info?.webhookUrl && PASTE_AT()[id].webhook ? (
           <CopyValue
-            label="Webhook URL"
+            label={t("Webhook URL")}
             value={info.webhookUrl}
-            pasteAt={PASTE_AT[id].webhook}
+            pasteAt={PASTE_AT()[id].webhook}
           />
         ) : null}
       </Step>
@@ -372,10 +404,10 @@ function MarketplaceSteps({
             isLoading={connecting}
             onClick={() => onConnect(platform)}
           >
-            {signedIn ? app.another : "Sign in"}
+            {signedIn ? app.another : t("Sign in")}
           </Button>
         ) : (
-          <Text>Once it has its keys.</Text>
+          <Text>{t("Once it has its keys.")}</Text>
         )}
       </Step>
     </Steps>
@@ -385,20 +417,26 @@ function MarketplaceSteps({
 // --- Everything else --------------------------------------------------------
 
 function StorageCors() {
-  const rule = `[
-  {
-    "AllowedOrigins": ["${window.location.origin}"],
-    "AllowedMethods": ["PUT"],
-    "AllowedHeaders": ["Content-Type"]
-  }
-]`;
+  const rule = JSON.stringify(
+    [
+      {
+        AllowedOrigins: [window.location.origin],
+        AllowedMethods: ["PUT"],
+        AllowedHeaders: ["Content-Type"],
+      },
+    ],
+    null,
+    2,
+  );
   return (
     <>
       <Text>
-        In the bucket&apos;s settings, paste this as its <Said>CORS</Said>{" "}
-        policy. Without it, browsers refuse to upload.
+        {tx(
+          "In the bucket's settings, paste this as its <b>CORS</b> policy. Without it, browsers refuse to upload.",
+          { b: theirs },
+        )}
       </Text>
-      <CopyBlock label="the CORS policy" value={rule} />
+      <CopyBlock label={t("the CORS policy")} value={rule} />
     </>
   );
 }
@@ -431,7 +469,7 @@ function ExtraSteps({
             takes="automatic"
             icon="solar:mailbox-linear"
           >
-            Newsletters and notifications
+            {t("Newsletters and notifications")}
           </TakesSwitch>
         ) : null}
         {channel ? <MailTrust address={channel.externalChannelId} /> : null}
@@ -445,16 +483,16 @@ function ExtraSteps({
     );
     return (
       <Steps>
-        <Step n={1} title="Paste the token of a bot" done={connection.on}>
+        <Step n={1} title={t("Paste the token of a bot")} done={connection.on}>
           {form}
         </Step>
-        <Step n={2} title="Add it to your server">
+        <Step n={2} title={t("Add it to your server")}>
           {connection.inviteUrl ? (
             <div className="flex flex-col gap-3">
               <Button asChild variant="outline" size="sm" className="w-fit">
                 <a href={connection.inviteUrl} target="_blank" rel="noreferrer">
                   <Icon icon={PLATFORM_META.DISCORD.logo} aria-hidden />
-                  Choose a server
+                  {t("Choose a server")}
                 </a>
               </Button>
               {channel ? (
@@ -463,13 +501,13 @@ function ExtraSteps({
                   takes="groups"
                   icon="solar:hashtag-linear"
                 >
-                  Channels of the server
+                  {t("Channels of the server")}
                 </TakesSwitch>
               ) : null}
             </div>
           ) : (
             <Text>
-              Its members can write to it then, and you see its channels.
+              {t("Its members can write to it then, and you see its channels.")}
             </Text>
           )}
         </Step>
@@ -481,12 +519,12 @@ function ExtraSteps({
       <Steps>
         <Step
           n={1}
-          title="Make a bucket and paste its keys"
+          title={t("Make a bucket and paste its keys")}
           done={connection.on}
         >
           {form}
         </Step>
-        <Step n={2} title="Let browsers upload to it">
+        <Step n={2} title={t("Let browsers upload to it")}>
           <StorageCors />
         </Step>
       </Steps>
@@ -494,15 +532,19 @@ function ExtraSteps({
   if (id === "store")
     return (
       <Steps>
-        <Step n={1} title="Have your store answer" done={connection.on}>
+        <Step n={1} title={t("Have your store answer")} done={connection.on}>
           {connection.on ? null : (
             <Text>
-              Whoever built it adds two addresses:{" "}
-              <Out href={`${DOCS}/store-connection.md`}>send them this</Out>.
+              {tx(
+                "Whoever built it adds two addresses: <guide>send them this</guide>.",
+                {
+                  guide: to(`${DOCS}/store-connection.md`),
+                },
+              )}
             </Text>
           )}
         </Step>
-        <Step n={2} title="Paste where, and its key" done={connection.on}>
+        <Step n={2} title={t("Paste where, and its key")} done={connection.on}>
           {form}
         </Step>
       </Steps>
@@ -511,37 +553,42 @@ function ExtraSteps({
     <div className="flex flex-col gap-4 text-sm">
       {form}
       <p className="text-subtle-foreground text-xs">
-        Connecting sends a test to {user.email}.
+        {t("Connecting sends a test to {email}.", { email: user.email })}
       </p>
     </div>
   );
 }
 
-const LIMITS: Partial<Record<TConnection, string>> = {
-  shopee: "Replies go through Seller Centre, and Shopee allows no AI replies.",
-};
+const LIMITS = inWords((): Partial<Record<TConnection, string>> => ({
+  shopee: t(
+    "Replies go through Seller Centre, and Shopee allows no AI replies.",
+  ),
+}));
 
 // --- WhatsApp, either way -------------------------------------------------------
 
-const WAYS = [
-  {
-    service: "whatsapp-web",
-    icon: "brand:whatsapp-qr",
-    title: "Scan a QR code",
-    about: "Chats only. Takes a minute.",
-  },
-  {
-    service: "whatsapp",
-    icon: "brand:whatsapp-meta",
-    title: "Through Meta",
-    about: "With campaigns. Takes an hour or so.",
-  },
-] as const;
+const WAYS = inWords(
+  () =>
+    [
+      {
+        service: "whatsapp-web",
+        icon: "brand:whatsapp-qr",
+        title: t("Scan a QR code"),
+        about: t("Chats only. Takes a minute."),
+      },
+      {
+        service: "whatsapp",
+        icon: "brand:whatsapp-meta",
+        title: t("Through Meta"),
+        about: t("With campaigns. Takes an hour or so."),
+      },
+    ] as const,
+);
 
 function WhichWay({ onPick }: { onPick: (service: TConnection) => void }) {
   return (
     <ul className="flex flex-col gap-2">
-      {WAYS.map(({ service, icon, title, about }) => (
+      {WAYS().map(({ service, icon, title, about }) => (
         <li key={service}>
           <button
             type="button"
@@ -593,7 +640,7 @@ export function ConnectionSheet({
   // Kept while the sheet slides out, so it does not go blank first.
   const [shown, setShown] = useState(open);
   if (open && open !== shown) setShown(open);
-  const guide = shown ? CONNECTION_GUIDE[shown.service] : null;
+  const guide = shown ? CONNECTION_GUIDE()[shown.service] : null;
   const { data: connections } = useConnections();
   const isChosen =
     shown?.way && !shown.id && connections?.canLink && isWhatsapp(shown);
@@ -610,7 +657,7 @@ export function ConnectionSheet({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Back to the two ways"
+              aria-label={t("Back to the two ways")}
               className="-ml-1.5"
               onClick={() => onOpen({ service: "whatsapp" })}
             >
@@ -682,13 +729,13 @@ function Body({
           className="size-4 shrink-0"
           aria-hidden
         />
-        Your role cannot see or change these keys.
+        {t("Your role cannot see or change these keys.")}
       </p>
     );
   if (isError && !connections)
     return (
       <ErrorState
-        title="Couldn't load the keys"
+        title={t("Couldn't load the keys")}
         onRetry={() => void refetch()}
       />
     );
@@ -705,7 +752,7 @@ function Body({
     blank(service);
   // An account that is not in the list was taken out, here or in another tab.
   const isGone = id !== undefined && connection.id !== id;
-  const limit = LIMITS[service];
+  const limit = LIMITS()[service];
   const channel = channels?.find(
     ({ externalChannelId }) =>
       connection.id === `${service}:${externalChannelId}`,
@@ -720,7 +767,7 @@ function Body({
   if (isGone)
     return (
       <p className="text-muted-foreground text-sm">
-        This account is no longer connected.
+        {t("This account is no longer connected.")}
       </p>
     );
   if (service === "whatsapp-web")
@@ -737,8 +784,10 @@ function Body({
     <div className="flex flex-col gap-6">
       {connections.canKeep ? null : (
         <p className="bg-destructive-soft text-destructive rounded-lg px-3 py-2 text-xs">
-          This server can&apos;t lock a key away yet. Set{" "}
-          <code className="font-mono">SECRETS_KEY</code> on it first.
+          {tx(
+            "This server can't lock a key away yet. Set <code>SECRETS_KEY</code> on it first.",
+            { code: (text) => <code className="font-mono">{text}</code> },
+          )}
         </p>
       )}
       {limit ? (

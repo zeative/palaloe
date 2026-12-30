@@ -4,18 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 import type { TCrmCustomerLink, TCrmCustomerOrder } from "@palaloe/contracts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { datesIn, inWords, t } from "@/i18n";
 import { getContactCustomer } from "@/services/customer";
 import { money } from "@/utils/format";
 
-const MATCHED_BY: Record<TCrmCustomerLink["matchedBy"][number], string> = {
-  phone: "phone number",
-  email: "email",
-};
+const MATCHED_BY = inWords(
+  (): Record<TCrmCustomerLink["matchedBy"][number], string> => ({
+    phone: t("phone number"),
+    email: t("email"),
+  }),
+);
 
 /** The year only when it is another one: the panel is narrow. */
 function dayOf(iso: string) {
   const date = new Date(iso);
-  return date.toLocaleDateString("en-GB", {
+  return date.toLocaleDateString(datesIn(), {
     day: "numeric",
     month: "short",
     ...(date.getFullYear() === new Date().getFullYear()
@@ -79,20 +82,20 @@ export function CustomerOrders({
   if (isError) {
     return (
       <div className="text-muted-foreground flex items-center justify-between gap-2 text-sm">
-        Couldn&apos;t load the orders
+        {t("Couldn't load the orders")}
         <Button
           variant="ghost"
           size="xs"
           onClick={() => refetch()}
           disabled={isFetching}
         >
-          Retry
+          {t("Retry")}
         </Button>
       </div>
     );
   }
   if (!data || (data.matchedBy.length === 0 && data.orderCount === 0)) {
-    return <p className="text-subtle-foreground text-sm">None yet</p>;
+    return <p className="text-subtle-foreground text-sm">{t("None yet")}</p>;
   }
 
   const known = data.customer?.name;
@@ -105,8 +108,12 @@ export function CustomerOrders({
       </ul>
       {known && known.toLowerCase() !== name.toLowerCase() ? (
         <p className="text-subtle-foreground text-xs break-words">
-          {known} in the store, with the same{" "}
-          {data.matchedBy.map((how) => MATCHED_BY[how]).join(" and ")}
+          {t("{name} in the store, with the same {what}", {
+            name: known,
+            what: data.matchedBy
+              .map((how) => MATCHED_BY()[how])
+              .join(` ${t("and")} `),
+          })}
         </p>
       ) : null}
     </>

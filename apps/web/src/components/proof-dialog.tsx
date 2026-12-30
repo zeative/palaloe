@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/user-shared";
+import { t } from "@/i18n";
 import { WAYS_KEY, getWays, prove } from "@/services/account";
 import {
   PasskeyClosed,
@@ -59,7 +60,7 @@ function Ask({ onAnswer }: { onAnswer: (isThem: boolean) => void }) {
     <Dialog open onOpenChange={(open) => !open && !busy && onAnswer(false)}>
       <DialogContent className="max-w-sm" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Confirm it&apos;s you</DialogTitle>
+          <DialogTitle>{t("Confirm it's you")}</DialogTitle>
         </DialogHeader>
         <form
           id="proof"
@@ -72,7 +73,7 @@ function Ask({ onAnswer }: { onAnswer: (isThem: boolean) => void }) {
             if (password) byPassword.mutate();
           }}
         >
-          <Label htmlFor="proof-password">Password</Label>
+          <Label htmlFor="proof-password">{t("Password")}</Label>
           <PasswordInput
             id="proof-password"
             autoFocus
@@ -103,7 +104,7 @@ function Ask({ onAnswer }: { onAnswer: (isThem: boolean) => void }) {
               }}
             >
               <Icon icon="tabler:fingerprint" className="size-4" aria-hidden />
-              Use a passkey
+              {t("Use a passkey")}
             </Button>
           ) : (
             <span className="max-sm:hidden" />
@@ -117,7 +118,7 @@ function Ask({ onAnswer }: { onAnswer: (isThem: boolean) => void }) {
               isLoading={byPassword.isPending}
               disabled={!password || byPasskey.isPending}
             >
-              Confirm
+              {t("Confirm")}
             </Button>
           </span>
         </DialogFooter>

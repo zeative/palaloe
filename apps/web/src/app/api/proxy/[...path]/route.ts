@@ -1,5 +1,11 @@
 import { answer, foreign, tooLarge, unreachable } from "@/server/answers";
-import { callApi, dropSession, isForeign, tokenOf } from "@/server/session";
+import {
+  callApi,
+  chosenHere,
+  dropSession,
+  isForeign,
+  tokenOf,
+} from "@/server/session";
 import { apiUrl } from "@palaloe/contracts";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -15,6 +21,7 @@ const REQUEST_HEADERS = [
   "origin",
   "x-forwarded-for",
   "user-agent",
+  "accept-language",
 ];
 const RESPONSE_HEADERS = [
   "accept-ranges",
@@ -84,7 +91,10 @@ async function forward(request: NextRequest) {
     response = await callApi(`${path}${request.nextUrl.search}`, {
       method: request.method,
       token: tokenOf(request),
-      headers: pick(request.headers, REQUEST_HEADERS),
+      headers: {
+        ...pick(request.headers, REQUEST_HEADERS),
+        ...(await chosenHere()),
+      },
       // A file goes through as it comes in, and is never held here whole.
       ...(isFile
         ? { body: request.body, duplex: "half" }

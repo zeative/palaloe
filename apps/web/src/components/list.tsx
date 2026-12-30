@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { t } from "@/i18n";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
@@ -126,7 +127,7 @@ export function RowMenu({
                 className="size-4"
                 aria-hidden
               />
-              Open in a new tab
+              {t("Open in a new tab")}
             </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -248,7 +249,7 @@ export function Pager({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Previous page"
+              aria-label={t("Previous page")}
               disabled={page <= 1 || disabled}
               onClick={() => onPage(page - 1)}
             >
@@ -261,7 +262,7 @@ export function Pager({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Next page"
+              aria-label={t("Next page")}
               disabled={page >= pages || disabled}
               onClick={() => onPage(page + 1)}
             >

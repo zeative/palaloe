@@ -12,6 +12,7 @@ import { Pager } from "@/components/list";
 import { Page } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Time } from "@/components/time";
+import { t } from "@/i18n";
 import { type TPastCall, usePastCalls } from "@/services/calls";
 import { cn } from "@/utils/classname";
 import { CallButton } from "./call-button";
@@ -28,13 +29,13 @@ export function PastCalls() {
     <Page count={data?.totalData} busy={isFetching && !!data}>
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the calls"
+          title={t("Couldn't load the calls")}
           onRetry={() => void refetch()}
         />
       ) : data?.totalData === 0 ? (
         <EmptyState
           icon={<Icon icon="solar:phone-calling-bold-duotone" aria-hidden />}
-          title="No calls yet"
+          title={t("No calls yet")}
           className="flex-1"
         />
       ) : (
@@ -93,7 +94,7 @@ function PastCall({ call }: { call: TPastCall }) {
           <Icon icon={icon} className={cn("size-3.5", tone)} aria-hidden />
           {[
             callTitle(native, caller),
-            native.by === "ai" && native.direction === "in" && "with the AI",
+            native.by === "ai" && native.direction === "in" && t("with the AI"),
             native.seconds > 0 && callLength(native.seconds),
           ]
             .filter(Boolean)

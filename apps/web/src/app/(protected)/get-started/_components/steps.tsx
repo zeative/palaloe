@@ -17,6 +17,7 @@ import { Unreachable } from "@/components/connections/connection-sheet";
 import { Status, StatusGlyph } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { t, tx } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { ownAddress } from "@/utils/own-address";
 
@@ -47,7 +48,7 @@ export function ChannelStep() {
               <span className="min-w-0 flex-1 truncate font-medium">
                 {name}
               </span>
-              <Status shape="done">Connected</Status>
+              <Status shape="done">{t("Connected")}</Status>
             </li>
           ))}
         </ul>
@@ -65,12 +66,12 @@ export function MessageStep({ data }: { data: TOnboarding }) {
   if (data.steps.message) {
     return (
       <Button asChild size="sm">
-        <Link href="/inbox">Open the inbox</Link>
+        <Link href="/inbox">{t("Open the inbox")}</Link>
       </Button>
     );
   }
   if (!data.steps.channel) {
-    return <Text>Add a channel first.</Text>;
+    return <Text>{t("Add a channel first.")}</Text>;
   }
 
   const connected = accounts.filter((account) => account.connected);
@@ -91,7 +92,7 @@ export function MessageStep({ data }: { data: TOnboarding }) {
           <span className="bg-success absolute inline-flex size-full rounded-full opacity-60 motion-safe:animate-ping" />
           <span className="bg-success relative inline-flex size-2 rounded-full" />
         </span>
-        Listening for the first message
+        {t("Listening for the first message")}
       </p>
       <ul className="flex flex-col gap-2">
         {connected.map((account) => (
@@ -109,7 +110,7 @@ export function MessageStep({ data }: { data: TOnboarding }) {
           }}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-fit rounded-sm text-xs font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
         >
-          Nothing arrives?
+          {t("Nothing arrives?")}
         </button>
       ) : null}
     </div>
@@ -124,38 +125,55 @@ function WriteTo({ account }: { account: TCrmChannel }) {
       <span className="text-muted-foreground min-w-0 flex-1 basis-60">
         {account.type === "WHATSAPP" ? (
           <>
-            Write to{" "}
-            <span className="text-foreground font-medium tabular-nums">
-              {account.phone
-                ? formatWhatsappNumber(account.phone)
-                : "your number"}
-            </span>{" "}
-            from your phone
+            {tx("Write to {number} from your phone", {
+              number: (
+                <span className="text-foreground font-medium tabular-nums">
+                  {account.phone
+                    ? formatWhatsappNumber(account.phone)
+                    : t("your number")}
+                </span>
+              ),
+            })}
           </>
         ) : account.type === "INSTAGRAM" ? (
           <>
-            Send a DM to{" "}
-            <span className="text-foreground font-medium">{account.name}</span>
+            {tx("Send a DM to {name}", {
+              name: (
+                <span className="text-foreground font-medium">
+                  {account.name}
+                </span>
+              ),
+            })}
           </>
         ) : account.type === "DISCORD" ? (
           <>
-            Send a message to{" "}
-            <span className="text-foreground font-medium">{account.name}</span>,
-            once it is in your server
+            {tx("Send a message to {name}, once it is in your server", {
+              name: (
+                <span className="text-foreground font-medium">
+                  {account.name}
+                </span>
+              ),
+            })}
           </>
         ) : account.type === "EMAIL" ? (
           <>
-            Write to{" "}
-            <span className="text-foreground font-medium">
-              {account.externalChannelId}
-            </span>{" "}
-            from another address
+            {tx("Write to {address} from another address", {
+              address: (
+                <span className="text-foreground font-medium">
+                  {account.externalChannelId}
+                </span>
+              ),
+            })}
           </>
         ) : (
           <>
-            Chat with{" "}
-            <span className="text-foreground font-medium">{account.name}</span>{" "}
-            as a buyer
+            {tx("Chat with {name} as a buyer", {
+              name: (
+                <span className="text-foreground font-medium">
+                  {account.name}
+                </span>
+              ),
+            })}
           </>
         )}
       </span>
@@ -167,8 +185,10 @@ function WriteTo({ account }: { account: TCrmChannel }) {
               aria-hidden
             />
             {account.type === "EMAIL"
-              ? "Write"
-              : `Open ${PLATFORM_META[account.type as TPlatform].label}`}
+              ? t("Write")
+              : t("Open {name}", {
+                  name: PLATFORM_META[account.type as TPlatform].label,
+                })}
           </a>
         </Button>
       ) : null}
@@ -185,38 +205,38 @@ export function AiStep({ data }: { data: TOnboarding }) {
       <ul className="rounded-lg border">
         <Part
           done={key}
-          title="A provider and a model"
+          title={t("A provider and a model")}
           action={
             <Button asChild variant="outline" size="xs">
-              <Link href="/ai-models">{key ? "Change" : "Connect"}</Link>
+              <Link href="/ai-models">{key ? t("Change") : t("Connect")}</Link>
             </Button>
           }
         />
         <Part
           done={knowledge}
-          title="Your answers"
+          title={t("Your answers")}
           action={
             <Button asChild variant="outline" size="xs">
               <Link href="/knowledgebase/faqs">
-                {knowledge ? "Add more" : "Add an FAQ"}
+                {knowledge ? t("Add more") : t("Add an FAQ")}
               </Link>
             </Button>
           }
         />
         <Part
           done={key && answering}
-          title="Switched on for a channel"
+          title={t("Switched on for a channel")}
           action={
             data.steps.channel ? (
               <Button asChild variant="outline" size="xs">
-                <Link href="/ai-chats">Choose</Link>
+                <Link href="/ai-chats">{t("Choose")}</Link>
               </Button>
             ) : null
           }
         />
       </ul>
       <p className="text-subtle-foreground text-xs">
-        What customers write is then sent to that provider.
+        {t("What customers write is then sent to that provider.")}
       </p>
     </div>
   );
@@ -237,7 +257,7 @@ function Part({
         <StatusGlyph shape={done ? "done" : "draft"} />
         <span className="min-w-0 flex-1 font-medium">
           {title}
-          {done ? <span className="sr-only">, done</span> : null}
+          {done ? <span className="sr-only">, {t("done")}</span> : null}
         </span>
         {action}
       </div>
@@ -251,7 +271,7 @@ export function TeamStep({ done }: { done: boolean }) {
   return (
     <Button asChild variant="outline" size="sm">
       <Link href={done ? "/team" : "/team?add=true"}>
-        {done ? "See the team" : "Add someone"}
+        {done ? t("See the team") : t("Add someone")}
       </Link>
     </Button>
   );

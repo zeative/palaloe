@@ -9,6 +9,7 @@ import {
   CHANNEL_SERVICE,
   PLATFORM_META,
 } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import type { TChannel } from "@/stores/channel";
 
@@ -42,11 +43,11 @@ export function ConnectFirst({ channel }: { channel: TChannel }) {
       icon={<Icon icon={logo} aria-hidden />}
       title={
         isLinked
-          ? `This needs a ${label} number through Meta`
-          : `Connect ${label} first`
+          ? t("This needs a {name} number through Meta", { name: label })
+          : t("Connect {name} first", { name: label })
       }
       action={{
-        label: `Set up ${label}`,
+        label: t("Set up {name}", { name: label }),
         onClick: () => open({ service: CHANNEL_SERVICE[channel], way: true }),
       }}
     />

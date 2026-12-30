@@ -14,13 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { inWords, t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
-const WHOSE: { value: TWhose; label: string }[] = [
-  { value: "mine", label: "Mine" },
-  { value: "open", label: "Mine and unassigned" },
-  { value: "all", label: "Everyone's" },
-];
+const WHOSE = inWords((): { value: TWhose; label: string }[] => [
+  { value: "mine", label: t("Mine") },
+  { value: "open", label: t("Mine and unassigned") },
+  { value: "all", label: t("Everyone's") },
+]);
 
 /** The same columns for the names above and the switches under them. */
 const COLUMNS =
@@ -36,7 +37,9 @@ export function NotificationsView() {
     <Page
       narrow
       meta={
-        <span className="text-subtle-foreground text-sm">in this browser</span>
+        <span className="text-subtle-foreground text-sm">
+          {t("in this browser")}
+        </span>
       }
     >
       {canShow ? null : (
@@ -48,16 +51,18 @@ export function NotificationsView() {
                 size="xs"
                 onClick={() => void requestNotificationPermission()}
               >
-                Allow
+                {t("Allow")}
               </Button>
             ) : null
           }
         >
           {permission === "default"
-            ? "Banners need your permission"
+            ? t("Banners need your permission")
             : permission === "denied"
-              ? "Your browser blocks banners. Allow them beside the address bar."
-              : "This browser has no banners"}
+              ? t(
+                  "Your browser blocks banners. Allow them beside the address bar.",
+                )
+              : t("This browser has no banners")}
         </Notice>
       )}
 
@@ -70,13 +75,13 @@ export function NotificationsView() {
           )}
         >
           <span />
-          <span>Banner</span>
-          <span>Sound</span>
+          <span>{t("Banner")}</span>
+          <span>{t("Sound")}</span>
         </div>
         <ul>
           <Row
             icon="solar:phone-calling-linear"
-            name="A customer calls"
+            name={t("A customer calls")}
             sound="ring"
             told={prefs.calls}
             canShow={canShow}
@@ -84,7 +89,7 @@ export function NotificationsView() {
           />
           <Row
             icon="solar:sparkles-linear"
-            name="The AI hands a chat over"
+            name={t("The AI hands a chat over")}
             sound="handover"
             told={prefs.handovers}
             canShow={canShow}
@@ -92,7 +97,7 @@ export function NotificationsView() {
           />
           <Row
             icon="solar:chat-round-dots-linear"
-            name="A new message"
+            name={t("A new message")}
             sound="message"
             told={prefs.messages}
             canShow={canShow}
@@ -101,8 +106,8 @@ export function NotificationsView() {
             }
           >
             <Segmented
-              label="In whose chats"
-              options={WHOSE}
+              label={t("In whose chats")}
+              options={WHOSE()}
               value={prefs.messages.of}
               disabled={!prefs.messages.banner && !prefs.messages.sound}
               onChange={(of) => update({ messages: { ...prefs.messages, of } })}
@@ -110,7 +115,7 @@ export function NotificationsView() {
           </Row>
           <Row
             icon="solar:check-circle-linear"
-            name="A task of yours is due"
+            name={t("A task of yours is due")}
             sound="message"
             told={prefs.tasks}
             canShow={canShow}
@@ -118,7 +123,7 @@ export function NotificationsView() {
           />
           <Row
             icon="solar:plain-linear"
-            name="Your own go out, arrive or fail"
+            name={t("Your own go out, arrive or fail")}
             sound="sent"
             told={prefs.own}
             canShow={canShow}
@@ -127,7 +132,7 @@ export function NotificationsView() {
         </ul>
 
         <div className="mt-6 flex items-center gap-4">
-          <span className="flex-1 text-sm font-medium">Volume</span>
+          <span className="flex-1 text-sm font-medium">{t("Volume")}</span>
           <Icon
             icon="solar:volume-small-linear"
             className="text-subtle-foreground size-4.5"
@@ -135,7 +140,7 @@ export function NotificationsView() {
           />
           <Slider
             className="w-44"
-            aria-label="Volume"
+            aria-label={t("Volume")}
             min={0}
             max={1}
             step={0.05}
@@ -187,8 +192,8 @@ function Row({
             variant="ghost"
             size="icon-xs"
             className="text-subtle-foreground shrink-0"
-            aria-label={`Hear it: ${name}`}
-            title="Hear it"
+            aria-label={t("Hear it: {name}", { name })}
+            title={t("Hear it")}
             onClick={() => trySound(sound)}
           >
             <Icon icon="solar:play-linear" className="size-3.5" aria-hidden />
@@ -199,7 +204,7 @@ function Row({
         ) : (
           <Switch
             className="justify-self-center"
-            aria-label={`${name}: banner`}
+            aria-label={t("{name}: banner", { name })}
             checked={canShow && banner}
             disabled={!canShow}
             onCheckedChange={(next) =>
@@ -209,7 +214,7 @@ function Row({
         )}
         <Switch
           className="justify-self-center"
-          aria-label={`${name}: sound`}
+          aria-label={t("{name}: sound", { name })}
           checked={told.sound}
           onCheckedChange={(next) => {
             onChange({ banner: banner ?? false, sound: next });

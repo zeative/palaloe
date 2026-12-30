@@ -5,6 +5,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Icon } from "@/components/icon";
 
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { focusOnOpen } from "@/utils/touch";
 
@@ -78,7 +79,7 @@ const SheetContent = React.forwardRef<
         {children}
         <SheetPrimitive.Close className="text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 touch:size-10 touch:top-2 touch:right-2 absolute top-2.5 right-3.5 inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none">
           <Icon icon="solar:close-linear" className="size-4" aria-hidden />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{t("Close")}</span>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>
     </SheetPortal>

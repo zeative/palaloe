@@ -14,6 +14,7 @@ import { Time } from "@/components/time";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { useGetTemplateById } from "@/services/templates";
 import { getError } from "@/utils/api";
 import { nf } from "@/utils/format";
@@ -34,7 +35,7 @@ import {
 
 const backOf = (channel: TSendChannel) => ({
   href: `/${channel}/templates`,
-  label: "Templates",
+  label: t("Templates"),
 });
 
 /** A template by its id, or the page to show while there is none. */
@@ -44,7 +45,7 @@ function useTemplatePage(id: string, channel: TSendChannel) {
   const template: Template | null =
     data?.content || (data && !("content" in data) ? data : null);
   const back = backOf(channel);
-  const { label } = SENDING[channel];
+  const { label } = SENDING()[channel];
 
   let instead: React.ReactNode = null;
   if (isLoading)
@@ -63,7 +64,7 @@ function useTemplatePage(id: string, channel: TSendChannel) {
         <div
           className="grid flex-1 place-items-center p-6"
           aria-busy="true"
-          aria-label="Loading"
+          aria-label={t("Loading")}
         >
           <Skeleton className="h-40 w-72 rounded-xl" />
         </div>
@@ -71,16 +72,16 @@ function useTemplatePage(id: string, channel: TSendChannel) {
     );
   else if (!template)
     instead = (
-      <Page back={back} title="Template">
+      <Page back={back} title={t("Template")}>
         {!isError || getError(error).status === 404 ? (
           <EmptyState
             icon={<Icon icon="solar:file-x-bold-duotone" aria-hidden />}
-            title="Template not found"
-            action={{ label: "Back to templates", href: back.href }}
+            title={t("Template not found")}
+            action={{ label: t("Back to templates"), href: back.href }}
           />
         ) : (
           <ErrorState
-            title="Couldn't load this template"
+            title={t("Couldn't load this template")}
             onRetry={() => void refetch()}
           />
         )}
@@ -88,16 +89,16 @@ function useTemplatePage(id: string, channel: TSendChannel) {
     );
   else if (
     template.channel?.type &&
-    template.channel.type !== SENDING[channel].type
+    template.channel.type !== SENDING()[channel].type
   ) {
     const its = channel === "whatsapp" ? "instagram" : "whatsapp";
     instead = (
       <Page back={back} title={template.displayName || template.name}>
         <EmptyState
           icon={<Icon icon="solar:panels-top-left-bold-duotone" aria-hidden />}
-          title={`This template isn't for ${label}`}
+          title={t("This template isn't for {name}", { name: label })}
           action={{
-            label: `Open it in ${SENDING[its].label}`,
+            label: t("Open it in {name}", { name: SENDING()[its].label }),
             href: `/${its}/templates/${template.id}`,
           }}
         />
@@ -143,7 +144,7 @@ export function TemplateDetail({
       busy={isFetching}
       actions={
         <>
-          <RowMenu label="More actions">
+          <RowMenu label={t("More actions")}>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => actions.askDelete(template)}
@@ -153,17 +154,17 @@ export function TemplateDetail({
                 className="size-4"
                 aria-hidden
               />
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </RowMenu>
           {isEditable(channel, template.status) ? (
             <Button asChild variant="outline" size="sm">
-              <Link href={`${back.href}/${template.id}/edit`}>Edit</Link>
+              <Link href={`${back.href}/${template.id}/edit`}>{t("Edit")}</Link>
             </Button>
           ) : null}
           {canSubmit(channel, template.status) ? (
             <Button size="sm" onClick={() => actions.askSubmit(template)}>
-              {template.status === "REJECTED" ? "Submit again" : "Submit"}
+              {template.status === "REJECTED" ? t("Submit again") : t("Submit")}
             </Button>
           ) : canSync(channel, template.status) ? (
             <Button
@@ -171,31 +172,33 @@ export function TemplateDetail({
               onClick={() => actions.runSync(template.id)}
               isLoading={actions.syncingId === template.id}
             >
-              Check with Meta
+              {t("Check with Meta")}
             </Button>
           ) : null}
         </>
       }
       aside={
         <DetailList className="lg:sticky lg:top-12">
-          <DetailRow label="Sent from">
+          <DetailRow label={t("Sent from")}>
             {template.channel?.name ?? "—"}
           </DetailRow>
           {reviewed ? (
             <>
-              <DetailRow label="Category">
-                {CATEGORY_LABEL[template.category] ?? template.category}
+              <DetailRow label={t("Category")}>
+                {CATEGORY_LABEL()[template.category] ?? template.category}
               </DetailRow>
-              <DetailRow label="Language">
-                {LANGUAGE_LABEL[template.language] ?? template.language}
+              <DetailRow label={t("Language")}>
+                {LANGUAGE_LABEL()[template.language] ?? template.language}
               </DetailRow>
-              <DetailRow label="Name at Meta">{template.name}</DetailRow>
+              <DetailRow label={t("Name at Meta")}>{template.name}</DetailRow>
             </>
           ) : null}
           {variables.map((name) => (
             <DetailRow key={name} label={`{{${name}}}`}>
               {samples[name] || (
-                <span className="text-subtle-foreground">No example</span>
+                <span className="text-subtle-foreground">
+                  {t("No example")}
+                </span>
               )}
             </DetailRow>
           ))}
@@ -211,14 +214,14 @@ export function TemplateDetail({
               )
             : null}
           {template._count ? (
-            <DetailRow label="Campaigns">
+            <DetailRow label={t("Campaigns")}>
               {nf.format(template._count.broadcasts)}
             </DetailRow>
           ) : null}
-          <DetailRow label="Made by">
+          <DetailRow label={t("Made by")}>
             {template.createdBy?.fullName ?? "—"}
           </DetailRow>
-          <DetailRow label="Changed">
+          <DetailRow label={t("Changed")}>
             <Time value={template.updatedAt} as="datetime" />
           </DetailRow>
         </DetailList>
@@ -226,14 +229,14 @@ export function TemplateDetail({
     >
       {isError ? (
         <RefreshFailed
-          what="this template"
+          what={t("this template")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {template.status === "REJECTED" ? (
         <Notice tone="danger" role="alert">
-          {template.metaRejectionReason || "Meta gave no reason."}
+          {template.metaRejectionReason || t("Meta gave no reason.")}
         </Notice>
       ) : null}
       {notes.map((note) => (
@@ -275,9 +278,9 @@ export function EditTemplate({
               aria-hidden
             />
           }
-          title="This one can't change any more"
-          description="Meta has it. Make a new one instead."
-          action={{ label: "New template", href: `${back.href}/create` }}
+          title={t("This one can't change any more")}
+          description={t("Meta has it. Make a new one instead.")}
+          action={{ label: t("New template"), href: `${back.href}/create` }}
         />
       </Page>
     );

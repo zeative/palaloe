@@ -1,7 +1,9 @@
-import { addDays, format, startOfDay, startOfWeek } from "date-fns";
+import { addDays, startOfDay, startOfWeek } from "date-fns";
 import { Icon } from "@/components/icon";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
+import { t, tn } from "@/i18n";
+import { format } from "@/i18n/dates";
 import { cn } from "@/utils/classname";
 import { useCalendarContext } from "../calendar-context";
 import { MEETING_STATUS, MeetingLink } from "../calendar-event";
@@ -21,8 +23,12 @@ function DayAgenda() {
         <h3 className="text-sm font-semibold">{format(date, "EEEE d MMMM")}</h3>
         <p className="text-muted-foreground text-xs">
           {dayEvents.length === 0
-            ? "Nothing scheduled"
-            : `${dayEvents.length} ${dayEvents.length === 1 ? "event" : "events"}`}{" "}
+            ? t("Nothing scheduled")
+            : tn(
+                dayEvents.length,
+                "{n} event|in the calendar",
+                "{n} events|in the calendar",
+              )}{" "}
           · WIB
         </p>
       </div>
@@ -35,12 +41,12 @@ function DayAgenda() {
           onClick={() => openCreate()}
         >
           <Icon icon="solar:add-linear" className="size-4" aria-hidden />
-          Add event this day
+          {t("Add event this day")}
         </Button>
       ) : (
         <ul className="flex flex-col gap-2">
           {dayEvents.map((event) => {
-            const status = MEETING_STATUS[event.status];
+            const status = MEETING_STATUS()[event.status];
             return (
               <li
                 key={event.id}
@@ -68,7 +74,9 @@ function DayAgenda() {
                       {event.title}
                     </span>
                     <span className="text-muted-foreground text-xs tabular-nums">
-                      {formatRange(event.start, event.end)} WIB
+                      {t("{time} WIB", {
+                        time: formatRange(event.start, event.end),
+                      })}
                       {event.status !== "SCHEDULED" ? ` · ${status.label}` : ""}
                     </span>
                   </span>
@@ -95,7 +103,7 @@ export function DayView() {
       </div>
       <aside
         className="hidden w-72 shrink-0 flex-col divide-y border-l lg:flex"
-        aria-label="Day overview"
+        aria-label={t("Day overview")}
       >
         {/* Keyed by month so it follows the toolbar, while browsing it doesn't move the selected day. */}
         <Calendar

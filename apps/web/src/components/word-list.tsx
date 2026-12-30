@@ -11,6 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { FILL } from "@/utils/colours";
@@ -144,9 +145,9 @@ export function WordList<T extends TWord>({
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && !isRemoving && setRemoving(null)}
-        title={`Delete ${removing?.name ?? ""}?`}
+        title={t("Delete {name}?", { name: removing?.name })}
         description={removing ? loses(removing) : null}
-        confirmLabel="Delete"
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={isRemoving}
         onConfirm={async () => {
@@ -215,8 +216,8 @@ function Row({
       {handle ? (
         <button
           type="button"
-          aria-label={`Move ${name}`}
-          title="Drag, or use the arrow keys"
+          aria-label={t("Move {name}", { name })}
+          title={t("Drag, or use the arrow keys")}
           onPointerDown={(event) => event.button === 0 && handle.onGrab()}
           onKeyDown={(event) => {
             const by =
@@ -245,7 +246,7 @@ function Row({
       <input
         value={draft ?? name}
         maxLength={40}
-        aria-label={`Name of ${name}`}
+        aria-label={t("Name of {name}", { name })}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={keep}
         onKeyDown={(event) => {
@@ -264,8 +265,8 @@ function Row({
       <Button
         variant="ghost"
         size="icon-xs"
-        aria-label={`Delete ${name}`}
-        title="Delete"
+        aria-label={t("Delete {name}", { name })}
+        title={t("Delete")}
         onClick={onRemove}
         className="text-muted-foreground touch:opacity-100 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
       >
@@ -291,7 +292,7 @@ function ColourButton({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Colour of ${name}`}
+          aria-label={t("Colour of {name}", { name })}
           className="hover:bg-accent focus-visible:ring-ring/50 touch:size-10 grid size-7 shrink-0 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
         >
           <Dot colour={colour} className="touch:size-4 size-3" />
@@ -305,7 +306,7 @@ function ColourButton({
           <button
             key={one ?? "none"}
             type="button"
-            aria-label={one ?? "No colour"}
+            aria-label={one ?? t("No colour")}
             aria-pressed={one === colour}
             onClick={() => onChange(one)}
             className={cn(
@@ -374,7 +375,7 @@ export function AddWord({
         <>
           {children}
           <Button type="submit" size="xs" variant="outline" disabled={!isReady}>
-            Add
+            {t("Add")}
           </Button>
         </>
       ) : null}

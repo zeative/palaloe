@@ -1,6 +1,7 @@
 import { EditTemplate } from "@/components/templates/detail";
+import { titled } from "@/i18n/server";
 
-export const metadata = { title: "Edit template" };
+export const generateMetadata = titled("Edit template");
 
 export default async function Page({
   params,

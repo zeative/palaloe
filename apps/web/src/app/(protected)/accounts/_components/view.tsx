@@ -23,10 +23,10 @@ import {
   shopName,
   type TPlatform,
 } from "@/constants/platforms";
+import { t, tn } from "@/i18n";
 import { inboxKeys } from "@/services/inbox/cache";
 import { useNow } from "@/hooks/use-now";
 import { useMay } from "@/stores/auth";
-import { plural } from "@/utils/format";
 import {
   type MarketplacePlatform,
   useGetChannels,
@@ -72,7 +72,8 @@ function readOauthResult(params: URLSearchParams): OauthResult | null {
         platform,
         label: shopName(label),
         ok: false,
-        reason: params.get("reason") || `${label} didn't say why.`,
+        reason:
+          params.get("reason") || t("{name} didn't say why.", { name: label }),
       };
 }
 
@@ -123,11 +124,21 @@ export default function AccountsView() {
       await queryClient.invalidateQueries({ queryKey: inboxKeys.all });
       toast.success(
         messages > 0
-          ? `${plural(messages, "new message")} from ${account.name}`
-          : `${account.name} is up to date`,
+          ? tn(
+              messages,
+              "{n} new message from {name}",
+              "{n} new messages from {name}",
+              { name: account.name },
+            )
+          : t("{name} is up to date", { name: account.name }),
       );
     } catch (err) {
-      toast.error(`Couldn't reach ${account.name}. ${errorText(err)}`);
+      toast.error(
+        t("Couldn't reach {name}. {reason}", {
+          name: account.name,
+          reason: errorText(err),
+        }),
+      );
     }
   };
 
@@ -152,13 +163,13 @@ export default function AccountsView() {
                     void connectMarketplace(oauthResult.platform);
                   }}
                 >
-                  Try again
+                  {t("Try again")}
                 </Button>
               )}
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Dismiss"
+                aria-label={t("Dismiss")}
                 onClick={() => setOauthResult(null)}
               >
                 <Icon icon="solar:close-linear" aria-hidden />
@@ -167,27 +178,30 @@ export default function AccountsView() {
           }
         >
           {oauthResult.ok
-            ? `${oauthResult.label} connected`
-            : `${oauthResult.label} wasn't connected. ${oauthResult.reason}`}
+            ? t("{name} connected", { name: oauthResult.label })
+            : t("{name} wasn't connected. {reason}", {
+                name: oauthResult.label,
+                reason: oauthResult.reason,
+              })}
         </Notice>
       ) : null}
       {isError && data ? (
         <RefreshFailed
-          what="your accounts"
+          what={t("your accounts")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load your accounts"
+          title={t("Couldn't load your accounts")}
           onRetry={() => void refetch()}
         />
       ) : !isLoading && accounts.length === 0 ? (
         <div className="mx-auto w-full max-w-[47rem] px-(--gutter) pt-6">
           <div className="texture-dots border-input flex flex-wrap items-center gap-4 rounded-2xl border border-dashed px-5 py-6">
             <h2 className="font-display min-w-0 flex-1 text-[1.0625rem] font-bold tracking-[-0.02em]">
-              No channels yet
+              {t("No channels yet")}
             </h2>
             <AddChannelButton />
           </div>
@@ -229,10 +243,10 @@ export default function AccountsView() {
                     health={health}
                     note={
                       isViaPhone(account)
-                        ? "Linked by QR code"
+                        ? t("Linked by QR code")
                         : market &&
                             marketplaceStatus?.[market].replies === false
-                          ? "Replies go through Seller Centre"
+                          ? t("Replies go through Seller Centre")
                           : undefined
                     }
                     shop={

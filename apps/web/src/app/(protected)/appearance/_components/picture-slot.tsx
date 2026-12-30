@@ -4,6 +4,7 @@ import type { TBrandPicture } from "@palaloe/contracts";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { brandPicture } from "@/utils/picture-file";
 
@@ -55,7 +56,11 @@ export function PictureSlot({
             setDragging(false);
             void take(event.dataTransfer.files[0]);
           }}
-          aria-label={value ? `Replace: ${label}` : `Choose: ${label}`}
+          aria-label={
+            value
+              ? t("Replace: {name}", { name: label })
+              : t("Choose: {name}", { name: label })
+          }
           className={cn(
             "border-input hover:border-subtle-foreground/60 focus-visible:ring-ring/50 grid place-items-center overflow-hidden rounded-2xl border transition-colors focus-visible:ring-2 focus-visible:outline-none",
             !value && "border-dashed",
@@ -68,10 +73,10 @@ export function PictureSlot({
         <button
           type="button"
           onClick={() => (value ? onChange(null) : input.current?.click())}
-          aria-label={value ? `Remove: ${label}` : undefined}
+          aria-label={value ? t("Remove: {name}", { name: label }) : undefined}
           aria-hidden={!value}
           tabIndex={value ? undefined : -1}
-          title={value ? "Remove" : "Upload"}
+          title={value ? t("Remove") : t("Upload")}
           className="bg-background text-muted-foreground hover:text-foreground shadow-elevated focus-visible:ring-ring/50 touch:size-8 absolute -top-2 -right-2 grid size-6 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
         >
           <Icon

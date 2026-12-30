@@ -14,6 +14,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { t } from "@/i18n";
 import { type TChat, useMarkRead, useSetHandling } from "@/services/inbox";
 import { useSortContact, useStages } from "@/services/labels";
 import { useAuth, useMay } from "@/stores/auth";
@@ -46,7 +47,7 @@ const Now = () => (
   <Icon
     icon="solar:check-linear"
     className="ml-auto size-3.5"
-    aria-label="Now"
+    aria-label={t("Now")}
   />
 );
 
@@ -68,9 +69,9 @@ function Items({ chat }: { chat: TChat }) {
   const end = () => {
     setHandling({ status: "RESOLVED" });
     // Said at once: the menu is gone by the time the API has answered.
-    toast.success("Chat ended", {
+    toast.success(t("Chat ended"), {
       action: {
-        label: "Undo",
+        label: t("Undo"),
         onClick: () => setHandling({ status, assignedTo }),
       },
     });
@@ -78,8 +79,8 @@ function Items({ chat }: { chat: TChat }) {
   const copy = () =>
     navigator.clipboard
       .writeText(address ?? "")
-      .then(() => toast.success("Copied"))
-      .catch(() => toast.error("Couldn't copy it"));
+      .then(() => toast.success(t("Copied")))
+      .catch(() => toast.error(t("Couldn't copy it")));
 
   return (
     <>
@@ -87,13 +88,13 @@ function Items({ chat }: { chat: TChat }) {
       <ContextMenuItem asChild className="touch:hidden">
         <a href={`/inbox?chat=${chat.id}`} target="_blank" rel="noreferrer">
           <Mark icon="solar:arrow-right-up-linear" />
-          Open in a new tab
+          {t("Open in a new tab")}
         </a>
       </ContextMenuItem>
       {canReply && chat.unreadCount > 0 ? (
         <ContextMenuItem onSelect={() => markRead(chat.id)}>
           <Mark icon="solar:check-read-linear" />
-          Mark as read
+          {t("Mark as read")}
         </ContextMenuItem>
       ) : null}
       {canReply ? (
@@ -108,7 +109,7 @@ function Items({ chat }: { chat: TChat }) {
               }
             >
               <Mark icon="solar:user-rounded-linear" />
-              {kind === "ended" ? "Reopen" : "Take over"}
+              {kind === "ended" ? t("Reopen") : t("Take over")}
             </ContextMenuItem>
           )}
           {kind !== "ai" && !aiOff(chat) ? (
@@ -116,28 +117,33 @@ function Items({ chat }: { chat: TChat }) {
               onSelect={() => setHandling({ status: "AI_HANDLED" })}
             >
               <Mark icon="solar:sparkles-linear" />
-              Let the AI reply
+              {t("Let the AI reply")}
             </ContextMenuItem>
           ) : null}
           {team.length > 1 ? (
             <ContextMenuSub>
               <ContextMenuSubTrigger>
                 <Mark icon="solar:users-group-rounded-linear" />
-                Assign to
+                {t("Assign to")}
               </ContextMenuSubTrigger>
               <ContextMenuSubContent className="max-h-80 w-48 overflow-y-auto">
-                {[{ id: null, fullName: "Nobody yet" }, ...team].map((one) => (
-                  <ContextMenuItem
-                    key={one.id ?? ""}
-                    onSelect={() => setHandling({ status, assignedTo: one.id })}
-                  >
-                    <span className="truncate">
-                      {one.fullName}
-                      {one.id === user.id ? " (you)" : null}
-                    </span>
-                    {one.id === (assignedTo ?? null) ? <Now /> : null}
-                  </ContextMenuItem>
-                ))}
+                {[{ id: null, fullName: t("Nobody yet") }, ...team].map(
+                  (one) => (
+                    <ContextMenuItem
+                      key={one.id ?? ""}
+                      onSelect={() =>
+                        setHandling({ status, assignedTo: one.id })
+                      }
+                    >
+                      <span className="truncate">
+                        {one.id === user.id
+                          ? t("{name} (you)", { name: one.fullName })
+                          : one.fullName}
+                      </span>
+                      {one.id === (assignedTo ?? null) ? <Now /> : null}
+                    </ContextMenuItem>
+                  ),
+                )}
               </ContextMenuSubContent>
             </ContextMenuSub>
           ) : null}
@@ -147,7 +153,7 @@ function Items({ chat }: { chat: TChat }) {
         <ContextMenuSub>
           <ContextMenuSubTrigger>
             <Mark icon="solar:flag-linear" />
-            Stage
+            {t("Stage")}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent className="max-h-80 w-48 overflow-y-auto">
             {stages.map(({ id }) => (
@@ -168,14 +174,14 @@ function Items({ chat }: { chat: TChat }) {
       {address ? (
         <ContextMenuItem onSelect={() => void copy()}>
           <Mark icon="solar:copy-linear" />
-          <span className="truncate">Copy {address}</span>
+          <span className="truncate">{t("Copy {address}", { address })}</span>
         </ContextMenuItem>
       ) : null}
       {canSort ? (
         <ContextMenuItem asChild>
           <Link href={`/contacts/${contact.id}`}>
             <Mark icon="solar:user-rounded-linear" />
-            Open contact
+            {t("Open contact")}
           </Link>
         </ContextMenuItem>
       ) : null}
@@ -184,7 +190,7 @@ function Items({ chat }: { chat: TChat }) {
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={end}>
             <Mark icon="solar:check-circle-linear" />
-            End chat
+            {t("End chat")}
           </ContextMenuItem>
         </>
       ) : null}

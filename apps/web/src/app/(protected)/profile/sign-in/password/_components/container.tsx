@@ -16,9 +16,11 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { inWords, t } from "@/i18n";
 import { changePassword } from "@/services/account";
 import { cn } from "@/utils/classname";
 import { PasswordInput, errorMessage } from "@/components/user-shared";
+import { getError } from "@/utils/api";
 
 const MIN_LENGTH = 8;
 
@@ -47,12 +49,12 @@ const EXTRAS = [
   (v: string) => /[^A-Za-z0-9]/.test(v),
 ];
 
-const STRENGTH = [
-  { label: "Weak", bar: "bg-destructive" },
-  { label: "Fair", bar: "bg-warning" },
-  { label: "Good", bar: "bg-success" },
-  { label: "Strong", bar: "bg-success" },
-];
+const STRENGTH = inWords(() => [
+  { label: t("Weak"), bar: "bg-destructive" },
+  { label: t("Fair"), bar: "bg-warning" },
+  { label: t("Good"), bar: "bg-success" },
+  { label: t("Strong"), bar: "bg-success" },
+]);
 
 /** How good it is, in four steps. Length is the rule; the rest is advice. */
 function Strength({ value }: { value: string }) {
@@ -65,12 +67,12 @@ function Strength({ value }: { value: string }) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex flex-1 gap-1" aria-hidden>
-        {STRENGTH.map(({ label }, i) => (
+        {STRENGTH().map(({ label }, i) => (
           <span
             key={label}
             className={cn(
               "h-1 flex-1 rounded-full transition-colors",
-              i <= level ? STRENGTH[level].bar : "bg-muted",
+              i <= level ? STRENGTH()[level].bar : "bg-muted",
             )}
           />
         ))}
@@ -79,7 +81,9 @@ function Strength({ value }: { value: string }) {
         className="text-subtle-foreground shrink-0 text-right text-xs whitespace-nowrap"
         aria-live="polite"
       >
-        {level < 1 ? `${MIN_LENGTH} characters or more` : STRENGTH[level].label}
+        {level < 1
+          ? t("{min} characters or more", { min: MIN_LENGTH })
+          : STRENGTH()[level].label}
       </span>
     </div>
   );
@@ -104,18 +108,18 @@ export default function Container() {
         // This session stays; the API ends every other one.
         onSuccess: () => {
           form.reset();
-          toast.success("Password changed. Other devices are signed out.");
+          toast.success(t("Password changed. Other devices are signed out."));
         },
         onError: (err) => {
-          const message = errorMessage(err);
-          if (/old password|current password/i.test(message)) {
+          const { errors } = getError(err);
+          if (errors.some(({ field }) => field === "oldPassword")) {
             form.setError(
               "oldPassword",
-              { message: "That isn't your current password" },
+              { message: t("That isn't your current password") },
               { shouldFocus: true },
             );
           } else {
-            setFormError(message);
+            setFormError(errorMessage(err));
           }
         },
       },
@@ -125,8 +129,8 @@ export default function Container() {
   return (
     <Page
       narrow
-      title="Password"
-      back={{ href: "/profile/sign-in", label: "Sign-in" }}
+      title={t("Password")}
+      back={{ href: "/profile/sign-in", label: t("Sign-in") }}
       actions={
         <Button
           type="submit"
@@ -134,7 +138,7 @@ export default function Container() {
           size="sm"
           isLoading={mutation.isPending}
         >
-          Change it
+          {t("Change it")}
         </Button>
       }
     >
@@ -145,13 +149,13 @@ export default function Container() {
       ) : null}
       <Form {...form}>
         <form id="password" onSubmit={onSubmit} noValidate>
-          <Section title="Now" bodyClassName="max-w-sm">
+          <Section title={t("Now")} bodyClassName="max-w-sm">
             <FormField
               control={form.control}
               name="oldPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Current password</FormLabel>
+                  <FormLabel>{t("Current password")}</FormLabel>
                   <FormControl>
                     <PasswordInput autoComplete="current-password" {...field} />
                   </FormControl>
@@ -160,13 +164,13 @@ export default function Container() {
               )}
             />
           </Section>
-          <Section title="New" bodyClassName="max-w-sm gap-4">
+          <Section title={t("New")} bodyClassName="max-w-sm gap-4">
             <FormField
               control={form.control}
               name="newPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>New password</FormLabel>
+                  <FormLabel>{t("New password")}</FormLabel>
                   <FormControl>
                     <PasswordInput autoComplete="new-password" {...field} />
                   </FormControl>
@@ -180,7 +184,7 @@ export default function Container() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Once more</FormLabel>
+                  <FormLabel>{t("Once more")}</FormLabel>
                   <FormControl>
                     <PasswordInput autoComplete="new-password" {...field} />
                   </FormControl>

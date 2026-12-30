@@ -17,6 +17,7 @@ import { Time } from "@/components/time";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { t, tx } from "@/i18n";
 import {
   WAYS_KEY,
   getWays,
@@ -44,14 +45,16 @@ export function SignInWays() {
     <Page narrow>
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load your sign-in"
+          title={t("Couldn't load your sign-in")}
           onRetry={() => void refetch()}
         />
       ) : (
         <>
-          <Section id="password" title="Password">
+          <Section id="password" title={t("Password")}>
             <Button asChild variant="outline" size="sm" className="w-fit">
-              <Link href="/profile/sign-in/password">Change password</Link>
+              <Link href="/profile/sign-in/password">
+                {t("Change password")}
+              </Link>
             </Button>
           </Section>
           {data ? (
@@ -137,7 +140,7 @@ function Passkeys({ passkeys }: { passkeys: TPasskey[] }) {
   const remove = useWaysChange((id: string) => removePasskey(id));
 
   return (
-    <Section id="passkeys" title="Passkeys" bodyClassName="gap-4">
+    <Section id="passkeys" title={t("Passkeys")} bodyClassName="gap-4">
       {passkeys.length > 0 ? (
         <ul>
           {passkeys.map((passkey) => {
@@ -154,22 +157,26 @@ function Passkeys({ passkeys }: { passkeys: TPasskey[] }) {
                     variant="ghost"
                     size="xs"
                     className="text-muted-foreground"
-                    aria-label={`Remove ${passkey.name}`}
+                    aria-label={t("Remove {name}", { name: passkey.name })}
                     onClick={() => setRemoving(passkey)}
                   >
-                    Remove
+                    {t("Remove")}
                   </Button>
                 }
               >
                 {isElsewhere ? (
-                  `Only at ${passkey.host}`
+                  t("Only at {host}", { host: passkey.host })
                 ) : passkey.usedAt ? (
                   <>
-                    Used <Time value={passkey.usedAt} />
+                    {tx("Used {time}", {
+                      time: <Time value={passkey.usedAt} />,
+                    })}
                   </>
                 ) : (
                   <>
-                    Added <Time value={passkey.addedAt} />
+                    {tx("Added {time}", {
+                      time: <Time value={passkey.addedAt} />,
+                    })}
                   </>
                 )}
               </Item>
@@ -186,27 +193,30 @@ function Passkeys({ passkeys }: { passkeys: TPasskey[] }) {
           onClick={() => add.mutate()}
         >
           <Icon icon="tabler:fingerprint" className="size-4" aria-hidden />
-          Add a passkey
+          {t("Add a passkey")}
         </Button>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Needs{" "}
-          {seesDomain ? (
-            <Link href="/domain" className="underline underline-offset-2">
-              a domain
-            </Link>
-          ) : (
-            "a domain"
-          )}{" "}
-          with HTTPS.
+          {tx("Needs <domain>a domain</domain> with HTTPS.", {
+            domain: (text) =>
+              seesDomain ? (
+                <Link href="/domain" className="underline underline-offset-2">
+                  {text}
+                </Link>
+              ) : (
+                text
+              ),
+          })}
         </p>
       )}
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(open) => !open && !remove.isPending && setRemoving(null)}
-        title={`Remove ${removing?.name}?`}
-        description="It no longer signs you in. Delete it on your device as well."
-        confirmLabel="Remove"
+        title={t("Remove {name}?", { name: removing?.name })}
+        description={t(
+          "It no longer signs you in. Delete it on your device as well.",
+        )}
+        confirmLabel={t("Remove")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -228,17 +238,17 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
     onError: saidWhy,
   });
   return (
-    <Section id="two-step" title="Two-step">
-      <SettingRow label="Code from an app">
+    <Section id="two-step" title={t("Two-step")}>
+      <SettingRow label={t("Code from an app")}>
         <Switch
           checked={isOn}
           disabled={start.isPending}
-          aria-label="Ask for a code after the password"
+          aria-label={t("Ask for a code after the password")}
           onCheckedChange={(next) => (next ? start.mutate() : setLeaving(true))}
         />
       </SettingRow>
       {isOn ? (
-        <SettingRow label="Recovery codes">
+        <SettingRow label={t("Recovery codes")}>
           <span className="flex items-center gap-3">
             <span
               className={cn(
@@ -246,14 +256,14 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
                 codesLeft < 3 ? "text-warning" : "text-muted-foreground",
               )}
             >
-              {codesLeft} left
+              {t("{n} left", { n: codesLeft })}
             </span>
             <Button
               variant="outline"
               size="xs"
               onClick={() => setOpen("codes")}
             >
-              Make new ones
+              {t("Make new ones")}
             </Button>
           </span>
         </SettingRow>
@@ -264,9 +274,9 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
       <ConfirmDialog
         open={leaving}
         onOpenChange={(next) => !off.isPending && setLeaving(next)}
-        title="Turn off two-step?"
-        description="Your password alone will be enough."
-        confirmLabel="Turn off"
+        title={t("Turn off two-step?")}
+        description={t("Your password alone will be enough.")}
+        confirmLabel={t("Turn off")}
         confirmVariant="destructive"
         isConfirming={off.isPending}
         onConfirm={() =>
@@ -280,14 +290,14 @@ function TwoStep({ isOn, codesLeft }: TSignInWays["twoStep"]) {
 function Devices({ devices }: { devices: TSignedInDevice[] }) {
   const out = useWaysChange((id: string | undefined) => signOutDevice(id));
   return (
-    <Section id="devices" title="Signed in on" bodyClassName="gap-4">
+    <Section id="devices" title={t("Signed in on")} bodyClassName="gap-4">
       <ul>
         {devices.map(({ id, device, isPhone, address, seenAt, isThis }) => (
           <Item
             key={id}
             icon={isPhone ? "solar:smartphone-linear" : "solar:monitor-linear"}
-            name={device ?? "Another program"}
-            mark={isThis ? "this one" : undefined}
+            name={device ?? t("Another program")}
+            mark={isThis ? t("this one") : undefined}
             action={
               isThis ? null : (
                 <Button
@@ -298,7 +308,7 @@ function Devices({ devices }: { devices: TSignedInDevice[] }) {
                   disabled={out.isPending}
                   onClick={() => out.mutate(id)}
                 >
-                  Sign out
+                  {t("Sign out")}
                 </Button>
               )
             }
@@ -318,7 +328,7 @@ function Devices({ devices }: { devices: TSignedInDevice[] }) {
           disabled={out.isPending}
           onClick={() => out.mutate(undefined)}
         >
-          Sign out all others
+          {t("Sign out all others")}
         </Button>
       ) : null}
     </Section>

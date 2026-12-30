@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/icon";
 import { toast } from "sonner";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import {
   ContextMenu,
@@ -48,9 +49,9 @@ function MenuBody({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(actions.copyText || "");
-      toast.success("Message copied");
+      toast.success(t("Message copied"));
     } catch {
-      toast.error("Couldn't copy the message");
+      toast.error(t("Couldn't copy the message"));
     }
   };
 
@@ -82,25 +83,25 @@ function MenuBody({
       {actions.canReply && (
         <Item onSelect={actions.onReply}>
           <Icon icon="solar:reply-linear" className="size-4" aria-hidden />
-          Reply
+          {t("Reply")}
         </Item>
       )}
       {actions.onCorrect && (
         <Item onSelect={actions.onCorrect}>
           <Icon icon="solar:pen-2-linear" className="size-4" aria-hidden />
-          Correct answer
+          {t("Correct answer")}
         </Item>
       )}
       {!!actions.copyText && (
         <Item onSelect={handleCopy}>
           <Icon icon="solar:copy-linear" className="size-4" aria-hidden />
-          Copy
+          {t("Copy")}
         </Item>
       )}
       {actions.onEdit && (
         <Item onSelect={actions.onEdit}>
           <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-          Edit
+          {t("Edit")}
         </Item>
       )}
       {actions.onDelete && (
@@ -115,7 +116,7 @@ function MenuBody({
               className="size-4"
               aria-hidden
             />
-            Delete for everyone
+            {t("Delete for everyone")}
           </Item>
         </>
       )}
@@ -166,8 +167,8 @@ export function MessageMoreDropdown({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          title="More"
-          aria-label="More"
+          title={t("More")}
+          aria-label={t("More")}
           className={className}
         >
           <Icon icon="solar:menu-dots-bold" className="size-4" />

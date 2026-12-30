@@ -12,15 +12,16 @@ import { AuthCard } from "@/app/(auth)/_components/auth-card";
 import { AppLogo } from "@/components/app-logo";
 import { AppMark } from "@/components/app-mark";
 import { Button } from "@/components/ui/button";
+import { saying } from "@/i18n/server";
 import { originOf } from "@/server/origin";
 import { callApi, currentUser, sessionToken } from "@/server/session";
 import { ConnectForm } from "./form";
 
-export const metadata: Metadata = {
-  title: "Connect an app",
+export const generateMetadata = async (): Promise<Metadata> => ({
+  title: (await saying()).t("Connect an app"),
   // The address says what the app will prove itself with.
   referrer: "no-referrer",
-};
+});
 
 type TGiven = Record<string, string | string[] | undefined>;
 
@@ -46,6 +47,7 @@ export default async function Page({
   searchParams: Promise<TGiven>;
 }) {
   const given = await searchParams;
+  const { t, said } = await saying();
   const user = await currentUser();
   if (!user) {
     const query = new URLSearchParams(
@@ -60,11 +62,14 @@ export default async function Page({
     ? await ask(what.data)
     : {
         content: null,
-        message: "Start again from the app you want to connect",
+        message: t("Start again from the app you want to connect"),
       };
   if (!what.success || !content) {
     return (
-      <AuthCard title="This can't be connected" description={message}>
+      <AuthCard
+        title={t("This can't be connected")}
+        description={said(message)}
+      >
         {null}
       </AuthCard>
     );
@@ -72,11 +77,13 @@ export default async function Page({
   if ("trouble" in content) {
     return (
       <AuthCard
-        title={`${content.name} can't be connected`}
-        description={content.trouble}
+        title={t("{name} can't be connected", { name: content.name })}
+        description={said(content.trouble)}
       >
         <Button asChild variant="outline" className="w-full">
-          <a href={content.redirect}>Back to {content.host}</a>
+          <a href={content.redirect}>
+            {t("Back to {page}", { page: content.host })}
+          </a>
         </Button>
       </AuthCard>
     );
@@ -84,8 +91,8 @@ export default async function Page({
   const { name, host, isLocal, access } = content;
   return (
     <AuthCard
-      title={`Connect ${name}`}
-      description={isLocal ? `${host}, on your computer` : host}
+      title={t("Connect {name}", { name })}
+      description={isLocal ? t("{host}, on your computer", { host }) : host}
       mark={
         <span className="flex items-center gap-2.5">
           <AppMark size={36} />

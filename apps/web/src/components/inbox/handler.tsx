@@ -4,6 +4,7 @@ import type { TUser } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
+import { t } from "@/i18n";
 import { TEAM_KEY, listTeam } from "@/services/account";
 import type { TChat } from "@/services/inbox";
 import { useAuth } from "@/stores/auth";
@@ -32,13 +33,14 @@ export function handlerOf(
   me: string,
   team: TUser[] = [],
 ): THandler {
-  if (status === "RESOLVED") return { kind: "ended", label: "Ended" };
-  if (status === "AI_HANDLED") return { kind: "ai", label: "AI replying" };
-  if (status === "ESCALATED") return { kind: "escalated", label: "Escalated" };
-  if (!assignedTo) return { kind: "nobody", label: "Unassigned" };
-  if (assignedTo === me) return { kind: "mine", label: "You're replying" };
+  if (status === "RESOLVED") return { kind: "ended", label: t("Ended") };
+  if (status === "AI_HANDLED") return { kind: "ai", label: t("AI replying") };
+  if (status === "ESCALATED")
+    return { kind: "escalated", label: t("Escalated") };
+  if (!assignedTo) return { kind: "nobody", label: t("Unassigned") };
+  if (assignedTo === me) return { kind: "mine", label: t("You're replying") };
   const name = team.find((person) => person.id === assignedTo)?.fullName;
-  return { kind: "teammate", label: name ?? "A teammate" };
+  return { kind: "teammate", label: name ?? t("A teammate") };
 }
 
 export const useTeam = () =>
@@ -57,8 +59,8 @@ export function useAgentName(): TAgentName {
   const team = useTeam();
   return (id) =>
     id === user.id
-      ? "You"
-      : (team.find((person) => person.id === id)?.fullName ?? "The team");
+      ? t("You")
+      : (team.find((person) => person.id === id)?.fullName ?? t("The team"));
 }
 
 /** Icon and words, so it never reads by colour alone. */

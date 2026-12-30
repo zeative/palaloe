@@ -1,9 +1,16 @@
 import "server-only";
-import { type TResponse, type TUser, apiUrl } from "@palaloe/contracts";
+import {
+  LANGUAGE_HEADER,
+  type TResponse,
+  type TUser,
+  apiUrl,
+  isLanguage,
+} from "@palaloe/contracts";
 import { cookies, headers as headersNow } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
 import { cache } from "react";
+import { LANGUAGE_COOKIE } from "@/constants/brand";
 import { serverEnv } from "./env";
 import { originOf } from "./origin";
 
@@ -48,7 +55,13 @@ export const dropSession = (response: NextResponse) =>
 export const sessionToken = async () => (await cookies()).get(COOKIE)?.value;
 
 /** Whose request this is: the API keeps where a session is used from. */
-const CALLER_HEADERS = ["x-forwarded-for", "user-agent"];
+const CALLER_HEADERS = ["x-forwarded-for", "user-agent", "accept-language"];
+
+/** What they chose to read on this browser, for what the API writes them. */
+export async function chosenHere(): Promise<Record<string, string>> {
+  const chosen = (await cookies()).get(LANGUAGE_COOKIE)?.value;
+  return isLanguage(chosen) ? { [LANGUAGE_HEADER]: chosen } : {};
+}
 
 /** Calls the API from this server, as whoever holds `token`. */
 export async function callApi(

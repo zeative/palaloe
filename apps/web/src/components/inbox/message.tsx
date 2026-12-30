@@ -1,6 +1,6 @@
 "use client";
 
-import { CRM_TEAM_REACTION_SENDER, nativeText } from "@palaloe/contracts";
+import { CRM_TEAM_REACTION_SENDER } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +16,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { inWords, said, t } from "@/i18n";
 import { useSite } from "@/stores/site";
 import type { TChat, TChatMessage } from "@/services/inbox";
 import { useSwipe } from "@/hooks/use-swipe";
 import { cn } from "@/utils/classname";
+import { nativeWords } from "./native-words";
 import { parseTemplateContent } from "@/utils/parse-template-content";
 import { AiSources } from "./ai-sources";
 import { ContactAvatar, hueOf } from "./contact-avatar";
@@ -40,40 +42,56 @@ import { VoiceMessage } from "./voice-note";
 export type TMarkup = "whatsapp" | "discord" | "basic";
 
 /** The AI signs with the install's own name. */
-export const useAiName = () => `${useSite().name} AI`;
+export const useAiName = () => t("{name} AI", { name: useSite().name });
+
+/** What was sent, in the middle of a sentence. */
+const MEDIA_NAME = inWords((): Record<string, string> => ({
+  image: t("image"),
+  video: t("video"),
+  audio: t("voice message"),
+  document: t("document"),
+  sticker: t("sticker"),
+}));
+/** What stands above the text of a template, and did not come along. */
+const HEADER_NAME = inWords((): Record<string, string> => ({
+  IMAGE: t("Image from the template"),
+  VIDEO: t("Video from the template"),
+  DOCUMENT: t("Document from the template"),
+  LOCATION: t("Location from the template"),
+}));
 
 /** A message in a few words, for the list and quotes. */
 export function summaryOf(msg: TChatMessage) {
-  if (msg.isDeleted) return "Message deleted";
-  if (msg.mediaType === "location") return "Location";
-  if (msg.mediaType === "contacts") return "Contact card";
+  if (msg.isDeleted) return t("Message deleted");
+  if (msg.mediaType === "location") return t("Location");
+  if (msg.mediaType === "contacts") return t("Contact card");
   const text = parseTemplateContent(msg.content || "").bodyText.trim();
   // The stars and dashes around *bold* and _italic_ are not for reading.
   if (text)
     return text
       .replace(/```(?:\w*\n)?/g, "")
       .replace(/([*_~]{1,2})(?=\S)([^\n]*?\S)\1/g, "$2");
-  if (msg.native) return nativeText(msg.native);
-  if (msg.scan?.verdict === "dangerous") return "Malware blocked";
+  if (msg.native) return nativeWords(msg.native);
+  if (msg.scan?.verdict === "dangerous") return t("Malware blocked");
   switch (msg.mediaType) {
     case "image":
-      return "Photo";
+      return t("Photo");
     case "video":
-      return "Video";
+      return t("Video");
     case "audio":
-      return "Voice message";
+      return t("Voice message");
     case "sticker":
-      return "Sticker";
+      return t("Sticker");
     case "document":
-      return msg.mediaFilename || "Document";
+      return msg.mediaFilename || t("Document");
     default:
-      return msg.mediaType ? "Unsupported message" : "";
+      return msg.mediaType ? t("Unsupported message") : "";
   }
 }
 
 /** Names the person on the team behind a message, by their id. */
 export type TAgentName = (userId: string | null) => string;
-const youWrote: TAgentName = () => "You";
+const youWrote: TAgentName = () => t("You");
 
 /** Which side wrote something. In a group, its own author is the other side. */
 export function sideName(
@@ -82,7 +100,7 @@ export function sideName(
   aiName: string,
 ) {
   if (sender === "USER") return customerName;
-  return sender === "AI" ? aiName : "The team";
+  return sender === "AI" ? aiName : t("The team");
 }
 
 const MARKUP: Record<TMarkup, RegExp> = {
@@ -120,10 +138,10 @@ function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
   return text.split(CODE).map((part, i, all) => {
     if (i % 2 === 1) return <Code key={i} part={part} markup={markup} />;
     // A block is on lines of its own already.
-    const said = part
+    const spoken = part
       .replace(all[i - 1]?.startsWith("```") ? /^\n/ : "", "")
       .replace(all[i + 1]?.startsWith("```") ? /\n$/ : "", "");
-    return <Fragment key={i}>{renderLinks(said, markup, isTheirs)}</Fragment>;
+    return <Fragment key={i}>{renderLinks(spoken, markup, isTheirs)}</Fragment>;
   });
 }
 
@@ -215,7 +233,7 @@ function Lightbox({
           className="fixed inset-0 cursor-default"
         />
         <DialogClose
-          aria-label="Close"
+          aria-label={t("Close")}
           className="touch:size-11 touch:top-3 touch:right-3 fixed top-5 right-5 z-50 grid size-9 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
         >
           <Icon icon="solar:close-linear" className="size-5" />
@@ -268,7 +286,7 @@ function Media({
     return (
       <AttachmentCard
         icon="solar:map-point-linear"
-        title={name || "Location"}
+        title={name || t("Location")}
         details={[address || `${lat}, ${lng}`]}
         href={`https://www.google.com/maps?q=${lat},${lng}`}
         trailingIcon="solar:square-share-line-linear"
@@ -284,7 +302,7 @@ function Media({
     return (
       <AttachmentCard
         icon="solar:user-rounded-linear"
-        title={structured.name || "Contact"}
+        title={structured.name || t("Contact")}
         details={phones}
       />
     );
@@ -295,15 +313,17 @@ function Media({
     if (headerType)
       return (
         <MissingMedia icon={HEADER_ICON[headerType] ?? "solar:gallery-linear"}>
-          {`${headerType.charAt(0)}${headerType.slice(1).toLowerCase()} from the template`}
+          {HEADER_NAME()[headerType] ?? t("Image from the template")}
         </MissingMedia>
       );
     if (!type) return null;
     return (
       <MissingMedia icon="solar:file-warning-linear">
         {type === "unsupported" || type === "unknown"
-          ? "This message type isn't supported here"
-          : `Couldn't load the ${type}`}
+          ? t("This message type isn't supported here")
+          : t("Couldn't load the {type}", {
+              type: MEDIA_NAME()[type] ?? t("file"),
+            })}
       </MissingMedia>
     );
   }
@@ -313,12 +333,12 @@ function Media({
     return <FileCard msg={msg} url={url} />;
   if (type === "sticker") {
     return (
-      <Lightbox src={url} alt="Sticker">
+      <Lightbox src={url} alt={t("Sticker")}>
         <button type="button" className="block w-fit rounded-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
-            alt="Sticker"
+            alt={t("Sticker")}
             loading="lazy"
             className={cn("object-contain", compact ? "size-20" : "size-32")}
           />
@@ -328,7 +348,7 @@ function Media({
   }
   if (type === "image" || (!type && headerType === "IMAGE")) {
     return (
-      <Lightbox src={url} alt="Photo">
+      <Lightbox src={url} alt={t("Photo")}>
         <button
           type="button"
           className="block w-fit max-w-full overflow-hidden rounded-[0.875rem]"
@@ -336,7 +356,7 @@ function Media({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
-            alt="Photo"
+            alt={t("Photo")}
             loading="lazy"
             className={cn(
               "max-w-full object-cover",
@@ -377,12 +397,12 @@ export function Delivery({
   if (msg.sender === "USER" || msg.deliveryStatus === "FAILED") return null;
   const [icon, label, tone] =
     msg.isOptimistic || msg.deliveryStatus === "PENDING"
-      ? ["solar:clock-circle-linear", "Sending", "size-3"]
+      ? ["solar:clock-circle-linear", t("Sending"), "size-3"]
       : msg.deliveryStatus === "READ"
-        ? ["solar:check-read-linear", "Read", "size-3.5 text-info"]
+        ? ["solar:check-read-linear", t("Read"), "size-3.5 text-info"]
         : msg.deliveryStatus === "DELIVERED"
-          ? ["solar:check-read-linear", "Delivered", "size-3.5"]
-          : ["solar:check-linear", "Sent", "size-3.5"];
+          ? ["solar:check-read-linear", t("Delivered"), "size-3.5"]
+          : ["solar:check-linear", t("Sent"), "size-3.5"];
   return (
     <span title={label} className={cn("inline-flex shrink-0", className)}>
       <Icon icon={icon} className={tone} aria-hidden />
@@ -404,7 +424,9 @@ function Reactions({ msg }: { msg: TChatMessage }) {
         <span
           key={emoji}
           title={names
-            .map((name) => (name === CRM_TEAM_REACTION_SENDER ? "You" : name))
+            .map((name) =>
+              name === CRM_TEAM_REACTION_SENDER ? t("You") : name,
+            )
             .join(", ")}
           className="bg-background ring-border inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[0.8125rem] ring-1"
         >
@@ -435,7 +457,7 @@ function AiFooter({
     <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 px-1 text-xs">
       {sources.length > 0 ? (
         <>
-          <span className="text-subtle-foreground">Based on</span>
+          <span className="text-subtle-foreground">{t("Based on")}</span>
           <AiSources sources={sources} />
         </>
       ) : null}
@@ -446,7 +468,7 @@ function AiFooter({
           className="text-success focus-visible:ring-ring/50 flex items-center gap-1 rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
           <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
-          Corrected
+          {t("Corrected")}
         </button>
       ) : null}
     </div>
@@ -463,8 +485,8 @@ function ReactButton({ actions }: { actions: MessageMenuActions }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          title="React"
-          aria-label="React"
+          title={t("React")}
+          aria-label={t("React")}
           className={TOOL_CLASS}
         >
           <Icon icon="solar:sticker-smile-circle-2-linear" className="size-4" />
@@ -512,8 +534,8 @@ function Toolbar({
       {actions.canReply ? (
         <button
           type="button"
-          title="Reply"
-          aria-label="Reply"
+          title={t("Reply")}
+          aria-label={t("Reply")}
           className={TOOL_CLASS}
           onClick={actions.onReply}
         >
@@ -524,8 +546,8 @@ function Toolbar({
       {actions.onCorrect ? (
         <button
           type="button"
-          title="Correct answer"
-          aria-label="Correct answer"
+          title={t("Correct answer")}
+          aria-label={t("Correct answer")}
           className={TOOL_CLASS}
           onClick={actions.onCorrect}
         >
@@ -622,12 +644,14 @@ export function Message({
   );
 
   // Yours need no name: they are the ones on the right.
-  const written = msg.isAutomatic ? "Automation" : agentName(msg.senderUserId);
+  const written = msg.isAutomatic
+    ? t("Automation")
+    : agentName(msg.senderUserId);
   const by =
     msg.sender === "AI"
       ? aiName
       : isOurs
-        ? written === "You"
+        ? written === t("You")
           ? null
           : written
         : inGroup
@@ -644,7 +668,7 @@ export function Message({
           : "text-subtle-foreground float-right mt-[0.4375rem] -mr-0.5 ml-2.5",
       )}
     >
-      {msg.editedAt ? "edited" : null}
+      {msg.editedAt ? t("edited") : null}
       <time dateTime={msg.createdAt}>{formatTime(msg.createdAt)}</time>
       <Delivery msg={msg} />
     </span>
@@ -699,7 +723,7 @@ export function Message({
             className="size-2.5!"
             aria-hidden
           />
-          Broadcast
+          {t("Broadcast")}
           {template.broadcastType !== "true"
             ? ` · ${template.broadcastType}`
             : null}
@@ -713,7 +737,7 @@ export function Message({
             className="size-3.5 shrink-0"
             aria-hidden
           />
-          This message was deleted
+          {t("This message was deleted")}
         </p>
       ) : (
         <>
@@ -793,7 +817,9 @@ export function Message({
           ) : null}
 
           {!text && !hasMedia && !msg.native ? (
-            <p className="text-subtle-foreground italic">Empty message</p>
+            <p className="text-subtle-foreground italic">
+              {t("Empty message")}
+            </p>
           ) : null}
 
           {template?.footerText ? (
@@ -861,8 +887,10 @@ export function Message({
               aria-hidden
             />
             {msg.deliveryError
-              ? `Not delivered: ${msg.deliveryError}`
-              : "Not delivered"}
+              ? t("Not delivered: {reason}", {
+                  reason: said(msg.deliveryError),
+                })
+              : t("Not delivered")}
           </p>
         ) : null}
         {msg.sender === "AI" && !compact ? (
@@ -966,7 +994,7 @@ export function TypingRow({ compact = false }: { compact?: boolean }) {
       <span className="bg-brand-soft text-brand-text flex h-9 items-center gap-2 rounded-2xl px-3 text-xs font-semibold">
         <Icon icon="solar:sparkles-bold" className="size-3" aria-hidden />
         {aiName}
-        <span className="flex gap-1" aria-label="is typing">
+        <span className="flex gap-1" aria-label={t("is typing")}>
           {[0, 150, 300].map((delay) => (
             <span
               key={delay}

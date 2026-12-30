@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 
@@ -27,7 +28,7 @@ const isTyping = (target: EventTarget | null) =>
 export function SearchField({
   value,
   onChange,
-  placeholder = "Search",
+  placeholder = t("Search"),
   label,
   icon = "solar:magnifier-linear",
   shortcut = true,
@@ -90,7 +91,7 @@ export function SearchField({
       {value ? (
         <button
           type="button"
-          aria-label="Clear the search"
+          aria-label={t("Clear the search")}
           onClick={() => {
             onChange("");
             input.current?.focus();
@@ -167,7 +168,9 @@ export function FilterMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-48">
         {picked ? (
-          <DropdownMenuItem onSelect={() => onChange("")}>Any</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onChange("")}>
+            {t("Any")}
+          </DropdownMenuItem>
         ) : null}
         {options.map((option) => (
           <DropdownMenuItem
@@ -180,7 +183,7 @@ export function FilterMenu({
               <Icon
                 icon="solar:check-linear"
                 className="size-3.5"
-                aria-label="Now"
+                aria-label={t("Now")}
               />
             ) : null}
           </DropdownMenuItem>

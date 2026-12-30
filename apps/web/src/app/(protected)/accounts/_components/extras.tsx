@@ -5,6 +5,7 @@ import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Status } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { CONNECTION_GUIDE, EXTRA_CONNECTIONS } from "@/constants/connections";
+import { t } from "@/i18n";
 import { connectionOf, useConnections } from "@/services/connections";
 import { useOnboarding } from "@/services/onboarding";
 import { ROW, ROW_NAME } from "./account-row";
@@ -18,10 +19,10 @@ export function Extras() {
   if (!onboarding) return null;
   return (
     <section className="mx-auto w-full max-w-[47rem] px-(--gutter) pt-8 pb-12">
-      <h2 className="text-sm font-semibold">Other services</h2>
+      <h2 className="text-sm font-semibold">{t("Other services")}</h2>
       <ul>
         {EXTRA_CONNECTIONS.map((id) => {
-          const { label, logo, gives } = CONNECTION_GUIDE[id];
+          const { label, logo, gives } = CONNECTION_GUIDE()[id];
           const on = onboarding.features[id];
           const { name, problem } = connectionOf(connections, id) ?? {};
           return (
@@ -43,11 +44,11 @@ export function Extras() {
               </div>
               {problem ? (
                 <Status shape="failed">
-                  <span className="max-sm:sr-only">Needs a look</span>
+                  <span className="max-sm:sr-only">{t("Needs a look")}</span>
                 </Status>
               ) : on ? (
                 <Status shape="done">
-                  <span className="max-sm:sr-only">Connected</span>
+                  <span className="max-sm:sr-only">{t("Connected")}</span>
                 </Status>
               ) : (
                 <span />
@@ -58,7 +59,7 @@ export function Extras() {
                 className="w-full"
                 onClick={() => setUp(id)}
               >
-                {on || problem ? "Manage" : "Connect"}
+                {on || problem ? t("Manage") : t("Connect")}
               </Button>
             </li>
           );

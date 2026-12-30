@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/collapsible";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { inWords, said, t, tx } from "@/i18n";
 import {
   useDeliveries,
   useDeliveryActions,
@@ -35,45 +36,47 @@ import {
   useWebhooks,
 } from "@/services/developers";
 
-const BACK = { href: "/webhooks", label: "Webhooks" };
+const BACK = inWords(() => ({ href: "/webhooks", label: t("Webhooks") }));
 
-const EVENTS: { name: string; events: [TWebhookEvent, string][] }[] = [
-  {
-    name: "Contacts",
-    events: [
-      ["contact.created", "Added"],
-      ["contact.updated", "Changed"],
-      ["contact.deleted", "Deleted"],
-    ],
-  },
-  {
-    name: "Chats",
-    events: [
-      ["message.received", "A customer wrote"],
-      ["message.sent", "We answered"],
-      ["message.failed", "Not delivered"],
-      ["chat.updated", "Handed on or ended"],
-      ["call.ended", "A call is over"],
-    ],
-  },
-  {
-    name: "Deals",
-    events: [
-      ["deal.created", "Added"],
-      ["deal.updated", "Changed"],
-      ["deal.won", "Won"],
-      ["deal.lost", "Lost"],
-      ["deal.deleted", "Deleted"],
-    ],
-  },
-  {
-    name: "Tasks",
-    events: [
-      ["task.created", "Added"],
-      ["task.done", "Done"],
-    ],
-  },
-];
+const EVENTS = inWords(
+  (): { name: string; events: [TWebhookEvent, string][] }[] => [
+    {
+      name: t("Contacts"),
+      events: [
+        ["contact.created", t("Added")],
+        ["contact.updated", t("Changed")],
+        ["contact.deleted", t("Deleted")],
+      ],
+    },
+    {
+      name: t("Chats"),
+      events: [
+        ["message.received", t("A customer wrote")],
+        ["message.sent", t("We answered")],
+        ["message.failed", t("Not delivered")],
+        ["chat.updated", t("Handed on or ended")],
+        ["call.ended", t("A call is over")],
+      ],
+    },
+    {
+      name: t("Deals"),
+      events: [
+        ["deal.created", t("Added")],
+        ["deal.updated", t("Changed")],
+        ["deal.won", t("Won")],
+        ["deal.lost", t("Lost")],
+        ["deal.deleted", t("Deleted")],
+      ],
+    },
+    {
+      name: t("Tasks"),
+      events: [
+        ["task.created", t("Added")],
+        ["task.done", t("Done")],
+      ],
+    },
+  ],
+);
 
 /** One of them: where it goes, what it is told, and what became of it. */
 export function WebhookPage({ id }: { id: string | null }) {
@@ -81,10 +84,10 @@ export function WebhookPage({ id }: { id: string | null }) {
   const webhook = id ? data?.find((one) => one.id === id) : null;
   if (id && !webhook)
     return (
-      <Page title="Webhook" back={BACK} narrow>
+      <Page title={t("Webhook")} back={BACK()} narrow>
         {isError || data ? (
           <ErrorState
-            title={data ? "This webhook is gone" : "Couldn't load it"}
+            title={data ? t("This webhook is gone") : t("Couldn't load it")}
             onRetry={() => void refetch()}
           />
         ) : (
@@ -133,7 +136,7 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
         onSuccess: (saved) => {
           if (!webhook) return router.replace(`/webhooks/${saved.id}`);
           reset(saved);
-          toast.success("Saved");
+          toast.success(t("Saved"));
         },
         onError: (error) => {
           if (!error.errors.some(({ field }) => field === "url"))
@@ -147,11 +150,11 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
     <form onSubmit={onSubmit} noValidate className="contents">
       <Page
         narrow
-        back={BACK}
-        title={webhook ? placeOf(webhook.url) : "New webhook"}
+        back={BACK()}
+        title={webhook ? placeOf(webhook.url) : t("New webhook")}
         actions={
           webhook ? (
-            <RowMenu label="More actions">
+            <RowMenu label={t("More actions")}>
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
                 onSelect={() => setIsAsking(true)}
@@ -161,7 +164,7 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
                   className="size-4"
                   aria-hidden
                 />
-                Delete
+                {t("Delete")}
               </DropdownMenuItem>
             </RowMenu>
           ) : (
@@ -171,12 +174,12 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
               isLoading={save.isPending}
               disabled={!url.trim() || events.length === 0}
             >
-              Create
+              {t("Create")}
             </Button>
           )
         }
       >
-        <Section title="Where" bodyClassName="gap-4">
+        <Section title={t("Where")} bodyClassName="gap-4">
           <ServiceFields
             id="webhook"
             url={url}
@@ -189,7 +192,7 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
           />
         </Section>
         {webhook ? <Deliveries webhook={webhook} /> : null}
-        {EVENTS.map((group) => (
+        {EVENTS().map((group) => (
           <Section key={group.name} title={group.name}>
             <ul className="-my-1 flex flex-col">
               {group.events.map(([event, label]) => (
@@ -226,8 +229,8 @@ function WebhookForm({ webhook }: { webhook: TWebhook | null }) {
       <ConfirmDialog
         open={isAsking}
         onOpenChange={setIsAsking}
-        title="Delete this webhook?"
-        confirmLabel="Delete"
+        title={t("Delete this webhook?")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -253,7 +256,7 @@ function Deliveries({ webhook }: { webhook: TWebhook }) {
   const { test } = useDeliveryActions(webhook.id);
   return (
     <Section
-      title="Sent"
+      title={t("Sent")}
       action={
         <Button
           type="button"
@@ -262,14 +265,16 @@ function Deliveries({ webhook }: { webhook: TWebhook }) {
           isLoading={test.isPending}
           onClick={() => test.mutate()}
         >
-          Send a test
+          {t("Send a test")}
         </Button>
       }
     >
       {!data ? (
         <Skeleton className="h-10 w-full" />
       ) : data.length === 0 ? (
-        <span className="text-subtle-foreground text-sm">Nothing yet</span>
+        <span className="text-subtle-foreground text-sm">
+          {t("Nothing yet")}
+        </span>
       ) : (
         <ul className="-my-1.5 flex flex-col">
           {data.map((one) => (
@@ -292,15 +297,15 @@ function Delivery({ one, webhookId }: { one: TDelivery; webhookId: string }) {
           <code className="shrink-0 font-mono text-xs">{event}</code>
           <span
             className="text-subtle-foreground min-w-0 flex-1 truncate text-xs"
-            title={problem ?? undefined}
+            title={problem ? said(problem) : undefined}
           >
-            {problem ?? status}
+            {problem ? said(problem) : status}
           </span>
           <Time value={at} className="text-subtle-foreground text-xs" />
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col gap-2 pb-3">
           <CopyBlock
-            label="what was sent"
+            label={t("what was sent")}
             value={JSON.stringify(JSON.parse(body), null, 2)}
           />
           <div className="flex items-center gap-3">
@@ -311,11 +316,13 @@ function Delivery({ one, webhookId }: { one: TDelivery; webhookId: string }) {
               isLoading={again.isPending}
               onClick={() => again.mutate(id)}
             >
-              Send again
+              {t("Send again")}
             </Button>
             {state === "waiting" && nextAt ? (
               <span className="text-subtle-foreground text-xs">
-                Tried again <Time value={nextAt} as="datetime" />
+                {tx("Tried again {time}", {
+                  time: <Time value={nextAt} as="datetime" />,
+                })}
               </span>
             ) : null}
           </div>

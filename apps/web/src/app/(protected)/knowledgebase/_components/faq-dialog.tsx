@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 import {
   createKnowledgeDocument,
   updateKnowledgeDocument,
@@ -82,7 +83,7 @@ export function FaqDialog({
 
   const onSubmit = form.handleSubmit(async (values) => {
     if (files.isNameless) {
-      toast.error("Say what each file is, so the AI knows when to send it");
+      toast.error(t("Say what each file is, so the AI knows when to send it"));
       return;
     }
     setSaving(true);
@@ -131,7 +132,7 @@ export function FaqDialog({
         if (err.field === "content")
           form.setError("answer", { message: err.message });
       }
-      toast.error(errorMessage(e, "Couldn't save the FAQ."));
+      toast.error(errorMessage(e, t("Couldn't save the FAQ.")));
     } finally {
       setSaving(false);
     }
@@ -145,7 +146,7 @@ export function FaqDialog({
         onInteractOutside={(e) => saving && e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit FAQ" : "New FAQ"}</DialogTitle>
+          <DialogTitle>{isEdit ? t("Edit FAQ") : t("New FAQ")}</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
@@ -155,10 +156,10 @@ export function FaqDialog({
               name="question"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Question</FormLabel>
+                  <FormLabel>{t("Question")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="How long does delivery take?"
+                      placeholder={t("How long does delivery take?")}
                       autoFocus={!startWith}
                       disabled={saving}
                       {...field}
@@ -174,10 +175,10 @@ export function FaqDialog({
               name="answer"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Answer</FormLabel>
+                  <FormLabel>{t("Answer")}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="What you would reply"
+                      placeholder={t("What you would reply")}
                       className="max-h-[45vh] min-h-36"
                       autoFocus={!!startWith}
                       disabled={saving}
@@ -191,7 +192,7 @@ export function FaqDialog({
 
             <div className="flex flex-col gap-2">
               <Label asChild>
-                <span>The AI can send</span>
+                <span>{t("The AI can send")}</span>
               </Label>
               <KnowledgeFiles files={files} disabled={saving} />
             </div>
@@ -210,7 +211,7 @@ export function FaqDialog({
                       />
                     </FormControl>
                     <FormLabel className="font-normal">
-                      The AI uses it
+                      {t("The AI uses it")}
                     </FormLabel>
                   </FormItem>
                 )}
@@ -225,7 +226,7 @@ export function FaqDialog({
                 disabled={saving || files.isUploading}
                 isLoading={saving}
               >
-                {isEdit ? "Save" : "Add"}
+                {isEdit ? t("Save") : t("Add")}
               </Button>
             </DialogFooter>
           </form>

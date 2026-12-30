@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import type { TSnippetAttachment } from "@/services/snippet/types";
 import { cn } from "@/utils/classname";
 import { mediaSrc } from "@/utils/media-url";
@@ -60,7 +61,7 @@ export function SnippetAttachments({
               type="button"
               onClick={() => onRemove(i)}
               className="bg-background text-muted-foreground hover:text-destructive shadow-elevated absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full transition-colors"
-              aria-label={`Remove ${a.name}`}
+              aria-label={t("Remove {name}", { name: a.name })}
             >
               <Icon icon="solar:close-linear" className="size-3" aria-hidden />
             </button>

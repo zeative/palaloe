@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { resolveWsTarget } from "./ws";
+import { t } from "@/i18n";
 
 /**
  * The sound of the one call someone here is on: from the microphone to the
@@ -27,7 +28,7 @@ const AGAIN_MS = 1_000;
 export async function openMicrophone(): Promise<void> {
   if (sound) return;
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Calls need an https:// address: browsers insist on it");
+    throw new Error(t("Calls need an https:// address: browsers insist on it"));
   }
   const stream = await navigator.mediaDevices
     .getUserMedia({
@@ -41,8 +42,8 @@ export async function openMicrophone(): Promise<void> {
     .catch(({ name }: DOMException) => {
       throw new Error(
         name === "NotAllowedError"
-          ? "Allow the microphone in your browser to call"
-          : "No microphone was found",
+          ? t("Allow the microphone in your browser to call")
+          : t("No microphone was found"),
       );
     });
   const context = new AudioContext({ latencyHint: "interactive" });
@@ -62,7 +63,7 @@ export async function openMicrophone(): Promise<void> {
   } catch {
     for (const track of stream.getTracks()) track.stop();
     void context.close();
-    throw new Error("This browser cannot make calls");
+    throw new Error(t("This browser cannot make calls"));
   }
 }
 

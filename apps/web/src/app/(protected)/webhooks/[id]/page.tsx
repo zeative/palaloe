@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { WebhookPage } from "../_components/webhook-page";
 
-export const metadata: Metadata = { title: "Webhook" };
+export const generateMetadata = titled("Webhook");
 
 export default async function Page({
   params,

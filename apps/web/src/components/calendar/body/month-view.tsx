@@ -3,19 +3,28 @@ import {
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
-  format,
   isSameDay,
   isSameMonth,
   startOfDay,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
+import { inWords, t, tn } from "@/i18n";
+import { format } from "@/i18n/dates";
 import { cn } from "@/utils/classname";
 import { useCalendarContext } from "../calendar-context";
 import { EventChip } from "../calendar-event";
 import { useNowWib } from "./time-grid";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = inWords(() => [
+  t("Mon"),
+  t("Tue"),
+  t("Wed"),
+  t("Thu"),
+  t("Fri"),
+  t("Sat"),
+  t("Sun"),
+]);
 const MAX_CHIPS = 3;
 
 export function monthGridDays(date: Date) {
@@ -39,7 +48,7 @@ export function MonthView() {
     <div className="overflow-x-auto">
       <div className="min-w-[720px]">
         <div className="grid grid-cols-7 border-b">
-          {WEEKDAYS.map((day) => (
+          {WEEKDAYS().map((day) => (
             <div
               key={day}
               className="text-muted-foreground py-2 text-center text-xs font-medium tracking-wide uppercase"
@@ -76,9 +85,17 @@ export function MonthView() {
                     e.stopPropagation();
                     openDay(day);
                   }}
-                  aria-label={`Open ${format(day, "EEEE d MMMM")}${isToday ? ", today" : ""}, ${dayEvents.length} ${
-                    dayEvents.length === 1 ? "event" : "events"
-                  }`}
+                  aria-label={[
+                    format(day, "EEEE d MMMM"),
+                    isToday && t("Today"),
+                    tn(
+                      dayEvents.length,
+                      "{n} event|in the calendar",
+                      "{n} events|in the calendar",
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                   className={cn(
                     "hover:bg-muted focus-visible:ring-ring inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
                     inMonth
@@ -103,7 +120,7 @@ export function MonthView() {
                       }}
                       className="text-muted-foreground hover:text-foreground focus-visible:ring-ring w-fit rounded px-1.5 text-left text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      +{hidden} more
+                      {t("+{n} more", { n: hidden })}
                     </button>
                   ) : null}
                 </div>

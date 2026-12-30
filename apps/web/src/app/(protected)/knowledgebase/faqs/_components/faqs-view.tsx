@@ -10,6 +10,7 @@ import { Pager } from "@/components/list";
 import { AiOffNotice } from "@/components/onboarding/ai-off-notice";
 import { Page, RefreshFailed } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
+import { inWords, t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import {
   useKnowledgeActions,
@@ -51,7 +52,7 @@ function Exchange({
         <button
           type="button"
           onClick={onEdit}
-          aria-label={`Edit: ${entry.question}`}
+          aria-label={t("Edit: {question}", { question: entry.question })}
           className={cn(
             "bg-muted max-w-[80%] rounded-2xl rounded-bl-md px-3.5 py-2 text-left text-sm font-medium after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--ring)_50%,transparent)]",
             !entry.isActive && "text-subtle-foreground",
@@ -90,12 +91,15 @@ function Exchange({
 }
 
 /** What nearly every shop is asked. The answers are the shop's own. */
-const COMMON_QUESTIONS = [
-  { label: "How long does delivery take?" },
-  { label: "How can I pay?" },
-  { label: "Can I return or exchange an item?" },
-  { label: "What are your opening hours?" },
-] as const;
+const COMMON_QUESTIONS = inWords(
+  () =>
+    [
+      { label: t("How long does delivery take?") },
+      { label: t("How can I pay?") },
+      { label: t("Can I return or exchange an item?") },
+      { label: t("What are your opening hours?") },
+    ] as const,
+);
 
 export default function FaqsView() {
   const { page, search, status, update } = useListParams();
@@ -163,7 +167,7 @@ export default function FaqsView() {
       actions={
         <>
           <PageMenu actions={actions} />
-          <AddButton onClick={() => openNew()}>New FAQ</AddButton>
+          <AddButton onClick={() => openNew()}>{t("New FAQ")}</AddButton>
         </>
       }
       toolbar={
@@ -173,7 +177,7 @@ export default function FaqsView() {
             status={status}
             onSearch={(v) => update({ search: v, status })}
             onStatus={(s) => update({ search, status: s })}
-            label="Search FAQs"
+            label={t("Search FAQs")}
           />
         )
       }
@@ -181,14 +185,14 @@ export default function FaqsView() {
       <AiOffNotice />
       {isError && data ? (
         <RefreshFailed
-          what="the FAQs"
+          what={t("the FAQs")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the FAQs"
+          title={t("Couldn't load the FAQs")}
           onRetry={() => void refetch()}
         />
       ) : isEmpty && filtered ? (
@@ -199,9 +203,9 @@ export default function FaqsView() {
               aria-hidden
             />
           }
-          title="Nothing matches"
+          title={t("Nothing matches")}
           action={{
-            label: "Clear filters",
+            label: t("Clear filters"),
             onClick: () => update({ search: "", status: null }),
           }}
         />
@@ -213,12 +217,12 @@ export default function FaqsView() {
               aria-hidden
             />
           }
-          title="Teach the AI its first answer"
-          action={{ label: "New FAQ", onClick: () => openNew() }}
+          title={t("Teach the AI its first answer")}
+          action={{ label: t("New FAQ"), onClick: () => openNew() }}
         >
           <Starters
-            title="Or start from one"
-            items={COMMON_QUESTIONS}
+            title={t("Or start from one")}
+            items={COMMON_QUESTIONS()}
             onPick={({ label }) => openNew(label)}
           />
         </EmptyState>

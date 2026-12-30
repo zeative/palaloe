@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 
 /** Another text for a message the customer already has. */
 export function EditMessageDialog({
@@ -35,14 +36,14 @@ export function EditMessageDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Edit message</DialogTitle>
+          <DialogTitle>{t("Edit message")}</DialogTitle>
         </DialogHeader>
         <Textarea
           autoFocus
           rows={4}
           value={value}
           maxLength={max}
-          aria-label="Message"
+          aria-label={t("Message")}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -53,7 +54,7 @@ export function EditMessageDialog({
         />
         <DialogFooter>
           <Button disabled={isSame} onClick={save}>
-            Save
+            {t("Save")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -5,16 +5,20 @@ import { CopyBlock } from "@/components/copy";
 import { OutLink } from "@/components/out-link";
 import { Segmented } from "@/components/ui/segmented";
 import { APP_NAME } from "@/constants/brand";
+import { inWords, t, tx } from "@/i18n";
 import { useSite } from "@/stores/site";
 
-const APPS = [
-  { value: "claude", label: "Claude" },
-  { value: "chatgpt", label: "ChatGPT" },
-  { value: "claude-code", label: "Claude Code" },
-  { value: "cursor", label: "Cursor" },
-  { value: "other", label: "Other" },
-] as const;
-type TApp = (typeof APPS)[number]["value"];
+const APPS = inWords(
+  () =>
+    [
+      { value: "claude", label: "Claude" },
+      { value: "chatgpt", label: "ChatGPT" },
+      { value: "claude-code", label: "Claude Code" },
+      { value: "cursor", label: "Cursor" },
+      { value: "other", label: t("Other") },
+    ] as const,
+);
+type TApp = ReturnType<typeof APPS>[number]["value"];
 
 /** "Toko Kopi" is `toko-kopi` where a name has no spaces. */
 const slugOf = (name: string) =>
@@ -49,8 +53,8 @@ export function HowTo({ address }: { address: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Segmented
-        label="App"
-        options={APPS}
+        label={t("App")}
+        options={APPS()}
         value={app}
         onChange={setApp}
         className="custom-scrollbar max-w-full overflow-x-auto"
@@ -58,34 +62,41 @@ export function HowTo({ address }: { address: string }) {
       {app === "claude" ? (
         <Steps>
           <>
-            <OutLink href="https://claude.ai/customize/connectors">
-              Connectors
-            </OutLink>
-            › Add › Add custom connector
+            {tx("{page} › Add › Add custom connector", {
+              page: (
+                <OutLink href="https://claude.ai/customize/connectors">
+                  Connectors
+                </OutLink>
+              ),
+            })}
           </>
-          <>Paste the address</>
-          <>Connect</>
+          <>{t("Paste the address")}</>
+          <>{t("Connect")}</>
         </Steps>
       ) : app === "chatgpt" ? (
         <Steps>
           <>
-            <OutLink href="https://chatgpt.com/plugins">Plugins</OutLink>› + ›
-            Add custom MCP server
+            {tx("{page} › + › Add custom MCP server", {
+              page: (
+                <OutLink href="https://chatgpt.com/plugins">Plugins</OutLink>
+              ),
+            })}
           </>
-          <>Paste the address</>
-          <>Create as a plugin</>
+          <>{t("Paste the address")}</>
+          <>{t("Create as a plugin")}</>
         </Steps>
       ) : app === "claude-code" ? (
         <Steps>
           <span key="add" className="min-w-0 flex-1">
             <CopyBlock
-              label="command"
+              label={t("command")}
               value={`claude mcp add --transport http ${slug} ${address}`}
             />
           </span>
           <>
-            <code className="font-mono text-xs">/mcp</code> in Claude Code ›
-            Authenticate
+            {tx("{command} in Claude Code › Authenticate", {
+              command: <code className="font-mono text-xs">/mcp</code>,
+            })}
           </>
         </Steps>
       ) : app === "cursor" ? (
@@ -96,13 +107,13 @@ export function HowTo({ address }: { address: string }) {
               { name: slug, config: btoa(JSON.stringify(config)) },
             )}`}
           >
-            Add to Cursor
+            {t("Add to Cursor")}
           </OutLink>
-          <>Connect</>
+          <>{t("Connect")}</>
         </Steps>
       ) : (
         <CopyBlock
-          label="settings"
+          label={t("settings")}
           value={JSON.stringify({ mcpServers: { [slug]: config } }, null, 2)}
         />
       )}

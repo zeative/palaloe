@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { inWords, said, t, tx } from "@/i18n";
 import {
   useGetBroadcastById,
   useGetBroadcastRecipients,
@@ -63,20 +64,22 @@ type RecipientsPage = {
   total: number;
 };
 
-const RECIPIENT: Record<RecipientStatus, { label: string; swatch: string }> = {
-  READ: { label: "Read", swatch: DELIVERY.read },
-  DELIVERED: { label: "Delivered", swatch: DELIVERY.delivered },
-  SENT: { label: "Sent", swatch: DELIVERY.sent },
-  FAILED: { label: "Failed", swatch: DELIVERY.failed },
-  SKIPPED: { label: "Skipped", swatch: DELIVERY.skipped },
-  PENDING: { label: "Waiting", swatch: "bg-input/50" },
-};
+const RECIPIENT = inWords(
+  (): Record<RecipientStatus, { label: string; swatch: string }> => ({
+    READ: { label: t("Read"), swatch: DELIVERY.read },
+    DELIVERED: { label: t("Delivered"), swatch: DELIVERY.delivered },
+    SENT: { label: t("Sent"), swatch: DELIVERY.sent },
+    FAILED: { label: t("Failed"), swatch: DELIVERY.failed },
+    SKIPPED: { label: t("Skipped"), swatch: DELIVERY.skipped },
+    PENDING: { label: t("Waiting"), swatch: "bg-input/50" },
+  }),
+);
 
 // The sender stores machine reasons for skips; show what they mean.
-const REASON_COPY: Record<string, string> = {
-  window_expired: "Hasn't written to this account in the last 24 hours",
-  "No Instagram username": "Not linked to an Instagram account",
-};
+const REASON_COPY = inWords((): Record<string, string> => ({
+  window_expired: t("Hasn't written to this account in the last 24 hours"),
+  "No Instagram username": t("Not linked to an Instagram account"),
+}));
 
 const PAGE_SIZE = 50;
 
@@ -94,20 +97,26 @@ function Progress({
   channel: TSendChannel;
 }) {
   const sent = reachedCount(campaign);
-  const { receipts } = SENDING[channel];
+  const { receipts } = SENDING()[channel];
   return (
     <div className="flex flex-col gap-5 px-(--gutter) pt-6 pb-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p className="text-muted-foreground flex items-baseline gap-2 text-sm">
-          <span className="font-display text-foreground text-[3.25rem] leading-12 font-bold tracking-[-0.045em]">
-            {nf.format(sent)}
-          </span>
-          of {nf.format(campaign.totalRecipients)} sent
+          {tx("{sent} of {total} sent", {
+            total: nf.format(campaign.totalRecipients),
+            sent: (
+              <span className="font-display text-foreground text-[3.25rem] leading-12 font-bold tracking-[-0.045em]">
+                {nf.format(sent)}
+              </span>
+            ),
+          })}
         </p>
         <p className="text-muted-foreground text-sm tabular-nums">
           {receipts
             ? sent > 0
-              ? `${percent(campaign.readCount, sent)}% of them read it`
+              ? t("{percent}% of them read it", {
+                  percent: percent(campaign.readCount, sent),
+                })
               : null
             : null}
         </p>
@@ -151,17 +160,17 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
         campaign.skippedCount,
     ),
   };
-  const options = (Object.keys(RECIPIENT) as RecipientStatus[])
-    .map((value) => ({ value, ...RECIPIENT[value], count: counts[value] }))
+  const options = (Object.keys(RECIPIENT()) as RecipientStatus[])
+    .map((value) => ({ value, ...RECIPIENT()[value], count: counts[value] }))
     .filter(({ count, value }) => count > 0 || value === status);
   const anyReason = recipients.some((r) => r.errorMessage);
 
   return (
-    <section aria-label="Recipients">
+    <section aria-label={t("Recipients")}>
       {/* The parts of the bar above, which also pick who is listed. */}
       <div className="custom-scrollbar flex h-11 items-center overflow-x-auto px-(--gutter)">
         <FilterTabs
-          label="Recipients by status"
+          label={t("Recipients by status")}
           value={status}
           onChange={(value) => {
             setStatus(value);
@@ -170,7 +179,7 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
           options={[
             {
               value: "ALL" as const,
-              label: "Everyone",
+              label: t("Everyone"),
               count: campaign.totalRecipients,
             },
             ...options,
@@ -179,14 +188,14 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
       </div>
       {isError && result ? (
         <RefreshFailed
-          what="the recipients"
+          what={t("the recipients")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {isError && !result ? (
         <ErrorState
-          title="Couldn't load the recipients"
+          title={t("Couldn't load the recipients")}
           onRetry={() => void refetch()}
         />
       ) : !isLoading && recipients.length === 0 ? (
@@ -194,16 +203,18 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
           icon={
             <Icon icon="solar:users-group-rounded-bold-duotone" aria-hidden />
           }
-          title={status === "ALL" ? "Nobody to send to" : "Nobody here"}
+          title={status === "ALL" ? t("Nobody to send to") : t("Nobody here")}
           description={
             status === "ALL"
               ? undefined
-              : `No recipient is ${RECIPIENT[status].label.toLowerCase()}.`
+              : t("Nobody under “{status}”.", {
+                  status: RECIPIENT()[status].label,
+                })
           }
           action={
             status === "ALL"
               ? undefined
-              : { label: "Show everyone", onClick: () => setStatus("ALL") }
+              : { label: t("Show everyone"), onClick: () => setStatus("ALL") }
           }
         />
       ) : (
@@ -217,12 +228,12 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
         >
           <TableHeader className="max-md:hidden">
             <TableRow className="hover:bg-transparent">
-              <TableHead>Recipient</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Recipient")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
               {anyReason ? (
-                <TableHead className="max-md:hidden">Reason</TableHead>
+                <TableHead className="max-md:hidden">{t("Reason")}</TableHead>
               ) : null}
-              <TableHead className="text-right">Sent</TableHead>
+              <TableHead className="text-right">{t("Sent")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -230,8 +241,8 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
               <SkeletonRows widths={["w-36", "w-16", "w-20"]} />
             ) : (
               recipients.map((r) => {
-                const look = RECIPIENT[r.status] ?? RECIPIENT.PENDING;
-                const name = r.contact?.name || "Unknown";
+                const look = RECIPIENT()[r.status] ?? RECIPIENT().PENDING;
+                const name = r.contact?.name || t("Unknown");
                 return (
                   <TableRow key={r.id}>
                     <TableCell className="max-md:w-full max-md:max-w-0">
@@ -247,8 +258,8 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
                             <Swatch look={look} />
                             <span className="truncate">
                               {r.errorMessage
-                                ? (REASON_COPY[r.errorMessage] ??
-                                  r.errorMessage)
+                                ? (REASON_COPY()[r.errorMessage] ??
+                                  said(r.errorMessage))
                                 : look.label}
                             </span>
                           </span>
@@ -272,7 +283,8 @@ function Recipients({ campaign, live }: { campaign: Campaign; live: boolean }) {
                         title={r.errorMessage ?? undefined}
                       >
                         {r.errorMessage
-                          ? (REASON_COPY[r.errorMessage] ?? r.errorMessage)
+                          ? (REASON_COPY()[r.errorMessage] ??
+                            said(r.errorMessage))
                           : null}
                       </TableCell>
                     ) : null}
@@ -303,13 +315,15 @@ function Details({ campaign }: { campaign: Campaign }) {
   const tags = campaign.filterTags ?? [];
   return (
     <DetailList className="lg:sticky lg:top-12">
-      <DetailRow label="Template">
-        {campaign.template?.displayName ?? "Deleted"}
+      <DetailRow label={t("Template")}>
+        {campaign.template?.displayName ?? t("Deleted")}
       </DetailRow>
-      <DetailRow label="Sent from">{campaign.channel?.name ?? "—"}</DetailRow>
-      <DetailRow label="Audience">
+      <DetailRow label={t("Sent from")}>
+        {campaign.channel?.name ?? "—"}
+      </DetailRow>
+      <DetailRow label={t("Audience")}>
         {stages.length + tags.length === 0 ? (
-          "Everyone"
+          t("Everyone")
         ) : (
           <span className="flex flex-wrap justify-end gap-1">
             {stages.map((id) => (
@@ -321,27 +335,27 @@ function Details({ campaign }: { campaign: Campaign }) {
           </span>
         )}
       </DetailRow>
-      <DetailRow label="Goes out">
+      <DetailRow label={t("Goes out")}>
         {campaign.scheduledAt ? (
           <Time value={campaign.scheduledAt} as="datetime" />
         ) : (
-          "When started"
+          t("When started")
         )}
       </DetailRow>
       {campaign.startedAt ? (
-        <DetailRow label="Started">
+        <DetailRow label={t("Started")}>
           <Time value={campaign.startedAt} as="datetime" />
         </DetailRow>
       ) : null}
       {campaign.completedAt ? (
-        <DetailRow label="Finished">
+        <DetailRow label={t("Finished")}>
           <Time value={campaign.completedAt} as="datetime" />
         </DetailRow>
       ) : null}
-      <DetailRow label="Made by">
+      <DetailRow label={t("Made by")}>
         {campaign.createdBy?.fullName ?? "—"}
       </DetailRow>
-      <DetailRow label="Made on">
+      <DetailRow label={t("Made on")}>
         <Time value={campaign.createdAt} as="datetime" />
       </DetailRow>
     </DetailList>
@@ -358,24 +372,32 @@ function StateNotice({
   const now = useNow();
   const { status, scheduledAt } = campaign;
   const later = !!scheduledAt && Date.parse(scheduledAt) > now;
-  const at = `${formatDateTime(scheduledAt)} WIB`;
+  const at = t("{day} WIB", {
+    day: formatDateTime(scheduledAt),
+  });
   if (status === "FAILED")
     return (
       <Notice tone="danger" role="alert">
-        Sending stopped on an error.
+        {t("Sending stopped on an error.")}
       </Notice>
     );
   if (status === "DRAFT")
     return (
       <Notice>
-        {later ? `Not started. Goes out at ${at} once it is.` : "Not started."}
+        {later
+          ? t("Not started. Goes out at {at} once it is.", { at })
+          : t("Not started.")}
         {channel === "instagram"
-          ? " Reaches whoever wrote in the last 24 hours."
+          ? " " + t("Reaches whoever wrote in the last 24 hours.")
           : null}
       </Notice>
     );
   if (status === "QUEUED" && later)
-    return <Notice icon="solar:calendar-mark-linear">Goes out at {at}.</Notice>;
+    return (
+      <Notice icon="solar:calendar-mark-linear">
+        {t("Goes out at {at}.", { at })}
+      </Notice>
+    );
   return null;
 }
 
@@ -394,7 +416,7 @@ export function CampaignDetail({
   const { data, isLoading, isError, error, isFetching, refetch } =
     useGetBroadcastById(id);
   const campaign = unwrap<Campaign>(data);
-  const back = { href: `/${channel}/campaigns`, label: "Campaigns" };
+  const back = { href: `/${channel}/campaigns`, label: t("Campaigns") };
 
   if (isLoading)
     return (
@@ -422,16 +444,16 @@ export function CampaignDetail({
   if (!campaign) {
     const notFound = getError(error).status === 404 || !isError;
     return (
-      <Page back={back} title="Campaign">
+      <Page back={back} title={t("Campaign")}>
         {notFound ? (
           <EmptyState
             icon={<Icon icon="solar:megaphone-bold-duotone" aria-hidden />}
-            title="Campaign not found"
-            action={{ label: "Back to campaigns", href: back.href }}
+            title={t("Campaign not found")}
+            action={{ label: t("Back to campaigns"), href: back.href }}
           />
         ) : (
           <ErrorState
-            title="Couldn't load this campaign"
+            title={t("Couldn't load this campaign")}
             onRetry={() => void refetch()}
           />
         )}
@@ -440,15 +462,19 @@ export function CampaignDetail({
   }
 
   const other = campaign.channel?.type;
-  if (other && other !== SENDING[channel].type) {
+  if (other && other !== SENDING()[channel].type) {
     const its = channel === "whatsapp" ? "instagram" : "whatsapp";
     return (
       <Page back={back} title={campaign.name}>
         <EmptyState
           icon={<Icon icon="solar:megaphone-bold-duotone" aria-hidden />}
-          title={`This isn't ${channel === "whatsapp" ? "a WhatsApp" : "an Instagram"} campaign`}
+          title={
+            channel === "whatsapp"
+              ? t("This isn't a WhatsApp campaign")
+              : t("This isn't an Instagram campaign")
+          }
           action={{
-            label: `Open it in ${SENDING[its].label}`,
+            label: t("Open it in {name}", { name: SENDING()[its].label }),
             href: `/${its}/campaigns/${campaign.id}`,
           }}
         />
@@ -473,19 +499,19 @@ export function CampaignDetail({
         <>
           {canCancel(status) ? (
             <Button variant="ghost" size="sm" onClick={() => act("cancel")}>
-              Cancel campaign
+              {t("Cancel campaign")}
             </Button>
           ) : null}
           {canPause(status) ? (
             <Button variant="outline" size="sm" onClick={() => act("pause")}>
               <Icon icon="solar:pause-linear" aria-hidden />
-              Pause
+              {t("Pause")}
             </Button>
           ) : null}
           {canStart(status) ? (
             <Button size="sm" onClick={() => act("start")}>
               <Icon icon="solar:play-bold" aria-hidden />
-              {status === "PAUSED" ? "Resume sending" : "Start sending"}
+              {status === "PAUSED" ? t("Resume sending") : t("Start sending")}
             </Button>
           ) : null}
         </>
@@ -494,7 +520,7 @@ export function CampaignDetail({
     >
       {isError ? (
         <RefreshFailed
-          what="this campaign"
+          what={t("this campaign")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />

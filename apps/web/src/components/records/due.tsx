@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useNow } from "@/hooks/use-now";
+import { datesIn, inWords, t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import {
   NO_DUE,
@@ -57,17 +58,20 @@ export function DueText({
   );
 }
 
-const QUICK = [
-  ["Today", 0],
-  ["Tomorrow", 1],
-  ["In 3 days", 3],
-  ["In a week", 7],
-] as const;
+const QUICK = inWords(
+  () =>
+    [
+      [t("Today"), 0],
+      [t("Tomorrow"), 1],
+      [t("In 3 days"), 3],
+      [t("In a week"), 7],
+    ] as const,
+);
 
 export function DuePicker({
   value,
   onChange,
-  label = "Due",
+  label = t("Due"),
   disabled,
   underDay,
   className,
@@ -124,7 +128,7 @@ export function DuePicker({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-0">
         <div className="flex flex-wrap gap-1 border-b p-2 max-md:justify-center">
-          {QUICK.map(([name, days]) => (
+          {QUICK().map(([name, days]) => (
             <button
               key={name}
               type="button"
@@ -151,7 +155,7 @@ export function DuePicker({
           />
           <input
             type="time"
-            aria-label="Time"
+            aria-label={t("Time")}
             value={value.dueAt && !value.isAllDay ? clockOf(value.dueAt) : ""}
             onChange={(event) =>
               onChange(
@@ -170,7 +174,7 @@ export function DuePicker({
               onClick={() => pick(NO_DUE)}
               className="text-muted-foreground hover:text-foreground ml-auto text-xs font-medium"
             >
-              Clear
+              {t("Clear")}
             </button>
           ) : null}
         </div>
@@ -196,7 +200,7 @@ export function DayPicker({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const day = value ? new Date(`${value}T00:00:00`) : undefined;
-  const text = day?.toLocaleDateString("en-GB", {
+  const text = day?.toLocaleDateString(datesIn(), {
     day: "numeric",
     month: "short",
     ...(day.getFullYear() === new Date().getFullYear()
@@ -228,7 +232,7 @@ export function DayPicker({
         >
           {text ?? (
             <span className="text-subtle-foreground">
-              {boxed ? "Pick a day" : "Add"}
+              {boxed ? t("Pick a day") : t("Add")}
             </span>
           )}
         </button>
@@ -249,7 +253,7 @@ export function DayPicker({
               onClick={() => pick(null)}
               className="text-muted-foreground hover:bg-accent hover:text-foreground touch:h-11 h-8 w-full rounded-md text-xs font-medium"
             >
-              Clear
+              {t("Clear")}
             </button>
           </div>
         ) : null}

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { SnippetAttachments } from "@/components/snippets/snippet-attachments";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { uploadSnippetFile } from "@/services/snippet";
 import type { TSnippetAttachment } from "@/services/snippet/types";
 
@@ -32,10 +33,14 @@ export function AttachmentField({
     const room = MAX_FILES - value.length;
     const files = Array.from(list).slice(0, room);
     if (list.length > room)
-      toast.error(`A snippet can hold up to ${MAX_FILES} files.`);
+      toast.error(
+        t("A snippet can hold up to {max} files.", {
+          max: MAX_FILES,
+        }),
+      );
     const ok = files.filter((f) => {
       if (f.size <= MAX_BYTES) return true;
-      toast.error(`${f.name} is over 50 MB.`);
+      toast.error(t("{name} is over 50 MB.", { name: f.name }));
       return false;
     });
     if (ok.length === 0) return;
@@ -46,7 +51,7 @@ export function AttachmentField({
     const added: TSnippetAttachment[] = [];
     results.forEach((r, i) => {
       if (r.status === "fulfilled" && r.value.url) added.push(r.value);
-      else toast.error(`Couldn't upload ${ok[i].name}.`);
+      else toast.error(t("Couldn't upload {name}.", { name: ok[i].name }));
     });
     onChange([...value, ...added]);
     setUploading(0);
@@ -88,7 +93,7 @@ export function AttachmentField({
             className={uploading ? "animate-spin" : undefined}
             aria-hidden
           />
-          {uploading ? `Uploading ${uploading}…` : "Add a file"}
+          {uploading ? t("Uploading {n}…", { n: uploading }) : t("Add a file")}
         </Button>
       </div>
     </div>

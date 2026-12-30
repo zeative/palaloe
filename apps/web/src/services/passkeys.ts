@@ -10,6 +10,7 @@ import {
   startRegistration,
 } from "@simplewebauthn/browser";
 import { useSyncExternalStore } from "react";
+import { t } from "@/i18n";
 import { request } from "@/utils/api";
 
 const { auth } = apiUrl;
@@ -35,10 +36,10 @@ async function unlessClosed<T>(run: Promise<T>): Promise<T> {
   } catch (error) {
     const { name, code } = error as { name?: string; code?: string };
     if (code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED")
-      throw new Error("This device has one already");
+      throw new Error(t("This device has one already"));
     if (name === "NotAllowedError" || name === "AbortError")
       throw new PasskeyClosed();
-    throw new Error("The passkey didn't work. Try again.");
+    throw new Error(t("The passkey didn't work. Try again."));
   }
 }
 

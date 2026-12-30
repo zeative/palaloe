@@ -1,5 +1,6 @@
 import { type TCrmKnowledgeRead, apiUrl } from "@palaloe/contracts";
 import Papa from "papaparse";
+import { t } from "@/i18n";
 import { request } from "@/utils/api";
 import { readDocx, readXlsx } from "./office";
 import { type TPiece, pagesToText } from "./pdf-text";
@@ -54,7 +55,7 @@ function toDataUrl(canvas: HTMLCanvasElement): string {
     const url = canvas.toDataURL("image/jpeg", quality);
     if (url.length <= PICTURE_MAX) return url;
   }
-  throw new Error("This picture is too large to read.");
+  throw new Error(t("This picture is too large to read."));
 }
 
 const readPicture = async (picture: string) =>
@@ -66,14 +67,14 @@ const readPicture = async (picture: string) =>
 
 async function readImage(file: File): Promise<TReadFile> {
   const image = await createImageBitmap(file).catch(() => {
-    throw new Error("This picture can't be opened.");
+    throw new Error(t("This picture can't be opened."));
   });
   const scale = Math.min(1, PICTURE_SIDE / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This picture can't be opened.");
+  if (!context) throw new Error(t("This picture can't be opened."));
   // JPEG has no see-through: that would come out black.
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -147,7 +148,7 @@ async function readPdf(
           .map((page, i) => written.get(i + 1) ?? pagesToText([page]))
           .filter(Boolean)
           .join("\n\n");
-  if (!text) throw new Error("There is nothing to read in this PDF.");
+  if (!text) throw new Error(t("There is nothing to read in this PDF."));
   return { text, pages: pdf.numPages };
 }
 
@@ -183,6 +184,8 @@ export async function readFile(
     case "webp":
       return readImage(file);
     default:
-      throw new Error("Use a PDF, Word, Excel, CSV or text file, or a photo.");
+      throw new Error(
+        t("Use a PDF, Word, Excel, CSV or text file, or a photo."),
+      );
   }
 }

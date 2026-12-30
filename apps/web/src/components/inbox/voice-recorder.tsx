@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { webmToOgg } from "@/utils/ogg";
 
 /** Best first. What Safari made before it knew WebM goes out as a music file. */
@@ -59,7 +60,8 @@ export function VoiceRecorder({
       .getUserMedia({ audio: { channelCount: 1, noiseSuppression: true } })
       .then((microphone) => {
         stream = microphone;
-        if (isOver) return microphone.getTracks().forEach((t) => t.stop());
+        if (isOver)
+          return microphone.getTracks().forEach((track) => track.stop());
         recorder.current = new MediaRecorder(microphone, {
           mimeType: KINDS.find((kind) => MediaRecorder.isTypeSupported(kind)),
           audioBitsPerSecond: 24_000,
@@ -68,7 +70,7 @@ export function VoiceRecorder({
         setSeconds(0);
       })
       .catch(() => {
-        toast.error("Your browser didn't allow the microphone.");
+        toast.error(t("Your browser didn't allow the microphone."));
         cancel.current();
       });
     return () => {
@@ -92,7 +94,7 @@ export function VoiceRecorder({
       try {
         await onDone(await toFile(data));
       } catch {
-        toast.error("The recording could not be sent. Try again.");
+        toast.error(t("The recording could not be sent. Try again."));
       }
       onCancel();
     };
@@ -105,7 +107,7 @@ export function VoiceRecorder({
         variant="ghost"
         size="icon"
         className="text-muted-foreground hover:text-destructive size-9 rounded-full"
-        aria-label="Throw the recording away"
+        aria-label={t("Throw the recording away")}
         disabled={isSending}
         onClick={onCancel}
       >
@@ -114,7 +116,7 @@ export function VoiceRecorder({
       <span className="flex flex-1 items-center gap-2.5 text-sm" role="status">
         <span className="bg-destructive size-2.5 animate-pulse rounded-full" />
         {seconds === null ? (
-          "Allow the microphone"
+          t("Allow the microphone")
         ) : (
           <span className="font-medium tabular-nums">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
@@ -122,14 +124,14 @@ export function VoiceRecorder({
         )}
         {seconds !== null && seconds > MAX_SECONDS ? (
           <span className="text-destructive text-xs">
-            Send it: this is long
+            {t("Send it: this is long")}
           </span>
         ) : null}
       </span>
       <Button
         size="icon"
         className="size-9 rounded-full"
-        aria-label="Send the voice message"
+        aria-label={t("Send the voice message")}
         disabled={!seconds}
         isLoading={isSending}
         onClick={send}

@@ -1,6 +1,7 @@
 "use client";
 
 import { CHANNEL_PLATFORM } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { useChatCounts } from "@/services/inbox";
 import { useTaskCounts } from "@/services/tasks";
 import { cn } from "@/utils/classname";
@@ -30,7 +31,7 @@ export function useWaiting() {
     if (!counts) return NOTHING;
     if (accountId) return counts.accounts[accountId] ?? NOTHING;
     if (area.channel) return counts.platforms[CHANNEL_PLATFORM[area.channel]];
-    if (area.id !== INBOX_AREA.id) return NOTHING;
+    if (area.id !== INBOX_AREA().id) return NOTHING;
     return Object.values(counts.platforms).reduce((sum, platform) => ({
       unread: sum.unread + platform.unread,
       escalated: sum.escalated + platform.escalated,
@@ -58,7 +59,8 @@ export function WaitingCount({
     >
       {count > 99 ? "99+" : count}
       <span className="sr-only">
-        {waiting.escalated > 0 ? " escalated" : " unread"}
+        {" "}
+        {waiting.escalated > 0 ? t("escalated") : t("unread")}
       </span>
     </span>
   );

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { datesIn, said, t } from "@/i18n";
 import { useUpdateActions, useUpdates } from "@/services/updates";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -19,8 +20,11 @@ import { cn } from "@/utils/classname";
 /** Without the updater. On a panel it takes one line, and is a button from then on. */
 const byHand = (panel: string | null) =>
   panel
-    ? `# In ${panel}: Environment, then Deploy\nCOMPOSE_PROFILES=updates`
-    : "# where you installed it\ngit pull\ndocker compose up -d --build";
+    ? `# ${t("In {panel}: Environment, then Deploy", { panel })}
+COMPOSE_PROFILES=updates`
+    : `# ${t("where you installed it")}
+git pull
+docker compose up -d --build`;
 
 /** The version that runs, the one that is out, and what each of them brought. */
 export function UpdatesView() {
@@ -39,7 +43,7 @@ export function UpdatesView() {
     <Page narrow>
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the updates"
+          title={t("Couldn't load the updates")}
           onRetry={() => void refetch()}
         />
       ) : !data ? (
@@ -60,11 +64,13 @@ export function UpdatesView() {
                   isLoading={install.isPending}
                   onClick={() => install.mutate()}
                 >
-                  Try again
+                  {t("Try again")}
                 </Button>
               }
             >
-              {data.work.problem ?? "The update did not come off."}
+              {data.work.problem
+                ? said(data.work.problem)
+                : t("The update did not come off.")}
             </Notice>
           ) : null}
           <Now
@@ -75,15 +81,15 @@ export function UpdatesView() {
             installing={install.isPending}
           />
           {data.isNew && !data.canUpdate ? (
-            <Section title="Get it" className="border-t">
-              <CopyBlock label="the commands" value={byHand(data.panel)} />
+            <Section title={t("Get it")} className="border-t">
+              <CopyBlock label={t("the commands")} value={byHand(data.panel)} />
             </Section>
           ) : null}
-          <Section title="New versions" className="border-t">
-            <SettingRow label="Look for them">
+          <Section title={t("New versions")} className="border-t">
+            <SettingRow label={t("Look for them")}>
               <Switch
                 checked={data.isWatched}
-                aria-label="Look for new versions"
+                aria-label={t("Look for new versions")}
                 onCheckedChange={(isWatched) =>
                   change.mutate({
                     isWatched,
@@ -93,11 +99,14 @@ export function UpdatesView() {
               />
             </SettingRow>
             <SettingRow
-              label="Update by itself, at night"
+              label={t("Update by itself, at night")}
               hint={
                 data.canUpdate || data.isAutomatic
                   ? undefined
-                  : `Needs COMPOSE_PROFILES=updates in ${data.panel ? "Environment" : ".env"}`
+                  : t("Needs {line} in {place}", {
+                      line: "COMPOSE_PROFILES=updates",
+                      place: data.panel ? t("Environment") : ".env",
+                    })
               }
             >
               <Switch
@@ -105,7 +114,7 @@ export function UpdatesView() {
                 disabled={
                   !data.isWatched || (!data.canUpdate && !data.isAutomatic)
                 }
-                aria-label="Update by itself, at night"
+                aria-label={t("Update by itself, at night")}
                 onCheckedChange={(isAutomatic) =>
                   change.mutate({
                     isAutomatic,
@@ -177,21 +186,21 @@ function Now({
         >
           {isBusy ? (
             work?.state === "asked" ? (
-              "Starting…"
+              t("Starting…")
             ) : (
-              "Updating. Away for a minute, then back."
+              t("Updating. Away for a minute, then back.")
             )
           ) : isNew ? (
-            `Is out. You have ${version}`
+            t("Is out. You have {version}", { version })
           ) : latest ? (
             <>
               <StatusGlyph shape="done" />
-              Up to date
+              {t("Up to date")}
             </>
           ) : isLooking ? (
-            "Looking…"
+            t("Looking…")
           ) : (
-            "Installed"
+            t("Installed")
           )}
         </p>
       </div>
@@ -204,7 +213,7 @@ function Now({
             disabled={isBusy}
             onClick={onCheck}
           >
-            Look now
+            {t("Look now")}
           </Button>
         )}
         {isNew && canUpdate && canEdit ? (
@@ -213,7 +222,7 @@ function Now({
             isLoading={installing || isBusy}
             onClick={onInstall}
           >
-            Update
+            {t("Update")}
           </Button>
         ) : null}
       </div>
@@ -234,15 +243,17 @@ function Release({
         <span className="flex flex-wrap items-center gap-2 tabular-nums">
           {version}
           {isNewer(version, running) ? (
-            <Badge variant="brand">New</Badge>
+            <Badge variant="brand">{t("New")}</Badge>
           ) : version === running ? (
-            <Badge variant="secondary">Yours</Badge>
+            <Badge variant="secondary">
+              {t("Yours|the version that runs here")}
+            </Badge>
           ) : null}
         </span>
       }
       description={
         date
-          ? new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+          ? new Date(`${date}T00:00:00Z`).toLocaleDateString(datesIn(), {
               day: "numeric",
               month: "short",
               year: "numeric",
@@ -253,7 +264,7 @@ function Release({
       bodyClassName="gap-5"
     >
       {parts.map(({ name, items }) => (
-        <section key={name} aria-label={`${name} in ${version}`}>
+        <section key={name} aria-label={`${version}, ${name}`}>
           <h3 className="text-muted-foreground mb-1.5 text-xs font-medium">
             {name}
           </h3>

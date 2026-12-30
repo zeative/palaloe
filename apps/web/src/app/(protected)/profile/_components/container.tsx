@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { LanguageSelect, chooseLanguage } from "@/components/language";
 import { Page, Section } from "@/components/page";
 import { SaveBar } from "@/components/save-bar";
 import { Time } from "@/components/time";
@@ -19,11 +20,15 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { errorMessage } from "@/components/user-shared";
+import { roleName } from "@/constants/features";
+import { language, t, tx } from "@/i18n";
 import { updateProfile } from "@/services/account";
 import { useAuth } from "@/stores/auth";
+import { getError } from "@/utils/api";
 
-const schema = updateProfileSchema.required();
+const schema = updateProfileSchema
+  .pick({ fullName: true, email: true })
+  .required();
 
 type FormValues = z.input<typeof schema>;
 
@@ -65,14 +70,16 @@ function PersonalInfo({ profile }: { profile: TUser }) {
       onSuccess: (updated) => {
         setUser(updated);
         form.reset(toValues(updated));
-        toast.success("Saved");
+        toast.success(t("Saved"));
       },
       onError: (err) => {
-        const message = errorMessage(err);
-        if (payload.email && /email/i.test(message))
+        const { errors, message } = getError(err);
+        if (errors.some(({ field }) => field === "email"))
           form.setError("email", { message }, { shouldFocus: true });
         else
-          toast.error("Couldn't save your profile", { description: message });
+          toast.error(t("Couldn't save your profile"), {
+            description: message,
+          });
       },
     });
   });
@@ -84,13 +91,13 @@ function PersonalInfo({ profile }: { profile: TUser }) {
         className="flex flex-1 flex-col pb-16"
         noValidate
       >
-        <Section title="You" bodyClassName="max-w-sm gap-4">
+        <Section title={t("You")} bodyClassName="max-w-sm gap-4">
           <FormField
             control={form.control}
             name="fullName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Name</FormLabel>
+                <FormLabel>{t("Name")}</FormLabel>
                 <FormControl>
                   <Input autoComplete="name" {...field} />
                 </FormControl>
@@ -112,6 +119,13 @@ function PersonalInfo({ profile }: { profile: TUser }) {
             )}
           />
         </Section>
+        <Section id="your-language" title={t("Language")}>
+          <LanguageSelect
+            value={language()}
+            label={t("Your language")}
+            onChange={(next) => next && void chooseLanguage(next)}
+          />
+        </Section>
         <SaveBar
           show={isDirty}
           saving={save.isPending}
@@ -129,7 +143,10 @@ export default function Container() {
       narrow
       meta={
         <span className="text-subtle-foreground text-sm">
-          {user.roleName}, since <Time value={user.createdAt} as="date" />
+          {tx("{role}, since {time}", {
+            role: roleName(user.role, user.roleName),
+            time: <Time value={user.createdAt} as="date" />,
+          })}
         </span>
       }
     >

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 /** A few short things in one field: words, numbers. Enter or a comma adds one. */
@@ -84,7 +85,7 @@ export function Chips({
             <button
               type="button"
               disabled={disabled}
-              aria-label={`Take out ${show(one)}`}
+              aria-label={t("Take out {name}", { name: show(one) })}
               onClick={() => onChange(value.filter((other) => other !== one))}
               className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-9 grid size-7 shrink-0 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
             >
@@ -126,7 +127,11 @@ export function Chips({
         )}
       </div>
       {open.length > 1 ? (
-        <div role="group" aria-label="Where?" className="flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label={t("Where?")}
+          className="flex flex-wrap gap-1"
+        >
           {open.map(({ value: one, label: where, icon }) => (
             <button
               key={one}
@@ -141,7 +146,7 @@ export function Chips({
         </div>
       ) : isWrong ? (
         <p role="alert" className="text-destructive text-xs">
-          {isFull ? `${max} is the most there can be` : wrong}
+          {isFull ? t("{max} is the most there can be", { max }) : wrong}
         </p>
       ) : null}
     </div>

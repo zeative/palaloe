@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { t } from "@/i18n";
 
 export default function LogoutDialog({
   open,
@@ -18,8 +19,8 @@ export default function LogoutDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => !pending && onOpenChange(next)}
-      title="Sign out?"
-      confirmLabel="Sign out"
+      title={t("Sign out?")}
+      confirmLabel={t("Sign out")}
       isConfirming={pending}
       onConfirm={() => {
         setPending(true);

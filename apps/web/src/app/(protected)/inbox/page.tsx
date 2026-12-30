@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { Inbox } from "@/components/inbox/inbox";
+import { titled } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Inbox" };
+export const generateMetadata = titled("Inbox");
 
 export default function Page() {
   return <Inbox />;

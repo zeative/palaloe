@@ -15,6 +15,7 @@ import { StatusGlyph } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { t, tn } from "@/i18n";
 import {
   useChangeSigningKey,
   useSigningKey,
@@ -22,7 +23,6 @@ import {
   useWebhooks,
 } from "@/services/developers";
 import { cn } from "@/utils/classname";
-import { plural } from "@/utils/format";
 
 /** Who is told what happens here, and what proves that it is us. */
 export function WebhooksView() {
@@ -32,20 +32,22 @@ export function WebhooksView() {
       narrow
       actions={
         data?.length ? (
-          <AddButton href="/webhooks/new">New webhook</AddButton>
+          <AddButton href="/webhooks/new">{t("New webhook")}</AddButton>
         ) : null
       }
     >
       <Section
         id="webhooks"
-        title="Sent to"
+        title={t("Sent to")}
         action={
-          <OutLink href={`${DOCS}/custom-logic.md#webhooks`}>Guide</OutLink>
+          <OutLink href={`${DOCS}/custom-logic.md#webhooks`}>
+            {t("Guide")}
+          </OutLink>
         }
       >
         {isError && !data ? (
           <ErrorState
-            title="Couldn't load them"
+            title={t("Couldn't load them")}
             onRetry={() => void refetch()}
           />
         ) : !data ? (
@@ -54,7 +56,7 @@ export function WebhooksView() {
           <Button asChild variant="outline" size="sm" className="w-fit">
             <Link href="/webhooks/new">
               <Icon icon="solar:add-linear" aria-hidden />
-              New webhook
+              {t("New webhook")}
             </Link>
           </Button>
         ) : (
@@ -93,7 +95,9 @@ function Row({ webhook }: { webhook: TWebhook }) {
           </span>
         ) : (
           <span className="text-subtle-foreground truncate text-xs">
-            {events.length === 1 ? events[0] : plural(events.length, "event")}
+            {events.length === 1
+              ? events[0]
+              : tn(events.length, "{n} event", "{n} events")}
           </span>
         )}
       </Link>
@@ -118,17 +122,17 @@ function Signing() {
   const [isAsking, setIsAsking] = useState(false);
   const key = change.data?.key ?? show.data?.key;
   return (
-    <Section id="signing" title="Signing key">
+    <Section id="signing" title={t("Signing key")}>
       {key ? (
         <div className="flex flex-col gap-2">
-          <CopyBlock label="signing key" value={key} />
+          <CopyBlock label={t("signing key")} value={key} />
           <Button
             variant="ghost"
             size="sm"
             className="text-muted-foreground -ml-2 w-fit"
             onClick={() => setIsAsking(true)}
           >
-            Make a new one
+            {t("Make a new one")}
           </Button>
         </div>
       ) : (
@@ -139,15 +143,17 @@ function Signing() {
           isLoading={show.isPending}
           onClick={() => show.mutate()}
         >
-          Show
+          {t("Show")}
         </Button>
       )}
       <ConfirmDialog
         open={isAsking}
         onOpenChange={setIsAsking}
-        title="Make a new signing key?"
-        description="Whatever checks the old one refuses webhooks, tools and the reply check until it has the new one."
-        confirmLabel="Make a new one"
+        title={t("Make a new signing key?")}
+        description={t(
+          "Whatever checks the old one refuses webhooks, tools and the reply check until it has the new one.",
+        )}
+        confirmLabel={t("Make a new one")}
         confirmVariant="destructive"
         isConfirming={change.isPending}
         onConfirm={() =>

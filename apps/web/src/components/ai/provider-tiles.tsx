@@ -10,6 +10,7 @@ import { Icon } from "@/components/icon";
 import { ProviderLogo } from "@/components/provider-logo";
 import { StatusGlyph } from "@/components/status";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { connectionOf } from "@/services/ai-providers";
 import { cn } from "@/utils/classname";
 
@@ -93,7 +94,7 @@ function ProviderTile({
           />
         )}
         <span className="sr-only">
-          {connection ? "Connected" : "Not connected"}
+          {connection ? t("Connected") : t("Not connected")}
         </span>
       </button>
     </li>

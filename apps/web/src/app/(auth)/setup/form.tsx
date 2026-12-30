@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/user-shared";
+import { language, t, tx } from "@/i18n";
 import { createOwner } from "@/services/account";
 import { type TApiError, leaveTo } from "@/utils/api";
 import { FormAlert, SubmitButton } from "../_components/form-parts";
@@ -65,8 +66,10 @@ export function SetupForm({
         setLinkFailed(true);
         setError("code", {
           message: codeInEnvironment
-            ? "Not the one. Copy it from there again."
-            : "Not the one. A restart makes a new one: see the end of the log.",
+            ? t("Not the one. Copy it from there again.")
+            : t(
+                "Not the one. A restart makes a new one: see the end of the log.",
+              ),
         });
       }
     },
@@ -78,7 +81,9 @@ export function SetupForm({
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((values) => create.mutate(values))}
+        onSubmit={form.handleSubmit((values) =>
+          create.mutate({ ...values, language: language() }),
+        )}
         className="flex flex-col gap-4"
         noValidate
         aria-busy={busy}
@@ -93,7 +98,7 @@ export function SetupForm({
           name="fullName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Your name</FormLabel>
+              <FormLabel>{t("Your name")}</FormLabel>
               <FormControl>
                 <Input
                   autoComplete="name"
@@ -129,7 +134,7 @@ export function SetupForm({
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>{t("Password")}</FormLabel>
               <FormControl>
                 <PasswordInput
                   autoComplete="new-password"
@@ -138,7 +143,7 @@ export function SetupForm({
                 />
               </FormControl>
               <FormDescription>
-                {PASSWORD_MIN_LENGTH} characters or more
+                {t("{min} characters or more", { min: PASSWORD_MIN_LENGTH })}
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -150,7 +155,7 @@ export function SetupForm({
             name="code"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Setup code</FormLabel>
+                <FormLabel>{t("Setup code")}</FormLabel>
                 <FormControl>
                   <Input
                     autoComplete="off"
@@ -164,15 +169,13 @@ export function SetupForm({
                   />
                 </FormControl>
                 <FormDescription>
-                  {codeInEnvironment ? (
-                    <>
-                      <Mono>SETUP_CODE</Mono> in your environment variables
-                    </>
-                  ) : (
-                    <>
-                      It&apos;s in the log: <Mono>docker compose logs api</Mono>
-                    </>
-                  )}
+                  {codeInEnvironment
+                    ? tx("{name} in your environment variables", {
+                        name: <Mono>SETUP_CODE</Mono>,
+                      })
+                    : tx("It's in the log: {command}", {
+                        command: <Mono>docker compose logs api</Mono>,
+                      })}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -185,10 +188,10 @@ export function SetupForm({
               className="size-3.5 shrink-0"
               aria-hidden
             />
-            Setup code filled in
+            {t("Setup code filled in")}
           </p>
         )}
-        <SubmitButton busy={busy}>Create account</SubmitButton>
+        <SubmitButton busy={busy}>{t("Create account")}</SubmitButton>
       </form>
     </Form>
   );

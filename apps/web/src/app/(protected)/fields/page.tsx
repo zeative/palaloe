@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { FieldsView } from "./_components/fields-view";
 
-export const metadata: Metadata = { title: "Fields" };
+export const generateMetadata = titled("Fields");
 
 export default function Page() {
   return <FieldsView />;

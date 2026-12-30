@@ -29,28 +29,29 @@ import { Timeline } from "@/components/records/timeline";
 import { Time } from "@/components/time";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { inWords, t } from "@/i18n";
 import { useCurrency, useDeal, useDealActions } from "@/services/deals";
 import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { symbolOf } from "@/utils/format";
 
-const BACK = { href: "/deals", label: "Deals" };
+const BACK = inWords(() => ({ href: "/deals", label: t("Deals") }));
 
 export function DealPage({ id }: { id: string }) {
   const { data: deal, isLoading, error, refetch } = useDeal(id);
   if (deal) return <Deal deal={deal} />;
-  if (isLoading) return <RecordSkeleton back={BACK} title="Deal" />;
+  if (isLoading) return <RecordSkeleton back={BACK()} title={t("Deal")} />;
   return (
-    <Page back={BACK} title="Deal">
+    <Page back={BACK()} title={t("Deal")}>
       {(error as TApiError | null)?.status === 404 ? (
         <EmptyState
           icon={<Icon icon="solar:hand-money-bold-duotone" aria-hidden />}
-          title="This deal is gone"
-          action={{ label: "All deals", href: BACK.href }}
+          title={t("This deal is gone")}
+          action={{ label: t("All deals"), href: BACK().href }}
         />
       ) : (
         <ErrorState
-          title="Couldn't load this deal"
+          title={t("Couldn't load this deal")}
           onRetry={() => void refetch()}
         />
       )}
@@ -73,7 +74,7 @@ function Deal({ deal }: { deal: TDeal }) {
 
   return (
     <Page
-      back={BACK}
+      back={BACK()}
       title={name}
       actions={
         <>
@@ -84,11 +85,11 @@ function Deal({ deal }: { deal: TDeal }) {
                 size="sm"
                 onClick={() => setIsLosing(true)}
               >
-                Lost
+                {t("Lost")}
               </Button>
               <Button size="sm" onClick={() => save({ status: "won" })}>
                 <Icon icon="solar:cup-star-linear" aria-hidden />
-                Won
+                {t("Won")}
               </Button>
             </>
           ) : (
@@ -97,10 +98,10 @@ function Deal({ deal }: { deal: TDeal }) {
               size="sm"
               onClick={() => save({ status: "open" })}
             >
-              Reopen
+              {t("Reopen")}
             </Button>
           )}
-          <RowMenu label="More actions">
+          <RowMenu label={t("More actions")}>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => setIsDeleting(true)}
@@ -110,7 +111,7 @@ function Deal({ deal }: { deal: TDeal }) {
                 className="size-4"
                 aria-hidden
               />
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </RowMenu>
         </>
@@ -121,7 +122,7 @@ function Deal({ deal }: { deal: TDeal }) {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col">
               <InlineText
-                label="Name"
+                label={t("Name")}
                 value={name}
                 required
                 max={120}
@@ -131,10 +132,10 @@ function Deal({ deal }: { deal: TDeal }) {
               />
               <span className="flex items-center gap-2">
                 <InlineNumber
-                  label="Amount"
+                  label={t("Amount")}
                   unit={symbolOf(currency)}
                   value={deal.amount}
-                  placeholder="Add an amount"
+                  placeholder={t("Add an amount")}
                   readOnly={!canEdit}
                   onSave={(amount) => save({ amount })}
                   className="text-muted-foreground touch:text-lg -ml-2 field-sizing-content h-8! w-auto min-w-32 text-lg"
@@ -164,7 +165,7 @@ function Deal({ deal }: { deal: TDeal }) {
           <>
             <Part>
               <dl className="flex flex-col gap-1">
-                <Fact label="Contact">
+                <Fact label={t("Contact")}>
                   <ContactPicker
                     value={deal.contact}
                     disabled={!canEdit}
@@ -176,7 +177,7 @@ function Deal({ deal }: { deal: TDeal }) {
                     <OpenRecord href={`/contacts/${deal.contact.id}`} />
                   ) : null}
                 </Fact>
-                <Fact label="Company">
+                <Fact label={t("Company")}>
                   <CompanyPicker
                     value={deal.company}
                     disabled={!canEdit}
@@ -188,17 +189,17 @@ function Deal({ deal }: { deal: TDeal }) {
                     <OpenRecord href={`/companies/${deal.company.id}`} />
                   ) : null}
                 </Fact>
-                <Fact label="Owner">
+                <Fact label={t("Owner")}>
                   <PersonPicker
-                    label="Owner"
+                    label={t("Owner")}
                     value={deal.ownerId}
                     disabled={!canEdit}
                     onChange={(ownerId) => save({ ownerId })}
                   />
                 </Fact>
-                <Fact label="Close by">
+                <Fact label={t("Close by")}>
                   <DayPicker
-                    label="Close by"
+                    label={t("Close by")}
                     value={deal.closeOn}
                     disabled={!canEdit}
                     onChange={(closeOn) => save({ closeOn })}
@@ -214,7 +215,7 @@ function Deal({ deal }: { deal: TDeal }) {
               </dl>
             </Part>
             {may("tasks") ? (
-              <Part title="Tasks">
+              <Part title={t("Tasks")}>
                 <TasksOf dealId={id} />
               </Part>
             ) : null}
@@ -231,14 +232,14 @@ function Deal({ deal }: { deal: TDeal }) {
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title={`Delete ${name}?`}
-        description="Its tasks and notes go with it."
-        confirmLabel="Delete"
+        title={t("Delete {name}?", { name })}
+        description={t("Its tasks and notes go with it.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={async () => {
           await remove.mutateAsync(deal);
-          router.push(BACK.href);
+          router.push(BACK().href);
         }}
       />
     </Page>

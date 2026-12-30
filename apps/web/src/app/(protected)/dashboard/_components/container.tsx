@@ -18,21 +18,22 @@ import { Time } from "@/components/time";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { inWords, said, t, tn } from "@/i18n";
 import { useOnboarding } from "@/services/onboarding";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { FILL } from "@/utils/colours";
-import { money, nf, plural } from "@/utils/format";
+import { money, nf } from "@/utils/format";
 import { useDashboardOverview } from "../_api";
 import { BusyHours } from "./busy-hours";
 import { WHO, Wave } from "./wave";
 
-const RANGES: { value: TCrmAnalyticsRange; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "7", label: "7 days" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-];
+const RANGES = inWords((): { value: TCrmAnalyticsRange; label: string }[] => [
+  { value: "today", label: t("Today") },
+  { value: "7", label: t("7 days") },
+  { value: "30", label: t("30 days") },
+  { value: "90", label: t("90 days") },
+]);
 
 /** Before the first chat every number is a zero, and says nothing. */
 function NothingToCount() {
@@ -41,9 +42,9 @@ function NothingToCount() {
   return (
     <EmptyState
       icon={<Icon icon="solar:chart-2-bold-duotone" aria-hidden />}
-      title="Your numbers start with the first chat"
+      title={t("Your numbers start with the first chat")}
       action={
-        connected ? { label: "Open the inbox", href: "/inbox" } : undefined
+        connected ? { label: t("Open the inbox"), href: "/inbox" } : undefined
       }
       secondary={
         <>
@@ -62,13 +63,13 @@ function Change({ now, before }: { now: number; before: number }) {
   if (change === 0 || Math.abs(change) > 999) return null;
   return (
     <span
-      title={`${nf.format(before)} in the same time before`}
+      title={t("{n} in the same time before", { n: before })}
       className="text-muted-foreground flex items-center gap-0.5 text-sm font-medium tabular-nums"
     >
       <Icon
         icon={change > 0 ? "solar:arrow-up-linear" : "solar:arrow-down-linear"}
         className="size-3.5"
-        aria-label={change > 0 ? "Up" : "Down"}
+        aria-label={change > 0 ? t("Up") : t("Down")}
       />
       {Math.abs(change)}%
     </span>
@@ -94,12 +95,16 @@ function Headline({ data }: { data: TCrmOverview }) {
           <Change now={kpis.incomingMessages} before={kpis.incomingBefore} />
         </div>
         <p className="text-muted-foreground mt-1.5 text-sm">
-          messages from {plural(kpis.activeConversations, "person", "people")}
+          {tn(
+            kpis.activeConversations,
+            "messages from {n} person",
+            "messages from {n} people",
+          )}
         </p>
       </div>
       {/* The numbers are the legend of the drawing under them. */}
       <dl className="flex gap-x-10 max-sm:gap-x-7">
-        {WHO.map(({ key, name, color }) => (
+        {WHO().map(({ key, name, color }) => (
           <div key={key}>
             <dt className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <span
@@ -143,31 +148,33 @@ function Deals({ deals }: { deals: NonNullable<TCrmOverview["deals"]> }) {
     "font-display text-2xl leading-8 font-bold tracking-[-0.03em] tabular-nums";
   return (
     <section
-      aria-label="Deals"
+      aria-label={t("Deals")}
       className="mt-8 grid gap-x-14 gap-y-6 border-t pt-6 md:grid-cols-[auto_auto_minmax(0,1fr)]"
     >
       <div>
-        <h2 className="text-muted-foreground text-xs">Won</h2>
+        <h2 className="text-muted-foreground text-xs">{t("Won")}</h2>
         <p className="mt-0.5 flex items-baseline gap-2">
           <span className={number}>{money(won.amount, currency)}</span>
           <Change now={won.amount} before={wonBefore} />
         </p>
         <p className="text-muted-foreground text-xs">
-          {plural(won.count, "deal")}
-          {lost > 0 ? `, ${nf.format(lost)} lost` : null}
+          {tn(won.count, "{n} deal", "{n} deals")}
+          {lost > 0 ? `, ${t("{n} lost", { n: lost })}` : null}
         </p>
       </div>
       <div>
-        <h2 className="text-muted-foreground text-xs">Open</h2>
+        <h2 className="text-muted-foreground text-xs">
+          {t("Open|a deal, not won or lost yet")}
+        </h2>
         <p className={cn("mt-0.5", number)}>{money(open.amount, currency)}</p>
         <p className="text-muted-foreground text-xs">
-          {plural(open.count, "deal")}
+          {tn(open.count, "{n} deal", "{n} deals")}
         </p>
       </div>
       {open.count > 0 ? (
         <Link
           href="/deals"
-          aria-label="To the deals"
+          aria-label={t("To the deals")}
           className="focus-visible:ring-ring/50 flex min-w-0 flex-col justify-end gap-3 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
         >
           <span className="flex h-2.5 gap-0.5" aria-hidden>
@@ -206,20 +213,20 @@ function Waiting({ data }: { data: TCrmOverview }) {
   return (
     <section className="flex min-w-0 flex-col">
       <header className="flex h-8 items-center justify-between">
-        <h2 className="text-sm font-semibold">Waiting for you</h2>
+        <h2 className="text-sm font-semibold">{t("Waiting for you")}</h2>
         {more > 0 ? (
           <Link
             href="/inbox?queue=unassigned"
             className="text-muted-foreground hover:text-foreground text-xs"
           >
-            {nf.format(more)} more
+            {t("{n} more", { n: more })}
           </Link>
         ) : null}
       </header>
       {escalations.length === 0 ? (
         <p className="text-muted-foreground flex h-11 items-center gap-2 text-sm">
           <StatusGlyph shape="done" />
-          All caught up
+          {t("All caught up")}
         </p>
       ) : (
         <ul className="-mx-2.5 flex flex-col">
@@ -240,7 +247,9 @@ function Waiting({ data }: { data: TCrmOverview }) {
                     {chat.customerName}
                   </span>
                   <span className="text-muted-foreground truncate text-xs">
-                    {chat.reason || "Handed over by the AI"}
+                    {chat.reason
+                      ? said(chat.reason)
+                      : t("Handed over by the AI")}
                   </span>
                 </span>
                 <Time
@@ -262,8 +271,8 @@ function Channels({ platforms }: { platforms: TCrmOverview["platforms"] }) {
   return (
     <section className="flex min-w-0 flex-col">
       <header className="flex h-8 items-center justify-between">
-        <h2 className="text-sm font-semibold">Channels</h2>
-        <span className="text-subtle-foreground text-xs">Chats</span>
+        <h2 className="text-sm font-semibold">{t("Channels")}</h2>
+        <span className="text-subtle-foreground text-xs">{t("Chats")}</span>
       </header>
       <ul className="flex flex-col">
         {platforms.map(({ platform, count, share }) => {
@@ -321,7 +330,7 @@ export default function Container() {
     return (
       <Page>
         <ErrorState
-          title="The dashboard didn't load"
+          title={t("The dashboard didn't load")}
           onRetry={() => void refetch()}
         />
       </Page>
@@ -341,8 +350,8 @@ export default function Container() {
       busy={isFetching && !!data}
       toolbar={
         <Segmented
-          label="Period"
-          options={RANGES}
+          label={t("Period")}
+          options={RANGES()}
           value={range}
           onChange={setRange}
           wide
@@ -352,7 +361,7 @@ export default function Container() {
     >
       {isError ? (
         <RefreshFailed
-          what="the numbers"
+          what={t("the numbers")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />

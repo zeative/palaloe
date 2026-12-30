@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/icon";
+import { inWords, t } from "@/i18n";
 import { useUpdates } from "@/services/updates";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -15,12 +16,12 @@ import {
 } from "../_constants/nav";
 import { WaitingCount, useWaiting } from "./waiting";
 
-const MENU = {
+const MENU = inWords(() => ({
   id: "menu",
-  title: "Menu",
+  title: t("Menu"),
   icon: "solar:hamburger-menu-linear",
   iconOn: "solar:hamburger-menu-linear",
-};
+}));
 
 /**
  * A phone's navigation, under the thumb: the pages used all day, and the menu
@@ -32,20 +33,20 @@ export function TabBar() {
   const waitingIn = useWaiting();
   const may = useMay();
   const { data: updates } = useUpdates();
-  const current = tabOf(pathname)?.id ?? MENU.id;
+  const current = tabOf(pathname)?.id ?? MENU().id;
   if (inChat) return null;
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("Main")}
       className="bg-background/92 fixed inset-x-0 bottom-0 z-40 grid h-(--tab-bar) auto-cols-fr grid-flow-col border-t pb-(--safe-bottom) backdrop-blur-lg md:hidden pointer-coarse:in-[:root:has(:is(input,textarea):focus)]:hidden"
     >
       {[
-        ...openAreas(TAB_AREAS, may).map((area) => ({
+        ...openAreas(TAB_AREAS(), may).map((area) => ({
           ...area,
           href: area.items[0].url,
         })),
-        { ...MENU, href: "/menu" },
+        { ...MENU(), href: "/menu" },
       ].map((tab) => {
         const active = tab.id === current;
         return (
@@ -64,12 +65,12 @@ export function TabBar() {
                 className="size-6"
                 aria-hidden
               />
-              {tab.id !== MENU.id ? (
+              {tab.id !== MENU().id ? (
                 <WaitingCount
                   waiting={waitingIn(tab as TNavArea)}
                   className="ring-background absolute -top-1 -right-2 ring-2"
                 />
-              ) : tab.id === MENU.id && updates?.isNew ? (
+              ) : tab.id === MENU().id && updates?.isNew ? (
                 // A new version is out: which one is in the menu.
                 <span
                   aria-hidden

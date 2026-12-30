@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { datesIn, inWords, t, tn, tx } from "@/i18n";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import {
@@ -27,6 +28,7 @@ import {
   useInsightReports,
   type InsightReport,
 } from "../_api";
+import { formatClock } from "@/utils/format";
 
 type Team = {
   title: string;
@@ -35,26 +37,26 @@ type Team = {
   sections: { label: string; key: string; icon: string; tone: string }[];
 };
 
-const TEAMS: Team[] = [
+const TEAMS = inWords((): Team[] => [
   {
-    title: "Admin",
+    title: t("Admin"),
     icon: "solar:shield-check-linear",
     source: (r) => r.adminInsights,
     sections: [
       {
-        label: "Alerts",
+        label: t("Alerts"),
         key: "alerts",
         icon: "solar:danger-circle-linear",
         tone: "text-destructive",
       },
       {
-        label: "Recommendations",
+        label: t("Recommendations"),
         key: "recommendations",
         icon: "solar:lightbulb-linear",
         tone: "text-warning",
       },
       {
-        label: "Issues",
+        label: t("Issues"),
         key: "issues",
         icon: "solar:info-circle-linear",
         tone: "text-info",
@@ -62,18 +64,18 @@ const TEAMS: Team[] = [
     ],
   },
   {
-    title: "Marketing",
+    title: t("Marketing"),
     icon: "solar:graph-up-linear",
     source: (r) => r.marketingInsights,
     sections: [
       {
-        label: "Opportunities",
+        label: t("Opportunities"),
         key: "opportunities",
         icon: "solar:sparkles-linear",
         tone: "text-warning",
       },
       {
-        label: "Top topics",
+        label: t("Top topics"),
         key: "topTopics",
         icon: "solar:tag-linear",
         tone: "text-primary",
@@ -81,31 +83,31 @@ const TEAMS: Team[] = [
     ],
   },
   {
-    title: "Product",
+    title: t("Product"),
     icon: "solar:code-linear",
     source: (r) => r.devInsights,
     sections: [
       {
-        label: "Bug reports",
+        label: t("Bug reports"),
         key: "bugReports",
         icon: "solar:bug-minimalistic-linear",
         tone: "text-destructive",
       },
       {
-        label: "Feature requests",
+        label: t("Feature requests"),
         key: "featureRequests",
         icon: "solar:add-circle-linear",
         tone: "text-primary",
       },
       {
-        label: "Improvements",
+        label: t("Improvements"),
         key: "improvements",
         icon: "solar:wrench-linear",
         tone: "text-info",
       },
     ],
   },
-];
+]);
 
 const SEVERITY: Record<string, string> = {
   high: "bg-destructive/10 text-destructive",
@@ -114,7 +116,7 @@ const SEVERITY: Record<string, string> = {
 };
 
 const longDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
+  new Date(iso).toLocaleDateString(datesIn(), {
     timeZone: "Asia/Jakarta",
     weekday: "long",
     day: "numeric",
@@ -123,7 +125,7 @@ const longDate = (iso: string) =>
   });
 
 const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
+  new Date(iso).toLocaleDateString(datesIn(), {
     timeZone: "Asia/Jakarta",
     weekday: "short",
     day: "numeric",
@@ -150,7 +152,7 @@ function TopicsChart({ topics }: { topics: InsightReport["topTopics"] }) {
       },
       yAxis: {
         type: "category",
-        data: sorted.map((t) => t.topic),
+        data: sorted.map((one) => one.topic),
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: {
@@ -163,7 +165,7 @@ function TopicsChart({ topics }: { topics: InsightReport["topTopics"] }) {
       series: [
         {
           type: "bar",
-          data: sorted.map((t) => t.count),
+          data: sorted.map((one) => one.count),
           barMaxWidth: 18,
           itemStyle: { color: chart.customers, borderRadius: [0, 4, 4, 0] },
           label: {
@@ -194,9 +196,9 @@ function SentimentChart({
   const total = sentiment.positive + sentiment.neutral + sentiment.negative;
   const rows = useMemo(
     () => [
-      { name: "Positive", value: sentiment.positive, color: chart.positive },
-      { name: "Neutral", value: sentiment.neutral, color: chart.neutral },
-      { name: "Negative", value: sentiment.negative, color: chart.negative },
+      { name: t("Positive"), value: sentiment.positive, color: chart.positive },
+      { name: t("Neutral"), value: sentiment.neutral, color: chart.neutral },
+      { name: t("Negative"), value: sentiment.negative, color: chart.negative },
     ],
     [sentiment, chart],
   );
@@ -265,7 +267,9 @@ function TeamCard({ team, report }: { team: Team; report: InsightReport }) {
   return (
     <SectionCard
       title={team.title}
-      description={count ? `${count} points` : "Nothing flagged"}
+      description={
+        count ? tn(count, "{n} point", "{n} points") : t("Nothing flagged")
+      }
       action={
         <Icon
           icon={team.icon}
@@ -276,7 +280,7 @@ function TeamCard({ team, report }: { team: Team; report: InsightReport }) {
     >
       {sections.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          No insight for this team on this day.
+          {t("No insight for this team on this day.")}
         </p>
       ) : (
         <div className="flex flex-col gap-4">
@@ -349,14 +353,16 @@ export default function InsightsContainer() {
     generate.mutate(report ? reportDay(report.date) : undefined, {
       onSuccess: (created) => {
         if (created) {
-          toast.success("Insight report generated.");
+          toast.success(t("Insight report generated."));
           setSelectedId(created.id ?? null);
         } else {
-          toast.info("No new conversations to analyse for that day.");
+          toast.info(t("No new conversations to analyse for that day."));
         }
       },
       onError: (err) =>
-        toast.error(getError(err).message || "Couldn't generate the report."),
+        toast.error(
+          getError(err).message || t("Couldn't generate the report."),
+        ),
     });
   };
 
@@ -371,12 +377,15 @@ export default function InsightsContainer() {
 
   return (
     <Page
-      title="AI insights"
+      title={t("AI insights")}
       actions={
         <div className="flex items-center gap-2">
           {list.length > 0 ? (
             <Select value={report?.id} onValueChange={setSelectedId}>
-              <SelectTrigger className="h-9 w-47.5" aria-label="Report date">
+              <SelectTrigger
+                className="h-9 w-47.5"
+                aria-label={t("Report date")}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -399,10 +408,10 @@ export default function InsightsContainer() {
               aria-hidden
             />
             {generate.isPending
-              ? "Analysing…"
+              ? t("Analysing…")
               : report
-                ? "Regenerate"
-                : "Generate report"}
+                ? t("Regenerate")
+                : t("Generate report")}
           </Button>
         </div>
       }
@@ -413,7 +422,7 @@ export default function InsightsContainer() {
       ) : isError && !reports ? (
         <div className="bg-card rounded-xl border">
           <ErrorState
-            description="Insight reports couldn't load. Try again."
+            description={t("Insight reports couldn't load. Try again.")}
             onRetry={() => refetch()}
           />
         </div>
@@ -427,9 +436,11 @@ export default function InsightsContainer() {
                 aria-hidden
               />
             }
-            title="No insight report yet"
-            description="Reports are generated every morning from the previous day's conversations. Generate one now to see it here."
-            action={{ label: "Generate report", onClick: runGenerate }}
+            title={t("No insight report yet")}
+            description={t(
+              "Reports are generated every morning from the previous day's conversations. Generate one now to see it here.",
+            )}
+            action={{ label: t("Generate report"), onClick: runGenerate }}
           />
         </div>
       ) : (
@@ -440,42 +451,45 @@ export default function InsightsContainer() {
           )}
         >
           <p className="text-muted-foreground -mt-2 text-sm">
-            Report for{" "}
-            <span className="text-foreground font-medium">
-              {longDate(report.date)}
-            </span>
+            {tx("Report for {day}", {
+              day: (
+                <span className="text-foreground font-medium">
+                  {longDate(report.date)}
+                </span>
+              ),
+            })}
             {report.generatedAt
-              ? ` · generated ${new Date(report.generatedAt).toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })} WIB`
+              ? ` · ${t("made at {time}", { time: `${formatClock(report.generatedAt)} WIB` })}`
               : ""}
-            {isFetching && !generate.isPending ? " · updating…" : ""}
+            {isFetching && !generate.isPending ? ` · ${t("updating…")}` : ""}
           </p>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Conversations analysed"
+              label={t("Conversations analysed")}
               icon="solar:dialog-linear"
               value={report.totalAnalyzed}
               resetKey={report.id}
-              hint="from this day"
+              hint={t("from this day")}
             />
             <StatCard
-              label="Positive"
+              label={t("Positive")}
               icon="solar:smile-circle-linear"
               value={s.positive}
               resetKey={report.id}
               badge={`${pct(s.positive)}%`}
-              hint="customers happy or satisfied"
+              hint={t("customers happy or satisfied")}
             />
             <StatCard
-              label="Neutral"
+              label={t("Neutral")}
               icon="solar:expressionless-circle-linear"
               value={s.neutral}
               resetKey={report.id}
               badge={`${pct(s.neutral)}%`}
-              hint="questions and routine chats"
+              hint={t("questions and routine chats")}
             />
             <StatCard
-              label="Negative"
+              label={t("Negative")}
               icon="solar:sad-circle-linear"
               value={s.negative}
               resetKey={report.id}
@@ -485,45 +499,48 @@ export default function InsightsContainer() {
                   ? "attention"
                   : "default"
               }
-              hint="frustrated or complaining"
+              hint={t("frustrated or complaining")}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <SectionCard
-              title="Top topics"
-              description="What customers talked about most"
+              title={t("Top topics")}
+              description={t("What customers talked about most")}
               className="xl:col-span-2"
             >
               {report.topTopics?.length ? (
                 <TopicsChart topics={report.topTopics} />
               ) : (
                 <EmptyState
-                  title="No topics"
-                  description="No topic stood out on this day."
+                  title={t("No topics")}
+                  description={t("No topic stood out on this day.")}
                   className="py-8"
                 />
               )}
             </SectionCard>
-            <SectionCard title="Sentiment" description="How customers felt">
+            <SectionCard
+              title={t("Sentiment")}
+              description={t("How customers felt")}
+            >
               {sentimentTotal ? (
                 <SentimentChart sentiment={s} />
               ) : (
-                <EmptyState title="No sentiment data" className="py-8" />
+                <EmptyState title={t("No sentiment data")} className="py-8" />
               )}
             </SectionCard>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {TEAMS.map((team) => (
+            {TEAMS().map((team) => (
               <TeamCard key={team.title} team={team} report={report} />
             ))}
           </div>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <SectionCard
-              title="Most asked questions"
-              description="With a suggested answer for the knowledge base"
+              title={t("Most asked questions")}
+              description={t("With a suggested answer for the knowledge base")}
             >
               {report.topFaqs?.length ? (
                 <ol className="-mx-5 -my-2 flex flex-col divide-y">
@@ -549,13 +566,16 @@ export default function InsightsContainer() {
                   ))}
                 </ol>
               ) : (
-                <EmptyState title="No frequent questions" className="py-8" />
+                <EmptyState
+                  title={t("No frequent questions")}
+                  className="py-8"
+                />
               )}
             </SectionCard>
 
             <SectionCard
-              title="Top issues"
-              description="Problems that came up most often"
+              title={t("Top issues")}
+              description={t("Problems that came up most often")}
             >
               {report.topIssues?.length ? (
                 <ul className="-mx-5 -my-2 flex flex-col divide-y">
@@ -569,8 +589,7 @@ export default function InsightsContainer() {
                       <div className="flex min-w-0 flex-1 flex-col">
                         <p className="text-sm font-medium">{issue.issue}</p>
                         <p className="text-muted-foreground text-xs">
-                          {issue.count}{" "}
-                          {issue.count === 1 ? "report" : "reports"}
+                          {tn(issue.count, "{n} report", "{n} reports")}
                         </p>
                       </div>
                       <span
@@ -585,7 +604,7 @@ export default function InsightsContainer() {
                   ))}
                 </ul>
               ) : (
-                <EmptyState title="No issues reported" className="py-8" />
+                <EmptyState title={t("No issues reported")} className="py-8" />
               )}
             </SectionCard>
           </div>

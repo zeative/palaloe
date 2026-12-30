@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { Section } from "@/components/page";
 import { Segmented } from "@/components/ui/segmented";
 import { logoOf } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { isOffered, useChannels, useSetTakes } from "@/services/channels";
 import { useMay } from "@/stores/auth";
 
@@ -20,7 +21,7 @@ export function PicksUp() {
   );
   if (numbers.length === 0) return null;
   return (
-    <Section id="picks-up" title="Picks up">
+    <Section id="picks-up" title={t("Picks up")}>
       <ul>
         {numbers.map((channel) => (
           <li
@@ -37,8 +38,8 @@ export function PicksUp() {
               {channel.name}
             </span>
             <Segmented
-              label={`Who picks up on ${channel.name}`}
-              options={PICKS_UP}
+              label={t("Who picks up on {name}", { name: channel.name })}
+              options={PICKS_UP()}
               value={
                 set.isPending && set.variables.id === channel.id
                   ? (set.variables.calls ?? channel.calls)

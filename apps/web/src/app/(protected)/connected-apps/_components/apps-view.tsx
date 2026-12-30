@@ -15,6 +15,7 @@ import { DOCS } from "@/components/service";
 import { Time } from "@/components/time";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t, tx } from "@/i18n";
 import { useDisconnectApp, useMcpApps } from "@/services/mcp";
 import { useAuth, useMay } from "@/stores/auth";
 import { HowTo } from "./how-to";
@@ -46,33 +47,33 @@ export function AppsView() {
                 href="/domain"
                 className="text-foreground text-sm font-medium underline underline-offset-4"
               >
-                Domain
+                {t("Domain")}
               </Link>
             ) : null
           }
         >
-          Claude and ChatGPT need a domain with https.
+          {t("Claude and ChatGPT need a domain with https.")}
         </Notice>
       ) : null}
       <Section
         id="address"
-        title="Address"
-        action={<OutLink href={`${DOCS}/mcp.md`}>Guide</OutLink>}
+        title={t("Address")}
+        action={<OutLink href={`${DOCS}/mcp.md`}>{t("Guide")}</OutLink>}
         bodyClassName="gap-5"
       >
         <CopyValue label="MCP" value={address} />
         <HowTo address={address} />
       </Section>
-      <Section id="apps" title="Connected">
+      <Section id="apps" title={t("Connected")}>
         {isError && !data ? (
           <ErrorState
-            title="Couldn't load them"
+            title={t("Couldn't load them")}
             onRetry={() => void refetch()}
           />
         ) : !data ? (
           <Skeleton className="h-12 w-full" />
         ) : data.apps.length === 0 ? (
-          <span className="text-subtle-foreground text-sm">None</span>
+          <span className="text-subtle-foreground text-sm">{t("None")}</span>
         ) : (
           <ul className="-my-1.5 flex flex-col">
             {data.apps.map((one) => (
@@ -84,9 +85,9 @@ export function AppsView() {
       <ConfirmDialog
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
-        title={`Disconnect ${leaving?.name ?? ""}?`}
-        description="It is shut out at once."
-        confirmLabel="Disconnect"
+        title={t("Disconnect {name}?", { name: leaving?.name })}
+        description={t("It is shut out at once.")}
+        confirmLabel={t("Disconnect")}
         confirmVariant="destructive"
         isConfirming={disconnect.isPending}
         onConfirm={() => {
@@ -111,7 +112,7 @@ function Row({ app, onLeave }: { app: TMcpApp; onLeave: () => void }) {
           <span className="truncate text-sm font-medium">{name}</span>
           {level === "view" ? (
             <span className="text-muted-foreground shrink-0 rounded-md border px-1.5 text-xs leading-5">
-              View only
+              {t("View only")}
             </span>
           ) : null}
         </span>
@@ -121,12 +122,13 @@ function Row({ app, onLeave }: { app: TMcpApp; onLeave: () => void }) {
           )}
           <span className="truncate">{host}</span>
           <span className="shrink-0">
-            {usedAt ? "Used " : "Connected "}
-            <Time value={usedAt ?? createdAt} />
+            {usedAt
+              ? tx("Used {time}", { time: <Time value={usedAt} /> })
+              : tx("Connected {time}", { time: <Time value={createdAt} /> })}
           </span>
         </span>
       </span>
-      <RowMenu label={`More for ${name}`}>
+      <RowMenu label={t("More for {name}", { name })}>
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onSelect={onLeave}
@@ -136,7 +138,7 @@ function Row({ app, onLeave }: { app: TMcpApp; onLeave: () => void }) {
             className="size-4"
             aria-hidden
           />
-          Disconnect
+          {t("Disconnect")}
         </DropdownMenuItem>
       </RowMenu>
     </li>

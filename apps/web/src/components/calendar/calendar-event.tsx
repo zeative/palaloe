@@ -1,34 +1,37 @@
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/icon";
+import { inWords, t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { useCalendarContext } from "./calendar-context";
 import { eventColor } from "./calendar-tailwind-classes";
 import type { CalendarEvent, MeetingStatus } from "./calendar-types";
 import { formatClock, formatRange } from "./wib";
 
-export const MEETING_STATUS: Record<
-  MeetingStatus,
-  { label: string; icon: string; className: string }
-> = {
-  SCHEDULED: {
-    label: "Scheduled",
-    icon: "solar:calendar-mark-linear",
-    className: "border-border bg-background text-foreground",
-  },
-  COMPLETED: {
-    label: "Completed",
-    icon: "solar:check-circle-linear",
-    className: "border-success/30 bg-success/10 text-success",
-  },
-  CANCELED: {
-    label: "Canceled",
-    icon: "solar:close-circle-linear",
-    className: "border-border bg-muted text-muted-foreground",
-  },
-};
+export const MEETING_STATUS = inWords(
+  (): Record<
+    MeetingStatus,
+    { label: string; icon: string; className: string }
+  > => ({
+    SCHEDULED: {
+      label: t("Scheduled"),
+      icon: "solar:calendar-mark-linear",
+      className: "border-border bg-background text-foreground",
+    },
+    COMPLETED: {
+      label: t("Completed"),
+      icon: "solar:check-circle-linear",
+      className: "border-success/30 bg-success/10 text-success",
+    },
+    CANCELED: {
+      label: t("Canceled"),
+      icon: "solar:close-circle-linear",
+      className: "border-border bg-muted text-muted-foreground",
+    },
+  }),
+);
 
 export function StatusBadge({ status }: { status: MeetingStatus }) {
-  const meta = MEETING_STATUS[status];
+  const meta = MEETING_STATUS()[status];
   return (
     <span
       className={cn(
@@ -44,12 +47,15 @@ export function StatusBadge({ status }: { status: MeetingStatus }) {
 
 function meetingProvider(link: string) {
   if (/meet\.google\.com/i.test(link))
-    return { label: "Join Google Meet", icon: "logos:google-meet" };
+    return { label: t("Join Google Meet"), icon: "logos:google-meet" };
   if (/zoom\.us/i.test(link))
-    return { label: "Join Zoom", icon: "logos:zoom-icon" };
+    return { label: t("Join Zoom"), icon: "logos:zoom-icon" };
   if (/teams\.(microsoft|live)\.com/i.test(link))
-    return { label: "Join Teams", icon: "logos:microsoft-teams" };
-  return { label: "Open meeting link", icon: "solar:square-share-line-linear" };
+    return { label: t("Join Teams"), icon: "logos:microsoft-teams" };
+  return {
+    label: t("Open meeting link"),
+    icon: "solar:square-share-line-linear",
+  };
 }
 
 export function MeetingLink({
@@ -78,17 +84,19 @@ export function MeetingLink({
 }
 
 const describe = (event: CalendarEvent) =>
-  `${event.title}, ${formatRange(event.start, event.end)} WIB${
-    event.status === "SCHEDULED"
-      ? ""
-      : `, ${MEETING_STATUS[event.status].label.toLowerCase()}`
-  }`;
+  [
+    event.title,
+    `${formatRange(event.start, event.end)} WIB`,
+    event.status !== "SCHEDULED" && MEETING_STATUS()[event.status].label,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 function StatusGlyph({ status }: { status: MeetingStatus }) {
   if (status === "SCHEDULED") return null;
   return (
     <Icon
-      icon={MEETING_STATUS[status].icon}
+      icon={MEETING_STATUS()[status].icon}
       className="size-3 shrink-0"
       aria-hidden
     />

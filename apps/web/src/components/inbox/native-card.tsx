@@ -8,6 +8,7 @@ import {
 import { CallCard, MayCallCard } from "@/components/calls/call-card";
 import { CopyButton } from "@/components/copy";
 import { Icon } from "@/components/icon";
+import { t, tn } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { ContactAvatar } from "./contact-avatar";
 
@@ -57,7 +58,7 @@ export function NativeCard({
                   ) : null}
                 </span>
                 {digits ? (
-                  <CopyButton value={`+${digits}`} label="the number" />
+                  <CopyButton value={`+${digits}`} label={t("the number")} />
                 ) : null}
               </li>
             );
@@ -88,7 +89,7 @@ export function NativeCard({
           <span className="flex items-center gap-2 px-3 py-2">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium">
-                {name || (isLive ? "Live location" : "Location")}
+                {name || (isLive ? t("Live location") : t("Location"))}
               </span>
               <span className="text-muted-foreground truncate text-xs tabular-nums">
                 {address || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`}
@@ -97,7 +98,7 @@ export function NativeCard({
             <Icon
               icon="solar:arrow-right-up-linear"
               className="text-subtle-foreground size-4 shrink-0"
-              aria-label="Open in Google Maps"
+              aria-label={t("Open in Google Maps")}
             />
           </span>
         </a>
@@ -149,11 +150,9 @@ export function NativeCard({
           <p className="text-subtle-foreground text-xs">
             {votes.length === 0
               ? native.isMultiple
-                ? "Pick any number"
-                : "Pick one"
-              : votes.length === 1
-                ? "1 vote"
-                : `${votes.length} votes`}
+                ? t("Pick any number")
+                : t("Pick one")
+              : tn(votes.length, "{n} vote", "{n} votes")}
           </p>
         </div>
       );
@@ -216,7 +215,7 @@ export function NativeCard({
               className="size-4.5"
               aria-hidden
             />
-            Order · {native.count} {native.count === 1 ? "item" : "items"}
+            {t("Order")} · {tn(native.count, "{n} item", "{n} items")}
           </p>
           {native.items.map((item) => (
             <p key={item.id} className="flex justify-between gap-3">
@@ -232,7 +231,7 @@ export function NativeCard({
           ))}
           {native.total ? (
             <p className="flex justify-between gap-3 border-t pt-2 font-semibold tabular-nums">
-              Total <span>{money(native.total)}</span>
+              {t("Total")} <span>{money(native.total)}</span>
             </p>
           ) : null}
         </div>

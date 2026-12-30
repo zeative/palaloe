@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { StageBadge, StagePills, TagPicker } from "@/components/labels";
+import { inWords, t } from "@/i18n";
 import type { TChat } from "@/services/inbox";
 
 // Filters run client-side over the loaded pages.
@@ -40,12 +41,14 @@ export const EMPTY_FILTERS: ConversationFilters = {
   lastMessageFailed: false,
 };
 
-const ACTIVITY_OPTIONS: { value: ActivityRange; label: string }[] = [
-  { value: "any", label: "Any time" },
-  { value: "today", label: "Today" },
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-];
+const ACTIVITY_OPTIONS = inWords(
+  (): { value: ActivityRange; label: string }[] => [
+    { value: "any", label: t("Any time") },
+    { value: "today", label: t("Today") },
+    { value: "7d", label: t("Last 7 days") },
+    { value: "30d", label: t("Last 30 days") },
+  ],
+);
 
 export function countActiveFilters(f: ConversationFilters) {
   return (
@@ -106,9 +109,9 @@ function chipsFor(f: ConversationFilters): Chip[] {
     chips.push({
       key: "activity",
       label:
-        ACTIVITY_OPTIONS.find((o) => o.value === f.activity)?.label ??
+        ACTIVITY_OPTIONS().find((o) => o.value === f.activity)?.label ??
         f.activity,
-      name: "last message",
+      name: t("Last message"),
       remove: (v) => ({ ...v, activity: "any" }),
     });
   }
@@ -116,7 +119,7 @@ function chipsFor(f: ConversationFilters): Chip[] {
     chips.push({
       key: `stage-${id}`,
       label: <StageBadge id={id} className="gap-1.5 text-xs" />,
-      name: "stage",
+      name: t("Stage"),
       remove: (v) => ({ ...v, stages: v.stages.filter((x) => x !== id) }),
     });
   }
@@ -131,8 +134,8 @@ function chipsFor(f: ConversationFilters): Chip[] {
   if (f.lastMessageFailed) {
     chips.push({
       key: "failed",
-      label: "Failed to send",
-      name: "failed to send",
+      label: t("Failed to send"),
+      name: t("Failed to send"),
       remove: (v) => ({ ...v, lastMessageFailed: false }),
     });
   }
@@ -159,7 +162,7 @@ export function ActiveFilterChips({
           <button
             type="button"
             onClick={() => onChange(chip.remove(value))}
-            aria-label={`Remove filter: ${chip.name}`}
+            aria-label={t("Remove filter: {name}", { name: chip.name })}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-4 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Icon icon="solar:close-linear" className="h-3 w-3" aria-hidden />
@@ -171,7 +174,7 @@ export function ActiveFilterChips({
         onClick={() => onChange(EMPTY_FILTERS)}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 h-6 rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
-        Clear all
+        {t("Clear all")}
       </button>
     </div>
   );
@@ -249,12 +252,12 @@ function FilterForm({
   return (
     <>
       <SheetHeader className="h-12 shrink-0 justify-center border-b px-5 max-md:h-14">
-        <SheetTitle className="text-sm">Filters</SheetTitle>
+        <SheetTitle className="text-sm">{t("Filters")}</SheetTitle>
       </SheetHeader>
 
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="filter-activity">Last message</Label>
+          <Label htmlFor="filter-activity">{t("Last message")}</Label>
           <Select
             value={draft.activity}
             onValueChange={(v) =>
@@ -265,7 +268,7 @@ function FilterForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ACTIVITY_OPTIONS.map((o) => (
+              {ACTIVITY_OPTIONS().map((o) => (
                 <SelectItem key={o.value} value={o.value}>
                   {o.label}
                 </SelectItem>
@@ -275,7 +278,7 @@ function FilterForm({
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Stage</legend>
+          <legend className="mb-2 text-sm font-medium">{t("Stage")}</legend>
           <StagePills
             value={draft.stages}
             onChange={(stages) => setDraft((d) => ({ ...d, stages }))}
@@ -283,7 +286,7 @@ function FilterForm({
         </fieldset>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Tags</legend>
+          <legend className="mb-2 text-sm font-medium">{t("Tags")}</legend>
           <TagPicker
             value={draft.tags}
             onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
@@ -291,7 +294,9 @@ function FilterForm({
         </fieldset>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Delivery</legend>
+          <legend className="mb-1.5 text-sm font-medium">
+            {t("Delivery")}
+          </legend>
           <CheckRow
             id="filter-failed"
             checked={draft.lastMessageFailed}
@@ -299,7 +304,7 @@ function FilterForm({
               setDraft((d) => ({ ...d, lastMessageFailed: on }))
             }
           >
-            Last reply failed
+            {t("Last reply failed")}
           </CheckRow>
         </fieldset>
       </div>
@@ -312,10 +317,10 @@ function FilterForm({
           onClick={() => onSubmit(EMPTY_FILTERS)}
           disabled={nothing}
         >
-          Clear
+          {t("Clear")}
         </Button>
         <Button size="sm" onClick={() => onSubmit(draft)}>
-          Apply
+          {t("Apply")}
         </Button>
       </footer>
     </>

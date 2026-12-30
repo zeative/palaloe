@@ -1,6 +1,7 @@
+import { titled } from "@/i18n/server";
 import { ModelsView } from "./_components/models-view";
 
-export const metadata = { title: "Models" };
+export const generateMetadata = titled("Models");
 
 export default function Page() {
   return <ModelsView />;

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { isOffered } from "@/services/channels";
 import { cn } from "@/utils/classname";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ export function AnswersOn({ agentId }: { agentId: string }) {
       if (on !== channel.chatbotEnabled)
         await setReplies({ id: channel.id, chatbotEnabled: on });
     } catch (err) {
-      toast.error(`Couldn't change ${channel.name}`, {
+      toast.error(t("Couldn't change {name}", { name: channel.name }), {
         description: errorMessage(err),
       });
     } finally {
@@ -62,7 +63,7 @@ export function AnswersOn({ agentId }: { agentId: string }) {
   return (
     <section>
       <h2 className="text-subtle-foreground mb-1 text-xs font-medium">
-        Answers on
+        {t("Answers on")}
       </h2>
       {isLoading ? (
         <div className="flex flex-col gap-4 py-3">
@@ -79,12 +80,12 @@ export function AnswersOn({ agentId }: { agentId: string }) {
             const mine = isMine(channel, agentId);
             const other =
               channel.chatbotEnabled && !mine
-                ? (channel.agentConfig?.name ?? "The default")
+                ? (channel.agentConfig?.name ?? t("The default"))
                 : null;
             return (
               <li
                 key={channel.id}
-                title={channel.canSend ? undefined : "Not connected"}
+                title={channel.canSend ? undefined : t("Not connected")}
                 className={cn(
                   "flex h-11 items-center gap-2.5",
                   !channel.canSend && "opacity-45",
@@ -99,7 +100,7 @@ export function AnswersOn({ agentId }: { agentId: string }) {
                   <span className="truncate text-sm">{channel.name}</span>
                   {other ? (
                     <span className="text-subtle-foreground text-2xs truncate">
-                      {other} answers now
+                      {t("{other} answers now", { other })}
                     </span>
                   ) : null}
                 </span>
@@ -107,7 +108,7 @@ export function AnswersOn({ agentId }: { agentId: string }) {
                   checked={mine}
                   disabled={busy === channel.id || (off && !mine)}
                   onCheckedChange={(on) => void change(channel, on)}
-                  aria-label={`Answers on ${channel.name}`}
+                  aria-label={t("Answers on {name}", { name: channel.name })}
                 />
               </li>
             );

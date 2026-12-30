@@ -2,7 +2,6 @@ import {
   addDays,
   addMonths,
   addWeeks,
-  format,
   isSameMonth,
   isSameYear,
 } from "date-fns";
@@ -13,12 +12,14 @@ import { useCalendarContext } from "../calendar-context";
 import { calendarModes, type Mode } from "../calendar-types";
 import { weekDays } from "../body/day-view";
 import { nowWib } from "../wib";
+import { inWords, t, tn } from "@/i18n";
+import { format } from "@/i18n/dates";
 
-const MODE_LABEL: Record<Mode, string> = {
-  day: "Day",
-  week: "Week",
-  month: "Month",
-};
+const MODE_LABEL = inWords((): Record<Mode, string> => ({
+  day: t("Day"),
+  week: t("Week"),
+  month: t("Month"),
+}));
 const STEP: Record<Mode, (date: Date, amount: number) => Date> = {
   day: addDays,
   week: addWeeks,
@@ -46,20 +47,19 @@ export function CalendarToolbar({
   refreshing: boolean;
 }) {
   const { mode, setMode, date, setDate } = useCalendarContext();
-  const unit = MODE_LABEL[mode].toLowerCase();
 
   return (
     <div className="flex flex-col gap-3 border-b px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <Button variant="outline" size="sm" onClick={() => setDate(nowWib())}>
-            Today
+            {t("Today")}
           </Button>
           <Button
             variant="ghost"
             size="icon-sm"
             onClick={() => setDate(STEP[mode](date, -1))}
-            aria-label={`Previous ${unit}`}
+            aria-label={t("Back")}
           >
             <Icon
               icon="solar:alt-arrow-left-linear"
@@ -71,7 +71,7 @@ export function CalendarToolbar({
             variant="ghost"
             size="icon-sm"
             onClick={() => setDate(STEP[mode](date, 1))}
-            aria-label={`Next ${unit}`}
+            aria-label={t("Next")}
           >
             <Icon
               icon="solar:alt-arrow-right-linear"
@@ -89,8 +89,12 @@ export function CalendarToolbar({
           </h2>
           <span className="text-muted-foreground text-xs tabular-nums">
             {eventCount === null
-              ? "Loading events…"
-              : `${eventCount} ${eventCount === 1 ? "event" : "events"} this ${unit}`}
+              ? t("Loading events…")
+              : tn(
+                  eventCount,
+                  "{n} event|in the calendar",
+                  "{n} events|in the calendar",
+                )}
           </span>
         </div>
       </div>
@@ -106,12 +110,12 @@ export function CalendarToolbar({
               className="size-3.5 animate-spin"
               aria-hidden
             />
-            Updating…
+            {t("Updating…")}
           </span>
         ) : null}
         <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
           <Icon icon="solar:global-linear" className="size-3.5" aria-hidden />
-          Times in WIB (UTC+7)
+          {t("Times in WIB (UTC+7)")}
         </span>
         <ToggleGroup
           type="single"
@@ -119,7 +123,7 @@ export function CalendarToolbar({
           size="sm"
           value={mode}
           onValueChange={(value) => value && setMode(value as Mode)}
-          aria-label="Calendar view"
+          aria-label={t("Calendar view")}
           className="gap-0 -space-x-px"
         >
           {calendarModes.map((m) => (
@@ -128,7 +132,7 @@ export function CalendarToolbar({
               value={m}
               className="rounded-none px-3 shadow-none first:rounded-l-md last:rounded-r-md focus-visible:z-10 data-[state=on]:font-semibold"
             >
-              {MODE_LABEL[m]}
+              {MODE_LABEL()[m]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

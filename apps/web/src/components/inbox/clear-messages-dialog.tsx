@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { t } from "@/i18n";
 
 type ClearMessagesDialogProps = {
   open: boolean;
@@ -11,7 +12,7 @@ type ClearMessagesDialogProps = {
 };
 
 const errorMessage = (error: unknown) =>
-  (error as Error | null)?.message || "Couldn't delete them";
+  (error as Error | null)?.message || t("Couldn't delete them");
 
 export function ClearMessagesDialog({
   open,
@@ -44,10 +45,10 @@ export function ClearMessagesDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={handleOpenChange}
-      title="Delete every message here?"
+      title={t("Delete every message here?")}
       description={
         <>
-          The customer keeps theirs. This can&apos;t be undone.
+          {t("The customer keeps theirs. This can't be undone.")}
           {error ? (
             <p role="alert" className="text-destructive mt-2 text-xs">
               {error}
@@ -55,7 +56,7 @@ export function ClearMessagesDialog({
           ) : null}
         </>
       }
-      confirmLabel={error ? "Try again" : "Delete"}
+      confirmLabel={error ? t("Try again") : t("Delete")}
       confirmVariant="destructive"
       isConfirming={pending}
       onConfirm={handleConfirm}

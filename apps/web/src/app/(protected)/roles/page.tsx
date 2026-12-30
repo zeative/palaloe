@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { RoleList } from "./_components/role-list";
 
-export const metadata: Metadata = { title: "Roles" };
+export const generateMetadata = titled("Roles");
 
 export default function Page() {
   return <RoleList />;

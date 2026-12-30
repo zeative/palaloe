@@ -1,4 +1,5 @@
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 function Spinner({ className }: { className?: string }) {
@@ -6,7 +7,7 @@ function Spinner({ className }: { className?: string }) {
     <Icon
       icon="solar:loader-linear"
       role="status"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       className={cn("size-4 animate-spin", className)}
     />
   );

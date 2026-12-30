@@ -23,16 +23,12 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { inWords, t, tn, tx } from "@/i18n";
 import type { TSubject } from "@/services/records";
 import { useNoteActions, useTimeline } from "@/services/timeline";
 import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
-import {
-  formatClock,
-  formatDayName,
-  formatExact,
-  plural,
-} from "@/utils/format";
+import { formatClock, formatDayName, formatExact } from "@/utils/format";
 import { Amount } from "./deals";
 import { AddTask } from "./tasks";
 
@@ -72,7 +68,7 @@ export function Timeline({
       ) : null}
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load what happened"
+          title={t("Couldn't load what happened")}
           onRetry={() => void refetch()}
         />
       ) : isLoading ? (
@@ -103,7 +99,7 @@ export function Timeline({
           isLoading={more.isFetchingNextPage}
           onClick={() => void more.fetchNextPage()}
         >
-          Show more
+          {t("Show more")}
         </Button>
       ) : null}
     </div>
@@ -150,13 +146,13 @@ const Kinds = ({
   onChange: (value: "note" | "task") => void;
 }) => (
   <Segmented
-    label="What to add"
+    label={t("What to add")}
     value={value}
     onChange={onChange}
     className="h-7"
     options={[
-      { value: "note", label: "Note" },
-      { value: "task", label: "Task" },
+      { value: "note", label: t("Note") },
+      { value: "task", label: t("Task") },
     ]}
   />
 );
@@ -206,8 +202,8 @@ function NoteForm({
         maxLength={NOTE_MAX}
         rows={1}
         autoFocus={!!note}
-        aria-label="Note"
-        placeholder="Write a note"
+        aria-label={t("Note")}
+        placeholder={t("Write a note")}
         onChange={(event) => setText(event.target.value)}
         onPaste={(event) => {
           if (event.clipboardData.files.length > 0)
@@ -234,7 +230,7 @@ function NoteForm({
         <span className="flex-1" />
         {onCancel ? (
           <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
         ) : null}
         {canSave || isSaving ? (
@@ -242,9 +238,9 @@ function NoteForm({
             type="submit"
             size="xs"
             isLoading={isSaving}
-            title="Ctrl or ⌘ and Enter"
+            title={t("Ctrl or ⌘ and Enter")}
           >
-            Save
+            {t("Save")}
           </Button>
         ) : null}
       </div>
@@ -298,25 +294,26 @@ function useNames() {
   const { user } = useAuth();
   const nameOf = (id: string | null) =>
     id === user.id
-      ? "You"
-      : (team.find((one) => one.id === id)?.fullName ?? "Someone");
+      ? t("You")
+      : (team.find((one) => one.id === id)?.fullName ?? t("Someone"));
   return {
+    me: user.id,
     nameOf,
     doerOf: (doer: TDoer) =>
       doer.by === "team"
         ? nameOf(doer.userId)
         : doer.by === "ai"
-          ? "The AI"
+          ? t("The AI")
           : doer.by === "api"
-            ? (doer.name ?? "The API")
-            : "An automation",
+            ? (doer.name ?? t("The API"))
+            : t("An automation"),
   };
 }
 
 const Stage = ({ stage }: { stage: TStageThen | null }) => (
   <span className="text-foreground inline-flex items-center gap-1.5 align-bottom font-medium">
     <Dot colour={stage?.colour} />
-    {stage?.name ?? "no stage"}
+    {stage?.name ?? t("no stage")}
   </span>
 );
 const Quiet = ({ children }: { children: React.ReactNode }) => (
@@ -332,7 +329,7 @@ function Entry({
   subject: TSubject;
   id: string;
 }) {
-  const { nameOf, doerOf } = useNames();
+  const { me, nameOf, doerOf } = useNames();
   const { at } = entry;
   switch (entry.kind) {
     case "note":
@@ -354,17 +351,17 @@ function Entry({
             className="group/chat focus-visible:ring-ring/50 block rounded focus-visible:ring-2 focus-visible:outline-none"
           >
             <span className="font-medium group-hover/chat:underline">
-              {plural(entry.theirs + entry.ours, "message")}
+              {tn(entry.theirs + entry.ours, "{n} message", "{n} messages")}
             </span>
             {entry.hasAi ? (
               <Icon
                 icon="solar:sparkles-linear"
                 className="text-brand-text ml-1.5 inline size-3.5 align-[-0.15em]"
-                aria-label="The AI answered"
+                aria-label={t("The AI answered")}
               />
             ) : null}
             <span className="text-muted-foreground line-clamp-1">
-              {entry.last}
+              {NO_TEXT()[entry.last] ?? entry.last}
             </span>
           </Link>
         </Line>
@@ -373,26 +370,40 @@ function Entry({
       return (
         <Line icon="solar:megaphone-linear" at={at}>
           <Quiet>
-            {entry.status === "READ"
-              ? "Read "
-              : entry.status === "FAILED"
-                ? "Did not get "
-                : "Got "}
+            {tx(
+              entry.status === "READ"
+                ? t("Read {campaign}")
+                : entry.status === "FAILED"
+                  ? t("Did not get {campaign}")
+                  : t("Got {campaign}"),
+              {
+                campaign: (
+                  <Link
+                    href={`/${PLATFORM_META[entry.platform as TPlatform]?.channel}/campaigns/${entry.broadcastId}`}
+                    prefetch={false}
+                    className="text-foreground font-medium hover:underline"
+                  >
+                    {entry.name}
+                  </Link>
+                ),
+              },
+            )}
           </Quiet>
-          <Link
-            href={`/${PLATFORM_META[entry.platform as TPlatform]?.channel}/campaigns/${entry.broadcastId}`}
-            prefetch={false}
-            className="font-medium hover:underline"
-          >
-            {entry.name}
-          </Link>
         </Line>
       );
     case "task":
       return (
         <Line icon="solar:check-circle-bold" tone="text-success" at={at}>
-          <Quiet>{nameOf(entry.doneBy)} did </Quiet>
-          <span className="font-medium">{entry.title}</span>
+          <Quiet>
+            {tx("{who} did {task}", {
+              who: nameOf(entry.doneBy),
+              task: (
+                <span className="text-foreground font-medium">
+                  {entry.title}
+                </span>
+              ),
+            })}
+          </Quiet>
         </Line>
       );
   }
@@ -408,38 +419,40 @@ function Entry({
           }
           at={at}
         >
-          <Quiet>Added</Quiet>
+          <Quiet>{t("Added")}</Quiet>
         </Line>
       );
     case "stage":
       return (
         <Line icon="solar:flag-linear" at={at}>
-          <Quiet>{who} moved them to </Quiet>
-          <Stage stage={entry.to} />
+          <Quiet>
+            {tx("{who} moved them to {stage}", {
+              who,
+              stage: <Stage stage={entry.to} />,
+            })}
+          </Quiet>
         </Line>
       );
     case "tags":
       return (
         <Line icon="solar:tag-linear" at={at}>
-          <span className="flex flex-wrap items-center gap-1">
-            {entry.added.length > 0 ? (
-              <>
-                <Quiet>{who} added</Quiet>
-                {entry.added.map((tag) => (
+          <span className="text-muted-foreground flex flex-wrap items-center gap-1">
+            {tx(
+              entry.removed.length === 0
+                ? t("{who} added {added}")
+                : entry.added.length === 0
+                  ? t("{who} removed {removed}")
+                  : t("{who} added {added} and removed {removed}"),
+              {
+                who,
+                added: entry.added.map((tag) => (
                   <TagBadge key={tag} name={tag} />
-                ))}
-              </>
-            ) : null}
-            {entry.removed.length > 0 ? (
-              <>
-                <Quiet>
-                  {entry.added.length > 0 ? "and removed" : `${who} removed`}
-                </Quiet>
-                {entry.removed.map((tag) => (
+                )),
+                removed: entry.removed.map((tag) => (
                   <TagBadge key={tag} name={tag} />
-                ))}
-              </>
-            ) : null}
+                )),
+              },
+            )}
           </span>
         </Line>
       );
@@ -448,10 +461,13 @@ function Entry({
         <Line icon="solar:user-check-rounded-linear" at={at}>
           <Quiet>
             {entry.to === null
-              ? `${who} left them to nobody`
+              ? t("{who} left them to nobody", { who })
               : entry.doer.by === "team" && entry.doer.userId === entry.to
-                ? `${who} took them on`
-                : `${who} gave them to ${nameOf(entry.to).replace("You", "you")}`}
+                ? t("{who} took them on", { who })
+                : t("{who} gave them to {name}", {
+                    who,
+                    name: entry.to === me ? t("you") : nameOf(entry.to),
+                  })}
           </Quiet>
         </Line>
       );
@@ -459,29 +475,33 @@ function Entry({
       return (
         <Line icon="solar:buildings-2-linear" at={at}>
           <Quiet>
-            {entry.to ? `${who} put them at ` : `${who} took out their company`}
+            {entry.to
+              ? tx("{who} put them at {company}", {
+                  who,
+                  company: (
+                    <Link
+                      href={`/companies/${entry.to.id}`}
+                      prefetch={false}
+                      className="text-foreground font-medium hover:underline"
+                    >
+                      {entry.to.name}
+                    </Link>
+                  ),
+                })
+              : t("{who} took out their company", { who })}
           </Quiet>
-          {entry.to ? (
-            <Link
-              href={`/companies/${entry.to.id}`}
-              prefetch={false}
-              className="font-medium hover:underline"
-            >
-              {entry.to.name}
-            </Link>
-          ) : null}
         </Line>
       );
   }
   const { deal } = entry;
   const name =
     subject === "deal" ? (
-      <Quiet>it</Quiet>
+      t("it|a deal that someone moved, won or lost")
     ) : (
       <Link
         href={`/deals/${deal.id}`}
         prefetch={false}
-        className="font-medium hover:underline"
+        className="text-foreground font-medium hover:underline"
       >
         {deal.name}
       </Link>
@@ -494,33 +514,33 @@ function Entry({
     case "deal-added":
       return (
         <Line icon="solar:hand-money-linear" at={at}>
-          <Quiet>{who} added </Quiet>
-          {name}
+          <Quiet>{tx("{who} added {deal}", { who, deal: name })}</Quiet>
           {amount}
         </Line>
       );
     case "deal-stage":
       return (
         <Line icon="solar:round-arrow-right-linear" at={at}>
-          <Quiet>{who} moved </Quiet>
-          {name}
-          <Quiet> to </Quiet>
-          <Stage stage={entry.to} />
+          <Quiet>
+            {tx("{who} moved {deal} to {stage}", {
+              who,
+              deal: name,
+              stage: <Stage stage={entry.to} />,
+            })}
+          </Quiet>
         </Line>
       );
     case "deal-won":
       return (
         <Line icon="solar:cup-star-bold" tone="text-success" at={at}>
-          <Quiet>{who} won </Quiet>
-          {name}
+          <Quiet>{tx("{who} won {deal}", { who, deal: name })}</Quiet>
           {amount}
         </Line>
       );
     case "deal-lost":
       return (
         <Line icon="solar:close-circle-bold" tone="text-destructive" at={at}>
-          <Quiet>{who} lost </Quiet>
-          {name}
+          <Quiet>{tx("{who} lost {deal}", { who, deal: name })}</Quiet>
           {entry.reason ? (
             <span className="text-muted-foreground block">{entry.reason}</span>
           ) : null}
@@ -529,12 +549,21 @@ function Entry({
     case "deal-reopened":
       return (
         <Line icon="solar:restart-linear" at={at}>
-          <Quiet>{who} reopened </Quiet>
-          {name}
+          <Quiet>{tx("{who} reopened {deal}", { who, deal: name })}</Quiet>
         </Line>
       );
   }
 }
+
+/** What the API puts there for a message without words; anything else is the message. */
+const NO_TEXT = inWords((): Record<string, string> => ({
+  Photo: t("Photo"),
+  Video: t("Video"),
+  "Voice message": t("Voice message"),
+  File: t("File"),
+  Sticker: t("Sticker"),
+  Message: t("Message"),
+}));
 
 const logoFor = (platform: TCrmPlatform) =>
   PLATFORM_META[platform as TPlatform]?.logo ?? "solar:chat-round-dots-linear";
@@ -567,7 +596,7 @@ function NoteEntry({
       menu={
         mayDelete && !isEditing ? (
           <span className="touch:opacity-100 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
-            <RowMenu label="Actions for this note">
+            <RowMenu label={t("Actions for this note")}>
               {isMine ? (
                 <DropdownMenuItem onSelect={() => setIsEditing(true)}>
                   <Icon
@@ -575,7 +604,7 @@ function NoteEntry({
                     className="size-4"
                     aria-hidden
                   />
-                  Edit
+                  {t("Edit")}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem
@@ -587,7 +616,7 @@ function NoteEntry({
                   className="size-4"
                   aria-hidden
                 />
-                Delete
+                {t("Delete")}
               </DropdownMenuItem>
             </RowMenu>
           </span>
@@ -595,21 +624,25 @@ function NoteEntry({
       }
     >
       <p className="text-muted-foreground">
-        {author}
-        {deal ? (
-          <>
-            {" on "}
-            <Link
-              href={`/deals/${deal.id}`}
-              prefetch={false}
-              className="hover:text-foreground hover:underline"
-            >
-              {deal.name}
-            </Link>
-          </>
-        ) : null}
+        {deal
+          ? tx("{who} on {deal}", {
+              who: author,
+              deal: (
+                <Link
+                  href={`/deals/${deal.id}`}
+                  prefetch={false}
+                  className="hover:text-foreground hover:underline"
+                >
+                  {deal.name}
+                </Link>
+              ),
+            })
+          : author}
         {note.editedAt ? (
-          <span className="text-subtle-foreground text-xs"> · edited</span>
+          <span className="text-subtle-foreground text-xs">
+            {" · "}
+            {t("edited")}
+          </span>
         ) : null}
       </p>
       <div ref={menuFrom} className="bg-muted mt-1 rounded-xl rounded-tl-md">
@@ -637,8 +670,8 @@ function NoteEntry({
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title="Delete this note?"
-        confirmLabel="Delete"
+        title={t("Delete this note?")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={async () => {

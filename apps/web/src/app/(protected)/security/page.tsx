@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { SecurityView } from "./_components/security-view";
 
-export const metadata: Metadata = { title: "Security" };
+export const generateMetadata = titled("Security");
 
 export default function Page() {
   return <SecurityView />;

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 /** A label, and beside it something to press: every one starts at the same line. */
@@ -40,7 +41,7 @@ export const OpenRecord = ({ href }: { href: string }) => (
   <Link
     href={href}
     prefetch={false}
-    aria-label="Open"
+    aria-label={t("Open")}
     className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-10 grid size-7 shrink-0 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
   >
     <Icon icon="solar:arrow-right-up-linear" className="size-3.5" aria-hidden />

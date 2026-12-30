@@ -20,6 +20,7 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { StatusGlyph } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { updateAiGlobalConfig } from "@/services/ai-global-config";
 import {
   modelName,
@@ -39,7 +40,7 @@ export function ModelsView() {
     return (
       <Page narrow>
         <ErrorState
-          title="Couldn't load the providers"
+          title={t("Couldn't load the providers")}
           onRetry={() => void refetch()}
         />
       </Page>
@@ -58,10 +59,10 @@ export function ModelsView() {
           </div>
         </div>
       )}
-      <Section id="keys" title="Providers" className="border-t">
+      <Section id="keys" title={t("Providers")} className="border-t">
         <ProviderTiles providers={AI_PROVIDERS} {...tiles} />
       </Section>
-      <Section id="voices" title="Voices">
+      <Section id="voices" title={t("Voices")}>
         <ProviderTiles providers={VOICE_PROVIDERS} {...tiles} />
       </Section>
       {dialog}
@@ -91,7 +92,7 @@ function RunsOn({ data }: { data: TAiProviders }) {
         ),
       );
     } catch (error) {
-      toast.error("Couldn't change the model", {
+      toast.error(t("Couldn't change the model"), {
         description: (error as TApiError).message,
       });
     } finally {
@@ -121,17 +122,20 @@ function RunsOn({ data }: { data: TAiProviders }) {
             {data.ready || saving
               ? modelName(ref, data)
               : connected
-                ? "No model yet"
-                : "Connect a provider"}
+                ? t("No model yet")
+                : t("Connect a provider")}
           </h2>
           <p className="text-muted-foreground truncate text-sm" role="status">
             {test.isPending ? (
-              "Asking it something…"
+              t("Asking it something…")
             ) : test.data ? (
               <span className="flex items-center gap-1.5">
                 <StatusGlyph shape="done" />
                 <span className="truncate">
-                  “{test.data.reply}” in {(test.data.ms / 1000).toFixed(1)}s
+                  {t("“{reply}” in {seconds}s", {
+                    reply: test.data.reply,
+                    seconds: (test.data.ms / 1000).toFixed(1),
+                  })}
                 </span>
               </span>
             ) : test.error ? (
@@ -141,12 +145,14 @@ function RunsOn({ data }: { data: TAiProviders }) {
               </span>
             ) : chosen && data.ready ? (
               chosen.provider === "custom" ? (
-                "Runs on your own server"
+                t("Runs on your own server")
               ) : (
-                `Runs on ${AI_PROVIDER_INFO[chosen.provider].name}`
+                t("Runs on {name}", {
+                  name: AI_PROVIDER_INFO[chosen.provider].name,
+                })
               )
             ) : (
-              "With your own key"
+              t("With your own key")
             )}
           </p>
         </div>
@@ -159,7 +165,7 @@ function RunsOn({ data }: { data: TAiProviders }) {
                 isLoading={test.isPending}
                 onClick={() => test.mutate(ref)}
               >
-                Try it
+                {t("Try it")}
               </Button>
             ) : null}
             {canEdit ? (
@@ -172,7 +178,7 @@ function RunsOn({ data }: { data: TAiProviders }) {
                     size="sm"
                     isLoading={saving !== null}
                   >
-                    {data.ready ? "Change" : "Choose a model"}
+                    {data.ready ? t("Change") : t("Choose a model")}
                   </Button>
                 }
               />

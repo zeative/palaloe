@@ -18,6 +18,7 @@ import { StatusGlyph } from "@/components/status";
 import { statusOf, type Template } from "@/components/templates/shared";
 import { WORKSPACE_AREAS } from "@/app/(protected)/_constants/nav";
 import { AI_PROVIDER_INFO, parseModelRef } from "@palaloe/contracts";
+import { inWords, t } from "@/i18n";
 import { useAiProviders } from "@/services/ai-providers";
 import { useGetBroadcasts } from "@/services/campaigns";
 import { useGetTemplates } from "@/services/templates";
@@ -154,7 +155,7 @@ function Group({
             href={href}
             className="text-subtle-foreground hover:text-foreground focus-visible:ring-sidebar-ring/50 flex h-7 items-center rounded-lg pl-[3.375rem] text-xs focus-visible:ring-2 focus-visible:outline-none"
           >
-            {nf.format(total - shown)} more
+            {t("{n} more", { n: total - shown })}
           </Link>
         </li>
       ) : null}
@@ -167,10 +168,14 @@ const glyph = (icon: string) => (
 );
 
 /** The pages of the AI with nothing listed under them. */
-const SETTINGS =
-  WORKSPACE_AREAS.find(({ id }) => id === "ai")?.items.filter(({ url }) =>
-    ["/ai-chats", "/ai-calls", "/ai-tools", "/ai-models"].includes(url),
-  ) ?? [];
+const SETTINGS = inWords(
+  () =>
+    WORKSPACE_AREAS()
+      .find(({ id }) => id === "ai")
+      ?.items.filter(({ url }) =>
+        ["/ai-chats", "/ai-calls", "/ai-tools", "/ai-models"].includes(url),
+      ) ?? [],
+);
 
 export function AiTree() {
   const pathname = usePathname();
@@ -187,11 +192,14 @@ export function AiTree() {
     <>
       {may("ai") ? (
         <Group
-          title="Agents"
+          title={t("Agents")}
           href="/ai-agents"
           icon="solar:bot-linear"
           add={
-            may("ai", "edit") && { href: "/ai-agents/new", label: "New agent" }
+            may("ai", "edit") && {
+              href: "/ai-agents/new",
+              label: t("New agent"),
+            }
           }
           total={agents.length}
           shown={Math.min(agents.length, SHOWN)}
@@ -212,15 +220,15 @@ export function AiTree() {
         </Group>
       ) : null}
       {may("knowledge") ? (
-        <Segment name="Knowledge">
+        <Segment name={t("Knowledge")}>
           <Group
-            title="Documents"
+            title={t("Documents")}
             href="/knowledgebase/documents"
             icon="solar:book-2-linear"
             add={
               may("knowledge", "edit") && {
                 href: "/knowledgebase/documents/new",
-                label: "New document",
+                label: t("New document"),
               }
             }
             total={documents?.totalData}
@@ -241,7 +249,7 @@ export function AiTree() {
                     entry.vectorStatus === "FAILED" ? (
                       <StatusGlyph shape="failed" className="size-3.5" />
                     ) : entry.isActive ? null : (
-                      "Off"
+                      t("Off")
                     )
                   }
                 />
@@ -249,13 +257,13 @@ export function AiTree() {
             })}
           </Group>
           <Group
-            title="FAQs"
+            title={t("FAQs")}
             href="/knowledgebase/faqs"
             icon="solar:question-circle-linear"
             add={
               may("knowledge", "edit") && {
                 href: "/knowledgebase/faqs?new=1",
-                label: "New FAQ",
+                label: t("New FAQ"),
               }
             }
             total={faqs?.totalData}
@@ -276,9 +284,9 @@ export function AiTree() {
         </Segment>
       ) : null}
       {may("ai") ? (
-        <Segment name="Settings">
+        <Segment name={t("Settings")}>
           <ul className="flex flex-col gap-px">
-            {SETTINGS.map(({ url, title, icon, iconOn }) => (
+            {SETTINGS().map(({ url, title, icon, iconOn }) => (
               <PanelLink
                 key={url}
                 href={url}
@@ -291,7 +299,7 @@ export function AiTree() {
                     <span className="bg-brand block size-2 rounded-full" />
                   ) : runsOn ? (
                     runsOn.provider === "custom" ? (
-                      "Own"
+                      t("Own")
                     ) : (
                       AI_PROVIDER_INFO[runsOn.provider].name
                     )
@@ -328,7 +336,7 @@ function campaignNote(campaign: Campaign, receipts: boolean) {
 export function SendTree({ channel }: { channel: TSendChannel }) {
   const pathname = usePathname();
   const mayAdd = useMay()("campaigns", "edit");
-  const { type, receipts } = SENDING[channel];
+  const { type, receipts } = SENDING()[channel];
   const mine = <T extends { channel?: { type: string } | null }>(items: T[]) =>
     items.filter((item) => (item.channel?.type ?? type) === type);
   const campaigns = mine(
@@ -339,11 +347,14 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
   return (
     <>
       <Group
-        title="Campaigns"
+        title={t("Campaigns")}
         href={`${base}/campaigns`}
         icon="solar:megaphone-linear"
         add={
-          mayAdd && { href: `${base}/campaigns/create`, label: "New campaign" }
+          mayAdd && {
+            href: `${base}/campaigns/create`,
+            label: t("New campaign"),
+          }
         }
         total={campaigns.length}
         shown={Math.min(campaigns.length, SHOWN)}
@@ -351,7 +362,7 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
         {campaigns.slice(0, SHOWN).map((campaign) => {
           const href = `${base}/campaigns/${campaign.id}`;
           const { shape } =
-            CAMPAIGN_STATUS[campaign.status] ?? CAMPAIGN_STATUS.DRAFT;
+            CAMPAIGN_STATUS()[campaign.status] ?? CAMPAIGN_STATUS().DRAFT;
           return (
             <PanelLink
               inside
@@ -367,11 +378,14 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
         })}
       </Group>
       <Group
-        title="Templates"
+        title={t("Templates")}
         href={`${base}/templates`}
         icon="solar:panels-top-left-linear"
         add={
-          mayAdd && { href: `${base}/templates/create`, label: "New template" }
+          mayAdd && {
+            href: `${base}/templates/create`,
+            label: t("New template"),
+          }
         }
         total={templates.length}
         shown={Math.min(templates.length, SHOWN)}

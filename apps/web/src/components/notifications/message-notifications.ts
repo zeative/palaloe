@@ -1,6 +1,7 @@
 import type { TTask } from "@palaloe/contracts";
 import { toast } from "sonner";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { inWords, said, t } from "@/i18n";
 import type { TChat, TLiveEvent } from "@/services/inbox/types";
 import { leaveTo } from "@/utils/api";
 import { playSound } from "./audio";
@@ -8,13 +9,13 @@ import { type TWhose, readNotificationPrefs } from "./notification-prefs";
 
 /** Tells of what happens in the inbox, each thing the way this person wants it. */
 
-const MEDIA_LABEL: Record<string, string> = {
-  image: "Photo",
-  video: "Video",
-  audio: "Voice message",
-  document: "Document",
-  sticker: "Sticker",
-};
+const MEDIA_LABEL = inWords((): Record<string, string> => ({
+  image: t("Photo"),
+  video: t("Video"),
+  audio: t("Voice message"),
+  document: t("Document"),
+  sticker: t("Sticker"),
+}));
 
 /** Handed-over chats already announced: later changes to them stay quiet. */
 const announced = new Set<string>();
@@ -86,7 +87,7 @@ export function remindOf({ id, title, contact, deal }: TTask) {
   if (!tasks.banner) return;
   toast(title, { id: `task-${id}`, description: about || undefined });
   show({
-    title: about ? `Task · ${about}` : "Task",
+    title: about ? t("Task · {what}", { what: about }) : t("Task"),
     body: title,
     tag: `task-${id}`,
     path: "/tasks",
@@ -118,8 +119,10 @@ export function alertAbout({ platform, kind, data }: TLiveEvent, me: string) {
       banner(
         platform,
         conversationId,
-        "A chat needs a person",
-        escalationReason ?? "The AI handed this chat to the team.",
+        t("A chat needs a person"),
+        escalationReason
+          ? said(escalationReason)
+          : t("The AI handed this chat to the team."),
       );
     return;
   }
@@ -133,10 +136,10 @@ export function alertAbout({ platform, kind, data }: TLiveEvent, me: string) {
       banner(
         platform,
         conversation.id,
-        conversation.contact?.name ?? "Customer",
+        conversation.contact?.name ?? t("Customer"),
         `${message.authorName ? `${message.authorName}: ` : ""}${
           message.content.trim() ||
-          (MEDIA_LABEL[message.mediaType ?? ""] ?? "New message")
+          (MEDIA_LABEL()[message.mediaType ?? ""] ?? t("New message"))
         }`,
       );
   }

@@ -3,6 +3,7 @@
 import { FILE_DETECTORS, LINK_DETECTORS } from "@palaloe/contracts";
 import { ErrorState } from "@/components/error-state";
 import { Page, Section } from "@/components/page";
+import { t } from "@/i18n";
 import { useChecks } from "@/services/scans";
 import { Checks } from "./checks";
 
@@ -13,23 +14,23 @@ export function SecurityView() {
     <Page narrow>
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the settings"
+          title={t("Couldn't load the settings")}
           onRetry={() => void refetch()}
         />
       ) : (
         <>
-          <Section id="files" title="Malware detection">
+          <Section id="files" title={t("Malware detection")}>
             <Checks
               what="files"
-              label="Malware detection"
+              label={t("Malware detection")}
               code="tree/main/apps/api/src/pkg/scan"
               detectors={FILE_DETECTORS}
             />
           </Section>
-          <Section id="links" title="Scam links">
+          <Section id="links" title={t("Scam links")}>
             <Checks
               what="links"
-              label="Scam link warnings"
+              label={t("Scam link warnings")}
               code="blob/main/packages/contracts/src/links.ts"
               detectors={LINK_DETECTORS}
             />

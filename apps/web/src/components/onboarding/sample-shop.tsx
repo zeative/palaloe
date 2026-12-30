@@ -7,6 +7,7 @@ import { useState } from "react";
 import { isFullBleedRoute } from "@/app/(protected)/_constants/nav";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { useOnboarding, useSampleShop } from "@/services/onboarding";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -27,7 +28,7 @@ export function OpenSampleShop(
         load.mutate(undefined, { onSuccess: () => router.push("/inbox") })
       }
     >
-      Open the sample
+      {t("Open the sample")}
     </Button>
   );
 }
@@ -44,7 +45,7 @@ export function SampleShopStrip({ className }: { className?: string }) {
 
   return (
     <aside
-      aria-label="Sample shop"
+      aria-label={t("Sample shop")}
       className={cn(
         "bg-background flex shrink-0 items-center gap-x-2 border-b px-(--gutter) py-1 text-xs max-md:h-10 max-md:pr-1.5",
         className,
@@ -56,9 +57,9 @@ export function SampleShopStrip({ className }: { className?: string }) {
         aria-hidden
       />
       <p className="min-w-0 flex-1">
-        <span className="font-medium">Sample shop</span>
+        <span className="font-medium">{t("Sample shop")}</span>
         <span className="text-muted-foreground max-md:hidden">
-          . Nothing you send leaves.
+          . {t("Nothing you send leaves.")}
         </span>
       </p>
       <div
@@ -69,7 +70,7 @@ export function SampleShopStrip({ className }: { className?: string }) {
       >
         {data.steps.channel ? null : (
           <Button asChild variant="ghost" size="xs" className="hover:bg-input">
-            <Link href="/get-started">Connect your own</Link>
+            <Link href="/get-started">{t("Connect your own")}</Link>
           </Button>
         )}
         <Button
@@ -78,15 +79,15 @@ export function SampleShopStrip({ className }: { className?: string }) {
           className="hover:bg-input"
           onClick={() => setAsking(true)}
         >
-          Remove
+          {t("Remove")}
         </Button>
       </div>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title="Remove the sample shop?"
-        description="What you added yourself stays."
-        confirmLabel="Remove"
+        title={t("Remove the sample shop?")}
+        description={t("What you added yourself stays.")}
+        confirmLabel={t("Remove")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={async () => {

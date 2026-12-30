@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { inWords, said, t, tn } from "@/i18n";
 import {
   getAiGlobalConfig,
   updateAiGlobalConfig,
@@ -32,37 +33,44 @@ import { useOwnToolActions, useOwnTools } from "@/services/own-tools";
 import { CanEditProvider, useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
-import { plural } from "@/utils/format";
 import { McpServers } from "./mcp-servers";
 import { ToolEditor } from "./tool-editor";
 
 /** To start from: the hard part of the first one is to think of it. */
-const STARTERS: Pick<
-  TOwnToolRequest,
-  "name" | "when" | "inputs" | "isAction"
->[] = [
-  {
-    name: "Check membership",
-    when: "The customer asks whether they are a member, until when, or what they get as one",
-  },
-  {
-    name: "Look up a payment",
-    when: "The customer asks whether their payment came in",
-    inputs: [{ name: "Invoice", kind: "text", about: "Like INV-2041" }],
-  },
-  {
-    name: "Book a meeting",
-    when: "The customer wants to meet and has said when",
-    inputs: [
-      { name: "Day", kind: "date" },
-      { name: "Time", kind: "text", about: "24 hours, like 14:00" },
-      { name: "About", kind: "text", isRequired: false },
-    ],
-    isAction: true,
-  },
-];
+const STARTERS = inWords(
+  (): Pick<TOwnToolRequest, "name" | "when" | "inputs" | "isAction">[] => [
+    {
+      name: t("Check membership"),
+      when: t(
+        "The customer asks whether they are a member, until when, or what they get as one",
+      ),
+    },
+    {
+      name: t("Look up a payment"),
+      when: t("The customer asks whether their payment came in"),
+      inputs: [{ name: t("Invoice"), kind: "text", about: t("Like INV-2041") }],
+    },
+    {
+      name: t("Book a meeting"),
+      when: t("The customer wants to meet and has said when"),
+      inputs: [
+        { name: t("Day"), kind: "date" },
+        { name: t("Time"), kind: "text", about: t("24 hours, like 14:00") },
+        {
+          name: t("About|what a meeting is about"),
+          kind: "text",
+          isRequired: false,
+        },
+      ],
+      isAction: true,
+    },
+  ],
+);
 
-type TEditing = { tool?: TOwnTool; draft?: (typeof STARTERS)[number] };
+type TEditing = {
+  tool?: TOwnTool;
+  draft?: ReturnType<typeof STARTERS>[number];
+};
 
 /** Everything the AI can do while it talks to a customer. */
 export function ToolsView() {
@@ -77,15 +85,15 @@ export function ToolsView() {
       narrow
       actions={
         mayConnect ? (
-          <AddButton onClick={() => setEditing({})}>New tool</AddButton>
+          <AddButton onClick={() => setEditing({})}>{t("New tool")}</AddButton>
         ) : null
       }
     >
       <CanEditProvider value={mayConnect}>
-        <Section id="own-tools" title="Yours">
+        <Section id="own-tools" title={t("Yours")}>
           {isError && !data ? (
             <ErrorState
-              title="Couldn't load them"
+              title={t("Couldn't load them")}
               onRetry={() => void refetch()}
             />
           ) : !data ? (
@@ -103,7 +111,7 @@ export function ToolsView() {
             </ul>
           ) : mayConnect ? (
             <ul className="flex flex-wrap gap-1.5">
-              {STARTERS.map((draft) => (
+              {STARTERS().map((draft) => (
                 <li key={draft.name}>
                   <Button
                     variant="outline"
@@ -117,7 +125,7 @@ export function ToolsView() {
               ))}
             </ul>
           ) : (
-            <span className="text-subtle-foreground text-sm">None</span>
+            <span className="text-subtle-foreground text-sm">{t("None")}</span>
           )}
         </Section>
         <McpServers />
@@ -134,8 +142,8 @@ export function ToolsView() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`Delete ${removing?.name ?? ""}?`}
-        confirmLabel="Delete"
+        title={t("Delete {name}?", { name: removing?.name })}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -182,23 +190,25 @@ function OwnTool({
           {problem ? (
             <span
               className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs"
-              title={problem}
+              title={said(problem)}
             >
               <StatusGlyph shape="failed" className="size-3.5" />
-              <span className="truncate">{problem}</span>
+              <span className="truncate">{said(problem)}</span>
             </span>
           ) : (
             <span className="text-subtle-foreground truncate text-xs">
               {hostOf(url)}
-              {runs > 0 ? `, used ${plural(runs, "time")}` : null}
+              {runs > 0
+                ? `, ${tn(runs, "used {n} time", "used {n} times")}`
+                : null}
             </span>
           )}
         </span>
       </button>
-      <RowMenu label={`More for ${name}`}>
+      <RowMenu label={t("More for {name}", { name })}>
         <DropdownMenuItem onSelect={onEdit}>
           <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-          Change
+          {t("Change")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -210,7 +220,7 @@ function OwnTool({
             className="size-4"
             aria-hidden
           />
-          Delete
+          {t("Delete")}
         </DropdownMenuItem>
       </RowMenu>
       <Switch
@@ -226,13 +236,13 @@ function OwnTool({
 // --- What comes with it -------------------------------------------------------------
 
 /** What each does, for a person: its own description is written for the model. */
-const BUILT_IN: Record<string, string> = {
-  search_products: "Find products and prices",
-  check_order: "Look up the customer's orders",
-  save_deal: "Write down a deal",
-  remind_team: "Remind the team",
-  escalate_to_human: "Hand over to a person",
-};
+const BUILT_IN = inWords((): Record<string, string> => ({
+  search_products: t("Find products and prices"),
+  check_order: t("Look up the customer's orders"),
+  save_deal: t("Write down a deal"),
+  remind_team: t("Remind the team"),
+  escalate_to_human: t("Hand over to a person"),
+}));
 const CONFIG = ["ai-global-config"] as const;
 
 function BuiltIn() {
@@ -260,12 +270,12 @@ function BuiltIn() {
     onSettled: () => void client.invalidateQueries({ queryKey: CONFIG }),
   });
   return (
-    <Section id="tools" title="Built in">
+    <Section id="tools" title={t("Built in")}>
       {!data ? (
         <Skeleton className="h-40 w-full" />
       ) : (
         data.toolConfigs.map((tool) => {
-          const label = BUILT_IN[tool.name] ?? tool.name.replaceAll("_", " ");
+          const label = BUILT_IN()[tool.name] ?? tool.name.replaceAll("_", " ");
           const isMissing = tool.available === false;
           return (
             <SettingRow key={tool.name} label={label}>
@@ -276,11 +286,11 @@ function BuiltIn() {
                       href="/accounts"
                       className="tap text-muted-foreground hover:text-foreground shrink-0 text-xs whitespace-nowrap"
                     >
-                      Connect your store
+                      {t("Connect your store")}
                     </Link>
                   ) : (
                     <span className="text-subtle-foreground text-xs">
-                      No store connected
+                      {t("No store connected")}
                     </span>
                   )
                 ) : null}

@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/icon";
 import { REPOSITORY } from "@/constants/brand";
+import { t } from "@/i18n";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 
@@ -13,7 +14,7 @@ const shortCount = (count: number) =>
 
 /** "1 star", "842 stars", "1.2k stars". */
 export const starsOf = (count: number) =>
-  `${shortCount(count)} ${count === 1 ? "star" : "stars"}`;
+  count === 1 ? t("1 star") : t("{count} stars", { count: shortCount(count) });
 
 /**
  * That this is open source, and how many liked it enough to say so. An owner can
@@ -29,8 +30,8 @@ export function GithubStar({ className }: { className?: string }) {
       rel="noreferrer"
       aria-label={
         stars === null
-          ? "Open source on GitHub"
-          : `Open source on GitHub, ${starsOf(stars)}`
+          ? t("Open source on GitHub")
+          : t("Open source on GitHub, {stars}", { stars: starsOf(stars) })
       }
       className={cn(
         "border-input hover:border-subtle-foreground/50 focus-visible:ring-ring/50 inline-flex h-8 shrink-0 items-center gap-2 rounded-full border pr-3 pl-2.5 text-sm font-medium transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
@@ -45,7 +46,7 @@ export function GithubStar({ className }: { className?: string }) {
           aria-hidden
         />
         <span className="tabular-nums">
-          {stars === null ? "Star" : shortCount(stars)}
+          {stars === null ? t("Star") : shortCount(stars)}
         </span>
       </span>
     </a>

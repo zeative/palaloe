@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { mediaSrc } from "@/utils/media-url";
 import { Icon } from "@/components/icon";
 import { useState } from "react";
@@ -89,7 +90,7 @@ function Media({
           />
           {url ? (
             <span className="text-2xs max-w-full truncate">
-              {failed === url ? "Couldn't load" : fileNameOf(url)}
+              {failed === url ? t("Couldn't load") : fileNameOf(url)}
             </span>
           ) : null}
         </span>
@@ -129,7 +130,7 @@ function WhatsAppMessage({
             !body?.trim() && "text-[#8696a0]",
           )}
         >
-          {body?.trim() ? marked(body.trim()) : "Your message"}
+          {body?.trim() ? marked(body.trim()) : t("Your message")}
         </p>
         {footer?.trim() ? (
           <p className="text-xs text-[#667781] dark:text-[#8696a0]">{footer}</p>
@@ -141,7 +142,7 @@ function WhatsAppMessage({
           className="flex items-center justify-center gap-1.5 border-t border-[#e9edef] px-3 py-2 text-sm font-medium text-[#008069] dark:border-[#2f3b43] dark:text-[#00a884]"
         >
           <Icon
-            icon={BUTTON_META[button.type]?.icon ?? "solar:reply-linear"}
+            icon={BUTTON_META()[button.type]?.icon ?? "solar:reply-linear"}
             className="size-3.5"
             aria-hidden
           />
@@ -191,7 +192,7 @@ function InstagramMessage({
             !text && "text-black/45 dark:text-white/45",
           )}
         >
-          {text ? marked(text) : "Your message"}
+          {text ? marked(text) : t("Your message")}
         </p>
       </div>
     </div>

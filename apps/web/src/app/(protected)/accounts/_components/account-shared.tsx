@@ -7,6 +7,7 @@ import {
   isMarketplacePlatform,
 } from "@/constants/platforms";
 import type { TStatusShape, TStatusTone } from "@/components/status";
+import { said, t } from "@/i18n";
 import { getError } from "@/utils/api";
 import { formatDate } from "@/utils/format";
 
@@ -62,7 +63,7 @@ export const handleOf = (
   // Its name is its handle.
   if (a.type === "TIKTOK" || a.type === "DISCORD") return null;
   if (!a.marketplace) return null;
-  return `Shop ${a.marketplace.shopId}`;
+  return t("Shop {id}", { id: a.marketplace.shopId });
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -87,26 +88,26 @@ function marketplaceHealth(
   now: number,
 ): Health {
   if (!shop || shop.status === "DISCONNECTED")
-    return { rank: 2, shape: "off", label: "Disconnected" };
+    return { rank: 2, shape: "off", label: t("Disconnected") };
   if (shop.status === "REAUTH_REQUIRED")
     return {
       rank: 0,
       shape: "failed",
-      label: "Needs reconnecting",
-      detail: shop.lastError ?? undefined,
+      label: t("Needs reconnecting"),
+      detail: shop.lastError ? said(shop.lastError) : undefined,
     };
   const ends = shop.authorizationExpiresAt;
   if (ends) {
     const left = new Date(ends).getTime() - now;
     if (left <= 0)
-      return { rank: 0, shape: "failed", label: "Needs reconnecting" };
+      return { rank: 0, shape: "failed", label: t("Needs reconnecting") };
     if (left <= 14 * DAY)
       return {
         rank: 1,
         shape: "waiting",
         tone: "warning",
-        label: `Ends ${formatDate(ends)}`,
-        detail: "The seller's approval runs out. Reconnect before then.",
+        label: t("Ends {day}", { day: formatDate(ends) }),
+        detail: t("The seller's approval runs out. Reconnect before then."),
       };
   }
   if (shop.lastError)
@@ -114,10 +115,10 @@ function marketplaceHealth(
       rank: 1,
       shape: "waiting",
       tone: "warning",
-      label: "Trying again",
-      detail: shop.lastError,
+      label: t("Trying again"),
+      detail: said(shop.lastError),
     };
-  return { rank: 3, shape: "done", label: "Connected" };
+  return { rank: 3, shape: "done", label: t("Connected") };
 }
 
 /** A WhatsApp or Instagram account is as healthy as the token behind it. */
@@ -125,27 +126,27 @@ export function healthOf(account: Account, now: number): Health {
   if (isMarketplaceAccount(account))
     return marketplaceHealth(account.marketplace, now);
   if (!account.connected)
-    return { rank: 2, shape: "off", label: "Disconnected" };
+    return { rank: 2, shape: "off", label: t("Disconnected") };
   const { expiresAt, problem } = account.token ?? {};
   const left = expiresAt ? new Date(expiresAt).getTime() - now : Infinity;
-  if (left <= 0) return { rank: 0, shape: "failed", label: "Token ended" };
+  if (left <= 0) return { rank: 0, shape: "failed", label: t("Token ended") };
   if (problem)
     return {
       rank: 1,
       shape: "waiting",
       tone: "warning",
-      label: "Needs a look",
-      detail: problem,
+      label: t("Needs a look"),
+      detail: said(problem),
     };
   if (left <= 14 * DAY)
     return {
       rank: 1,
       shape: "waiting",
       tone: "warning",
-      label: `Ends ${formatDate(expiresAt as string)}`,
-      detail: "The token runs out then. Paste a new one before.",
+      label: t("Ends {day}", { day: formatDate(expiresAt as string) }),
+      detail: t("The token runs out then. Paste a new one before."),
     };
-  return { rank: 3, shape: "done", label: "Connected" };
+  return { rank: 3, shape: "done", label: t("Connected") };
 }
 
 export const errorText = (error: unknown) => getError(error).message;

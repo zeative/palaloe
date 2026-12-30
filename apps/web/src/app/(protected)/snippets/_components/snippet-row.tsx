@@ -7,8 +7,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { t, tn } from "@/i18n";
 import type { TSnippet } from "@/services/snippet/types";
-import { plural } from "@/utils/format";
 
 /** What is typed, and what comes out of it. */
 export function SnippetRow({
@@ -20,7 +20,7 @@ export function SnippetRow({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const channel = SNIPPET_CHANNEL_META[snippet.channel];
+  const channel = SNIPPET_CHANNEL_META()[snippet.channel];
   const files = snippet.attachments.length;
   return (
     <li className="group/row hover:bg-accent/35 relative -mx-3 flex gap-x-6 gap-y-2 rounded-2xl px-3 py-3 transition-colors duration-(--duration-fast) max-sm:flex-col">
@@ -38,7 +38,7 @@ export function SnippetRow({
             <Icon
               icon={channel.icon}
               className="size-3.5 shrink-0"
-              aria-label={`Only on ${channel.label}`}
+              aria-label={t("Only on {name}", { name: channel.label })}
             />
           )}
           <span className="truncate">{snippet.title}</span>
@@ -57,15 +57,19 @@ export function SnippetRow({
               className="size-3.5"
               aria-hidden
             />
-            {plural(files, "file")}
+            {tn(files, "{n} file", "{n} files")}
           </span>
         ) : null}
       </div>
       <span className="relative z-10 pt-1 max-sm:absolute max-sm:top-2 max-sm:right-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
-        <RowMenu label={`More actions for /${snippet.shortcut}`}>
+        <RowMenu
+          label={t("More actions for /{shortcut}", {
+            shortcut: snippet.shortcut,
+          })}
+        >
           <DropdownMenuItem onSelect={onEdit}>
             <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-            Edit
+            {t("Edit")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -77,7 +81,7 @@ export function SnippetRow({
               className="size-4"
               aria-hidden
             />
-            Delete
+            {t("Delete")}
           </DropdownMenuItem>
         </RowMenu>
       </span>

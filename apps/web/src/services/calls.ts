@@ -17,6 +17,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { playSound } from "@/components/notifications/audio";
+import { t } from "@/i18n";
 import { hangUp, openMicrophone, speak, useOnCall } from "@/utils/call-audio";
 import { type TApiError, getParams, request } from "@/utils/api";
 
@@ -133,7 +134,7 @@ export function useCallActions() {
       mutationFn: (chatId: string) =>
         request<null>("post", crm.conversationMayCall(chatId)),
       onSuccess: (_, chatId) => {
-        toast.success("They were asked");
+        toast.success(t("They were asked"));
         void client.invalidateQueries({ queryKey: ["calls", "may", chatId] });
       },
       onError,

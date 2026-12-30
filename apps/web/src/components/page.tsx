@@ -9,6 +9,7 @@ import { findNav, hasPanel, phoneBack } from "@/app/(protected)/_constants/nav";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
+import { t } from "@/i18n";
 import { useCanEdit } from "@/stores/auth";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
@@ -54,7 +55,7 @@ function PanelButton() {
     <Button
       variant="ghost"
       size="icon-xs"
-      aria-label="Open the side panel"
+      aria-label={t("Open the side panel")}
       onClick={toggleSidebar}
       className="text-muted-foreground -ml-1.5 max-md:hidden"
     >
@@ -109,7 +110,7 @@ export function Page({
                 <Link
                   href={up.href}
                   onClick={back?.onClick}
-                  aria-label={`Back to ${up.label}`}
+                  aria-label={t("Back to {page}", { page: up.label })}
                   className="active:bg-accent focus-visible:ring-ring/50 -ml-2.5 grid size-10 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none md:hidden"
                 >
                   <Icon
@@ -335,11 +336,11 @@ export function RefreshFailed({
           onClick={onRetry}
           disabled={retrying}
         >
-          {retrying ? "Retrying…" : "Retry"}
+          {retrying ? t("Retrying…") : t("Retry")}
         </Button>
       }
     >
-      Couldn&apos;t refresh {what}. These are the last ones loaded.
+      {t("Couldn't refresh {what}. These are the last ones loaded.", { what })}
     </Notice>
   );
 }

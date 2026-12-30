@@ -4,6 +4,7 @@ import { Icon } from "@/components/icon";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "@/i18n";
 import { getAllSnippet } from "@/services/snippet";
 import type { TSnippet, TSnippetChannel } from "@/services/snippet/types";
 import { cn } from "@/utils/classname";
@@ -194,16 +195,16 @@ export function SnippetPickerPanel({
     >
       <div className="text-muted-foreground flex items-center justify-between gap-2 border-b px-3 py-2 text-xs font-medium">
         <span className="truncate">
-          {query ? `Snippets matching “/${query}”` : "Snippets"}
+          {query ? t("Snippets matching “/{query}”", { query }) : t("Snippets")}
         </span>
         <span className="hidden shrink-0 font-normal sm:inline">
-          ↑↓ to move · Enter to insert · Esc
+          {t("↑↓ to move · Enter to insert · Esc")}
         </span>
         <button
           type="button"
           onClick={onClose}
           className="hover:bg-muted touch:-my-1.5 touch:-mr-2 touch:size-9 grid shrink-0 place-items-center rounded p-0.5 sm:hidden"
-          aria-label="Close snippets"
+          aria-label={t("Close snippets")}
         >
           <Icon icon="solar:close-linear" className="size-3.5" aria-hidden />
         </button>
@@ -216,38 +217,38 @@ export function SnippetPickerPanel({
             className="size-4 animate-spin"
             aria-hidden
           />
-          Loading snippets…
+          {t("Loading snippets…")}
         </div>
       ) : isError ? (
         <div className="text-muted-foreground flex items-center justify-between gap-2 px-3 py-3 text-sm">
-          <span>Couldn&apos;t load snippets.</span>
+          <span>{t("Couldn't load snippets.")}</span>
           <button
             type="button"
             className="text-primary font-medium hover:underline"
             onClick={onRetry}
           >
-            Retry
+            {t("Retry")}
           </button>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col gap-1 px-3 py-3 text-sm">
           <span className="text-muted-foreground">
             {query
-              ? `No snippet matches “/${query}”.`
-              : "No snippets for this channel yet."}
+              ? t("No snippet matches “/{query}”.", { query })
+              : t("No snippets for this channel yet.")}
           </span>
           <Link
             href="/snippets"
             className="text-primary font-medium hover:underline"
           >
-            Manage snippets
+            {t("Manage snippets")}
           </Link>
         </div>
       ) : (
         <ul
           ref={listRef}
           role="listbox"
-          aria-label="Snippets"
+          aria-label={t("Snippets")}
           className="custom-scrollbar max-h-64 overflow-y-auto"
         >
           {items.map((s, i) => (
@@ -285,7 +286,7 @@ export function SnippetPickerPanel({
                   ) : null}
                 </span>
                 <span className="text-muted-foreground line-clamp-1 text-xs">
-                  {s.content || "Attachments only"}
+                  {s.content || t("Attachments only")}
                 </span>
               </button>
             </li>

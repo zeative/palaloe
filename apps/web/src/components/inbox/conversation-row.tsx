@@ -2,6 +2,7 @@
 
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import type { TChat, TChatMessage } from "@/services/inbox";
 import { cn } from "@/utils/classname";
 import { ChatAvatar } from "./chat-avatar";
@@ -25,7 +26,7 @@ export function UnreadCount({
       )}
     >
       {count > 99 ? "99+" : count}
-      <span className="sr-only"> unread</span>
+      <span className="sr-only"> {t("unread")}</span>
     </span>
   );
 }
@@ -41,7 +42,7 @@ function whoSaid(
   // Ticks say it went out from here; only a colleague needs a name.
   if (sender === "AGENT") {
     const name = senderUserId && agentName(senderUserId);
-    return !name || name === "You" ? null : `${name}: `;
+    return !name || name === t("You") ? null : `${name}: `;
   }
   return authorName ? `${authorName}: ` : null;
 }
@@ -51,7 +52,7 @@ export function ConversationRow({
   chat,
   showChannel,
   showAccount,
-  agentName = () => "You",
+  agentName = () => t("You"),
   active,
   onOpen,
   ...props
@@ -65,7 +66,7 @@ export function ConversationRow({
   active: boolean;
   onOpen: () => void;
 }) {
-  const name = chat.contact?.name ?? "Unknown";
+  const name = chat.contact?.name ?? t("Unknown");
   const last = chat.messages[0];
   const isGroup = chat.contact?.isGroup;
   // A chat the AI is answering is not waiting on anyone, nor is an ended one,
@@ -134,7 +135,7 @@ export function ConversationRow({
           ) : null}
           <span className="truncate">
             {last && preview ? whoSaid(last, agentName) : null}
-            {preview || "No messages yet"}
+            {preview || t("No messages yet")}
           </span>
         </span>
       </span>
@@ -143,7 +144,9 @@ export function ConversationRow({
         <span
           title={
             waiting && last
-              ? `Waiting for a reply since ${formatListTime(last.createdAt)}`
+              ? t("Waiting for a reply since {time}", {
+                  time: formatListTime(last.createdAt),
+                })
               : undefined
           }
           className={cn(
@@ -162,13 +165,13 @@ export function ConversationRow({
             <Icon
               icon="solar:danger-circle-bold"
               className="text-destructive size-4"
-              aria-label="Escalated"
+              aria-label={t("Escalated")}
             />
           ) : ended ? (
             <Icon
               icon="solar:check-circle-linear"
               className="text-subtle-foreground size-3.5"
-              aria-label="Ended"
+              aria-label={t("Ended")}
             />
           ) : null}
           <UnreadCount count={chat.unreadCount} />

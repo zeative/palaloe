@@ -16,6 +16,7 @@ import { Page, RefreshFailed } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { logoOf } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { updateAiAgentConfig } from "@/services/ai-agent-config";
 import { cn } from "@/utils/classname";
 import {
@@ -69,9 +70,14 @@ function useToggleActive() {
       queryClient.setQueryData<AgentsResponse>(AGENTS_KEY, (old) =>
         patchAgent(old, agent.id, { isActive: !next }),
       );
-      toast.error(`Couldn't turn ${agent.name} ${next ? "on" : "off"}`, {
-        description: errorMessage(err),
-      });
+      toast.error(
+        next
+          ? t("Couldn't turn on {name}", { name: agent.name })
+          : t("Couldn't turn off {name}", { name: agent.name }),
+        {
+          description: errorMessage(err),
+        },
+      );
     } finally {
       setPending((s) => {
         const copy = new Set(s);
@@ -107,7 +113,7 @@ function AgentCard({
           checked={agent.isActive}
           disabled={toggling}
           onCheckedChange={onToggle}
-          aria-label={`${agent.name} answers customers`}
+          aria-label={t("{name} answers customers", { name: agent.name })}
           className="relative z-10"
         />
       </div>
@@ -143,10 +149,10 @@ function AgentCard({
                 aria-label={channel.name}
               />
             ))
-          : "On no channel"}
+          : t("On no channel")}
         <span className="ml-auto">
           {languageLabel(agent.language)},{" "}
-          {agent.isFormal ? "formal" : "casual"}
+          {agent.isFormal ? t("formal") : t("casual")}
         </span>
       </p>
     </li>
@@ -178,21 +184,21 @@ export default function Container() {
       busy={isFetching && !isLoading}
       actions={
         agents.length > 0 ? (
-          <AddButton href="/ai-agents/new">New agent</AddButton>
+          <AddButton href="/ai-agents/new">{t("New agent")}</AddButton>
         ) : null
       }
     >
       <AiOffNotice />
       {isError && data ? (
         <RefreshFailed
-          what="the agents"
+          what={t("the agents")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load agents"
+          title={t("Couldn't load agents")}
           onRetry={() => void refetch()}
         />
       ) : isLoading ? (
@@ -209,8 +215,8 @@ export default function Container() {
       ) : agents.length === 0 ? (
         <EmptyState
           icon={<AgentFace seed="first" size={48} className="size-12!" />}
-          title="No agents yet"
-          action={{ label: "New agent", href: "/ai-agents/new" }}
+          title={t("No agents yet")}
+          action={{ label: t("New agent"), href: "/ai-agents/new" }}
         />
       ) : (
         <ul className={GRID}>

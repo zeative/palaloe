@@ -9,8 +9,8 @@ import {
 } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { t, tn } from "@/i18n";
 import { cn } from "@/utils/classname";
-import { plural } from "@/utils/format";
 
 export interface ImportedContact {
   name: string;
@@ -28,7 +28,7 @@ const TEMPLATE_CSV =
 function parseCSV(raw: string): ImportedContact[] {
   const lines = raw.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (lines.length < 2)
-    throw new Error("The CSV is empty or has no data rows.");
+    throw new Error(t("The CSV is empty or has no data rows."));
 
   const delimiter = lines[0].includes(";") ? ";" : ",";
   const headers = lines[0]
@@ -48,7 +48,9 @@ function parseCSV(raw: string): ImportedContact[] {
 
   if (waIndex === -1) {
     throw new Error(
-      `No WhatsApp column found. Columns detected: ${headers.join(", ")}`,
+      t("No WhatsApp column found. Columns detected: {columns}", {
+        columns: headers.join(", "),
+      }),
     );
   }
 
@@ -103,7 +105,7 @@ export function ImportContactsZone({
   const processFile = useCallback(
     (file: File) => {
       if (!file.name.toLowerCase().endsWith(".csv")) {
-        setError("Only .csv files are supported.");
+        setError(t("Only .csv files are supported."));
         return;
       }
 
@@ -115,19 +117,19 @@ export function ImportContactsZone({
         try {
           const contacts = parseCSV(e.target?.result as string);
           if (contacts.length === 0) {
-            setError("No valid WhatsApp numbers were found in this CSV.");
+            setError(t("No valid WhatsApp numbers were found in this CSV."));
             onChange([]);
             return;
           }
           onChange(contacts);
         } catch (err) {
           setError(
-            err instanceof Error ? err.message : "Couldn't read this CSV.",
+            err instanceof Error ? err.message : t("Couldn't read this CSV."),
           );
           onChange([]);
         }
       };
-      reader.onerror = () => setError("Couldn't read this file.");
+      reader.onerror = () => setError(t("Couldn't read this file."));
       reader.readAsText(file, "UTF-8");
     },
     [onChange],
@@ -184,10 +186,16 @@ export function ImportContactsZone({
           aria-hidden
         />
         <span className="min-w-0 flex-1 truncate font-medium">
-          {loaded ? fileName : isDragging ? "Drop it" : "Choose or drop a CSV"}
+          {loaded
+            ? fileName
+            : isDragging
+              ? t("Drop it")
+              : t("Choose or drop a CSV")}
         </span>
         <span className="text-subtle-foreground shrink-0 text-xs tabular-nums">
-          {loaded ? plural(value.length, "number") : "Needs a WhatsApp column"}
+          {loaded
+            ? tn(value.length, "{n} number", "{n} numbers")
+            : t("Needs a WhatsApp column")}
         </span>
       </button>
       <input
@@ -213,7 +221,7 @@ export function ImportContactsZone({
             onClick={clearImport}
             className="text-muted-foreground -ml-2"
           >
-            Remove
+            {t("Remove")}
           </Button>
         ) : (
           <Button
@@ -224,7 +232,7 @@ export function ImportContactsZone({
             className="text-muted-foreground -ml-2"
           >
             <Icon icon="solar:download-minimalistic-linear" aria-hidden />
-            Example file
+            {t("Example file")}
           </Button>
         )}
       </div>

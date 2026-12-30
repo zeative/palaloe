@@ -13,6 +13,7 @@ import { Page, RefreshFailed } from "@/components/page";
 import { placeOf } from "@/components/service";
 import { StatusGlyph } from "@/components/status";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import {
   nameOf,
@@ -41,7 +42,7 @@ function Sheet({
 }) {
   const router = useRouter();
   const href = `${BASE}/${entry.id}`;
-  const { label, shape } = STATUS_META[entry.vectorStatus];
+  const { label, shape } = STATUS_META()[entry.vectorStatus];
   return (
     <li className="group/row relative flex min-w-0 flex-col">
       <div
@@ -71,7 +72,7 @@ function Sheet({
                   : "solar:global-linear"
               }
               className="size-3.5"
-              aria-label="From the web"
+              aria-label={t("From the web")}
             />
           </span>
         ) : null}
@@ -129,7 +130,7 @@ export default function DocumentsView() {
       actions={
         <>
           <PageMenu actions={actions} />
-          <AddButton href={`${BASE}/new`}>New document</AddButton>
+          <AddButton href={`${BASE}/new`}>{t("New document")}</AddButton>
         </>
       }
       toolbar={
@@ -139,7 +140,7 @@ export default function DocumentsView() {
             status={status}
             onSearch={(v) => update({ search: v, status })}
             onStatus={(s) => update({ search, status: s })}
-            label="Search documents"
+            label={t("Search documents")}
           />
         )
       }
@@ -147,14 +148,14 @@ export default function DocumentsView() {
       <AiOffNotice />
       {isError && data ? (
         <RefreshFailed
-          what="the documents"
+          what={t("the documents")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
       ) : null}
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the documents"
+          title={t("Couldn't load the documents")}
           onRetry={() => void refetch()}
         />
       ) : isEmpty && filtered ? (
@@ -165,17 +166,17 @@ export default function DocumentsView() {
               aria-hidden
             />
           }
-          title="Nothing matches"
+          title={t("Nothing matches")}
           action={{
-            label: "Clear filters",
+            label: t("Clear filters"),
             onClick: () => update({ search: "", status: null }),
           }}
         />
       ) : isEmpty ? (
         <EmptyState
           icon={<Icon icon="solar:book-2-bold-duotone" aria-hidden />}
-          title="Give the AI something to read"
-          action={{ label: "New document", href: `${BASE}/new` }}
+          title={t("Give the AI something to read")}
+          action={{ label: t("New document"), href: `${BASE}/new` }}
         />
       ) : (
         <ul

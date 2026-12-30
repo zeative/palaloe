@@ -17,6 +17,7 @@ import {
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { inWords, t } from "@/i18n";
 import { useGroups, useSetGroups } from "@/services/ai-reach";
 
 export type TReach = {
@@ -29,10 +30,10 @@ export type TReach = {
 };
 export type TReachPatch = Partial<Omit<TReach, "id" | "name">>;
 
-const WHO: { value: TCrmAiAudience; label: string }[] = [
-  { value: "EVERYONE", label: "Everyone" },
-  { value: "TEAM", label: "Your team" },
-];
+const WHO = inWords((): { value: TCrmAiAudience; label: string }[] => [
+  { value: "EVERYONE", label: t("Everyone") },
+  { value: "TEAM", label: t("Your team") },
+]);
 
 /** "Your team, in groups": in a word, what is behind the button. */
 export const reachOf = ({
@@ -41,8 +42,8 @@ export const reachOf = ({
   answersGroups,
 }: Pick<TReach, "answersTo" | "answersGroups"> & { type: string }) =>
   [
-    WHO.find(({ value }) => value === answersTo)?.label,
-    answersGroups && (type === "DISCORD" ? "in channels" : "in groups"),
+    WHO().find(({ value }) => value === answersTo)?.label,
+    answersGroups && (type === "DISCORD" ? t("in channels") : t("in groups")),
   ]
     .filter(Boolean)
     .join(", ");
@@ -81,29 +82,29 @@ export function ReachDialog({
         </DialogHeader>
         <div>
           <SettingRow
-            label="Private chats"
+            label={t("Private chats")}
             hint={
               answersTo !== "TEAM"
                 ? undefined
                 : hasTeam
-                  ? "The others wait for you"
-                  : "Nobody is in it yet: add them below"
+                  ? t("The others wait for you")
+                  : t("Nobody is in it yet: add them below")
             }
           >
             <Segmented
-              label="Private chats"
-              options={WHO}
+              label={t("Private chats")}
+              options={WHO()}
               value={answersTo}
               onChange={(next) => onChange({ answersTo: next })}
             />
           </SettingRow>
           {hasGroups ? (
             <SettingRow
-              label={isServer ? "Server channels" : "Groups"}
-              hint={answersGroups ? "When tagged or replied to" : undefined}
+              label={isServer ? t("Server channels") : t("Groups")}
+              hint={answersGroups ? t("When tagged or replied to") : undefined}
             >
               <Switch
-                aria-label="The AI answers in groups"
+                aria-label={t("The AI answers in groups")}
                 checked={answersGroups}
                 onCheckedChange={(on) => onChange({ answersGroups: on })}
               />
@@ -113,21 +114,21 @@ export function ReachDialog({
         {hasGroups && answersGroups ? (
           <>
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Also called by</span>
+              <span className="text-sm font-medium">{t("Also called by")}</span>
               <Chips
-                label="A word that calls it"
+                label={t("A word that calls it")}
                 value={callWords}
                 onChange={(next) => onChange({ callWords: next })}
                 read={callWord}
-                wrong="A word has 2 to 30 letters"
+                wrong={t("A word has 2 to 30 letters")}
                 max={CALL_WORDS_MAX}
                 maxLength={60}
-                placeholder="kak bot"
+                placeholder={t("kak bot")}
               />
             </div>
             <Groups
               channelId={channel.id}
-              title={isServer ? "Which channels" : "Which groups"}
+              title={isServer ? t("Which channels") : t("Which groups")}
               joinsNew={answersNewGroups}
               onJoinsNew={(on) => onChange({ answersNewGroups: on })}
             />
@@ -163,15 +164,15 @@ function Groups({
             className="tap text-muted-foreground hover:text-foreground text-xs"
             onClick={() => set.mutate({ isOn: !some })}
           >
-            {some ? "None" : "All"}
+            {some ? t("None") : t("All")}
           </button>
         ) : null}
       </div>
       <ul className="custom-scrollbar min-h-0 overflow-y-auto rounded-xl border">
         <li className="touch:min-h-12 flex min-h-11 items-center justify-between gap-3 px-3 text-sm">
-          New ones
+          {t("New ones")}
           <Switch
-            aria-label="Also in groups that come later"
+            aria-label={t("Also in groups that come later")}
             checked={joinsNew}
             onCheckedChange={onJoinsNew}
           />

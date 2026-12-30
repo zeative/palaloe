@@ -16,6 +16,7 @@ import { Section } from "@/components/page";
 import { ProviderLogo } from "@/components/provider-logo";
 import { TryKnowledge } from "@/components/try-knowledge";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { modelName, useProviderActions } from "@/services/ai-providers";
 import { useCanEdit } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
@@ -40,7 +41,7 @@ export function SearchedWith({
     if (to === choice) return;
     chooseEmbeddings.mutate(to, {
       onError: (error) =>
-        toast.error("Couldn't use this model", {
+        toast.error(t("Couldn't use this model"), {
           description: (error as unknown as TApiError).message,
         }),
     });
@@ -49,7 +50,7 @@ export function SearchedWith({
   return (
     <Section
       id="knowledge"
-      title="Knowledge"
+      title={t("Knowledge")}
       // Goes on with what the form under it has about it.
       className="border-b-0 pb-2! md:pb-2!"
     >
@@ -67,27 +68,27 @@ export function SearchedWith({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">
-            {model ? modelName(model, data) : "By words"}
+            {model ? modelName(model, data) : t("By words")}
           </span>
           <span className="text-muted-foreground truncate text-xs">
             {choice === EMBEDDINGS_AUTO
-              ? "Automatic"
+              ? t("Automatic")
               : provider
                 ? AI_PROVIDER_INFO[provider].name
-                : "No model"}
+                : t("No model")}
           </span>
         </span>
         <span className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
           <Button variant="outline" size="sm" onClick={() => setTrying(true)}>
-            Try it
+            {t("Try it")}
           </Button>
           {canEdit ? (
             <ModelPicker
               of="embeddings"
               value={choice === EMBEDDINGS_AUTO ? null : choice}
               onChange={choose}
-              emptyLabel="Automatic"
-              others={[{ value: EMBEDDINGS_OFF, label: "By words" }]}
+              emptyLabel={t("Automatic")}
+              others={[{ value: EMBEDDINGS_OFF, label: t("By words") }]}
               onConnect={onConnect}
               trigger={
                 <Button
@@ -95,7 +96,7 @@ export function SearchedWith({
                   size="sm"
                   isLoading={chooseEmbeddings.isPending}
                 >
-                  Change
+                  {t("Change")}
                 </Button>
               }
             />

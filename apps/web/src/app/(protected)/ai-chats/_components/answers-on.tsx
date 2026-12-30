@@ -1,6 +1,7 @@
 "use client";
 
 import { type TCrmAiAudience, canHaveGroups } from "@palaloe/contracts";
+import { inWords, t } from "@/i18n";
 import { isOffered } from "@/services/channels";
 import { useState } from "react";
 import { AccountTag } from "@/components/account-tag";
@@ -74,11 +75,16 @@ const CHANNEL_PARAMS = { rows: 100 };
 const CHANNELS_KEY = ["channels", CHANNEL_PARAMS] as const;
 
 /** What the AI does with a question its knowledge does not cover. */
-const GUARD_MODES: Record<ReplyGuardMode, { label: string; hint: string }> = {
-  OFF: { label: "Answers anyway", hint: "Off topic too" },
-  SHADOW: { label: "Trial run", hint: "Answers, and logs what it would skip" },
-  ACTIVE: { label: "Stays silent", hint: "Leaves it to your team" },
-};
+const GUARD_MODES = inWords(
+  (): Record<ReplyGuardMode, { label: string; hint: string }> => ({
+    OFF: { label: t("Answers anyway"), hint: t("Off topic too") },
+    SHADOW: {
+      label: t("Trial run"),
+      hint: t("Answers, and logs what it would skip"),
+    },
+    ACTIVE: { label: t("Stays silent"), hint: t("Leaves it to your team") },
+  }),
+);
 
 function patchChannel(
   old: ChannelsResponse | undefined,
@@ -180,7 +186,7 @@ function ChannelRow({
     !agents.some((a) => a.id === channel.agentConfigId);
   // Shopee's Open Platform rules forbid chatbot replies; the API refuses it too.
   const aiForbidden = channel.type === "SHOPEE";
-  const failed = `Couldn't change ${channel.name}`;
+  const failed = t("Couldn't change {name}", { name: channel.name });
 
   return (
     <li className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 first:pt-0 last:border-b-0 last:pb-0">
@@ -192,7 +198,7 @@ function ChannelRow({
         />
         <AccountTag accountId={channel.id} />
         <span
-          title={channel.canSend ? undefined : "Not connected"}
+          title={channel.canSend ? undefined : t("Not connected")}
           className={cn("truncate text-sm", !channel.canSend && "opacity-45")}
         >
           {channel.name}
@@ -200,7 +206,7 @@ function ChannelRow({
       </span>
       {aiForbidden ? (
         <span className="text-subtle-foreground text-xs">
-          Shopee allows no AI replies
+          {t("Shopee allows no AI replies")}
         </span>
       ) : (
         <>
@@ -211,7 +217,9 @@ function ChannelRow({
                 variant="ghost"
                 size="sm"
                 onClick={() => onOpenReach(channel)}
-                aria-label={`Whom it answers on ${channel.name}`}
+                aria-label={t("Whom it answers on {name}", {
+                  name: channel.name,
+                })}
                 className="text-muted-foreground gap-1.5 px-2 font-normal @max-2xl:-ml-2 @max-2xl:basis-full @max-2xl:justify-start"
               >
                 <Icon
@@ -235,16 +243,16 @@ function ChannelRow({
               >
                 <SelectTrigger
                   className="h-8 w-40 @max-2xl:flex-1"
-                  aria-label={`Agent on ${channel.name}`}
+                  aria-label={t("Agent on {name}", { name: channel.name })}
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Default</SelectItem>
+                  <SelectItem value="none">{t("Default")}</SelectItem>
                   {assignedMissing && channel.agentConfigId ? (
                     <SelectItem value={channel.agentConfigId}>
                       {channel.agentConfig?.name ??
-                        (agentsLoading ? "Loading…" : "Assigned agent")}
+                        (agentsLoading ? t("Loading…") : t("Assigned agent"))}
                     </SelectItem>
                   ) : null}
                   {agents.map((agent) => (
@@ -265,20 +273,22 @@ function ChannelRow({
               >
                 <SelectTrigger
                   className="h-8 w-40 @max-2xl:flex-1"
-                  aria-label={`When it doesn't know, on ${channel.name}`}
+                  aria-label={t("When it doesn't know, on {name}", {
+                    name: channel.name,
+                  })}
                 >
                   <SelectValue>
-                    {GUARD_MODES[channel.replyGuardMode].label}
+                    {GUARD_MODES()[channel.replyGuardMode].label}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(GUARD_MODES) as ReplyGuardMode[]).map(
+                  {(Object.keys(GUARD_MODES()) as ReplyGuardMode[]).map(
                     (mode) => (
                       <SelectItem key={mode} value={mode}>
                         <span className="flex flex-col">
-                          {GUARD_MODES[mode].label}
+                          {GUARD_MODES()[mode].label}
                           <span className="text-subtle-foreground text-xs">
-                            {GUARD_MODES[mode].hint}
+                            {GUARD_MODES()[mode].hint}
                           </span>
                         </span>
                       </SelectItem>
@@ -298,7 +308,7 @@ function ChannelRow({
                     })
                   }
                 >
-                  Log
+                  {t("Log")}
                 </Button>
               )}
             </span>
@@ -309,7 +319,7 @@ function ChannelRow({
             onCheckedChange={(on) =>
               save(channel, "chatbotEnabled", on, failed)
             }
-            aria-label={`The AI answers on ${channel.name}`}
+            aria-label={t("The AI answers on {name}", { name: channel.name })}
           />
         </>
       )}
@@ -343,7 +353,7 @@ export function AnswersOn() {
 
   return (
     <>
-      <Section id="answers-on" title="Answers on" className="border-b!">
+      <Section id="answers-on" title={t("Answers on")} className="border-b!">
         {isError && !data ? (
           <Button
             variant="outline"
@@ -352,7 +362,7 @@ export function AnswersOn() {
             onClick={() => void refetch()}
             isLoading={isFetching}
           >
-            Couldn&apos;t load your channels. Retry
+            {t("Couldn't load your channels. Retry")}
           </Button>
         ) : isLoading ? (
           <div className="flex flex-col gap-5 py-1" aria-busy="true">
@@ -381,9 +391,9 @@ export function AnswersOn() {
       <ConfirmDialog
         open={!!confirmActive}
         onOpenChange={(open) => !open && setConfirmActive(null)}
-        title={`Stay silent on ${confirmActive?.name}?`}
-        description="Your team answers what the AI doesn't know."
-        confirmLabel="Stay silent"
+        title={t("Stay silent on {name}?", { name: confirmActive?.name })}
+        description={t("Your team answers what the AI doesn't know.")}
+        confirmLabel={t("Stay silent")}
         onConfirm={() => {
           if (!confirmActive) return;
           const channel = confirmActive;
@@ -392,7 +402,7 @@ export function AnswersOn() {
             channel,
             "replyGuardMode",
             "ACTIVE",
-            `Couldn't change ${channel.name}`,
+            t("Couldn't change {name}", { name: channel.name }),
           );
         }}
       />
@@ -409,7 +419,7 @@ export function AnswersOn() {
                 reached,
                 field as ChannelField,
                 value as Channel[ChannelField],
-                `Couldn't change ${reached.name}`,
+                t("Couldn't change {name}", { name: reached.name }),
               );
             }
           }}

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { useCallActions, useCallsNow } from "@/services/calls";
 import { useNow } from "@/hooks/use-now";
 import { useAuth } from "@/stores/auth";
@@ -55,7 +56,7 @@ function Incoming({ call }: { call: TCall }) {
   useAlert(call);
   return (
     <section
-      aria-label={`${call.contact.name} is calling`}
+      aria-label={t("{name} is calling", { name: call.contact.name })}
       className={cn(CARD, "flex items-center gap-3 p-3")}
     >
       <ContactAvatar
@@ -65,14 +66,14 @@ function Incoming({ call }: { call: TCall }) {
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{call.contact.name}</p>
-        <p className="text-muted-foreground text-xs">is calling</p>
+        <p className="text-muted-foreground text-xs">{t("is calling")}</p>
       </div>
       <Button
         size="icon"
         variant="destructive"
         className={ROUND}
-        aria-label="Decline"
-        title="Decline"
+        aria-label={t("Decline")}
+        title={t("Decline")}
         disabled={answer.isPending}
         onClick={() => end.mutate(call.id)}
       >
@@ -81,8 +82,8 @@ function Incoming({ call }: { call: TCall }) {
       <Button
         size="icon"
         className={cn(ROUND, "bg-success hover:bg-success/90 text-white")}
-        aria-label="Answer"
-        title="Answer"
+        aria-label={t("Answer|pick up the call")}
+        title={t("Answer|pick up the call")}
         isLoading={answer.isPending}
         onClick={() => answer.mutate(call.id)}
       >
@@ -100,7 +101,7 @@ function useAlert({ id, contact }: TCall) {
       return;
     if (!readNotificationPrefs().calls.banner) return;
     if (!document.hidden && document.hasFocus()) return;
-    const alert = new Notification(`${name} is calling`, {
+    const alert = new Notification(t("{name} is calling", { name }), {
       tag: `call-${id}`,
       silent: true,
     });
@@ -122,22 +123,22 @@ function Ongoing({ call }: { call: TCall }) {
 
   const status =
     !isAi && !isHere && call.state === "active" ? (
-      "Your sound is gone"
+      t("Your sound is gone")
     ) : on.isLost && isHere ? (
-      "Connecting again…"
+      t("Connecting again…")
     ) : call.state === "ringing" ? (
-      "Ringing…"
+      t("Ringing…")
     ) : call.state === "connecting" ? (
-      "Connecting…"
+      t("Connecting…")
     ) : (
       <>
-        {isAi ? "The AI is talking · " : null}
+        {isAi ? `${t("The AI is talking")} · ` : null}
         <Clock since={call.answeredAt} />
       </>
     );
   return (
     <section
-      aria-label={`On a call with ${call.contact.name}`}
+      aria-label={t("On a call with {name}", { name: call.contact.name })}
       className={cn(CARD, "flex flex-col")}
     >
       <div className="flex items-center gap-2.5 p-2 pl-2.5">
@@ -172,8 +173,8 @@ function Ongoing({ call }: { call: TCall }) {
             variant="ghost"
             className="size-8"
             aria-expanded={open}
-            aria-label="What is said"
-            title="What is said"
+            aria-label={t("What is said")}
+            title={t("What is said")}
             onClick={() => setOpen(!open)}
           >
             <Icon icon="solar:text-square-linear" />
@@ -185,8 +186,8 @@ function Ongoing({ call }: { call: TCall }) {
             variant="ghost"
             className="aria-pressed:bg-accent size-9 rounded-full [&_svg]:size-4.5"
             aria-pressed={on.isMuted}
-            aria-label={on.isMuted ? "Unmute" : "Mute"}
-            title={on.isMuted ? "Unmute" : "Mute"}
+            aria-label={on.isMuted ? t("Unmute") : t("Mute")}
+            title={on.isMuted ? t("Unmute") : t("Mute")}
             onClick={() => mute(!on.isMuted)}
           >
             <Icon
@@ -205,15 +206,15 @@ function Ongoing({ call }: { call: TCall }) {
             isLoading={take.isPending}
             onClick={() => take.mutate(call.id)}
           >
-            {isAi ? "Take over" : "Rejoin"}
+            {isAi ? t("Take over") : t("Rejoin")}
           </Button>
         )}
         <Button
           size="icon"
           variant="destructive"
           className="size-9 rounded-full [&_svg]:size-4.5"
-          aria-label="Hang up"
-          title="Hang up"
+          aria-label={t("Hang up")}
+          title={t("Hang up")}
           onClick={() => end.mutate(call.id)}
         >
           <Icon icon="solar:end-call-bold" />

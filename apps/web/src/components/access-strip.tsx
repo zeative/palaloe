@@ -17,9 +17,9 @@ export function AccessStrip({
   return (
     <ul className={cn("flex flex-wrap gap-1", className)}>
       {FEATURES.map((feature) => {
-        const { label, icon } = FEATURE_META[feature];
+        const { label, icon } = FEATURE_META()[feature];
         const level = access[feature];
-        const text = `${label}: ${LEVEL_LABEL[level]}`;
+        const text = `${label}: ${LEVEL_LABEL()[level]}`;
         return (
           <li
             key={feature}

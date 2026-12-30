@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { Automations } from "@/components/automations/automations";
+import { titled } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Comments" };
+export const generateMetadata = titled("Comments");
 
 export default function Page() {
   return <Automations channel="tiktok" />;

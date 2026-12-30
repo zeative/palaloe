@@ -2,6 +2,7 @@ import {
   BRAND_PICTURE_MAX_BYTES,
   type TBrandPicture,
 } from "@palaloe/contracts";
+import { t } from "@/i18n";
 
 type TShape = {
   width: number;
@@ -60,15 +61,15 @@ export async function brandPicture(
   file: File,
 ): Promise<string> {
   if (!/^image\/(png|jpeg|webp|svg\+xml|gif|avif)$/.test(file.type))
-    throw new Error("Choose a picture: PNG, JPG, WebP or SVG");
+    throw new Error(t("Choose a picture: PNG, JPG, WebP or SVG"));
   if (file.size > 20 * 1024 * 1024)
-    throw new Error("Choose a picture under 20 MB");
+    throw new Error(t("Choose a picture under 20 MB"));
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode().catch(() => {
-      throw new Error("This picture can't be read");
+      throw new Error(t("This picture can't be read"));
     });
     const shape = SHAPE[which];
     const { canvas, ...place } = placed(
@@ -81,7 +82,7 @@ export async function brandPicture(
     paper.width = canvas.width;
     paper.height = canvas.height;
     const context = paper.getContext("2d");
-    if (!context) throw new Error("This browser can't read the picture");
+    if (!context) throw new Error(t("This browser can't read the picture"));
     context.imageSmoothingQuality = "high";
     if (shape.type === "image/jpeg") {
       // A JPEG has no clear parts: they would come out black.
@@ -94,13 +95,13 @@ export async function brandPicture(
     if (shape.type === "image/png") {
       const png = paper.toDataURL("image/png");
       if (fits(png)) return png;
-      throw new Error("This picture is too detailed. Choose a simpler one");
+      throw new Error(t("This picture is too detailed. Choose a simpler one"));
     }
     for (const quality of [0.9, 0.82, 0.72, 0.6, 0.45, 0.3]) {
       const jpeg = paper.toDataURL("image/jpeg", quality);
       if (fits(jpeg)) return jpeg;
     }
-    throw new Error("This picture is too detailed. Choose a simpler one");
+    throw new Error(t("This picture is too detailed. Choose a simpler one"));
   } finally {
     URL.revokeObjectURL(url);
   }

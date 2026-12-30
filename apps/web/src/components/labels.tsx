@@ -17,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { useStage, useStages, useTags } from "@/services/labels";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -89,7 +90,7 @@ export function TagBadge({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove the tag ${name}`}
+          aria-label={t("Remove the tag {name}", { name })}
           className="tap text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-7 grid size-4 place-items-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
         >
           <Icon icon="solar:close-linear" className="size-2.5" aria-hidden />
@@ -148,7 +149,9 @@ export function StagePicker({
           {value || !boxed ? (
             <StageBadge id={value} />
           ) : (
-            <span className="text-subtle-foreground text-sm">Pick one</span>
+            <span className="text-subtle-foreground text-sm">
+              {t("Pick one")}
+            </span>
           )}
           <Icon
             icon="solar:alt-arrow-down-linear"
@@ -173,7 +176,7 @@ export function StagePicker({
               <Icon
                 icon="solar:check-linear"
                 className="size-3.5"
-                aria-label="Now"
+                aria-label={t("Now")}
               />
             ) : null}
           </DropdownMenuItem>
@@ -182,7 +185,7 @@ export function StagePicker({
           <>
             {stages.length > 0 ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem asChild className="p-0">
-              <EditLink>Edit stages</EditLink>
+              <EditLink>{t("Edit stages")}</EditLink>
             </DropdownMenuItem>
           </>
         ) : null}
@@ -243,19 +246,19 @@ export function TagPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label="Add a tag"
+            aria-label={t("Add a tag")}
             className="text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent focus-visible:ring-ring/50 touch:h-8 touch:min-w-8 touch:justify-center touch:rounded-lg touch:px-2.5 inline-flex h-5 items-center gap-1 rounded-[5px] border border-dashed px-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Icon icon="solar:add-linear" className="size-3" aria-hidden />
-            {value.length > 0 ? null : "Tag"}
+            {value.length > 0 ? null : t("Tag")}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-56 p-1">
           <input
             value={text}
             maxLength={40}
-            aria-label="Find or make a tag"
-            placeholder="Find or make one"
+            aria-label={t("Find or make a tag")}
+            placeholder={t("Find or make one")}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter" && event.key !== ",") return;
@@ -304,7 +307,7 @@ export function TagPicker({
           </ul>
           {may("labels", "edit") ? (
             <div className="mt-1 border-t pt-1">
-              <EditLink>Edit tags</EditLink>
+              <EditLink>{t("Edit tags")}</EditLink>
             </div>
           ) : null}
         </PopoverContent>
@@ -371,7 +374,7 @@ export function StagePills({
   const stages = useStages();
   return (
     <Pills
-      label="Stages"
+      label={t("Stages")}
       value={value}
       onChange={onChange}
       options={stages.map(({ id, name, colour }) => ({

@@ -22,13 +22,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { said, t, tn } from "@/i18n";
 import {
   connectionOf,
   useAiProviders,
   useProviderActions,
 } from "@/services/ai-providers";
 import type { TApiError } from "@/utils/api";
-import { plural } from "@/utils/format";
 
 /** The dialog of one provider at a time, and what opens it. */
 export function useProviderDialog() {
@@ -87,8 +87,13 @@ function ProviderDialog({
           const now = connectionOf(data, provider);
           toast.success(
             now?.models.length
-              ? `${name} connected, ${plural(now.models.length, "model")}`
-              : `${name} connected`,
+              ? tn(
+                  now.models.length,
+                  "{name} connected, {n} model",
+                  "{name} connected, {n} models",
+                  { name },
+                )
+              : t("{name} connected", { name }),
           );
           onConnected();
         },
@@ -114,18 +119,20 @@ function ProviderDialog({
             {connection ? (
               <p className="flex items-center gap-2 text-sm">
                 <StatusGlyph shape={connection.problem ? "failed" : "done"} />
-                {connection.problem ??
+                {(connection.problem && said(connection.problem)) ??
                   (onServer
-                    ? "Connected with the key on the server"
+                    ? t("Connected with the key on the server")
                     : connection.keyHint
-                      ? `Connected with the key ending in ${connection.keyHint}`
-                      : "Connected")}
+                      ? t("Connected with the key ending in {end}", {
+                          end: connection.keyHint,
+                        })
+                      : t("Connected"))}
               </p>
             ) : null}
             {own ? (
               <Field
                 id="provider-url"
-                label="Address"
+                label={t("Address")}
                 error={errorOn("baseUrl")}
               >
                 <Input
@@ -142,10 +149,10 @@ function ProviderDialog({
             ) : null}
             <Field
               id="provider-key"
-              label={connection?.keyHint ? "New API key" : "API key"}
+              label={connection?.keyHint ? t("New API key") : t("API key")}
               optional={own}
               error={errorOn("key")}
-              hint={own ? "Anything with OpenAI's API, like Ollama." : null}
+              hint={own ? t("Anything with OpenAI's API, like Ollama.") : null}
               action={
                 keyUrl ? (
                   <a
@@ -154,7 +161,7 @@ function ProviderDialog({
                     rel="noreferrer"
                     className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs"
                   >
-                    Get a key
+                    {t("Get a key")}
                     <Icon
                       icon="solar:arrow-right-up-linear"
                       className="size-3"
@@ -172,7 +179,7 @@ function ProviderDialog({
                 placeholder={
                   connection?.keyHint
                     ? `••••••••${connection.keyHint}`
-                    : "Paste it here"
+                    : t("Paste it here")
                 }
                 autoComplete="off"
                 data-1p-ignore
@@ -198,7 +205,7 @@ function ProviderDialog({
                   className="text-destructive hover:text-destructive mr-auto -ml-2"
                   onClick={() => setAsking(true)}
                 >
-                  Disconnect
+                  {t("Disconnect")}
                 </Button>
               ) : null}
               <Button
@@ -207,7 +214,7 @@ function ProviderDialog({
                 isLoading={connect.isPending}
                 disabled={!connection && unchanged}
               >
-                {connection && unchanged ? "Check again" : "Connect"}
+                {connection && unchanged ? t("Check again") : t("Connect")}
               </Button>
             </DialogFooter>
           </form>
@@ -216,13 +223,13 @@ function ProviderDialog({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={`Disconnect ${name}?`}
+        title={t("Disconnect {name}?", { name })}
         description={
           isVoiceProvider(provider)
-            ? "Calls go on with another voice, if there is one."
-            : "Agents on its models go back to the default."
+            ? t("Calls go on with another voice, if there is one.")
+            : t("Agents on its models go back to the default.")
         }
-        confirmLabel="Disconnect"
+        confirmLabel={t("Disconnect")}
         confirmVariant="destructive"
         isConfirming={disconnect.isPending}
         onConfirm={async () => {
