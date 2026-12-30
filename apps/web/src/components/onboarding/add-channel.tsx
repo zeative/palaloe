@@ -29,6 +29,7 @@ import {
   PLATFORM_META,
   isMarketplacePlatform,
 } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { useAddedChannels } from "@/services/channels";
 import { useMay } from "@/stores/auth";
 import { CHANNELS } from "@/stores/channel";
@@ -62,7 +63,10 @@ export function useMarketplaceConnect() {
       window.location.assign(authorizationUrl);
     } catch (error) {
       toast.error(
-        `Couldn't open ${PLATFORM_META[platform].label}. ${(error as TApiError).message}`,
+        t("Couldn't open {name}. {reason}", {
+          name: PLATFORM_META[platform].label,
+          reason: (error as TApiError).message,
+        }),
       );
     }
   };
@@ -77,7 +81,7 @@ export function AddChannelButton(
   return (
     <Button size="sm" {...props} onClick={pick}>
       <Icon icon="solar:add-linear" aria-hidden />
-      Add a channel
+      {t("Add a channel")}
     </Button>
   );
 }
@@ -95,7 +99,7 @@ export function AddChannel() {
       <Dialog open={picking} onOpenChange={(open) => !open && close()}>
         <DialogContent className="max-w-md" aria-describedby={undefined}>
           <DialogHeader className="pb-0">
-            <DialogTitle>Add a channel</DialogTitle>
+            <DialogTitle>{t("Add a channel")}</DialogTitle>
           </DialogHeader>
           <ul className="custom-scrollbar -mx-1 grid max-h-[70dvh] grid-cols-2 gap-2 overflow-y-auto p-1">
             {CHANNELS.map((channel) => {
@@ -128,14 +132,14 @@ export function AddChannel() {
                       <Icon
                         icon="solar:check-circle-bold"
                         className="text-success size-4 shrink-0"
-                        aria-label="Added"
+                        aria-label={t("Added")}
                       />
                     ) : null}
                   </button>
                 </li>
               );
             })}
-            {COMING_CHANNELS.map(({ name, logo, colour }) => (
+            {COMING_CHANNELS().map(({ name, logo, colour }) => (
               <li
                 key={name}
                 className="bg-muted/70 text-subtle-foreground flex h-14 items-center gap-3 rounded-xl px-3.5 text-sm font-medium"
@@ -151,14 +155,14 @@ export function AddChannel() {
                   <span className="block truncate">{name}</span>
                   {/* Beside the name there is no room for it on a phone. */}
                   <span className="text-subtle-foreground text-2xs block font-normal md:hidden">
-                    Soon
+                    {t("Soon")}
                   </span>
                 </span>
                 <Badge
                   variant="outline"
                   className="text-subtle-foreground max-md:hidden"
                 >
-                  Soon
+                  {t("Soon")}
                 </Badge>
               </li>
             ))}

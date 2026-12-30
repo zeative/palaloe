@@ -6,17 +6,20 @@ import { OutLink } from "@/components/out-link";
 import { StatusGlyph } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { inWords, t } from "@/i18n";
 import { useMailTrust } from "@/services/connections";
 
-const CHECKS: Record<
-  TMailTrust["checks"][number]["id"],
-  { name: string; about: string }
-> = {
-  mx: { name: "MX", about: "Brings your mail here" },
-  spf: { name: "SPF", about: "Who may send for your domain" },
-  dkim: { name: "DKIM", about: "A signature on every mail" },
-  dmarc: { name: "DMARC", about: "What to do with forged mail" },
-};
+const CHECKS = inWords(
+  (): Record<
+    TMailTrust["checks"][number]["id"],
+    { name: string; about: string }
+  > => ({
+    mx: { name: "MX", about: t("Brings your mail here") },
+    spf: { name: "SPF", about: t("Who may send for your domain") },
+    dkim: { name: "DKIM", about: t("A signature on every mail") },
+    dmarc: { name: "DMARC", about: t("What to do with forged mail") },
+  }),
+);
 
 /** Whether answers reach the inbox rather than spam, and what to add if not. */
 export function MailTrust({ address }: { address: string }) {
@@ -32,10 +35,10 @@ export function MailTrust({ address }: { address: string }) {
         <StatusGlyph shape={isFine ? "done" : "waiting"} />
         <h3 className="flex-1 font-medium">
           {isFine
-            ? "Your domain vouches for this mail"
+            ? t("Your domain vouches for this mail")
             : comesIn
-              ? "It may land in spam"
-              : "Mail doesn't come in yet"}
+              ? t("It may land in spam")
+              : t("Mail doesn't come in yet")}
         </h3>
         {trust.isTheirs ? null : (
           <Button
@@ -44,15 +47,20 @@ export function MailTrust({ address }: { address: string }) {
             isLoading={isFetching}
             onClick={() => void refetch()}
           >
-            Check again
+            {t("Check again")}
           </Button>
         )}
       </header>
       {trust.forwardTo ? (
-        <CopyValue label={`Forward ${address} to`} value={trust.forwardTo} />
+        <CopyValue
+          label={t("Forward {address} to", { address })}
+          value={trust.forwardTo}
+        />
       ) : null}
       {trust.isTheirs ? (
-        <p className="text-muted-foreground text-xs">Nothing to set up.</p>
+        <p className="text-muted-foreground text-xs">
+          {t("Nothing to set up.")}
+        </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {trust.checks.map(({ id, isThere, record, url }) => (
@@ -64,14 +72,14 @@ export function MailTrust({ address }: { address: string }) {
                   }
                   className="size-3.5"
                 />
-                <span className="font-medium">{CHECKS[id].name}</span>
+                <span className="font-medium">{CHECKS()[id].name}</span>
                 <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
                   {isThere === null
-                    ? "Not found where it usually is"
-                    : CHECKS[id].about}
+                    ? t("Not found where it usually is")
+                    : CHECKS()[id].about}
                 </span>
                 {isThere ? null : url ? (
-                  <OutLink href={url}>Switch it on</OutLink>
+                  <OutLink href={url}>{t("Switch it on")}</OutLink>
                 ) : record && trust.dns ? (
                   <OutLink href={trust.dns.url}>{trust.dns.name}</OutLink>
                 ) : null}
@@ -80,7 +88,7 @@ export function MailTrust({ address }: { address: string }) {
                 <dl className="bg-muted/60 flex flex-col gap-1 rounded-lg py-1.5 pr-1.5 pl-3 text-xs">
                   {[
                     [record.type, record.name],
-                    ["Value", record.value],
+                    [t("Value"), record.value],
                   ].map(([label, value]) => (
                     <div key={label} className="flex items-center gap-2">
                       <dt className="text-subtle-foreground w-9 shrink-0">
@@ -89,7 +97,7 @@ export function MailTrust({ address }: { address: string }) {
                       <dd className="min-w-0 flex-1 truncate font-mono">
                         {value}
                       </dd>
-                      <CopyButton value={value} label={`the ${label}`} />
+                      <CopyButton value={value} label={label!} />
                     </div>
                   ))}
                 </dl>

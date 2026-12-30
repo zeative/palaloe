@@ -1,12 +1,15 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { Icon } from "@/components/icon";
 import { useState } from "react";
 
-export const errorMessage = (err: unknown, fallback = "Something went wrong") =>
-  (err as { message?: string } | null)?.message || fallback;
+export const errorMessage = (
+  err: unknown,
+  fallback = t("Something went wrong"),
+) => (err as { message?: string } | null)?.message || fallback;
 
 export function PasswordInput({
   id,
@@ -26,7 +29,7 @@ export function PasswordInput({
         type="button"
         onClick={() => setVisible((v) => !v)}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? t("Hide password") : t("Show password")}
         aria-pressed={visible}
       >
         <Icon

@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  addDays,
-  endOfMonth,
-  format,
-  startOfDay,
-  startOfMonth,
-} from "date-fns";
+import { addDays, endOfMonth, startOfDay, startOfMonth } from "date-fns";
 import { Icon } from "@/components/icon";
 import { Page } from "@/components/page";
 import { ErrorState } from "@/components/error-state";
@@ -26,6 +20,8 @@ import { NewEventDialog, defaultStartFor } from "./dialog/new-event-dialog";
 import { EventDialog } from "./dialog/event-dialog";
 import { useCalendarEvents } from "./use-calendar-events";
 import { nowWib } from "./wib";
+import { t } from "@/i18n";
+import { format } from "@/i18n/dates";
 
 function periodRange(mode: Mode, date: Date) {
   if (mode === "day")
@@ -62,21 +58,15 @@ export default function FullCalendar() {
   const { start, end } = periodRange(mode, date);
   const inPeriod = events.filter((e) => e.start < end && e.end > start).length;
   const hasData = !!data;
-  const periodName =
-    mode === "day"
-      ? format(date, "EEEE d MMMM")
-      : mode === "week"
-        ? "this week"
-        : format(date, "MMMM");
 
   return (
     <CalendarContext.Provider value={context}>
       <Page
-        title="Calendar"
+        title={t("Calendar")}
         actions={
           <Button onClick={() => context.openCreate()}>
             <Icon icon="solar:add-linear" className="size-4" aria-hidden />
-            New event
+            {t("New event")}
           </Button>
         }
         className="gap-6 px-(--gutter) py-6"
@@ -84,8 +74,8 @@ export default function FullCalendar() {
         {isError && !hasData ? (
           <div className="bg-card rounded-xl border shadow-sm">
             <ErrorState
-              title="Couldn't load the calendar"
-              description="Events didn't load. Nothing was changed."
+              title={t("Couldn't load the calendar")}
+              description={t("Events didn't load. Nothing was changed.")}
               onRetry={() => refetch()}
             />
           </div>
@@ -102,8 +92,9 @@ export default function FullCalendar() {
                     className="text-destructive size-4 shrink-0"
                     aria-hidden
                   />
-                  Couldn&apos;t refresh events. Showing the last loaded
-                  calendar.
+                  {t(
+                    "Couldn't refresh events. Showing the last loaded calendar.",
+                  )}
                 </span>
                 <Button
                   variant="outline"
@@ -111,7 +102,7 @@ export default function FullCalendar() {
                   onClick={() => refetch()}
                   disabled={isFetching}
                 >
-                  {isFetching ? "Retrying…" : "Retry"}
+                  {isFetching ? t("Retrying…") : t("Retry")}
                 </Button>
               </div>
             ) : null}
@@ -133,13 +124,15 @@ export default function FullCalendar() {
                       className="size-4"
                       aria-hidden
                     />
-                    Nothing scheduled{" "}
-                    {mode === "day"
-                      ? `on ${periodName}`
-                      : mode === "week"
-                        ? periodName
-                        : `in ${periodName}`}
-                    .
+                    {mode === "week"
+                      ? t("Nothing scheduled this week.")
+                      : mode === "day"
+                        ? t("Nothing scheduled on {day}.", {
+                            day: format(date, "EEEE d MMMM"),
+                          })
+                        : t("Nothing scheduled in {month}.", {
+                            month: format(date, "MMMM"),
+                          })}
                   </span>
                   <Button
                     variant="ghost"
@@ -151,7 +144,7 @@ export default function FullCalendar() {
                       className="size-4"
                       aria-hidden
                     />
-                    Add an event
+                    {t("Add an event")}
                   </Button>
                 </div>
               ) : null}

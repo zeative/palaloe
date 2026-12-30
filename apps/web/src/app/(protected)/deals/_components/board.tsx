@@ -9,6 +9,7 @@ import { Dot } from "@/components/labels";
 import { RowMenu } from "@/components/list";
 import { Amount, DealCard, DealMoves } from "@/components/records/deals";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { useDealActions, useDeals } from "@/services/deals";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -264,7 +265,7 @@ function Column({
               <DealCard deal={deal} />
             </button>
             <span className="bg-card touch:hidden absolute top-1.5 right-1.5 rounded-md opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
-              <RowMenu label={`Move ${deal.name}`}>
+              <RowMenu label={t("Move {name}", { name: deal.name })}>
                 <DealMoves deal={deal} onLost={() => onLost(deal)} />
               </RowMenu>
             </span>
@@ -279,7 +280,7 @@ function Column({
               }
               className="text-muted-foreground hover:bg-accent hover:text-foreground h-8 w-full rounded-md text-xs font-medium"
             >
-              {nf.format(count - deals.length)} more
+              {t("{n} more", { n: count - deals.length })}
             </button>
           </li>
         ) : null}
@@ -291,7 +292,7 @@ function Column({
               className="text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 touch:h-11 flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               <Icon icon="solar:add-linear" className="size-4" aria-hidden />
-              Deal
+              {t("Deal")}
             </button>
           </li>
         ) : null}
@@ -321,7 +322,7 @@ function Held({ held }: { held: THeld }) {
           )}
         >
           <Icon icon="solar:cup-star-bold" className="size-5" aria-hidden />
-          Won
+          {t("Won")}
         </span>
         <span
           data-drop="lost"
@@ -333,7 +334,7 @@ function Held({ held }: { held: THeld }) {
           )}
         >
           <Icon icon="solar:close-circle-bold" className="size-5" aria-hidden />
-          Lost
+          {t("Lost")}
         </span>
       </div>
       <div

@@ -22,29 +22,30 @@ import {
 } from "@/components/records/record-page";
 import { Timeline } from "@/components/records/timeline";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { inWords, t } from "@/i18n";
 import { useCompany, useCompanyActions } from "@/services/companies";
 import { usePeopleOf } from "@/services/contacts";
 import { useCanEdit, useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { CompanyMark } from "./companies-view";
 
-const BACK = { href: "/companies", label: "Companies" };
+const BACK = inWords(() => ({ href: "/companies", label: t("Companies") }));
 
 export function CompanyPage({ id }: { id: string }) {
   const { data: company, isLoading, error, refetch } = useCompany(id);
   if (company) return <Company company={company} />;
-  if (isLoading) return <RecordSkeleton back={BACK} title="Company" />;
+  if (isLoading) return <RecordSkeleton back={BACK()} title={t("Company")} />;
   return (
-    <Page back={BACK} title="Company">
+    <Page back={BACK()} title={t("Company")}>
       {(error as TApiError | null)?.status === 404 ? (
         <EmptyState
           icon={<Icon icon="solar:buildings-2-bold-duotone" aria-hidden />}
-          title="This company is gone"
-          action={{ label: "All companies", href: BACK.href }}
+          title={t("This company is gone")}
+          action={{ label: t("All companies"), href: BACK().href }}
         />
       ) : (
         <ErrorState
-          title="Couldn't load this company"
+          title={t("Couldn't load this company")}
           onRetry={() => void refetch()}
         />
       )}
@@ -65,10 +66,10 @@ function Company({ company }: { company: TCompany }) {
 
   return (
     <Page
-      back={BACK}
+      back={BACK()}
       title={name}
       actions={
-        <RowMenu label="More actions">
+        <RowMenu label={t("More actions")}>
           <DropdownMenuItem
             className="text-destructive focus:text-destructive"
             onSelect={() => setIsDeleting(true)}
@@ -78,7 +79,7 @@ function Company({ company }: { company: TCompany }) {
               className="size-4"
               aria-hidden
             />
-            Delete
+            {t("Delete")}
           </DropdownMenuItem>
         </RowMenu>
       }
@@ -88,7 +89,7 @@ function Company({ company }: { company: TCompany }) {
           <div className="flex items-center gap-4">
             <CompanyMark large />
             <InlineText
-              label="Name"
+              label={t("Name")}
               value={name}
               required
               max={120}
@@ -102,17 +103,17 @@ function Company({ company }: { company: TCompany }) {
           <>
             <Part>
               <dl className="flex flex-col gap-1">
-                <Fact label="Website">
+                <Fact label={t("Website")}>
                   <InlineText
-                    label="Website"
+                    label={t("Website")}
                     value={company.website}
                     readOnly={!canEdit}
                     onSave={(website) => save({ website })}
                   />
                 </Fact>
-                <Fact label="Phone">
+                <Fact label={t("Phone")}>
                   <InlineText
-                    label="Phone"
+                    label={t("Phone")}
                     inputMode="tel"
                     max={40}
                     value={company.phone}
@@ -121,9 +122,9 @@ function Company({ company }: { company: TCompany }) {
                     className="tabular-nums"
                   />
                 </Fact>
-                <Fact label="Address">
+                <Fact label={t("Address")}>
                   <InlineText
-                    label="Address"
+                    label={t("Address")}
                     max={500}
                     value={company.address}
                     readOnly={!canEdit}
@@ -140,12 +141,12 @@ function Company({ company }: { company: TCompany }) {
               </dl>
             </Part>
             {company.contacts > 0 ? (
-              <Part title="People" count={company.contacts}>
+              <Part title={t("People")} count={company.contacts}>
                 <People companyId={id} />
               </Part>
             ) : null}
             {may("deals") ? (
-              <Part title="Deals" action={deal.button}>
+              <Part title={t("Deals")} action={deal.button}>
                 <DealsOf companyId={id} />
                 {deal.dialog}
               </Part>
@@ -158,14 +159,14 @@ function Company({ company }: { company: TCompany }) {
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title={`Delete ${name}?`}
-        description="Its notes go with it. Its people and deals stay."
-        confirmLabel="Delete"
+        title={t("Delete {name}?", { name })}
+        description={t("Its notes go with it. Its people and deals stay.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={async () => {
           await remove.mutateAsync(id);
-          router.push(BACK.href);
+          router.push(BACK().href);
         }}
       />
     </Page>

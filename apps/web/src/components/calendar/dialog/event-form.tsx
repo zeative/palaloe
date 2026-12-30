@@ -1,5 +1,4 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { format } from "date-fns";
 import { Icon } from "@/components/icon";
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
@@ -19,6 +18,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { t, tx } from "@/i18n";
+import { format } from "@/i18n/dates";
 import { cn } from "@/utils/classname";
 import { colorOptions, eventColor } from "../calendar-tailwind-classes";
 import { fromWib } from "../wib";
@@ -76,7 +77,7 @@ export function toFormValues(input: {
     title: input.title ?? "",
     link: input.link ?? "",
     color:
-      input.color && colorOptions.some((c) => c.value === input.color)
+      input.color && colorOptions().some((c) => c.value === input.color)
         ? input.color
         : "blue",
     startDate: format(input.start, "yyyy-MM-dd"),
@@ -154,7 +155,7 @@ function DateField({
             className="text-muted-foreground size-4"
             aria-hidden
           />
-          {selected ? format(selected, "EEE, d MMM yyyy") : "Pick a date"}
+          {selected ? format(selected, "EEE, d MMM yyyy") : t("Pick a date")}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
@@ -182,7 +183,7 @@ function WhenRow({
   form: UseFormReturn<EventFormValues>;
   which: "start" | "end";
 }) {
-  const label = which === "start" ? "Starts" : "Ends";
+  const label = which === "start" ? t("Starts") : t("Ends");
   return (
     <div className="grid grid-cols-[1fr_7.5rem] gap-2">
       <FormField
@@ -195,7 +196,7 @@ function WhenRow({
               <DateField
                 value={field.value}
                 onChange={field.onChange}
-                label={`${label} date`}
+                label={label}
               />
             </FormControl>
             <FormMessage />
@@ -207,12 +208,14 @@ function WhenRow({
         name={which === "start" ? "startTime" : "endTime"}
         render={({ field }) => (
           <FormItem>
-            <FormLabel className="text-muted-foreground">Time (WIB)</FormLabel>
+            <FormLabel className="text-muted-foreground">
+              {t("Time (WIB)")}
+            </FormLabel>
             <FormControl>
               <Input
                 type="time"
                 className="h-9 tabular-nums"
-                aria-label={`${label} time, WIB`}
+                aria-label={`${label}, ${t("Time (WIB)")}`}
                 {...field}
               />
             </FormControl>
@@ -238,16 +241,16 @@ export function EventFormFields({
       disabled={disabled}
       className="flex flex-col gap-6 disabled:opacity-80"
     >
-      <Section title="Details">
+      <Section title={t("Details")}>
         <FormField
           control={form.control}
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Title</FormLabel>
+              <FormLabel>{t("Title")}</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="e.g. Portfolio review with Budi"
+                  placeholder={t("e.g. Portfolio review with Budi")}
                   className="h-9"
                   {...field}
                 />
@@ -262,10 +265,13 @@ export function EventFormFields({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                Meeting link{" "}
-                <span className="text-muted-foreground font-normal">
-                  (optional)
-                </span>
+                {tx("Meeting link <span>(optional)</span>", {
+                  span: (text) => (
+                    <span className="text-muted-foreground font-normal">
+                      {text}
+                    </span>
+                  ),
+                })}
               </FormLabel>
               <FormControl>
                 <Input
@@ -283,16 +289,16 @@ export function EventFormFields({
       </Section>
 
       <Section
-        title="When"
-        description="All times are Western Indonesia Time (WIB, UTC+7)."
+        title={t("When")}
+        description={t("All times are Western Indonesia Time (WIB, UTC+7).")}
       >
         <WhenRow form={form} which="start" />
         <WhenRow form={form} which="end" />
       </Section>
 
       <Section
-        title="Color"
-        description="Only for telling events apart on the calendar."
+        title={t("Color")}
+        description={t("Only for telling events apart on the calendar.")}
       >
         <FormField
           control={form.control}
@@ -304,9 +310,9 @@ export function EventFormFields({
                   value={field.value}
                   onValueChange={field.onChange}
                   className="flex flex-wrap items-center gap-2"
-                  aria-label="Color"
+                  aria-label={t("Color")}
                 >
-                  {colorOptions.map((c) => (
+                  {colorOptions().map((c) => (
                     <RadioGroupItem
                       key={c.value}
                       value={c.value}
@@ -318,7 +324,7 @@ export function EventFormFields({
                     />
                   ))}
                   <span className="text-muted-foreground ml-1 text-xs">
-                    {colorOptions.find((c) => c.value === colorValue)?.label}
+                    {colorOptions().find((c) => c.value === colorValue)?.label}
                   </span>
                 </RadioGroup>
               </FormControl>

@@ -31,8 +31,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSettled } from "@/hooks/use-settled";
+import { t, tn } from "@/i18n";
 import { useCompanies, useCompanyActions } from "@/services/companies";
-import { plural } from "@/utils/format";
 
 export function CompaniesView() {
   const router = useRouter();
@@ -52,12 +52,14 @@ export function CompaniesView() {
   return (
     <Page
       // The one name for both lists, so that what switches them stays put.
-      title="Contacts"
+      title={t("Contacts")}
       meta={<PeopleOrCompanies className="ml-1 h-7 max-md:hidden" />}
       count={search ? undefined : data?.totalData}
       busy={isFetching && !isLoading}
       actions={
-        <AddButton onClick={() => setIsAdding(true)}>New company</AddButton>
+        <AddButton onClick={() => setIsAdding(true)}>
+          {t("New company")}
+        </AddButton>
       }
       toolbar={
         <>
@@ -68,8 +70,8 @@ export function CompaniesView() {
                 setText(next);
                 setPage(1);
               }}
-              placeholder="Search companies"
-              label="Search companies"
+              placeholder={t("Search companies")}
+              label={t("Search companies")}
             />
           )}
           <PeopleOrCompanies className="md:hidden" />
@@ -78,7 +80,7 @@ export function CompaniesView() {
     >
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the companies"
+          title={t("Couldn't load the companies")}
           onRetry={() => void refetch()}
         />
       ) : isEmpty ? (
@@ -90,14 +92,20 @@ export function CompaniesView() {
                 aria-hidden
               />
             }
-            title="No companies match"
-            action={{ label: "Clear the search", onClick: () => setText("") }}
+            title={t("No companies match")}
+            action={{
+              label: t("Clear the search"),
+              onClick: () => setText(""),
+            }}
           />
         ) : (
           <EmptyState
             icon={<Icon icon="solar:buildings-2-bold-duotone" aria-hidden />}
-            title="No companies yet"
-            action={{ label: "New company", onClick: () => setIsAdding(true) }}
+            title={t("No companies yet")}
+            action={{
+              label: t("New company"),
+              onClick: () => setIsAdding(true),
+            }}
           />
         )
       ) : (
@@ -105,10 +113,10 @@ export function CompaniesView() {
           <Table flush aria-busy={isFetching}>
             <TableHeader className="max-md:hidden">
               <TableRow className="hover:bg-transparent">
-                <TableHead>Name</TableHead>
-                <TableHead>People</TableHead>
-                <TableHead>Website</TableHead>
-                <TableHead>Added</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("People")}</TableHead>
+                <TableHead>{t("Website")}</TableHead>
+                <TableHead>{t("Added")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -121,7 +129,7 @@ export function CompaniesView() {
                 rows.map((company) => (
                   <OpenRow
                     key={company.id}
-                    label={`Open ${company.name}`}
+                    label={t("Open {name}", { name: company.name })}
                     onOpen={() => open(company)}
                   >
                     <TableCell className="max-w-72 max-md:w-full max-md:max-w-0 max-md:py-2.5">
@@ -132,7 +140,7 @@ export function CompaniesView() {
                             {company.name}
                           </span>
                           <span className="text-muted-foreground text-xs md:hidden">
-                            {plural(company.contacts, "person", "people")}
+                            {tn(company.contacts, "{n} person", "{n} people")}
                           </span>
                         </span>
                       </span>
@@ -209,7 +217,7 @@ function NewCompany({
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-w-sm" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>New company</DialogTitle>
+          <DialogTitle>{t("New company")}</DialogTitle>
         </DialogHeader>
         <form
           className="flex flex-col gap-4"
@@ -230,8 +238,8 @@ function NewCompany({
           <Input
             autoFocus
             autoComplete="off"
-            aria-label="Name"
-            placeholder="Name"
+            aria-label={t("Name")}
+            placeholder={t("Name")}
             maxLength={120}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -244,7 +252,7 @@ function NewCompany({
               isLoading={add.isPending}
               disabled={!name.trim()}
             >
-              Add
+              {t("Add")}
             </Button>
           </DialogFooter>
         </form>

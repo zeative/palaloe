@@ -5,6 +5,8 @@ import { Providers } from "@/components/providers";
 import { ThemeScript } from "@/components/theme";
 import { isPlain, linkCardVersion, linkSays } from "@/components/link-card";
 import { APP_NAME, pictureUrl } from "@/constants/brand";
+import { LanguageProvider } from "@/i18n";
+import { readersLanguage } from "@/i18n/server";
 import { originOf } from "@/server/origin";
 import { appearance, repositoryStars } from "@/server/site";
 import { SiteProvider } from "@/stores/site";
@@ -100,22 +102,24 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const look = await appearance();
+  const [look, language] = await Promise.all([appearance(), readersLanguage()]);
   return (
     // ThemeScript sets a class here before React takes over.
-    <html lang="en" data-theme={look.theme} suppressHydrationWarning>
+    <html lang={language} data-theme={look.theme} suppressHydrationWarning>
       <head>
         <ThemeScript />
       </head>
       <body
         className={`${fontInter.variable} ${fontInterRest.variable} ${fontFigtree.variable} font-sans antialiased`}
       >
-        <SiteProvider
-          appearance={look}
-          stars={look.showGithub ? repositoryStars() : null}
-        >
-          <Providers>{children}</Providers>
-        </SiteProvider>
+        <LanguageProvider language={language}>
+          <SiteProvider
+            appearance={look}
+            stars={look.showGithub ? repositoryStars() : null}
+          >
+            <Providers>{children}</Providers>
+          </SiteProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

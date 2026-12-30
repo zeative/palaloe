@@ -31,17 +31,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSettled } from "@/hooks/use-settled";
+import { inWords, t } from "@/i18n";
 import { useDealActions, useDealBoard, useDeals } from "@/services/deals";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 import { Board } from "./board";
 
-const STATES: { value: TDealStatus; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "won", label: "Won" },
-  { value: "lost", label: "Lost" },
-];
+const STATES = inWords((): { value: TDealStatus; label: string }[] => [
+  { value: "open", label: t("Open|a deal, not won or lost yet") },
+  { value: "won", label: t("Won") },
+  { value: "lost", label: t("Lost") },
+]);
 
 /** What is for sale: open ones on a board, the ones that are over in a list. */
 export function DealsView() {
@@ -50,7 +51,7 @@ export function DealsView() {
   const may = useMay();
   const team = useTeam();
   const status =
-    STATES.find(({ value }) => value === params.get("show"))?.value ?? "open";
+    STATES().find(({ value }) => value === params.get("show"))?.value ?? "open";
   const [text, setText] = useState("");
   const [who, setWho] = useState("");
   const [adding, setAdding] = useState<{ stageId?: string } | null>(null);
@@ -78,14 +79,14 @@ export function DealsView() {
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground"
-              title="Stages and currency"
+              title={t("Stages and currency")}
             >
-              <Link href="/deal-stages" aria-label="Stages and currency">
+              <Link href="/deal-stages" aria-label={t("Stages and currency")}>
                 <Icon icon="solar:settings-linear" aria-hidden />
               </Link>
             </Button>
           ) : null}
-          <AddButton onClick={() => setAdding({})}>New deal</AddButton>
+          <AddButton onClick={() => setAdding({})}>{t("New deal")}</AddButton>
         </>
       }
       toolbar={
@@ -93,13 +94,13 @@ export function DealsView() {
           <SearchField
             value={text}
             onChange={setText}
-            placeholder="Search deals"
-            label="Search deals"
+            placeholder={t("Search deals")}
+            label={t("Search deals")}
           />
           <Filters>
             {team.length > 1 ? (
               <FilterMenu
-                label="Owner"
+                label={t("Owner")}
                 value={who}
                 onChange={setWho}
                 options={team.map(({ id, fullName }) => ({
@@ -109,14 +110,14 @@ export function DealsView() {
               />
             ) : null}
             <FilterTabs
-              label="Which"
+              label={t("Which")}
               value={status}
               onChange={(next) =>
                 router.replace(
                   next === "open" ? "/deals" : `/deals?show=${next}`,
                 )
               }
-              options={STATES}
+              options={STATES()}
             />
           </Filters>
         </>
@@ -126,14 +127,14 @@ export function DealsView() {
         <Over key={status} status={status} {...query} />
       ) : board.isError && !data ? (
         <ErrorState
-          title="Couldn't load the deals"
+          title={t("Couldn't load the deals")}
           onRetry={() => void board.refetch()}
         />
       ) : isEmpty ? (
         <EmptyState
           icon={<Icon icon="solar:hand-money-bold-duotone" aria-hidden />}
-          title="No open deals"
-          action={{ label: "New deal", onClick: () => setAdding({}) }}
+          title={t("No open deals")}
+          action={{ label: t("New deal"), onClick: () => setAdding({}) }}
         />
       ) : (
         <Board
@@ -174,7 +175,7 @@ function Over({
   if (isError && !data)
     return (
       <ErrorState
-        title="Couldn't load the deals"
+        title={t("Couldn't load the deals")}
         onRetry={() => void refetch()}
       />
     );
@@ -193,10 +194,10 @@ function Over({
         }
         title={
           search || who
-            ? "No deals match"
+            ? t("No deals match")
             : status === "won"
-              ? "Nothing won yet"
-              : "Nothing lost"
+              ? t("Nothing won yet")
+              : t("Nothing lost")
         }
       />
     );
@@ -205,12 +206,12 @@ function Over({
       <Table flush>
         <TableHeader className="max-md:hidden">
           <TableRow className="hover:bg-transparent">
-            <TableHead>Deal</TableHead>
-            <TableHead>Contact</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            {status === "lost" ? <TableHead>Why</TableHead> : null}
-            <TableHead>Owner</TableHead>
-            <TableHead>{status === "won" ? "Won" : "Lost"}</TableHead>
+            <TableHead>{t("Deal")}</TableHead>
+            <TableHead>{t("Contact")}</TableHead>
+            <TableHead className="text-right">{t("Amount")}</TableHead>
+            {status === "lost" ? <TableHead>{t("Why")}</TableHead> : null}
+            <TableHead>{t("Owner")}</TableHead>
+            <TableHead>{status === "won" ? t("Won") : t("Lost")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -223,7 +224,7 @@ function Over({
             deals.map((deal) => (
               <OpenRow
                 key={deal.id}
-                label={`Open ${deal.name}`}
+                label={t("Open {name}", { name: deal.name })}
                 onOpen={() => router.push(`/deals/${deal.id}`)}
               >
                 <TableCell className="max-w-72 max-md:w-full max-md:max-w-0 max-md:py-2.5">
@@ -291,7 +292,7 @@ function Over({
             isLoading={more.isFetchingNextPage}
             onClick={() => void more.fetchNextPage()}
           >
-            Show more
+            {t("Show more")}
           </Button>
         ) : null}
       </div>

@@ -1,11 +1,19 @@
-import type { TBrandPicture } from "@palaloe/contracts";
+import type { TBrandPicture, TLanguage } from "@palaloe/contracts";
 
 /** The product. Who runs this deployment is set on the server: OPERATOR_NAME. */
 export const APP_NAME = "Palaloe";
 
 /** One sentence for metadata, the web manifest and link previews. */
-export const APP_TAGLINE =
-  "One inbox and CRM for WhatsApp, Instagram, TikTok, Discord, email and marketplace chats, with an AI you can see and correct.";
+const TAGLINE: Record<TLanguage, string> = {
+  en: "One inbox and CRM for WhatsApp, Instagram, TikTok, Discord, email and marketplace chats, with an AI you can see and correct.",
+  id: "Satu inbox dan CRM untuk WhatsApp, Instagram, TikTok, Discord, email, dan chat marketplace, dengan AI yang bisa Anda lihat dan koreksi.",
+};
+/** In the install's own language: whoever is sent a link has not chosen one. */
+export const taglineIn = (language: TLanguage | null) =>
+  TAGLINE[language ?? "en"];
+
+/** What someone chose to read it in before signing in, on this browser. */
+export const LANGUAGE_COOKIE = "palaloe_language";
 
 /** Where the source code of this install is, as the AGPL asks. */
 export const REPOSITORY = "https://github.com/zeative/palaloe";

@@ -12,27 +12,30 @@ import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { STANDS_OUT, saysOf } from "@/constants/activity";
+import { inWords, t } from "@/i18n";
 import { TEAM_KEY, listTeam } from "@/services/account";
 import { useActivity } from "@/services/activity";
 import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 import { formatClock, formatDate, formatExact } from "@/utils/format";
 
-const GROUPS: { value: TActivityGroup | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "access", label: "Sign-in" },
-  { value: "team", label: "Team" },
-  { value: "customers", label: "Customers" },
-  { value: "app", label: "Settings" },
-];
+const GROUPS = inWords(
+  (): { value: TActivityGroup | "all"; label: string }[] => [
+    { value: "all", label: t("All") },
+    { value: "access", label: t("Sign-in") },
+    { value: "team", label: t("Team") },
+    { value: "customers", label: t("Customers") },
+    { value: "app", label: t("Settings") },
+  ],
+);
 
 /** "Today", "Yesterday", "24 Dec" */
 function dayOf(at: string) {
   const day = formatDate(at);
   const now = Date.now();
-  if (day === formatDate(new Date(now).toISOString())) return "Today";
+  if (day === formatDate(new Date(now).toISOString())) return t("Today");
   if (day === formatDate(new Date(now - 86_400_000).toISOString()))
-    return "Yesterday";
+    return t("Yesterday");
   return day;
 }
 
@@ -58,13 +61,13 @@ export function ActivityView() {
       toolbar={
         <Filters>
           <FilterTabs
-            label="What it is about"
-            options={GROUPS}
+            label={t("What it is about")}
+            options={GROUPS()}
             value={group}
             onChange={setGroup}
           />
           <FilterMenu
-            label="Anyone"
+            label={t("Anyone")}
             options={team.map(({ id, fullName }) => ({
               value: id,
               label: fullName,
@@ -77,13 +80,13 @@ export function ActivityView() {
     >
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the activity"
+          title={t("Couldn't load the activity")}
           onRetry={() => void refetch()}
         />
       ) : data && days.size === 0 ? (
         <EmptyState
           icon={<Icon icon="solar:history-linear" aria-hidden />}
-          title="Nothing here yet"
+          title={t("Nothing here yet")}
         />
       ) : (
         <div
@@ -117,7 +120,7 @@ export function ActivityView() {
               isLoading={query.isFetchingNextPage}
               onClick={() => void fetchNextPage()}
             >
-              Show more
+              {t("Show more")}
             </Button>
           ) : null}
         </div>

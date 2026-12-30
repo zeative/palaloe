@@ -17,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { useAccountTag } from "@/services/channels";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
@@ -64,12 +65,14 @@ export function AccountTag({
         tag.isOff && OFF,
         className,
       )}
-      title={tag.isOff ? `${tag.name}, not connected` : tag.name}
+      title={
+        tag.isOff ? t("{name}, not connected", { name: tag.name }) : tag.name
+      }
     >
       <span aria-hidden>{tag.text}</span>
       <span className="sr-only">
-        {tag.name}
-        {tag.isOff ? ", not connected" : null},{" "}
+        {tag.isOff ? t("{name}, not connected", { name: tag.name }) : tag.name}
+        ,{" "}
       </span>
     </span>
   );
@@ -105,7 +108,10 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
           tag.isOff && OFF,
           "focus-visible:ring-ring/50 transition-[box-shadow] hover:shadow-[0_0_0_2px_var(--background),0_0_0_3px_var(--input)] focus-visible:ring-2 focus-visible:outline-none",
         )}
-        aria-label={`Label of ${tag.name}: ${tag.text}. Change it`}
+        aria-label={t("Label of {name}: {text}. Change it", {
+          name: tag.name,
+          text: tag.text,
+        })}
       >
         {tag.text}
       </PopoverTrigger>
@@ -115,13 +121,13 @@ export function AccountTagEditor({ accountId }: { accountId: string }) {
           maxLength={ACCOUNT_LABEL_MAX}
           onChange={(event) => setDraft(event.target.value.toUpperCase())}
           onKeyDown={(event) => event.key === "Enter" && keep(tag.colour)}
-          aria-label="Label"
+          aria-label={t("Label")}
           className="h-8 font-semibold uppercase"
           spellCheck={false}
         />
         <div
           role="radiogroup"
-          aria-label="Colour"
+          aria-label={t("Colour")}
           className="flex justify-between"
         >
           {COLOURS.map((colour) => (

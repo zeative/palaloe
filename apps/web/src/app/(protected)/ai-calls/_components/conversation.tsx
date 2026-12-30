@@ -28,27 +28,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { inWords, t } from "@/i18n";
 import { type useTimeCall, useVoiceModels } from "@/services/voices";
 import { useCanEdit } from "@/stores/auth";
 import { FIELD, GroupName, ModelItem, Row, type TCallsPart } from "./rows";
 
 const AUTO = "auto";
 
-const THINKING: { value: TCallThinking; label: string }[] = [
-  { value: "off", label: "No" },
-  { value: "little", label: "A little" },
-  { value: "normal", label: "Normal" },
-];
-const INTERRUPTS: { value: TCallInterrupt; label: string }[] = [
-  { value: "easily", label: "Easily" },
-  { value: "normal", label: "Normal" },
-  { value: "never", label: "Never" },
-];
-const PAUSES: { value: TCallPause; label: string }[] = [
-  { value: "short", label: "Short" },
-  { value: "normal", label: "Normal" },
-  { value: "long", label: "Long" },
-];
+const THINKING = inWords((): { value: TCallThinking; label: string }[] => [
+  { value: "off", label: t("No") },
+  { value: "little", label: t("A little") },
+  { value: "normal", label: t("Normal") },
+]);
+const INTERRUPTS = inWords((): { value: TCallInterrupt; label: string }[] => [
+  { value: "easily", label: t("Easily") },
+  { value: "normal", label: t("Normal") },
+  { value: "never", label: t("Never") },
+]);
+const PAUSES = inWords((): { value: TCallPause; label: string }[] => [
+  { value: "short", label: t("Short") },
+  { value: "normal", label: t("Normal") },
+  { value: "long", label: t("Long") },
+]);
 const names = new Intl.DisplayNames(["en"], { type: "language" });
 const LANGUAGES = CALL_LANGUAGES.map((code) => ({
   code,
@@ -79,7 +80,7 @@ export function Conversation({
   return (
     <Section
       id="conversation"
-      title="Conversation"
+      title={t("Conversation")}
       action={
         canEdit ? (
           <Button
@@ -88,7 +89,7 @@ export function Conversation({
             isLoading={trial.isPending}
             onClick={() => trial.mutate()}
           >
-            Time an answer
+            {t("Time an answer")}
           </Button>
         ) : null
       }
@@ -100,7 +101,7 @@ export function Conversation({
           value={calls.greeting}
           onSave={(greeting) => change({ greeting })}
         />
-        <Row label="Language">
+        <Row label={t("Language")}>
           <Select
             value={calls.language}
             disabled={!canEdit}
@@ -108,11 +109,13 @@ export function Conversation({
               change({ language: language as TCallSettings["language"] })
             }
           >
-            <SelectTrigger className={FIELD} aria-label="Language">
+            <SelectTrigger className={FIELD} aria-label={t("Language")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={CALL_LANGUAGE_AUTO}>Automatic</SelectItem>
+              <SelectItem value={CALL_LANGUAGE_AUTO}>
+                {t("Automatic")}
+              </SelectItem>
               {LANGUAGES.map(({ code, name }) => (
                 <SelectItem key={code} value={code}>
                   {name}
@@ -124,7 +127,7 @@ export function Conversation({
 
         {can.hears ? null : (
           <>
-            <Row label="Hears with">
+            <Row label={t("Hears with")}>
               <Select
                 value={hears === ear?.provider ? (calls.ear ?? AUTO) : AUTO}
                 disabled={!canEdit}
@@ -132,11 +135,11 @@ export function Conversation({
                   change({ ear: next === AUTO ? null : next })
                 }
               >
-                <SelectTrigger className={FIELD} aria-label="Hears with">
+                <SelectTrigger className={FIELD} aria-label={t("Hears with")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={AUTO}>Automatic</SelectItem>
+                  <SelectItem value={AUTO}>{t("Automatic")}</SelectItem>
                   {(models.data?.ears ?? []).map(
                     ({ provider, models: all }) => (
                       <SelectGroup key={provider}>
@@ -154,39 +157,39 @@ export function Conversation({
                 </SelectContent>
               </Select>
             </Row>
-            <Row label="Answers with">
+            <Row label={t("Answers with")}>
               <ModelPicker
                 value={calls.model}
                 onChange={(model) => change({ model })}
-                emptyLabel="Same as in chats"
+                emptyLabel={t("Same as in chats")}
                 className={`${FIELD} touch:h-11`}
               />
             </Row>
           </>
         )}
-        <Row label="Waits when they pause">
+        <Row label={t("Waits when they pause")}>
           <Segmented
-            label="Waits when they pause"
-            options={PAUSES}
+            label={t("Waits when they pause")}
+            options={PAUSES()}
             value={calls.pause}
             disabled={!canEdit}
             onChange={(pause) => change({ pause })}
           />
         </Row>
-        <Row label="Can be interrupted">
+        <Row label={t("Can be interrupted")}>
           <Segmented
-            label="Can be interrupted"
-            options={INTERRUPTS}
+            label={t("Can be interrupted")}
+            options={INTERRUPTS()}
             value={calls.interrupt}
             disabled={!canEdit}
             onChange={(interrupt) => change({ interrupt })}
           />
         </Row>
         {can.hears ? null : (
-          <Row label="Thinks before it speaks">
+          <Row label={t("Thinks before it speaks")}>
             <Segmented
-              label="Thinks before it speaks"
-              options={THINKING}
+              label={t("Thinks before it speaks")}
+              options={THINKING()}
               value={calls.thinking}
               disabled={!canEdit}
               onChange={(thinking) => change({ thinking })}
@@ -194,9 +197,9 @@ export function Conversation({
           </Row>
         )}
         {!can.hears && HEARS_EARLY.some((one) => one === hears) ? (
-          <Row label="Starts before they finish">
+          <Row label={t("Starts before they finish")}>
             <Switch
-              aria-label="Starts before they finish"
+              aria-label={t("Starts before they finish")}
               checked={calls.isEarly}
               disabled={!canEdit}
               onCheckedChange={(isEarly) => change({ isEarly })}
@@ -219,12 +222,12 @@ function FirstWords({
   const [text, setText] = useState(value);
   const save = () => text.trim() !== value && onSave(text.trim());
   return (
-    <Row label="First words" htmlFor={id}>
+    <Row label={t("First words")} htmlFor={id}>
       <Input
         id={id}
         className="h-8 w-80 max-w-full max-sm:w-full"
         maxLength={300}
-        placeholder="Its own"
+        placeholder={t("Its own")}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onBlur={save}
@@ -245,7 +248,9 @@ function Trial({ trial }: { trial: TTrial }) {
       className="bg-muted/60 mb-3 flex flex-col gap-3 rounded-xl px-4 py-3.5 text-sm"
     >
       {isPending ? (
-        <span className="text-muted-foreground">Asking it out loud…</span>
+        <span className="text-muted-foreground">
+          {t("Asking it out loud…")}
+        </span>
       ) : error ? (
         <span className="flex items-center gap-2">
           <StatusGlyph shape="failed" />
@@ -260,9 +265,9 @@ function Trial({ trial }: { trial: TTrial }) {
             {parts
               ? (
                   [
-                    ["Hears", parts.hear],
-                    ["Thinks", parts.think],
-                    ["Speaks", parts.speak],
+                    [t("Hears"), parts.hear],
+                    [t("Thinks"), parts.think],
+                    [t("Speaks"), parts.speak],
                   ] as const
                 ).map(([name, ms]) => (
                   <span key={name} className="text-muted-foreground">

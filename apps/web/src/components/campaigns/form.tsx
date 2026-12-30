@@ -1,5 +1,6 @@
 "use client";
 
+import { inWords, t, tn } from "@/i18n";
 import { isOffered } from "@/services/channels";
 import {
   type TCrmCreateBroadcastRequest,
@@ -41,7 +42,7 @@ import {
 import { useGetTemplates } from "@/services/templates";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
-import { nf, plural } from "@/utils/format";
+import { nf } from "@/utils/format";
 import { ImportContactsZone, type ImportedContact } from "./import-contacts";
 import { useNow } from "@/hooks/use-now";
 import { SENDING, type TSendChannel } from "./shared";
@@ -62,20 +63,28 @@ type FilterPreview = {
 };
 type ImportPreview = { total: number; matched: number; newPhones: number };
 
-const VARIABLE_SOURCES = [
-  { value: "{{contact.name}}", label: "Name", on: ["whatsapp", "instagram"] },
-  { value: "{{contact.email}}", label: "Email", on: ["whatsapp", "instagram"] },
+const VARIABLE_SOURCES = inWords(() => [
+  {
+    value: "{{contact.name}}",
+    label: t("Name"),
+    on: ["whatsapp", "instagram"],
+  },
+  {
+    value: "{{contact.email}}",
+    label: t("Email"),
+    on: ["whatsapp", "instagram"],
+  },
   {
     value: "{{contact.noWhatsapp}}",
-    label: "WhatsApp number",
+    label: t("WhatsApp number"),
     on: ["whatsapp"],
   },
-];
+]);
 
 /** Picked instead of contact data: the text itself goes in the mapping. */
 const SAME_TEXT = "same-text";
 const isSource = (value: string) =>
-  VARIABLE_SOURCES.some((source) => source.value === value);
+  VARIABLE_SOURCES().some((source) => source.value === value);
 
 function unwrap<T>(data: unknown): T | undefined {
   if (!data || typeof data !== "object") return undefined;
@@ -134,7 +143,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
   const createBroadcast = useCreateBroadcast();
   const previewImport = usePreviewImportedContacts();
   const onWhatsApp = channel === "whatsapp";
-  const back = { href: `/${channel}/campaigns`, label: "Campaigns" };
+  const back = { href: `/${channel}/campaigns`, label: t("Campaigns") };
 
   const [source, setSource] = useState<"filter" | "import">("filter");
   const [imported, setImported] = useState<ImportedContact[]>([]);
@@ -156,7 +165,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
   const channels = (
     unwrap<{ entries?: Channel[] }>(channelsQuery.data)?.entries ?? []
   ).filter(
-    (c) => c.type === SENDING[channel].type && isOffered(c) && !isViaPhone(c),
+    (c) => c.type === SENDING()[channel].type && isOffered(c) && !isViaPhone(c),
   );
   // With one account there is nothing to choose.
   const channelId =
@@ -164,11 +173,11 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
   const account = channels.find((c) => c.id === channelId)?.name;
 
   const templatesQuery = useGetTemplates();
-  const usable = (t: Template) => !onWhatsApp || t.status === "APPROVED";
+  const usable = (one: Template) => !onWhatsApp || one.status === "APPROVED";
   const templates = (unwrap<Template[]>(templatesQuery.data) ?? [])
-    .filter((t) => !!channelId && t.channelId === channelId)
+    .filter((one) => !!channelId && one.channelId === channelId)
     .sort((a, b) => Number(usable(b)) - Number(usable(a)));
-  const template = templates.find((t) => t.id === form.templateId);
+  const template = templates.find((one) => one.id === form.templateId);
   const variables = template?.bodyVariables ?? [];
   const unmapped = variables.filter((name) => !form.variables[name]?.trim());
 
@@ -241,18 +250,18 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     };
     createBroadcast.mutate(payload, {
       onSuccess: (res) => {
-        toast.success("Saved as a draft. Start it when you're ready.");
+        toast.success(t("Saved as a draft. Start it when you're ready."));
         queryClient.invalidateQueries({ queryKey: ["broadcasts"] });
         router.push(`${back.href}/${unwrap<{ id: string }>(res)?.id}`);
       },
       onError: (e) =>
-        toast.error(getError(e).message || "Couldn't create the campaign"),
+        toast.error(getError(e).message || t("Couldn't create the campaign")),
     });
   };
 
   if (!channelsQuery.isLoading && !channelsQuery.isError && !channels.length)
     return (
-      <Page back={back} title="New campaign">
+      <Page back={back} title={t("New campaign")}>
         <ConnectFirst channel={channel} />
       </Page>
     );
@@ -261,7 +270,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
   const preview = template?.bodyText.replace(
     /\{\{([^}]+)\}\}/g,
     (_match, name: string) => {
-      const from = VARIABLE_SOURCES.find(
+      const from = VARIABLE_SOURCES().find(
         ({ value }) => value === form.variables[name],
       );
       return from
@@ -281,11 +290,11 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     >
       <Page
         back={back}
-        title="New campaign"
+        title={t("New campaign")}
         actions={
           <>
             <Button asChild variant="ghost" size="sm" className="max-md:hidden">
-              <Link href={back.href}>Cancel</Link>
+              <Link href={back.href}>{t("Cancel")}</Link>
             </Button>
             <Button
               type="submit"
@@ -293,7 +302,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
               disabled={!ready || createBroadcast.isPending}
               isLoading={createBroadcast.isPending}
             >
-              Create
+              {t("Create")}
             </Button>
           </>
         }
@@ -311,7 +320,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
               className="min-h-64 flex-1 border-b"
             />
             <DetailList>
-              <DetailRow label="Recipients">
+              <DetailRow label={t("Recipients")}>
                 {count !== undefined ? (
                   <span
                     className={cn(
@@ -328,14 +337,18 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                 )}
               </DetailRow>
               {reachable !== undefined ? (
-                <DetailRow label="Can get it now">
+                <DetailRow label={t("Can get it now")}>
                   <span className="tabular-nums">{nf.format(reachable)}</span>
                 </DetailRow>
               ) : null}
               {count ? (
-                <DetailRow label="Takes about">
+                <DetailRow label={t("Takes about")}>
                   {/* One message a second. */}
-                  {plural(Math.max(1, Math.ceil(count / 60)), "minute")}
+                  {tn(
+                    Math.max(1, Math.ceil(count / 60)),
+                    "{n} minute",
+                    "{n} minutes",
+                  )}
                 </DetailRow>
               ) : null}
             </DetailList>
@@ -344,18 +357,18 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
       >
         {onWhatsApp ? null : (
           <Notice>
-            Instagram only reaches whoever wrote in the last 24 hours.
+            {t("Instagram only reaches whoever wrote in the last 24 hours.")}
           </Notice>
         )}
-        <Section title="Name" bodyClassName="gap-4">
+        <Section title={t("Name")} bodyClassName="gap-4">
           <Input
-            aria-label="Campaign name"
+            aria-label={t("Campaign name")}
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder="December sale"
+            placeholder={t("December sale")}
           />
           {channels.length > 1 ? (
-            <Field id="campaign-channel" label="Sent from">
+            <Field id="campaign-channel" label={t("Sent from")}>
               <Select
                 value={channelId}
                 onValueChange={(v) =>
@@ -363,7 +376,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                 }
               >
                 <SelectTrigger id="campaign-channel">
-                  <SelectValue placeholder="Pick an account" />
+                  <SelectValue placeholder={t("Pick an account")} />
                 </SelectTrigger>
                 <SelectContent>
                   {channels.map((c) => (
@@ -378,13 +391,13 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
         </Section>
 
         <Section
-          title="Template"
+          title={t("Template")}
           bodyClassName="gap-4"
           action={
             <Button asChild variant="ghost" size="xs" className="-ml-2">
               <Link href={`/${channel}/templates/create`}>
                 <Icon icon="solar:add-linear" aria-hidden />
-                New
+                {t("New")}
               </Link>
             </Button>
           }
@@ -399,7 +412,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
               className="w-fit"
               onClick={() => void templatesQuery.refetch()}
             >
-              Couldn&apos;t load templates. Retry
+              {t("Couldn't load templates. Retry")}
             </Button>
           ) : templates.length === 0 ? (
             <div className="rounded-lg border border-dashed">
@@ -407,9 +420,9 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                 icon={
                   <Icon icon="solar:panels-top-left-bold-duotone" aria-hidden />
                 }
-                title="No templates yet"
+                title={t("No templates yet")}
                 action={{
-                  label: "New template",
+                  label: t("New template"),
                   href: `/${channel}/templates/create`,
                 }}
                 className="py-6"
@@ -421,15 +434,15 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
               onValueChange={(templateId) =>
                 setForm((f) => ({ ...f, templateId }))
               }
-              aria-label="Template"
+              aria-label={t("Template")}
               className="custom-scrollbar max-h-72 gap-0 overflow-y-auto rounded-lg border"
             >
-              {templates.map((t) => (
+              {templates.map((one) => (
                 <TemplateOption
-                  key={t.id}
-                  template={t}
-                  usable={usable(t)}
-                  selected={t.id === form.templateId}
+                  key={one.id}
+                  template={one}
+                  usable={usable(one)}
+                  selected={one.id === form.templateId}
                 />
               ))}
             </RadioGroup>
@@ -452,25 +465,25 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                     }
                   >
                     <SelectTrigger id={`var-${name}`} className="flex-1">
-                      <SelectValue placeholder="Fill it with" />
+                      <SelectValue placeholder={t("Fill it with")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {VARIABLE_SOURCES.filter(({ on }) =>
-                        on.includes(channel),
-                      ).map((source) => (
-                        <SelectItem key={source.value} value={source.value}>
-                          {source.label}
-                        </SelectItem>
-                      ))}
+                      {VARIABLE_SOURCES()
+                        .filter(({ on }) => on.includes(channel))
+                        .map((source) => (
+                          <SelectItem key={source.value} value={source.value}>
+                            {source.label}
+                          </SelectItem>
+                        ))}
                       <SelectItem value={SAME_TEXT}>
-                        The same for everyone
+                        {t("The same for everyone")}
                       </SelectItem>
                     </SelectContent>
                   </Select>
                   {typed ? (
                     <Input
                       autoFocus
-                      aria-label={`Text for ${name}`}
+                      aria-label={t("Text for {name}", { name })}
                       value={value}
                       onChange={(e) => fill(e.target.value)}
                       className="flex-1"
@@ -482,16 +495,16 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
           })}
         </Section>
 
-        <Section title="Recipients" bodyClassName="gap-4">
+        <Section title={t("Recipients")} bodyClassName="gap-4">
           {onWhatsApp ? (
             <Segmented
               wide
-              label="Recipients from"
+              label={t("Recipients from")}
               value={source}
               onChange={setSource}
               options={[
-                { value: "filter", label: "Contacts" },
-                { value: "import", label: "CSV file" },
+                { value: "filter", label: t("Contacts") },
+                { value: "import", label: t("CSV file") },
               ]}
             />
           ) : null}
@@ -513,10 +526,12 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                   className="w-fit"
                   onClick={() => void previewQuery.refetch()}
                 >
-                  Couldn&apos;t count them. Retry
+                  {t("Couldn't count them. Retry")}
                 </Button>
               ) : count === 0 ? (
-                <p className="text-destructive text-xs">Nobody matches.</p>
+                <p className="text-destructive text-xs">
+                  {t("Nobody matches.")}
+                </p>
               ) : null}
             </>
           ) : (
@@ -530,34 +545,37 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                   className="w-fit"
                   onClick={() => importContacts(imported)}
                 >
-                  Couldn&apos;t check them. Retry
+                  {t("Couldn't check them. Retry")}
                 </Button>
               ) : importPreview?.newPhones ? (
                 <p className="text-muted-foreground text-xs">
-                  {plural(importPreview.newPhones, "new contact")} will be
-                  added.
+                  {tn(
+                    importPreview.newPhones,
+                    "{n} new contact will be added.",
+                    "{n} new contacts will be added.",
+                  )}
                 </p>
               ) : null}
             </>
           )}
         </Section>
 
-        <Section title="When" bodyClassName="gap-3">
+        <Section title={t("When")} bodyClassName="gap-3">
           <Segmented
             wide
-            label="When it goes out"
+            label={t("When it goes out")}
             value={when}
             onChange={setWhen}
             options={[
-              { value: "now", label: "When I start it" },
-              { value: "later", label: "At a set time" },
+              { value: "now", label: t("When I start it") },
+              { value: "later", label: t("At a set time") },
             ]}
           />
           {when === "later" ? (
             <Field
               id="scheduledAt"
-              label="Date and time, WIB"
-              error={isPast ? "That time has passed" : undefined}
+              label={t("Date and time, WIB")}
+              error={isPast ? t("That time has passed") : undefined}
             >
               <Input
                 id="scheduledAt"

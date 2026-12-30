@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { AppMark } from "@/components/app-mark";
 import { GithubStar } from "@/components/github-star";
+import { LanguageLinks } from "@/components/language";
 import { pictureUrl } from "@/constants/brand";
+import { saying } from "@/i18n/server";
 import { operator } from "@/server/operator";
+import { currentUser } from "@/server/session";
 import { appearance } from "@/server/site";
 import { cn } from "@/utils/classname";
 
@@ -22,6 +25,8 @@ export async function AuthCard({
   footer?: React.ReactNode;
 }) {
   const { signIn } = await appearance();
+  const { t } = await saying();
+  const isSignedIn = (await currentUser().catch(() => null)) !== null;
   return (
     <main
       className="bg-rail relative flex min-h-dvh w-full flex-col items-center justify-center bg-cover bg-center px-4 py-12"
@@ -55,8 +60,9 @@ export async function AuthCard({
       >
         {footer}
         {(await operator()) ? (
-          <Link href="/privacy-policy">Privacy policy</Link>
+          <Link href="/privacy-policy">{t("Privacy policy")}</Link>
         ) : null}
+        <LanguageLinks isSignedIn={isSignedIn} />
       </p>
     </main>
   );

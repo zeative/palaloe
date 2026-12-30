@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META, logoOf } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import {
   handleOf,
@@ -96,11 +97,11 @@ export function AccountRow({
         <div className="flex items-center justify-end gap-1">
           {owner && health.rank < 3 ? (
             <Button variant="outline" size="xs" onClick={owner.onReconnect}>
-              Reconnect
+              {t("Reconnect")}
             </Button>
           ) : null}
           {owner || isActive ? (
-            <RowMenu label={`Actions for ${account.name}`}>
+            <RowMenu label={t("Actions for {name}", { name: account.name })}>
               {isActive ? (
                 <DropdownMenuItem
                   onSelect={shop.onSync}
@@ -111,7 +112,7 @@ export function AccountRow({
                     className="size-4"
                     aria-hidden
                   />
-                  Get new chats now
+                  {t("Get new chats now")}
                 </DropdownMenuItem>
               ) : null}
               {owner ? (
@@ -122,7 +123,7 @@ export function AccountRow({
                       className="size-4"
                       aria-hidden
                     />
-                    Reconnect
+                    {t("Reconnect")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={onKeys}>
                     <Icon
@@ -130,7 +131,7 @@ export function AccountRow({
                       className="size-4"
                       aria-hidden
                     />
-                    Its app&apos;s keys
+                    {t("Its app's keys")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -142,7 +143,7 @@ export function AccountRow({
                       className="size-4"
                       aria-hidden
                     />
-                    Disconnect
+                    {t("Disconnect")}
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -151,7 +152,11 @@ export function AccountRow({
         </div>
       ) : (
         <Button variant="outline" size="xs" className="w-full" onClick={onKeys}>
-          {health.rank === 3 ? "Manage" : account.connected ? "Fix" : "Connect"}
+          {health.rank === 3
+            ? t("Manage")
+            : account.connected
+              ? t("Fix")
+              : t("Connect")}
         </Button>
       )}
     </li>

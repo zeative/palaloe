@@ -18,6 +18,7 @@ import {
   type TStatusShape,
   type TStatusTone,
 } from "@/components/status";
+import { inWords, t } from "@/i18n";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import {
@@ -67,18 +68,20 @@ export type Campaign = {
 
 export type CampaignAction = "start" | "pause" | "cancel";
 
-export const CAMPAIGN_STATUS: Record<
-  CampaignStatus,
-  { label: string; shape: TStatusShape; tone?: TStatusTone }
-> = {
-  DRAFT: { label: "Draft", shape: "draft" },
-  QUEUED: { label: "Queued", shape: "waiting" },
-  RUNNING: { label: "Sending", shape: "running" },
-  PAUSED: { label: "Paused", shape: "paused" },
-  COMPLETED: { label: "Sent", shape: "done" },
-  FAILED: { label: "Failed", shape: "failed" },
-  CANCELED: { label: "Canceled", shape: "off" },
-};
+export const CAMPAIGN_STATUS = inWords(
+  (): Record<
+    CampaignStatus,
+    { label: string; shape: TStatusShape; tone?: TStatusTone }
+  > => ({
+    DRAFT: { label: t("Draft"), shape: "draft" },
+    QUEUED: { label: t("Queued"), shape: "waiting" },
+    RUNNING: { label: t("Sending"), shape: "running" },
+    PAUSED: { label: t("Paused"), shape: "paused" },
+    COMPLETED: { label: t("Sent"), shape: "done" },
+    FAILED: { label: t("Failed"), shape: "failed" },
+    CANCELED: { label: t("Canceled"), shape: "off" },
+  }),
+);
 
 export const isLive = (status: CampaignStatus) =>
   status === "QUEUED" || status === "RUNNING";
@@ -89,7 +92,8 @@ export const canCancel = (status: CampaignStatus) =>
   status !== "COMPLETED" && status !== "CANCELED";
 
 export function CampaignStatusLabel({ status }: { status: CampaignStatus }) {
-  const { label, ...look } = CAMPAIGN_STATUS[status] ?? CAMPAIGN_STATUS.DRAFT;
+  const { label, ...look } =
+    CAMPAIGN_STATUS()[status] ?? CAMPAIGN_STATUS().DRAFT;
   return <Status {...look}>{label}</Status>;
 }
 
@@ -97,29 +101,31 @@ export function CampaignStatusLabel({ status }: { status: CampaignStatus }) {
 export type TSendChannel = "whatsapp" | "instagram";
 
 /** What the two channels tell us apart from each other. */
-export const SENDING: Record<
-  TSendChannel,
-  {
-    type: "WHATSAPP" | "INSTAGRAM";
-    label: string;
-    /** Whether it says a message was delivered and read. */
-    receipts: boolean;
-    startNote: string;
-  }
-> = {
-  whatsapp: {
-    type: "WHATSAPP",
-    label: "WhatsApp",
-    receipts: true,
-    startNote: "Messages go out one by one, within WhatsApp's limits.",
-  },
-  instagram: {
-    type: "INSTAGRAM",
-    label: "Instagram",
-    receipts: false,
-    startNote: "Only people who wrote in the last 24 hours get it.",
-  },
-};
+export const SENDING = inWords(
+  (): Record<
+    TSendChannel,
+    {
+      type: "WHATSAPP" | "INSTAGRAM";
+      label: string;
+      /** Whether it says a message was delivered and read. */
+      receipts: boolean;
+      startNote: string;
+    }
+  > => ({
+    whatsapp: {
+      type: "WHATSAPP",
+      label: "WhatsApp",
+      receipts: true,
+      startNote: t("Messages go out one by one, within WhatsApp's limits."),
+    },
+    instagram: {
+      type: "INSTAGRAM",
+      label: "Instagram",
+      receipts: false,
+      startNote: t("Only people who wrote in the last 24 hours get it."),
+    },
+  }),
+);
 
 /** The further a message got, the darker. Red is what failed. */
 export const DELIVERY = {
@@ -192,37 +198,39 @@ export function PeopleDots({
   );
 }
 
-const CONFIRM: Record<
-  CampaignAction,
-  {
-    title: string;
-    body?: string;
-    button: string;
-    pending: string;
-    done: string;
-  }
-> = {
-  start: {
-    title: "Start this campaign?",
-    button: "Start sending",
-    pending: "Starting…",
-    done: "Campaign started",
-  },
-  pause: {
-    title: "Pause this campaign?",
-    body: "You can resume it from where it stopped.",
-    button: "Pause",
-    pending: "Pausing…",
-    done: "Campaign paused",
-  },
-  cancel: {
-    title: "Cancel this campaign?",
-    body: "Whoever is still waiting won't get it. This can't be undone.",
-    button: "Cancel campaign",
-    pending: "Canceling…",
-    done: "Campaign canceled",
-  },
-};
+const CONFIRM = inWords(
+  (): Record<
+    CampaignAction,
+    {
+      title: string;
+      body?: string;
+      button: string;
+      pending: string;
+      done: string;
+    }
+  > => ({
+    start: {
+      title: t("Start this campaign?"),
+      button: t("Start sending"),
+      pending: t("Starting…"),
+      done: t("Campaign started"),
+    },
+    pause: {
+      title: t("Pause this campaign?"),
+      body: t("You can resume it from where it stopped."),
+      button: t("Pause"),
+      pending: t("Pausing…"),
+      done: t("Campaign paused"),
+    },
+    cancel: {
+      title: t("Cancel this campaign?"),
+      body: t("Whoever is still waiting won't get it. This can't be undone."),
+      button: t("Cancel campaign"),
+      pending: t("Canceling…"),
+      done: t("Campaign canceled"),
+    },
+  }),
+);
 
 /** Confirms start / pause / cancel, keeping the dialog open with a pending state until the server answers. */
 export function CampaignActionDialog({
@@ -250,7 +258,7 @@ export function CampaignActionDialog({
       : shown?.action === "pause"
         ? pause
         : cancel;
-  const copy = shown ? CONFIRM[shown.action] : null;
+  const copy = shown ? CONFIRM()[shown.action] : null;
   const resume =
     shown?.action === "start" && shown.campaign.status === "PAUSED";
 
@@ -258,7 +266,7 @@ export function CampaignActionDialog({
     if (!target || !copy) return;
     mutation.mutate(target.campaign.id, {
       onSuccess: () => {
-        toast.success(resume ? "Campaign resumed" : copy.done);
+        toast.success(resume ? t("Campaign resumed") : copy.done);
         queryClient.invalidateQueries({ queryKey: ["broadcasts"] });
         queryClient.invalidateQueries({
           queryKey: ["broadcast-recipients", target.campaign.id],
@@ -266,7 +274,7 @@ export function CampaignActionDialog({
         onClose();
       },
       onError: (e) =>
-        toast.error(getError(e).message || "Couldn't update the campaign."),
+        toast.error(getError(e).message || t("Couldn't update the campaign.")),
     });
   };
 
@@ -278,19 +286,19 @@ export function CampaignActionDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {resume ? "Resume this campaign?" : copy?.title}
+            {resume ? t("Resume this campaign?") : copy?.title}
           </AlertDialogTitle>
           <AlertDialogDescription>
             <span className="text-foreground font-medium">
               {shown?.campaign.name}
             </span>
             <br />
-            {copy?.body ?? SENDING[channel].startNote}
+            {copy?.body ?? SENDING()[channel].startNote}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={mutation.isPending}>
-            Keep as is
+            {t("Keep as is")}
           </AlertDialogCancel>
           <Button
             variant={shown?.action === "cancel" ? "destructive" : "default"}
@@ -300,7 +308,7 @@ export function CampaignActionDialog({
             {mutation.isPending
               ? copy?.pending
               : resume
-                ? "Resume sending"
+                ? t("Resume sending")
                 : copy?.button}
           </Button>
         </AlertDialogFooter>

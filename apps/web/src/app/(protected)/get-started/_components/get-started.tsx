@@ -15,6 +15,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
+import { inWords, t, tx } from "@/i18n";
 import {
   GUIDE_STEPS,
   type TGuideStep,
@@ -26,12 +27,14 @@ import { cn } from "@/utils/classname";
 import { ServerFeatures } from "./server-features";
 import { AiStep, ChannelStep, MessageStep, TeamStep } from "./steps";
 
-const STEP: Record<TGuideStep, { title: string; optional?: boolean }> = {
-  channel: { title: "Add a channel" },
-  message: { title: "Get your first message" },
-  ai: { title: "Let the AI answer", optional: true },
-  team: { title: "Bring your team", optional: true },
-};
+const STEP = inWords(
+  (): Record<TGuideStep, { title: string; optional?: boolean }> => ({
+    channel: { title: t("Add a channel") },
+    message: { title: t("Get your first message") },
+    ai: { title: t("Let the AI answer"), optional: true },
+    team: { title: t("Bring your team"), optional: true },
+  }),
+);
 
 /** From an empty install to answering customers, one step open at a time. */
 export function GetStarted({
@@ -46,14 +49,14 @@ export function GetStarted({
 
   if (!data)
     return (
-      <Page narrow title="Get started">
+      <Page narrow title={t("Get started")}>
         {isError ? (
           <ErrorState
-            title="Couldn't load your progress"
+            title={t("Couldn't load your progress")}
             onRetry={() => void refetch()}
           />
         ) : (
-          <div aria-busy="true" aria-label="Loading your progress">
+          <div aria-busy="true" aria-label={t("Loading your progress")}>
             {GUIDE_STEPS.map((step) => (
               <div
                 key={step}
@@ -76,12 +79,12 @@ export function GetStarted({
   return (
     <Page
       narrow
-      title="Get started"
+      title={t("Get started")}
       meta={<Progress done={done} />}
       actions={
         all ? (
           <Button asChild size="sm">
-            <Link href="/inbox">Open the inbox</Link>
+            <Link href="/inbox">{t("Open the inbox")}</Link>
           </Button>
         ) : hidden ? null : (
           <Button
@@ -91,7 +94,7 @@ export function GetStarted({
             className="max-md:hidden"
             onClick={() => setHidden(true)}
           >
-            Hide from the side bar
+            {t("Hide from the side bar")}
           </Button>
         )
       }
@@ -101,9 +104,9 @@ export function GetStarted({
           icon="solar:flask-bold-duotone"
           action={<OpenSampleShop size="xs" />}
         >
-          <span className="font-medium">Look around first?</span>{" "}
+          <span className="font-medium">{t("Look around first?")}</span>{" "}
           <span className="text-muted-foreground">
-            Six made-up chats. Nothing is sent.
+            {t("Six made-up chats. Nothing is sent.")}
           </span>
         </Notice>
       ) : null}
@@ -111,7 +114,7 @@ export function GetStarted({
         {GUIDE_STEPS.map((step) => (
           <StepRow
             key={step}
-            {...STEP[step]}
+            {...STEP()[step]}
             done={data.steps[step]}
             open={open === step}
             onOpenChange={(isOpen) => setPicked(isOpen ? step : "none")}
@@ -131,7 +134,7 @@ function Progress({ done }: { done: number }) {
     <div className="ml-1.5 flex items-center gap-2.5">
       <div
         role="progressbar"
-        aria-label="Steps done"
+        aria-label={t("Steps done")}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}
@@ -148,8 +151,11 @@ function Progress({ done }: { done: number }) {
         ))}
       </div>
       <span className="text-subtle-foreground text-sm whitespace-nowrap tabular-nums max-sm:sr-only">
-        {done} of {total}
-        <span className="sr-only"> done</span>
+        {tx("{done} of {total} <hidden>done</hidden>", {
+          done,
+          total,
+          hidden: (text) => <span className="sr-only">{text}</span>,
+        })}
       </span>
     </div>
   );
@@ -185,10 +191,12 @@ function StepRow({
             )}
           >
             {title}
-            {done ? <span className="sr-only">, done</span> : null}
+            {done ? <span className="sr-only">, {t("done")}</span> : null}
           </span>
           {optional && !done ? (
-            <span className="text-subtle-foreground text-sm">optional</span>
+            <span className="text-subtle-foreground text-sm">
+              {t("optional")}
+            </span>
           ) : null}
           <Icon
             icon="solar:alt-arrow-down-linear"

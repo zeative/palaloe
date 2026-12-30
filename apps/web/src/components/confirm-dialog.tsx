@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -35,8 +36,8 @@ function ConfirmDialog({
   title,
   description,
   cascadeItems,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = t("Confirm"),
+  cancelLabel = t("Cancel"),
   confirmVariant = "default",
   isConfirming = false,
   onConfirm,

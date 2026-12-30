@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
+import { t, tx } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { Textarea } from "@/components/ui/textarea";
 import { useOwnToolActions, useTryTool } from "@/services/own-tools";
@@ -114,10 +115,10 @@ export function ToolEditor({
       >
         <header className="flex h-12 shrink-0 items-center gap-4 border-b pr-14 pl-5 max-md:h-14">
           <SheetTitle className="flex-1 text-sm">
-            {tool ? tool.name : "New tool"}
+            {tool ? tool.name : t("New tool")}
           </SheetTitle>
           <OutLink href={`${DOCS}/custom-logic.md#tools-for-the-ai`}>
-            Guide
+            {t("Guide")}
           </OutLink>
         </header>
         <form
@@ -133,27 +134,27 @@ export function ToolEditor({
           }}
         >
           <div className="custom-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
-            <Field id="tool-name" label="Name" error={named}>
+            <Field id="tool-name" label={t("Name")} error={named}>
               <Input
                 id="tool-name"
                 value={name}
                 maxLength={TOOL_NAME_MAX}
                 autoComplete="off"
                 autoFocus={!tool}
-                placeholder="Check membership"
+                placeholder={t("Check membership")}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
             <Field
               id="tool-when"
-              label="When the AI uses it"
+              label={t("When the AI uses it")}
               counter={{ value: when.length, max: TOOL_WHEN_MAX }}
             >
               <Textarea
                 id="tool-when"
                 value={when}
                 rows={2}
-                placeholder="The customer asks whether they are a member"
+                placeholder={t("The customer asks whether they are a member")}
                 onChange={(event) => setWhen(event.target.value)}
               />
             </Field>
@@ -168,7 +169,9 @@ export function ToolEditor({
             />
 
             <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">What it asks for first</h3>
+              <h3 className="text-sm font-medium">
+                {t("What it asks for first")}
+              </h3>
               {inputs.map((input) => (
                 <InputRow
                   key={input.at}
@@ -188,27 +191,39 @@ export function ToolEditor({
                   onClick={() => setInputs((all) => [...all, fresh()])}
                 >
                   <Icon icon="solar:add-linear" aria-hidden />
-                  Something to ask
+                  {t("Something to ask")}
                 </Button>
               ) : null}
             </section>
 
             <label className="flex min-h-8 items-center justify-between gap-4 text-sm">
               <span>
-                It changes something there
-                <span className="text-subtle-foreground block text-xs">
-                  Not used for a draft
-                </span>
+                {tx(
+                  "It changes something there<hint>Not used for a draft</hint>",
+                  {
+                    hint: (text) => (
+                      <span className="text-subtle-foreground block text-xs">
+                        {text}
+                      </span>
+                    ),
+                  },
+                )}
               </span>
               <Switch checked={isAction} onCheckedChange={setIsAction} />
             </label>
             {hasGroups ? (
               <label className="flex min-h-8 items-center justify-between gap-4 text-sm">
                 <span>
-                  In groups too
-                  <span className="text-subtle-foreground block text-xs">
-                    Everyone there reads the answer
-                  </span>
+                  {tx(
+                    "In groups too<hint>Everyone there reads the answer</hint>",
+                    {
+                      hint: (text) => (
+                        <span className="text-subtle-foreground block text-xs">
+                          {text}
+                        </span>
+                      ),
+                    },
+                  )}
                 </span>
                 <Switch checked={inGroups} onCheckedChange={setInGroups} />
               </label>
@@ -252,7 +267,7 @@ export function ToolEditor({
               isLoading={save.isPending}
               disabled={!isWhole}
             >
-              Save
+              {t("Save")}
             </Button>
           </footer>
         </form>
@@ -278,8 +293,8 @@ function InputRow({
         <input
           value={name}
           maxLength={40}
-          aria-label="Name"
-          placeholder="Member number"
+          aria-label={t("Name")}
+          placeholder={t("Member number")}
           onChange={(event) => onChange({ name: event.target.value })}
           className="placeholder:text-subtle-foreground touch:h-11 touch:text-base h-10 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
         />
@@ -301,13 +316,13 @@ function InputRow({
             !isRequired && "text-muted-foreground",
           )}
         >
-          {isRequired ? "needed" : "optional"}
+          {isRequired ? t("needed") : t("optional")}
         </button>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`Remove ${name || "it"}`}
+          aria-label={name ? t("Remove {name}", { name }) : t("Remove")}
           onClick={onRemove}
           className="text-subtle-foreground"
         >
@@ -317,8 +332,8 @@ function InputRow({
       <input
         value={about}
         maxLength={200}
-        aria-label="What one looks like"
-        placeholder="Like A-102"
+        aria-label={t("What one looks like")}
+        placeholder={t("Like A-102")}
         onChange={(event) => onChange({ about: event.target.value })}
         className="placeholder:text-subtle-foreground text-muted-foreground touch:h-11 touch:text-base h-8 border-t bg-transparent px-3 text-xs outline-none"
       />
@@ -367,11 +382,11 @@ function TryOut({
   );
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">Try it</h3>
+      <h3 className="text-sm font-medium">{t("Try it")}</h3>
       <div className="rounded-xl border">
         {line(
           "phone",
-          "Customer's number",
+          t("Customer's number"),
           phone,
           setPhone,
           "+62 812-3456-7890",
@@ -408,7 +423,7 @@ function TryOut({
           )
         }
       >
-        Send
+        {t("Send")}
       </Button>
       {children}
     </section>

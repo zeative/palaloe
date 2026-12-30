@@ -21,6 +21,7 @@ import {
   SNIPPET_KEY,
 } from "@/components/snippets/channel-meta";
 import { Skeleton } from "@/components/ui/skeleton";
+import { inWords, t } from "@/i18n";
 import { useMetaChoice } from "@/services/channels";
 import { deleteSnippet, getAllSnippet } from "@/services/snippet";
 import type { TSnippet, TSnippetChannel } from "@/services/snippet/types";
@@ -31,34 +32,36 @@ import { SnippetDialog, type TSnippetStart } from "./snippet-dialog";
 const ROWS = 25;
 
 /** What only the shop knows is left in [square brackets], as in an AI draft. */
-const COMMON_REPLIES: (TSnippetStart & { label: string })[] = [
+const COMMON_REPLIES = inWords((): (TSnippetStart & { label: string })[] => [
   {
-    label: "Greeting",
-    title: "Greeting",
+    label: t("Greeting"),
+    title: t("Greeting"),
     shortcut: "hello",
-    content: "Hi! Thanks for writing to us. How can we help?",
+    content: t("Hi! Thanks for writing to us. How can we help?"),
   },
   {
-    label: "Opening hours",
-    title: "Opening hours",
+    label: t("Opening hours"),
+    title: t("Opening hours"),
     shortcut: "hours",
-    content: "We're open [days], from [time] to [time].",
+    content: t("We're open [days], from [time] to [time]."),
   },
   {
-    label: "How to pay",
-    title: "How to pay",
+    label: t("How to pay"),
+    title: t("How to pay"),
     shortcut: "pay",
-    content:
+    content: t(
       "You can pay by [methods]. Send us the receipt here, and we'll ship your order.",
+    ),
   },
   {
-    label: "Asking for the order number",
-    title: "Order number",
+    label: t("Asking for the order number"),
+    title: t("Order number"),
     shortcut: "order",
-    content:
+    content: t(
       "Could you send us your order number? Then we'll look it up right away.",
+    ),
   },
-];
+]);
 
 export default function SnippetsView() {
   const queryClient = useQueryClient();
@@ -117,7 +120,9 @@ export default function SnippetsView() {
       if (data?.entries.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (e) =>
-      toast.error((e as { message?: string })?.message || "Couldn't delete it"),
+      toast.error(
+        (e as { message?: string })?.message || t("Couldn't delete it"),
+      ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: SNIPPET_KEY }),
   });
 
@@ -139,30 +144,32 @@ export default function SnippetsView() {
     <Page
       count={filtered ? undefined : data?.totalData}
       busy={isFetching && !isLoading}
-      actions={<AddButton onClick={() => openNew()}>New snippet</AddButton>}
+      actions={
+        <AddButton onClick={() => openNew()}>{t("New snippet")}</AddButton>
+      }
       toolbar={
         isEmpty && !filtered ? null : (
           <>
             <SearchField
               value={input}
               onChange={setInput}
-              placeholder="Search snippets"
-              label="Search snippets"
+              placeholder={t("Search snippets")}
+              label={t("Search snippets")}
             />
             {channels.length > 0 ? (
               <Filters>
                 <FilterTabs
-                  label="Channel"
+                  label={t("Channel")}
                   value={channel ?? "ANY"}
                   onChange={(v) => {
                     setChannel(v === "ANY" ? null : v);
                     setPage(1);
                   }}
                   options={[
-                    { value: "ANY" as const, label: "All" },
+                    { value: "ANY" as const, label: t("All") },
                     ...channels.map((c) => ({
                       value: c,
-                      label: SNIPPET_CHANNEL_META[c].label,
+                      label: SNIPPET_CHANNEL_META()[c].label,
                     })),
                   ]}
                 />
@@ -174,7 +181,7 @@ export default function SnippetsView() {
     >
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load snippets"
+          title={t("Couldn't load snippets")}
           onRetry={() => void refetch()}
         />
       ) : isEmpty && filtered ? (
@@ -185,9 +192,9 @@ export default function SnippetsView() {
               aria-hidden
             />
           }
-          title="No snippets match"
+          title={t("No snippets match")}
           action={{
-            label: "Clear filters",
+            label: t("Clear filters"),
             onClick: () => {
               setInput("");
               setChannel(null);
@@ -197,13 +204,13 @@ export default function SnippetsView() {
       ) : isEmpty ? (
         <EmptyState
           icon={<Icon icon="solar:bolt-bold-duotone" aria-hidden />}
-          title="No snippets yet"
-          description="Type / in a chat to use one."
-          action={{ label: "New snippet", onClick: () => openNew() }}
+          title={t("No snippets yet")}
+          description={t("Type / in a chat to use one.")}
+          action={{ label: t("New snippet"), onClick: () => openNew() }}
         >
           <Starters
-            title="Or start from one"
-            items={COMMON_REPLIES}
+            title={t("Or start from one")}
+            items={COMMON_REPLIES()}
             onPick={openNew}
           />
         </EmptyState>
@@ -256,9 +263,9 @@ export default function SnippetsView() {
         onOpenChange={(open) => {
           if (!open && !remove.isPending) setDeleteTarget(null);
         }}
-        title={`Delete /${deleteTarget?.shortcut}?`}
-        description="This can't be undone."
-        confirmLabel="Delete"
+        title={t("Delete /{shortcut}?", { shortcut: deleteTarget?.shortcut })}
+        description={t("This can't be undone.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {

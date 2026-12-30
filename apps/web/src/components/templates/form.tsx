@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { inWords, t } from "@/i18n";
 import {
   useCreateTemplate,
   useUpdateTemplate,
@@ -75,11 +76,11 @@ type FormState = {
 type FieldKey = "displayName" | "channelId" | "bodyText";
 
 // What the platforms send as a header and Meta's sample upload takes.
-const FILES: Record<string, { accept: string; note: string }> = {
-  IMAGE: { accept: "image/jpeg,image/png", note: "JPG or PNG, up to 5 MB" },
-  VIDEO: { accept: "video/mp4", note: "MP4, up to 16 MB" },
-  DOCUMENT: { accept: "application/pdf,.pdf", note: "PDF, up to 16 MB" },
-};
+const FILES = inWords((): Record<string, { accept: string; note: string }> => ({
+  IMAGE: { accept: "image/jpeg,image/png", note: t("JPG or PNG, up to 5 MB") },
+  VIDEO: { accept: "video/mp4", note: t("MP4, up to 16 MB") },
+  DOCUMENT: { accept: "application/pdf,.pdf", note: t("PDF, up to 16 MB") },
+}));
 const QUICK_VARIABLES = ["name", "amount", "date", "product"];
 const BODY_LIMIT: Record<TSendChannel, number> = {
   whatsapp: 1024,
@@ -88,21 +89,21 @@ const BODY_LIMIT: Record<TSendChannel, number> = {
 const SHORT_LIMIT = 60;
 const MAX_BUTTONS = 10;
 
-const toForm = (t?: Template): FormState => ({
-  displayName: t?.displayName || "",
-  name: t?.name || "",
-  category: (t?.category as Category) || "MARKETING",
-  language: t?.language || "id",
-  channelId: t?.channelId || "",
-  headerType: (t?.headerType as HeaderType) || "NONE",
-  headerText: t?.headerText || "",
-  headerMediaUrl: t?.headerMediaUrl || "",
-  headerMediaHandle: t?.headerMediaHandle || "",
-  bodyText: t?.bodyText || "",
-  footerText: t?.footerText || "",
-  buttons: Array.isArray(t?.buttons) ? t.buttons : [],
-  bodyVariables: t?.bodyVariables || [],
-  bodySample: t?.bodySample || {},
+const toForm = (now?: Template): FormState => ({
+  displayName: now?.displayName || "",
+  name: now?.name || "",
+  category: (now?.category as Category) || "MARKETING",
+  language: now?.language || "id",
+  channelId: now?.channelId || "",
+  headerType: (now?.headerType as HeaderType) || "NONE",
+  headerText: now?.headerText || "",
+  headerMediaUrl: now?.headerMediaUrl || "",
+  headerMediaHandle: now?.headerMediaHandle || "",
+  bodyText: now?.bodyText || "",
+  footerText: now?.footerText || "",
+  buttons: Array.isArray(now?.buttons) ? now.buttons : [],
+  bodyVariables: now?.bodyVariables || [],
+  bodySample: now?.bodySample || {},
 });
 
 const toSafeName = (value: string) =>
@@ -139,14 +140,14 @@ export function TemplateForm({
         href: `${list}/${template.id}`,
         label: template.displayName || template.name,
       }
-    : { href: list, label: "Templates" };
+    : { href: list, label: t("Templates") };
 
   const { data: channelsData, isLoading: channelsLoading } = useGetChannels({
     rows: 100,
   });
   const channels: Channel[] = (channelsData?.content?.entries || []).filter(
     (c: Channel) =>
-      c.type === SENDING[channel].type && !c.sample && !isViaPhone(c),
+      c.type === SENDING()[channel].type && !c.sample && !isViaPhone(c),
   );
 
   const [initial] = useState(() => toForm(template));
@@ -181,21 +182,21 @@ export function TemplateForm({
 
   const errors: Partial<Record<FieldKey, string>> = {
     displayName: !form.displayName.trim()
-      ? "Give it a name"
+      ? t("Give it a name")
       : !form.name
-        ? "Use at least one letter or number"
+        ? t("Use at least one letter or number")
         : undefined,
-    channelId: channelId ? undefined : "Pick an account",
+    channelId: channelId ? undefined : t("Pick an account"),
     bodyText: !form.bodyText.trim()
-      ? "Write the message"
+      ? t("Write the message")
       : form.bodyText.length > BODY_LIMIT[channel]
-        ? `Up to ${BODY_LIMIT[channel]} characters`
+        ? t("Up to {max} characters", { max: BODY_LIMIT[channel] })
         : undefined,
   };
   const errorFor = (key: FieldKey) =>
     submitted || touched[key] ? errors[key] : undefined;
   const touch = (key: FieldKey) =>
-    setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
+    setTouched((now) => (now[key] ? now : { ...now, [key]: true }));
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
@@ -252,7 +253,7 @@ export function TemplateForm({
           setUploadedName(file.name);
         },
         onError: (e) =>
-          setUploadError(errorMessage(e, "That didn't upload. Try again.")),
+          setUploadError(errorMessage(e, t("That didn't upload. Try again."))),
       },
     );
   };
@@ -301,24 +302,24 @@ export function TemplateForm({
       updateTemplate.mutate(
         { id: template.id, ...payload },
         {
-          onSuccess: () => done("Saved", template.id),
-          onError: (e) => toast.error(errorMessage(e, "Couldn't save it")),
+          onSuccess: () => done(t("Saved"), template.id),
+          onError: (e) => toast.error(errorMessage(e, t("Couldn't save it"))),
         },
       );
     else
       createTemplate.mutate(payload, {
         onSuccess: (res: ApiResult<{ id: string }>) =>
           done(
-            onWhatsApp ? "Saved. Submit it when it's ready." : "Saved",
+            onWhatsApp ? t("Saved. Submit it when it's ready.") : t("Saved"),
             unwrap(res)?.id,
           ),
-        onError: (e) => toast.error(errorMessage(e, "Couldn't save it")),
+        onError: (e) => toast.error(errorMessage(e, t("Couldn't save it"))),
       });
   };
 
-  const file = FILES[form.headerType];
+  const file = FILES()[form.headerType];
   const notes = onWhatsApp ? [] : instagramNotes(form.bodyText);
-  const headers = HEADER_OPTIONS.filter(
+  const headers = HEADER_OPTIONS().filter(
     // One made elsewhere may have a header this channel cannot send: show it.
     ({ on, value }) => on.includes(channel) || value === form.headerType,
   );
@@ -342,7 +343,7 @@ export function TemplateForm({
             setLeaveTo(back.href);
           },
         }}
-        title={template ? "Edit" : "New template"}
+        title={template ? t("Edit") : t("New template")}
         actions={
           <>
             <Button
@@ -355,7 +356,7 @@ export function TemplateForm({
                 isDirty ? setLeaveTo(back.href) : router.push(back.href)
               }
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               type="submit"
@@ -365,7 +366,7 @@ export function TemplateForm({
                 isPending || uploadMedia.isPending || (!!template && !isDirty)
               }
             >
-              Save
+              {t("Save")}
             </Button>
           </>
         }
@@ -392,10 +393,10 @@ export function TemplateForm({
           <Notice key={note}>{note}</Notice>
         ))}
 
-        <Section title="Name" bodyClassName="gap-4">
+        <Section title={t("Name")} bodyClassName="gap-4">
           <Field
             id="displayName"
-            label="Template name"
+            label={t("Template name")}
             hideLabel
             error={errorFor("displayName")}
           >
@@ -410,13 +411,13 @@ export function TemplateForm({
                 }))
               }
               onBlur={() => touch("displayName")}
-              placeholder="December sale"
+              placeholder={t("December sale")}
               aria-invalid={!!errorFor("displayName")}
             />
           </Field>
           {onWhatsApp ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="category" label="Category">
+              <Field id="category" label={t("Category")}>
                 <Select
                   value={form.category}
                   onValueChange={(v) => set("category", v as Category)}
@@ -425,7 +426,7 @@ export function TemplateForm({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(CATEGORY_LABEL).map(([value, label]) => (
+                    {Object.entries(CATEGORY_LABEL()).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
                         {label}
                       </SelectItem>
@@ -433,7 +434,7 @@ export function TemplateForm({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field id="language" label="Language">
+              <Field id="language" label={t("Language")}>
                 <Select
                   value={form.language}
                   onValueChange={(v) => set("language", v)}
@@ -442,7 +443,7 @@ export function TemplateForm({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(LANGUAGE_LABEL).map(([value, label]) => (
+                    {Object.entries(LANGUAGE_LABEL()).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
                         {label}
                       </SelectItem>
@@ -455,7 +456,7 @@ export function TemplateForm({
           {channels.length !== 1 && !channelsLoading ? (
             <Field
               id="channelId"
-              label="Sent from"
+              label={t("Sent from")}
               error={errorFor("channelId")}
             >
               <Select
@@ -469,7 +470,7 @@ export function TemplateForm({
                   id="channelId"
                   aria-invalid={!!errorFor("channelId")}
                 >
-                  <SelectValue placeholder="Pick an account" />
+                  <SelectValue placeholder={t("Pick an account")} />
                 </SelectTrigger>
                 <SelectContent>
                   {channels.map((c) => (
@@ -483,20 +484,20 @@ export function TemplateForm({
           ) : null}
         </Section>
 
-        <Section title="Header" bodyClassName="gap-3">
+        <Section title={t("Header")} bodyClassName="gap-3">
           <Segmented
             wide
-            label="Header"
+            label={t("Header")}
             options={headers}
             value={form.headerType}
             onChange={pickHeader}
           />
           {form.headerType === "TEXT" ? (
             <Input
-              aria-label="Title"
+              aria-label={t("Title")}
               value={form.headerText}
               onChange={(e) => set("headerText", e.target.value)}
-              placeholder="Something for you"
+              placeholder={t("Something for you")}
               maxLength={SHORT_LIMIT}
             />
           ) : null}
@@ -526,13 +527,13 @@ export function TemplateForm({
                 )}
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {uploadMedia.isPending
-                    ? "Uploading…"
+                    ? t("Uploading…")
                     : form.headerMediaUrl
                       ? uploadedName || fileNameOf(form.headerMediaUrl)
-                      : "Choose a file"}
+                      : t("Choose a file")}
                 </span>
                 <span className="text-subtle-foreground text-xs">
-                  {form.headerMediaUrl ? "Replace" : file.note}
+                  {form.headerMediaUrl ? t("Replace") : file.note}
                 </span>
               </button>
               <input
@@ -557,10 +558,10 @@ export function TemplateForm({
           ) : null}
         </Section>
 
-        <Section title="Message" bodyClassName="gap-4">
+        <Section title={t("Message")} bodyClassName="gap-4">
           <Field
             id="bodyText"
-            label="Text"
+            label={t("Text")}
             hideLabel
             error={errorFor("bodyText")}
           >
@@ -570,7 +571,7 @@ export function TemplateForm({
               value={form.bodyText}
               onChange={(e) => writeBody(e.target.value)}
               onBlur={() => touch("bodyText")}
-              placeholder="Hi {{name}}, we have something new for you"
+              placeholder={t("Hi {{name}}, we have something new for you")}
               rows={6}
               className="resize-y"
               aria-invalid={!!errorFor("bodyText")}
@@ -602,7 +603,7 @@ export function TemplateForm({
                 <Field
                   key={name}
                   id={`sample-${name}`}
-                  label={`Example ${name}`}
+                  label={t("Example {name}", { name })}
                 >
                   <Input
                     id={`sample-${name}`}
@@ -624,13 +625,13 @@ export function TemplateForm({
         </Section>
 
         {onWhatsApp ? (
-          <Section title="Footer and buttons" bodyClassName="gap-4">
-            <Field id="footerText" label="Footer" optional>
+          <Section title={t("Footer and buttons")} bodyClassName="gap-4">
+            <Field id="footerText" label={t("Footer")} optional>
               <Input
                 id="footerText"
                 value={form.footerText}
                 onChange={(e) => set("footerText", e.target.value)}
-                placeholder="Reply STOP to unsubscribe"
+                placeholder={t("Reply STOP to unsubscribe")}
                 maxLength={SHORT_LIMIT}
               />
             </Field>
@@ -638,15 +639,15 @@ export function TemplateForm({
               {form.buttons.map((button, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Icon
-                    icon={BUTTON_META[button.type].icon}
+                    icon={BUTTON_META()[button.type].icon}
                     className="text-muted-foreground size-4 shrink-0"
-                    aria-label={BUTTON_META[button.type].label}
+                    aria-label={BUTTON_META()[button.type].label}
                   />
                   <Input
                     value={button.text}
                     onChange={(e) => setButton(i, "text", e.target.value)}
-                    placeholder="Label"
-                    aria-label={`Button ${i + 1} label`}
+                    placeholder={t("Label")}
+                    aria-label={t("Button {n} label", { n: i + 1 })}
                     maxLength={25}
                   />
                   {button.type === "QUICK_REPLY" ? null : (
@@ -669,8 +670,8 @@ export function TemplateForm({
                       }
                       aria-label={
                         button.type === "URL"
-                          ? `Button ${i + 1} link`
-                          : `Button ${i + 1} phone number`
+                          ? t("Button {n} link", { n: i + 1 })
+                          : t("Button {n} phone number", { n: i + 1 })
                       }
                     />
                   )}
@@ -679,7 +680,7 @@ export function TemplateForm({
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground"
-                    aria-label={`Remove button ${i + 1}`}
+                    aria-label={t("Remove button {n}", { n: i + 1 })}
                     onClick={() =>
                       set(
                         "buttons",
@@ -697,7 +698,7 @@ export function TemplateForm({
               ))}
               {form.buttons.length < MAX_BUTTONS ? (
                 <div className="flex flex-wrap gap-2">
-                  {(Object.keys(BUTTON_META) as TemplateButton["type"][]).map(
+                  {(Object.keys(BUTTON_META()) as TemplateButton["type"][]).map(
                     (type) => (
                       <Button
                         key={type}
@@ -712,7 +713,7 @@ export function TemplateForm({
                         }
                       >
                         <Icon icon="solar:add-linear" aria-hidden />
-                        {BUTTON_META[type].label}
+                        {BUTTON_META()[type].label}
                       </Button>
                     ),
                   )}
@@ -726,10 +727,10 @@ export function TemplateForm({
       <ConfirmDialog
         open={!!leaveTo}
         onOpenChange={(open) => !open && setLeaveTo(null)}
-        title="Discard your changes?"
-        description="They aren't saved."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        title={t("Discard your changes?")}
+        description={t("They aren't saved.")}
+        cancelLabel={t("Keep editing")}
+        confirmLabel={t("Discard")}
         confirmVariant="destructive"
         onConfirm={() => {
           saved.current = true;

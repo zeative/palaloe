@@ -1,4 +1,9 @@
-import { apiPaths, apiUrl, OPEN_BASE } from "@palaloe/contracts";
+import {
+  apiPaths,
+  apiUrl,
+  LANGUAGE_HEADER,
+  OPEN_BASE,
+} from "@palaloe/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -40,6 +45,10 @@ export function createApp() {
       requestId: c.get("requestId"),
       address: addressOf(c),
       userAgent: c.req.header("user-agent") ?? null,
+      language: {
+        chosen: c.req.header(LANGUAGE_HEADER) ?? null,
+        accepts: c.req.header("accept-language") ?? null,
+      },
     };
     await requestContext.run(context, async () => {
       await next();

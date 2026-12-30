@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
 import { Icon } from "@/components/icon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,32 +38,38 @@ import {
   toInstants,
   type EventFormValues,
 } from "./event-form";
+import { inWords, t, tx } from "@/i18n";
+import { format } from "@/i18n/dates";
 
 type Confirm = "delete" | "cancel";
 
-const CONFIRM: Record<
-  Confirm,
-  { title: string; button: string; pending: string }
-> = {
-  delete: {
-    title: "Delete this event?",
-    button: "Delete event",
-    pending: "Deleting…",
-  },
-  cancel: {
-    title: "Cancel this meeting?",
-    button: "Cancel meeting",
-    pending: "Canceling…",
-  },
-};
+const CONFIRM = inWords(
+  (): Record<Confirm, { title: string; button: string; pending: string }> => ({
+    delete: {
+      title: t("Delete this event?"),
+      button: t("Delete event"),
+      pending: t("Deleting…"),
+    },
+    cancel: {
+      title: t("Cancel this meeting?"),
+      button: t("Cancel meeting"),
+      pending: t("Canceling…"),
+    },
+  }),
+);
 
 function confirmBody(action: Confirm, event: CalendarEvent) {
-  const google = event.onGoogleCalendar
-    ? " Its Google Calendar invite is removed too."
-    : "";
-  return action === "delete"
-    ? `It's removed from the calendar for everyone and can't be restored.${google}`
-    : `It stays on the calendar marked as canceled.${google}${event.hasContact ? " The contact's label is updated." : ""}`;
+  return [
+    action === "delete"
+      ? t("It's removed from the calendar for everyone and can't be restored.")
+      : t("It stays on the calendar marked as canceled."),
+    event.onGoogleCalendar && t("Its Google Calendar invite is removed too."),
+    action === "cancel" &&
+      event.hasContact &&
+      t("The contact's label is updated."),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function EventContext({ event }: { event: CalendarEvent }) {
@@ -84,11 +89,14 @@ function EventContext({ event }: { event: CalendarEvent }) {
             aria-hidden
           />
           <span>
-            <span className="text-foreground font-medium">
-              On Google Calendar.
-            </span>{" "}
-            Canceling or deleting removes it there too. Edits made here
-            aren&apos;t sent to Google Calendar.
+            {tx(
+              "<b>On Google Calendar.</b> Canceling or deleting removes it there too. Edits made here aren't sent to Google Calendar.",
+              {
+                b: (text) => (
+                  <span className="text-foreground font-medium">{text}</span>
+                ),
+              },
+            )}
           </span>
         </p>
       ) : null}
@@ -100,10 +108,14 @@ function EventContext({ event }: { event: CalendarEvent }) {
             aria-hidden
           />
           <span>
-            <span className="text-foreground font-medium">
-              Booked from a customer chat.
-            </span>{" "}
-            Completing or canceling updates that contact&apos;s label.
+            {tx(
+              "<b>Booked from a customer chat.</b> Completing or canceling updates that contact's label.",
+              {
+                b: (text) => (
+                  <span className="text-foreground font-medium">{text}</span>
+                ),
+              },
+            )}
           </span>
         </p>
       ) : null}
@@ -146,12 +158,12 @@ function EventDialogBody({
       },
       {
         onSuccess: () => {
-          toast.success("Event updated");
+          toast.success(t("Event updated"));
           onDone();
         },
         onError: (err) =>
-          toast.error(errorMessage(err, "Couldn't save the event"), {
-            description: "Your changes are still in the form.",
+          toast.error(errorMessage(err, t("Couldn't save the event")), {
+            description: t("Your changes are still in the form."),
           }),
       },
     );
@@ -163,12 +175,12 @@ function EventDialogBody({
       { id: event.id, status: "COMPLETED" },
       {
         onSuccess: () => {
-          toast.success("Meeting marked as completed");
+          toast.success(t("Meeting marked as completed"));
           onDone();
         },
         onError: (err) =>
           toast.error(
-            errorMessage(err, "Couldn't mark the meeting as completed"),
+            errorMessage(err, t("Couldn't mark the meeting as completed")),
           ),
         onSettled: () => setCompleting(false),
       },
@@ -179,24 +191,24 @@ function EventDialogBody({
     if (confirm === "delete") {
       remove.mutate(event.id, {
         onSuccess: () => {
-          toast.success(`"${event.title}" deleted`);
+          toast.success(t('"{name}" deleted', { name: event.title }));
           setConfirm(null);
           onDone();
         },
         onError: (err) =>
-          toast.error(errorMessage(err, "Couldn't delete the event")),
+          toast.error(errorMessage(err, t("Couldn't delete the event"))),
       });
     } else if (confirm === "cancel") {
       setStatus.mutate(
         { id: event.id, status: "CANCELED" },
         {
           onSuccess: () => {
-            toast.success("Meeting marked as canceled");
+            toast.success(t("Meeting marked as canceled"));
             setConfirm(null);
             onDone();
           },
           onError: (err) =>
-            toast.error(errorMessage(err, "Couldn't cancel the meeting")),
+            toast.error(errorMessage(err, t("Couldn't cancel the meeting"))),
         },
       );
     }
@@ -221,9 +233,11 @@ function EventDialogBody({
 
           <section className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-0.5">
-              <h3 className="text-sm font-semibold">Meeting status</h3>
+              <h3 className="text-sm font-semibold">{t("Meeting status")}</h3>
               <p className="text-muted-foreground text-xs">
-                Currently {MEETING_STATUS[event.status].label.toLowerCase()}.
+                {t("Now: {status}.", {
+                  status: MEETING_STATUS()[event.status].label,
+                })}
               </p>
             </div>
             <div className="flex gap-2">
@@ -244,7 +258,7 @@ function EventDialogBody({
                     className={completing ? "size-4 animate-spin" : "size-4"}
                     aria-hidden
                   />
-                  {completing ? "Saving…" : "Mark completed"}
+                  {completing ? t("Saving…") : t("Mark completed")}
                 </Button>
               ) : null}
               {event.status !== "CANCELED" ? (
@@ -260,7 +274,7 @@ function EventDialogBody({
                     className="size-4"
                     aria-hidden
                   />
-                  Cancel meeting
+                  {t("Cancel meeting")}
                 </Button>
               ) : null}
             </div>
@@ -279,7 +293,7 @@ function EventDialogBody({
                 className="size-4"
                 aria-hidden
               />
-              Delete
+              {t("Delete")}
             </Button>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
@@ -288,7 +302,7 @@ function EventDialogBody({
                 onClick={onDone}
                 disabled={busy}
               >
-                Close
+                {t("Close")}
               </Button>
               <Button type="submit" disabled={busy || !form.formState.isDirty}>
                 {update.isPending ? (
@@ -298,7 +312,7 @@ function EventDialogBody({
                     aria-hidden
                   />
                 ) : null}
-                {update.isPending ? "Saving…" : "Save changes"}
+                {update.isPending ? t("Saving…") : t("Save changes")}
               </Button>
             </div>
           </DialogFooter>
@@ -312,7 +326,7 @@ function EventDialogBody({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm ? CONFIRM[confirm].title : null}
+              {confirm ? CONFIRM()[confirm].title : null}
             </AlertDialogTitle>
             <AlertDialogDescription>
               <span className="text-foreground font-medium">{event.title}</span>{" "}
@@ -321,7 +335,7 @@ function EventDialogBody({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={confirmPending}>
-              Keep it
+              {t("Keep it")}
             </AlertDialogCancel>
             <Button
               variant="destructive"
@@ -337,8 +351,8 @@ function EventDialogBody({
               ) : null}
               {confirm
                 ? confirmPending
-                  ? CONFIRM[confirm].pending
-                  : CONFIRM[confirm].button
+                  ? CONFIRM()[confirm].pending
+                  : CONFIRM()[confirm].button
                 : null}
             </Button>
           </AlertDialogFooter>
@@ -366,12 +380,14 @@ export function EventDialog({
           <>
             <DialogHeader className="pb-0">
               <div className="flex flex-wrap items-center gap-2 pr-8">
-                <DialogTitle>Edit event</DialogTitle>
+                <DialogTitle>{t("Edit event")}</DialogTitle>
                 <StatusBadge status={shown.status} />
               </div>
               <DialogDescription className="tabular-nums">
-                {format(shown.start, "EEEE, d MMMM yyyy")} ·{" "}
-                {formatRange(shown.start, shown.end)} WIB
+                {format(shown.start, "EEEE, d MMMM yyyy")}{" "}
+                {t("· {time} WIB", {
+                  time: formatRange(shown.start, shown.end),
+                })}
               </DialogDescription>
             </DialogHeader>
             <EventDialogBody key={shown.id} event={shown} onDone={onClose} />

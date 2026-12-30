@@ -12,6 +12,7 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { Badge } from "@/components/ui/badge";
 import { SelectItem, SelectLabel } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { t } from "@/i18n";
 
 /** What each part of the page is given. */
 export type TCallsPart = {
@@ -59,7 +60,7 @@ export const ModelItem = ({
   <SelectItem value={value}>
     <span className="flex items-center gap-2">
       <span className="truncate">{name}</span>
-      {isQuick ? <Badge variant="secondary">Fast</Badge> : null}
+      {isQuick ? <Badge variant="secondary">{t("Fast")}</Badge> : null}
     </span>
   </SelectItem>
 );

@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { useAuth } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { PRESS, VALUE } from "./fact";
@@ -31,7 +32,9 @@ export function Person({
   if (bare && team.length < 2) return null;
   if (!id || !name)
     return bare ? null : (
-      <span className={cn("text-subtle-foreground", className)}>Nobody</span>
+      <span className={cn("text-subtle-foreground", className)}>
+        {t("Nobody")}
+      </span>
     );
   return (
     <span
@@ -42,7 +45,7 @@ export function Person({
       {bare ? (
         <span className="sr-only">{name}</span>
       ) : (
-        <span className="truncate">{id === user.id ? "You" : name}</span>
+        <span className="truncate">{id === user.id ? t("You") : name}</span>
       )}
     </span>
   );
@@ -110,7 +113,7 @@ export function PersonPicker({
               <Icon
                 icon="solar:check-linear"
                 className="size-3.5"
-                aria-label="Now"
+                aria-label={t("Now")}
               />
             ) : null}
           </DropdownMenuItem>
@@ -120,7 +123,7 @@ export function PersonPicker({
             onSelect={() => onChange(null)}
             className="text-muted-foreground"
           >
-            Nobody
+            {t("Nobody")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { Page } from "@/components/page";
+import { t } from "@/i18n";
 import { useMay } from "@/stores/auth";
 import { INBOX_AREA, firstPage } from "../_constants/nav";
 
@@ -14,7 +15,7 @@ export function NoAccess() {
   const pathname = usePathname();
   const first = firstPage(useMay());
   // Everyone lands on the inbox after signing in, whatever they work on.
-  const isStart = pathname === INBOX_AREA.items[0].url;
+  const isStart = pathname === INBOX_AREA().items[0].url;
   useEffect(() => {
     if (isStart) router.replace(first);
   }, [isStart, first, router]);
@@ -25,8 +26,8 @@ export function NoAccess() {
         icon={
           <Icon icon="solar:lock-keyhole-minimalistic-linear" aria-hidden />
         }
-        title="Your role does not open this"
-        action={{ label: "Go back", href: first }}
+        title={t("Your role does not open this")}
+        action={{ label: t("Go back"), href: first }}
       />
     </Page>
   );

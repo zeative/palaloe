@@ -194,7 +194,7 @@ works without a restart:
 | Attachments in a bucket instead of on the server | Settings, Connections, "Photos and files": see [Attachments](#attachments) |
 | Products and orders | Settings, Connections, "Your store": see [Connecting your store](store-connection.md) |
 | Password reset by email | nothing, once a mailbox is connected as a channel; or Settings, Connections, "Password resets": Gmail, Resend, Mailtrap, Brevo or any SMTP server |
-| Its name, logo, colours, shared link and privacy policy | Settings, Appearance |
+| Its name, logo, colours, language, shared link and privacy policy | Settings, Appearance |
 
 ### The keys
 
@@ -238,6 +238,8 @@ picked. The layout stays as it is.
 - **Logo:** one for each theme, and an icon for the browser's tab and a phone's home
   screen. Without a dark one the logo is used in both, without an icon the logo is.
 - **Colours:** an accent, and a mood from the list or from any colour.
+- **Language:** each person has their own, under Profile. Whoever has not chosen reads it in the
+  one set here, or in what their browser asks for.
 - **Shared link:** the picture, title and description a chat shows with the link. A
   picture is cut to 1200 × 630. Without one, your name and logo are drawn on it. Chats keep
   what they showed for a while: WhatsApp asks again for an address it has not seen, such as

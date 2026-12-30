@@ -2,6 +2,7 @@
 
 import { numberIn } from "@palaloe/contracts";
 import { useState } from "react";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
 import { PRESS, VALUE } from "./fact";
@@ -14,7 +15,7 @@ export function InlineText({
   value,
   onSave,
   label,
-  placeholder = "Add",
+  placeholder = t("Add"),
   required,
   readOnly,
   max = 300,
@@ -75,7 +76,7 @@ export function InlineNumber({
   onSave,
   label,
   unit,
-  placeholder = "Add",
+  placeholder = t("Add"),
   readOnly,
   className,
 }: {

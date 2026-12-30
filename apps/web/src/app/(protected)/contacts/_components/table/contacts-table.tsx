@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import type { ContactRow } from "../../_types/contact";
 import { ChannelLogo, type ContactChannel } from "../contact-shared";
@@ -82,21 +83,21 @@ export function ContactsTable({
     <Table flush aria-busy={busy}>
       <TableHeader className="max-md:hidden">
         <TableRow className="hover:bg-transparent">
-          <TableHead>Name</TableHead>
-          <TableHead>Stage</TableHead>
+          <TableHead>{t("Name")}</TableHead>
+          <TableHead>{t("Stage")}</TableHead>
           <TableHead className="max-sm:hidden">
             {channel === "INSTAGRAM" || channel === "DISCORD"
-              ? "Username"
+              ? t("Username")
               : channel === "WHATSAPP"
-                ? "Number"
+                ? t("Number")
                 : channel === "EMAIL"
-                  ? "Address"
-                  : "Channel"}
+                  ? t("Address")
+                  : t("Channel")}
           </TableHead>
-          <TableHead className="max-lg:hidden">Tags</TableHead>
-          <TableHead className="max-md:hidden">Updated</TableHead>
+          <TableHead className="max-lg:hidden">{t("Tags")}</TableHead>
+          <TableHead className="max-md:hidden">{t("Updated")}</TableHead>
           <TableHead className="w-16">
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{t("Actions")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -108,12 +109,12 @@ export function ContactsTable({
           />
         ) : (
           rows.map((contact) => {
-            const name = contact.name || "Unnamed contact";
+            const name = contact.name || t("Unnamed contact");
             const tags = contact.tags ?? [];
             return (
               <OpenRow
                 key={contact.id}
-                label={`Open ${name}`}
+                label={t("Open {name}", { name })}
                 onOpen={() => onOpen(contact)}
                 className={cn(
                   highlightId === contact.id && "bg-accent duration-700",
@@ -150,7 +151,7 @@ export function ContactsTable({
                     onKeyDown={(event) => event.stopPropagation()}
                   >
                     <StagePicker
-                      label={`Stage of ${name}`}
+                      label={t("Stage of {name}", { name })}
                       value={contact.stageId ?? null}
                       onChange={(stageId) => onStage(contact, stageId)}
                     />
@@ -183,10 +184,10 @@ export function ContactsTable({
                       contact={contact}
                       variant="ghost"
                       size="icon-xs"
-                      title="Message"
-                      aria-label={`Message ${name}`}
+                      title={t("Message|write to them")}
+                      aria-label={t("Message {name}", { name })}
                     />
-                    <RowMenu label={`Actions for ${name}`}>
+                    <RowMenu label={t("Actions for {name}", { name })}>
                       <MessageItem contact={contact} />
                       <DropdownMenuItem onSelect={() => onOpen(contact)}>
                         <Icon
@@ -194,7 +195,7 @@ export function ContactsTable({
                           className="size-4"
                           aria-hidden
                         />
-                        Open
+                        {t("Open")}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -206,7 +207,7 @@ export function ContactsTable({
                           className="size-4"
                           aria-hidden
                         />
-                        Delete
+                        {t("Delete")}
                       </DropdownMenuItem>
                     </RowMenu>
                   </RowActions>

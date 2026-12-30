@@ -1,6 +1,7 @@
+import { titled } from "@/i18n/server";
 import { EditAgent } from "../_components/editor";
 
-export const metadata = { title: "Agent" };
+export const generateMetadata = titled("Agent");
 
 export default async function Page({ params }: PageProps<"/ai-agents/[id]">) {
   const { id } = await params;

@@ -11,19 +11,20 @@ import { Page } from "@/components/page";
 import { AddTask, TaskRow } from "@/components/records/tasks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
+import { inWords, t } from "@/i18n";
 import { useTasks } from "@/services/tasks";
 import { useAuth, useCanEdit } from "@/stores/auth";
 import { type TDueGroup, groupOf } from "@/utils/due";
 import { cn } from "@/utils/classname";
 
-const GROUPS: [TDueGroup, string][] = [
-  ["late", "Late"],
-  ["today", "Today"],
-  ["tomorrow", "Tomorrow"],
-  ["week", "This week"],
-  ["later", "Later"],
-  ["none", "Some day"],
-];
+const GROUPS = inWords((): [TDueGroup, string][] => [
+  ["late", t("Late")],
+  ["today", t("Today")],
+  ["tomorrow", t("Tomorrow")],
+  ["week", t("This week")],
+  ["later", t("Later")],
+  ["none", t("Some day")],
+]);
 
 /** What there is to do, by when. */
 export function TasksView() {
@@ -41,7 +42,7 @@ export function TasksView() {
   const groups: [string, string, TTask[]][] =
     state === "done"
       ? [["done", "", tasks]]
-      : GROUPS.map(([group, name]) => [
+      : GROUPS().map(([group, name]) => [
           group,
           name,
           tasks.filter((task) => groupOf(task, now) === group),
@@ -55,12 +56,12 @@ export function TasksView() {
           {team.length > 1 ? (
             <>
               <FilterTabs
-                label="Whose"
+                label={t("Whose")}
                 value={whose}
                 onChange={setWhose}
                 options={[
-                  { value: "mine", label: "Mine" },
-                  { value: "all", label: "Everyone's" },
+                  { value: "mine", label: t("Mine") },
+                  { value: "all", label: t("Everyone's") },
                 ]}
               />
               <span
@@ -70,12 +71,12 @@ export function TasksView() {
             </>
           ) : null}
           <FilterTabs
-            label="Which"
+            label={t("Which")}
             value={state}
             onChange={setState}
             options={[
-              { value: "open", label: "To do" },
-              { value: "done", label: "Done" },
+              { value: "open", label: t("To do") },
+              { value: "done", label: t("Done") },
             ]}
           />
         </Filters>
@@ -87,7 +88,7 @@ export function TasksView() {
         ) : null}
         {isError && !data ? (
           <ErrorState
-            title="Couldn't load the tasks"
+            title={t("Couldn't load the tasks")}
             onRetry={() => void refetch()}
           />
         ) : isLoading ? (
@@ -99,12 +100,14 @@ export function TasksView() {
         ) : tasks.length === 0 ? (
           <EmptyState
             icon={<Icon icon="solar:check-circle-bold-duotone" aria-hidden />}
-            title={state === "done" ? "Nothing done yet" : "All caught up"}
+            title={
+              state === "done" ? t("Nothing done yet") : t("All caught up")
+            }
           />
         ) : (
           groups.map(([group, name, all]) =>
             all.length > 0 ? (
-              <section key={group} aria-label={name || "Done"}>
+              <section key={group} aria-label={name || t("Done")}>
                 {name ? (
                   <h2
                     className={cn(

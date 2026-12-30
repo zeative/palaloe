@@ -1,6 +1,7 @@
+import { titled } from "@/i18n/server";
 import { ContactPage } from "../_components/contact-page";
 
-export const metadata = { title: "Contact" };
+export const generateMetadata = titled("Contact");
 
 export default async function Page({ params }: PageProps<"/contacts/[id]">) {
   const { id } = await params;

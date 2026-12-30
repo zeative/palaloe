@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import type { TPlatform } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { type TOutgoingMedia, draftReply } from "@/services/inbox";
 import type { TSnippetAttachment } from "@/services/snippet/types";
 import { uploadFile } from "@/services/upload";
@@ -87,8 +88,8 @@ function AiSwitch({
       title={
         aiOffReason ??
         (aiReplying
-          ? "The AI answers this chat. Turn off to reply yourself."
-          : "Turn on to let the AI answer this chat.")
+          ? t("The AI answers this chat. Turn off to reply yourself.")
+          : t("Turn on to let the AI answer this chat."))
       }
       className={cn(
         "flex cursor-pointer items-center gap-2 text-xs font-medium",
@@ -96,7 +97,7 @@ function AiSwitch({
       )}
     >
       <Icon icon="solar:sparkles-linear" className="size-3.5" aria-hidden />
-      AI replies
+      {t("AI replies")}
       <Switch
         checked={aiReplying}
         // It can always be turned off, even where it can't be turned on.
@@ -136,7 +137,7 @@ function PlusMenu({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Add"
+          aria-label={t("Add")}
           disabled={disabled}
           className="order-1 col-span-1! m-1 rounded-full md:hidden"
         >
@@ -144,16 +145,16 @@ function PlusMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {item("solar:gallery-minimalistic-linear", "Photo or video", () =>
+        {item("solar:gallery-minimalistic-linear", t("Photo or video"), () =>
           onFile("image/*,video/mp4"),
         )}
-        {item("solar:document-text-linear", "Document", () => onFile())}
+        {item("solar:document-text-linear", t("Document"), () => onFile())}
         {natives.map((type) =>
-          item(NATIVE[type].icon, NATIVE[type].label, () => onNative(type)),
+          item(NATIVE()[type].icon, NATIVE()[type].label, () => onNative(type)),
         )}
         <DropdownMenuSeparator />
-        {item("solar:bolt-linear", "Snippets", onSnippets)}
-        {item("solar:magic-wand-3-linear", "Draft with AI", onDraft)}
+        {item("solar:bolt-linear", t("Snippets"), onSnippets)}
+        {item("solar:magic-wand-3-linear", t("Draft with AI"), onDraft)}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -352,13 +353,13 @@ export function Composer({
           <div className="flex items-center gap-2 px-3 pt-2.5 text-xs">
             <div className="border-input text-muted-foreground flex min-w-0 flex-1 gap-1.5 border-l-2 pl-2">
               <span className="shrink-0 font-medium">
-                Replying to {replyingTo.name}
+                {t("Replying to {name}", { name: replyingTo.name })}
               </span>
               <span className="truncate">{replyingTo.text}</span>
             </div>
             <button
               type="button"
-              aria-label="Cancel reply"
+              aria-label={t("Cancel reply")}
               onClick={onCancelReply}
               className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
@@ -406,7 +407,7 @@ export function Composer({
                 </span>
                 <button
                   type="button"
-                  aria-label="Remove attachment"
+                  aria-label={t("Remove attachment")}
                   disabled={uploading}
                   onClick={() => setFile(null)}
                   className="bg-foreground text-background focus-visible:ring-ring/50 absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
@@ -477,8 +478,8 @@ export function Composer({
                 aria-hidden
               />
               {draft.sources.length > 0
-                ? "AI draft, based on"
-                : "AI draft with no source. Check it before sending."}
+                ? t("AI draft, based on")
+                : t("AI draft with no source. Check it before sending.")}
             </span>
             {draft.sources.length > 0 ? (
               <AiSources sources={draft.sources} />
@@ -491,7 +492,7 @@ export function Composer({
               }}
               className="hover:text-foreground focus-visible:ring-ring/50 ml-auto rounded-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
-              Undo
+              {t("Undo")}
             </button>
           </div>
         ) : null}
@@ -527,8 +528,8 @@ export function Composer({
               variant="ghost"
               size="icon"
               className={cn(TOOL_CLASS, "max-md:hidden")}
-              title="Attach a file"
-              aria-label="Attach a file"
+              title={t("Attach a file")}
+              aria-label={t("Attach a file")}
               disabled={busy || !canReply}
               onClick={() => pickFile()}
             >
@@ -541,8 +542,8 @@ export function Composer({
                   variant="ghost"
                   size="icon"
                   className={cn(TOOL_CLASS, "max-md:hidden")}
-                  title="Add"
-                  aria-label="Add a file, contact or place"
+                  title={t("Add")}
+                  aria-label={t("Add a file, contact or place")}
                   disabled={busy || !canReply}
                 >
                   <Icon icon="solar:add-circle-linear" />
@@ -557,7 +558,7 @@ export function Composer({
                     className="size-4"
                     aria-hidden
                   />
-                  Photo or video
+                  {t("Photo or video")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => pickFile()}>
                   <Icon
@@ -565,17 +566,17 @@ export function Composer({
                     className="size-4"
                     aria-hidden
                   />
-                  Document
+                  {t("Document")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {natives.map((type) => (
                   <DropdownMenuItem key={type} onSelect={() => setAdding(type)}>
                     <Icon
-                      icon={NATIVE[type].icon}
+                      icon={NATIVE()[type].icon}
                       className="size-4"
                       aria-hidden
                     />
-                    {NATIVE[type].label}
+                    {NATIVE()[type].label}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -611,8 +612,8 @@ export function Composer({
           <Button
             variant="ghost"
             aria-pressed={snippets.open}
-            aria-label="Snippets"
-            title="Snippets"
+            aria-label={t("Snippets")}
+            title={t("Snippets")}
             disabled={!canReply}
             onClick={snippets.toggle}
             className="text-muted-foreground hover:text-foreground aria-pressed:bg-accent h-8 gap-1.5 rounded-lg px-2 text-xs max-md:hidden"
@@ -620,15 +621,15 @@ export function Composer({
             <kbd className="border-input grid h-4 min-w-4 place-items-center rounded-sm border px-1 font-sans text-[10px] leading-none">
               /
             </kbd>
-            Snippets
+            {t("Snippets")}
           </Button>
           <Button
             variant="ghost"
-            aria-label="Draft with AI"
+            aria-label={t("Draft with AI")}
             title={
               text.trim()
-                ? "The AI finishes your reply. Nothing is sent."
-                : "The AI writes a reply for you to edit. Nothing is sent."
+                ? t("The AI finishes your reply. Nothing is sent.")
+                : t("The AI writes a reply for you to edit. Nothing is sent.")
             }
             disabled={!canReply || busy}
             onClick={() => void writeDraft()}
@@ -641,7 +642,7 @@ export function Composer({
               className={cn("size-3.5", drafting && "animate-spin")}
               aria-hidden
             />
-            {drafting ? "Writing…" : "Draft with AI"}
+            {drafting ? t("Writing…") : t("Draft with AI")}
           </Button>
 
           {tooMany > 0 ? (
@@ -649,7 +650,7 @@ export function Composer({
               role="status"
               className="text-destructive px-2 text-xs tabular-nums max-md:order-4 max-md:col-span-full max-md:justify-self-end max-md:pr-4 max-md:pb-2"
             >
-              {tooMany} too many
+              {t("{n} too many", { n: tooMany })}
             </span>
           ) : null}
 
@@ -667,8 +668,8 @@ export function Composer({
                 "size-8 rounded-full max-md:order-3 max-md:col-span-1! max-md:m-1",
                 !(aiReplying || hasAi) && "ml-auto",
               )}
-              aria-label="Record a voice message"
-              title="Voice message"
+              aria-label={t("Record a voice message")}
+              title={t("Voice message")}
               disabled={busy || !canReply}
               onClick={() => setRecording(true)}
             >
@@ -681,8 +682,8 @@ export function Composer({
                 "size-8 rounded-full max-md:order-3 max-md:col-span-1! max-md:m-1",
                 !(aiReplying || hasAi) && "ml-auto",
               )}
-              aria-label="Send"
-              title={written ? "Send (Ctrl+Enter)" : "Send (Enter)"}
+              aria-label={t("Send")}
+              title={written ? t("Send (Ctrl+Enter)") : t("Send (Enter)")}
               disabled={
                 isEmpty || busy || !canReply || !isAddressed || tooMany > 0
               }

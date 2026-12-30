@@ -15,6 +15,7 @@ import {
   PLATFORM_META,
   type TPlatform,
 } from "@/constants/platforms";
+import { t, tx } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { useOnboarding } from "@/services/onboarding";
 import { ownAddress } from "@/utils/own-address";
@@ -44,9 +45,9 @@ export function InboxWelcome({
     return (
       <EmptyState
         icon={<Icon icon={logo} aria-hidden />}
-        title={`${label} isn't connected`}
+        title={t("{name} isn't connected", { name: label })}
         action={{
-          label: `Set up ${label}`,
+          label: t("Set up {name}", { name: label }),
           onClick: () => setUp(CHANNEL_SERVICE[channel]),
         }}
         className={className}
@@ -58,7 +59,7 @@ export function InboxWelcome({
     return (
       <EmptyState
         icon={<Icon icon="solar:plug-circle-bold-duotone" aria-hidden />}
-        title="Add your first channel"
+        title={t("Add your first channel")}
         secondary={
           <>
             <AddChannelButton />
@@ -75,19 +76,22 @@ export function InboxWelcome({
   return (
     <EmptyState
       icon={<Icon icon="solar:dialog-bold-duotone" aria-hidden />}
-      title="Ready for the first message"
+      title={t("Ready for the first message")}
       description={
         accounts.length === 1 ? (
           <>
-            <span className="text-foreground font-medium">
-              {account.type === "WHATSAPP" && account.phone
-                ? formatWhatsappNumber(account.phone)
-                : account.name}
-            </span>{" "}
-            is connected.
+            {tx("{name} is connected.", {
+              name: (
+                <span className="text-foreground font-medium">
+                  {account.type === "WHATSAPP" && account.phone
+                    ? formatWhatsappNumber(account.phone)
+                    : account.name}
+                </span>
+              ),
+            })}
           </>
         ) : (
-          "Your accounts are connected."
+          t("Your accounts are connected.")
         )
       }
       secondary={
@@ -95,12 +99,12 @@ export function InboxWelcome({
           {address ? (
             <Button asChild size="sm">
               <a href={address} target="_blank" rel="noreferrer">
-                Write to yourself
+                {t("Write to yourself")}
               </a>
             </Button>
           ) : null}
           <Button asChild size="sm" variant="ghost">
-            <Link href="/get-started">Nothing arrives?</Link>
+            <Link href="/get-started">{t("Nothing arrives?")}</Link>
           </Button>
         </>
       }

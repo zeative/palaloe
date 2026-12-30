@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { UPLOAD_TYPES } from "@/services/upload";
 import { uploadSnippetFile } from "@/services/snippet";
 import type { TSnippetAttachment } from "@/services/snippet/types";
@@ -58,8 +59,8 @@ export function NoteFiles({
         type="button"
         variant="ghost"
         size="icon-xs"
-        title="Attach a file"
-        aria-label="Attach a file"
+        title={t("Attach a file")}
+        aria-label={t("Attach a file")}
         disabled={files.isUploading || files.value.length >= NOTE_FILES_MAX}
         onClick={() => input.current?.click()}
         className="text-muted-foreground"

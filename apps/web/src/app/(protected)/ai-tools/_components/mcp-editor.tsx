@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { inWords, t } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { useLookMcp, useMcpServerActions } from "@/services/mcp-servers";
 import { cn } from "@/utils/classname";
@@ -102,9 +103,11 @@ export function McpEditor({
       >
         <header className="flex h-12 shrink-0 items-center gap-4 border-b pr-14 pl-5 max-md:h-14">
           <SheetTitle className="flex-1 text-sm">
-            {server?.name ?? "MCP server"}
+            {server?.name ?? t("MCP server")}
           </SheetTitle>
-          <OutLink href={`${DOCS}/custom-logic.md#mcp-servers`}>Guide</OutLink>
+          <OutLink href={`${DOCS}/custom-logic.md#mcp-servers`}>
+            {t("Guide")}
+          </OutLink>
         </header>
         <form
           noValidate
@@ -137,7 +140,7 @@ export function McpEditor({
             />
             {tools ? (
               <>
-                <Field id="mcp-name" label="Name" error={problem("name")}>
+                <Field id="mcp-name" label={t("Name")} error={problem("name")}>
                   <Input
                     id="mcp-name"
                     value={name}
@@ -148,7 +151,7 @@ export function McpEditor({
                 </Field>
                 <Field
                   id="mcp-when"
-                  label="When the AI uses it"
+                  label={t("When the AI uses it")}
                   optional
                   counter={{ value: when.length, max: TOOL_WHEN_MAX }}
                 >
@@ -156,15 +159,18 @@ export function McpEditor({
                     id="mcp-when"
                     value={when}
                     rows={2}
-                    placeholder="Someone asks where their parcel is"
+                    placeholder={t("Someone asks where their parcel is")}
                     onChange={(event) => setWhen(event.target.value)}
                   />
                 </Field>
                 <section className="flex flex-col gap-2">
                   <h3 className="text-sm font-medium">
-                    Tools
+                    {t("Tools")}
                     <span className="text-subtle-foreground ml-1.5 font-normal tabular-nums">
-                      {on.size} of {tools.length}
+                      {t("{on} of {all}", {
+                        on: on.size,
+                        all: tools.length,
+                      })}
                     </span>
                   </h3>
                   <ul className="rounded-xl border">
@@ -181,15 +187,15 @@ export function McpEditor({
                 </section>
                 <div className="flex flex-col gap-3">
                   <Choice
-                    label="Tell it who is writing"
-                    hint="Name, number, stage and tags"
+                    label={t("Tell it who is writing")}
+                    hint={t("Name, number, stage and tags")}
                     checked={tellsWho}
                     onChange={setTellsWho}
                   />
                   {hasGroups ? (
                     <Choice
-                      label="In groups too"
-                      hint="Everyone there reads the answer"
+                      label={t("In groups too")}
+                      hint={t("Everyone there reads the answer")}
                       checked={inGroups}
                       onChange={setInGroups}
                     />
@@ -217,7 +223,7 @@ export function McpEditor({
                 disabled={!url.trim()}
                 onClick={connect}
               >
-                Look again
+                {t("Look again")}
               </Button>
             ) : null}
             <Button
@@ -227,7 +233,7 @@ export function McpEditor({
               isLoading={tools ? save.isPending : look.isPending}
               disabled={!url.trim() || (tools !== null && !name.trim())}
             >
-              {tools ? "Save" : "Connect"}
+              {tools ? t("Save") : t("Connect")}
             </Button>
           </footer>
         </form>
@@ -241,11 +247,11 @@ const withHttps = (url: string) =>
     ? url.trim()
     : `https://${url.trim()}`;
 
-const EFFECT: Record<NonNullable<TMcpTool["effect"]>, string> = {
-  reads: "looks up",
-  adds: "adds",
-  changes: "changes",
-};
+const EFFECT = inWords((): Record<NonNullable<TMcpTool["effect"]>, string> => ({
+  reads: t("looks up"),
+  adds: t("adds"),
+  changes: t("changes"),
+}));
 
 function Tool({
   tool: { title, about, effect },
@@ -272,7 +278,7 @@ function Tool({
                 : "text-foreground border-input",
             )}
           >
-            {effect ? EFFECT[effect] : "doesn't say"}
+            {effect ? EFFECT()[effect] : t("doesn't say")}
           </span>
         </span>
         {about ? (

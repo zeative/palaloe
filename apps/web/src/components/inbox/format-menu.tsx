@@ -11,44 +11,48 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { inWords, t } from "@/i18n";
 
 // WhatsApp's own markup; the customer's app renders it.
-const FORMATS = [
-  {
-    marker: "*",
-    label: "Bold",
-    icon: "solar:text-bold-linear",
-    sample: "*text*",
-  },
-  {
-    marker: "_",
-    label: "Italic",
-    icon: "solar:text-italic-linear",
-    sample: "_text_",
-  },
-  {
-    marker: "~",
-    label: "Strikethrough",
-    icon: "solar:text-cross-linear",
-    sample: "~text~",
-  },
-  {
-    marker: "```",
-    label: "Monospace",
-    icon: "solar:code-linear",
-    sample: "```text```",
-  },
-] as const;
+const FORMATS = inWords(
+  () =>
+    [
+      {
+        marker: "*",
+        label: t("Bold"),
+        icon: "solar:text-bold-linear",
+        sample: "*text*",
+      },
+      {
+        marker: "_",
+        label: t("Italic"),
+        icon: "solar:text-italic-linear",
+        sample: "_text_",
+      },
+      {
+        marker: "~",
+        label: t("Strikethrough"),
+        icon: "solar:text-cross-linear",
+        sample: "~text~",
+      },
+      {
+        marker: "```",
+        label: t("Monospace"),
+        icon: "solar:code-linear",
+        sample: "```text```",
+      },
+    ] as const,
+);
 
 /** Discord's Markdown, where one star is not yet bold. */
 const ON_DISCORD: Record<string, string> = { "*": "**", "~": "~~", "```": "`" };
 const formatsOf = (markup: TMarkup) =>
   markup === "discord"
-    ? FORMATS.map((one) => {
+    ? FORMATS().map((one) => {
         const marker = ON_DISCORD[one.marker] ?? one.marker;
         return { ...one, marker, sample: `${marker}text${marker}` };
       })
-    : FORMATS;
+    : FORMATS();
 
 type FormatMenuProps = {
   markup: TMarkup;
@@ -72,8 +76,8 @@ export function FormatMenu({
           variant="ghost"
           size="icon"
           className={className}
-          title="Format"
-          aria-label="Format text"
+          title={t("Format")}
+          aria-label={t("Format text")}
           disabled={disabled}
         >
           <Icon icon="solar:text-format-linear" />
@@ -90,7 +94,7 @@ export function FormatMenu({
         }}
       >
         <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
-          Wrap selection
+          {t("Wrap selection")}
         </DropdownMenuLabel>
         {formatsOf(markup).map((f) => (
           <DropdownMenuItem

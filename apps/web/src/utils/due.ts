@@ -3,6 +3,8 @@
  * calendar. One for a whole day is stored as the hour its reminder comes.
  */
 
+import { datesIn, t } from "@/i18n";
+
 export type TDue = { dueAt: string | null; isAllDay: boolean };
 export const NO_DUE: TDue = { dueAt: null, isAllDay: false };
 
@@ -63,14 +65,14 @@ export function dueText({ dueAt, isAllDay }: TDue, now = new Date()): string {
   const days = daysFrom(at, now);
   const day =
     days === 0
-      ? "Today"
+      ? t("Today")
       : days === 1
-        ? "Tomorrow"
+        ? t("Tomorrow")
         : days === -1
-          ? "Yesterday"
+          ? t("Yesterday")
           : days > 1 && days < 7
-            ? at.toLocaleDateString("en-GB", { weekday: "short" })
-            : at.toLocaleDateString("en-GB", {
+            ? at.toLocaleDateString(datesIn(), { weekday: "short" })
+            : at.toLocaleDateString(datesIn(), {
                 day: "numeric",
                 month: "short",
                 ...(at.getFullYear() === now.getFullYear()

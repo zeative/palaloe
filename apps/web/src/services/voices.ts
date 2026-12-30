@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
 import { AI_PROVIDERS_KEY } from "@/services/ai-providers";
 import { patchMessage } from "@/services/inbox/cache";
 import { type TApiError, request, requestFile } from "@/utils/api";
@@ -34,7 +35,7 @@ export function useChooseVoice() {
       } satisfies TChooseVoiceRequest),
     onSuccess: (data) => client.setQueryData(AI_PROVIDERS_KEY, data),
     onError: (error) =>
-      toast.error("Couldn't use this voice", {
+      toast.error(t("Couldn't use this voice"), {
         description: (error as unknown as TApiError).message,
       }),
   });
@@ -71,7 +72,7 @@ export function useChangeCalls() {
     onSuccess: (data) => client.setQueryData(AI_PROVIDERS_KEY, data),
     onError: (error, _change, before) => {
       client.setQueryData(AI_PROVIDERS_KEY, before);
-      toast.error("Couldn't save this", {
+      toast.error(t("Couldn't save this"), {
         description: (error as unknown as TApiError).message,
       });
     },
@@ -134,7 +135,7 @@ export function useTryVoice() {
     } catch (error) {
       if (turn.current !== mine) return;
       setNow(null);
-      toast.error("Couldn't hear this voice", {
+      toast.error(t("Couldn't hear this voice"), {
         description: (error as TApiError).message,
       });
     }

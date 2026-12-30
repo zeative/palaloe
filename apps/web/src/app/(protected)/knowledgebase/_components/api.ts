@@ -7,6 +7,7 @@ import {
 } from "@palaloe/contracts";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
+import { t } from "@/i18n";
 import {
   getAllKnowledgeDocument,
   getKnowledgeDocument,
@@ -153,7 +154,7 @@ export function formatWib(iso?: string | null) {
 
 export function errorMessage(e: unknown, fallback: string) {
   const msg = (e as { message?: string } | null)?.message;
-  return msg && msg !== "Something went wrong" ? msg : fallback;
+  return msg && msg !== t("Something went wrong") ? msg : fallback;
 }
 
 export function fieldErrors(e: unknown): { field: string; message: string }[] {

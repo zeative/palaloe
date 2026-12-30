@@ -4,6 +4,7 @@ import {
   PLATFORM_META,
   isMarketplaceChannel,
 } from "@/constants/platforms";
+import { inWords, t } from "@/i18n";
 import { CHANNELS, type TChannel } from "@/stores/channel";
 
 export type TNavItem = {
@@ -71,7 +72,7 @@ function channelArea(channel: TChannel): TNavArea {
     channel,
     items: [
       {
-        title: "Inbox",
+        title: t("Inbox"),
         url: base,
         feature: "inbox",
         icon: "solar:inbox-linear",
@@ -83,7 +84,7 @@ function channelArea(channel: TChannel): TNavArea {
         ? []
         : [
             {
-              title: "Contacts",
+              title: t("Contacts"),
               url: `${base}/contacts`,
               feature: "contacts" as const,
               icon: "solar:users-group-rounded-linear",
@@ -93,7 +94,7 @@ function channelArea(channel: TChannel): TNavArea {
       ...(channel === "instagram" || channel === "tiktok"
         ? [
             {
-              title: "Comments",
+              title: t("Comments"),
               url: `${base}/comments`,
               feature: "automations" as const,
               icon: "solar:chat-square-like-linear",
@@ -104,7 +105,7 @@ function channelArea(channel: TChannel): TNavArea {
       ...(channel === "whatsapp"
         ? [
             {
-              title: "Calls",
+              title: t("Calls"),
               url: `${base}/calls`,
               feature: "calls" as const,
               icon: "solar:phone-linear",
@@ -115,14 +116,14 @@ function channelArea(channel: TChannel): TNavArea {
       ...(sendsCampaigns(channel)
         ? [
             {
-              title: "Campaigns",
+              title: t("Campaigns"),
               url: `${base}/campaigns`,
               feature: "campaigns" as const,
               icon: "solar:megaphone-linear",
               iconOn: "solar:megaphone-bold",
             },
             {
-              title: "Templates",
+              title: t("Templates"),
               url: `${base}/templates`,
               feature: "campaigns" as const,
               icon: "solar:panels-top-left-linear",
@@ -134,43 +135,45 @@ function channelArea(channel: TChannel): TNavArea {
   };
 }
 
-export const INBOX_AREA: TNavArea = {
+export const INBOX_AREA = inWords((): TNavArea => ({
   id: "inbox",
-  title: "Inbox",
+  title: t("Inbox"),
   icon: "solar:inbox-linear",
   iconOn: "solar:inbox-bold",
   items: [
     {
-      title: "Inbox",
+      title: t("Inbox"),
       url: "/inbox",
       feature: "inbox",
       icon: "solar:inbox-linear",
       iconOn: "solar:inbox-bold",
     },
   ],
-};
+}));
 
-export const CHANNEL_AREAS: TNavArea[] = CHANNELS.map(channelArea);
+export const CHANNEL_AREAS = inWords((): TNavArea[] =>
+  CHANNELS.map(channelArea),
+);
 
 // The calendar and AI insights are turned off until the API serves them: their
 // pages are 404s, see their layouts.
-export const WORKSPACE_AREAS: TNavArea[] = [
+export const WORKSPACE_AREAS = inWords((): TNavArea[] => [
   {
     id: "contacts",
-    title: "Contacts",
+    title: t("Contacts"),
     icon: "solar:users-group-two-rounded-linear",
     iconOn: "solar:users-group-two-rounded-bold",
     isOnePage: true,
     items: [
       {
-        title: "Contacts",
+        title: t("Contacts"),
         url: "/contacts",
         feature: "contacts",
         icon: "solar:users-group-two-rounded-linear",
         iconOn: "solar:users-group-two-rounded-bold",
       },
       {
-        title: "Companies",
+        title: t("Companies"),
         url: "/companies",
         feature: "contacts",
         icon: "solar:buildings-2-linear",
@@ -180,12 +183,12 @@ export const WORKSPACE_AREAS: TNavArea[] = [
   },
   {
     id: "deals",
-    title: "Deals",
+    title: t("Deals"),
     icon: "solar:hand-money-linear",
     iconOn: "solar:hand-money-bold",
     items: [
       {
-        title: "Deals",
+        title: t("Deals"),
         url: "/deals",
         feature: "deals",
         icon: "solar:hand-money-linear",
@@ -195,12 +198,12 @@ export const WORKSPACE_AREAS: TNavArea[] = [
   },
   {
     id: "tasks",
-    title: "Tasks",
+    title: t("Tasks"),
     icon: "solar:check-circle-linear",
     iconOn: "solar:check-circle-bold",
     items: [
       {
-        title: "Tasks",
+        title: t("Tasks"),
         url: "/tasks",
         feature: "tasks",
         icon: "solar:check-circle-linear",
@@ -210,12 +213,12 @@ export const WORKSPACE_AREAS: TNavArea[] = [
   },
   {
     id: "automations",
-    title: "Automations",
+    title: t("Automations"),
     icon: "solar:routing-2-linear",
     iconOn: "solar:routing-2-bold",
     items: [
       {
-        title: "Automations",
+        title: t("Automations"),
         url: "/automations",
         feature: "automations",
         icon: "solar:routing-2-linear",
@@ -225,12 +228,12 @@ export const WORKSPACE_AREAS: TNavArea[] = [
   },
   {
     id: "dashboard",
-    title: "Dashboard",
+    title: t("Dashboard"),
     icon: "solar:chart-2-linear",
     iconOn: "solar:chart-2-bold",
     items: [
       {
-        title: "Dashboard",
+        title: t("Dashboard"),
         url: "/dashboard",
         feature: "dashboard",
         icon: "solar:chart-2-linear",
@@ -245,49 +248,49 @@ export const WORKSPACE_AREAS: TNavArea[] = [
     iconOn: "solar:sparkles-bold",
     items: [
       {
-        title: "Agents",
+        title: t("Agents"),
         url: "/ai-agents",
         feature: "ai",
         icon: "solar:bot-linear",
         iconOn: "solar:bot-bold",
       },
       {
-        title: "Documents",
+        title: t("Documents"),
         url: "/knowledgebase/documents",
         feature: "knowledge",
         icon: "solar:book-2-linear",
         iconOn: "solar:book-2-bold",
       },
       {
-        title: "FAQs",
+        title: t("FAQs"),
         url: "/knowledgebase/faqs",
         feature: "knowledge",
         icon: "solar:question-circle-linear",
         iconOn: "solar:question-circle-bold",
       },
       {
-        title: "Chats",
+        title: t("Chats"),
         url: "/ai-chats",
         feature: "ai",
         icon: "solar:chat-round-line-linear",
         iconOn: "solar:chat-round-line-bold",
       },
       {
-        title: "Calls",
+        title: t("Calls"),
         url: "/ai-calls",
         feature: "ai",
         icon: "solar:phone-linear",
         iconOn: "solar:phone-bold",
       },
       {
-        title: "Tools",
+        title: t("Tools"),
         url: "/ai-tools",
         feature: "ai",
         icon: "solar:widget-add-linear",
         iconOn: "solar:widget-add-bold",
       },
       {
-        title: "Models",
+        title: t("Models"),
         url: "/ai-models",
         feature: "ai",
         icon: "solar:cpu-bolt-linear",
@@ -297,12 +300,12 @@ export const WORKSPACE_AREAS: TNavArea[] = [
   },
   {
     id: "snippets",
-    title: "Snippets",
+    title: t("Snippets"),
     icon: "solar:bolt-linear",
     iconOn: "solar:bolt-bold",
     items: [
       {
-        title: "Snippets",
+        title: t("Snippets"),
         url: "/snippets",
         feature: "snippets",
         icon: "solar:bolt-linear",
@@ -310,17 +313,17 @@ export const WORKSPACE_AREAS: TNavArea[] = [
       },
     ],
   },
-];
+]);
 
 /** On the rail until every step is done or someone hides it (see app-sidebar). */
-export const GUIDE_AREA: TNavArea = {
+export const GUIDE_AREA = inWords((): TNavArea => ({
   id: "get-started",
-  title: "Get started",
+  title: t("Get started"),
   icon: "solar:checklist-minimalistic-linear",
   iconOn: "solar:checklist-minimalistic-bold",
   items: [
     {
-      title: "Get started",
+      title: t("Get started"),
       url: "/get-started",
       feature: "connections",
       level: "edit",
@@ -328,68 +331,68 @@ export const GUIDE_AREA: TNavArea = {
       iconOn: "solar:checklist-minimalistic-bold",
     },
   ],
-};
+}));
 
 const inGroup = (group: string, ...items: TNavItem[]) =>
   items.map((item) => ({ ...item, group }));
 
-export const SETTINGS_AREA: TNavArea = {
+export const SETTINGS_AREA = inWords((): TNavArea => ({
   id: "settings",
-  title: "Settings",
+  title: t("Settings"),
   icon: "solar:settings-linear",
   iconOn: "solar:settings-bold",
   items: [
     ...inGroup(
-      "Shop",
+      t("Shop"),
       {
-        title: "Connections",
+        title: t("Connections"),
         url: "/accounts",
         feature: "connections",
         icon: "solar:plug-circle-linear",
         iconOn: "solar:plug-circle-bold",
       },
       {
-        title: "Stages and tags",
+        title: t("Stages and tags"),
         url: "/labels",
         feature: "labels",
         icon: "solar:tag-linear",
         iconOn: "solar:tag-bold",
       },
       {
-        title: "Deal stages",
+        title: t("Deal stages"),
         url: "/deal-stages",
         feature: "labels",
         icon: "solar:hand-money-linear",
         iconOn: "solar:hand-money-bold",
       },
       {
-        title: "Fields",
+        title: t("Fields"),
         url: "/fields",
         feature: "labels",
         icon: "solar:clipboard-text-linear",
         iconOn: "solar:clipboard-text-bold",
       },
       // Always here, for whoever hid it from the rail.
-      ...GUIDE_AREA.items,
+      ...GUIDE_AREA().items,
     ),
     ...inGroup(
-      "People",
+      t("People"),
       {
-        title: "Team",
+        title: t("Team"),
         url: "/team",
         feature: "team",
         icon: "solar:users-group-rounded-linear",
         iconOn: "solar:users-group-rounded-bold",
       },
       {
-        title: "Roles",
+        title: t("Roles"),
         url: "/roles",
         feature: "team",
         icon: "solar:shield-user-linear",
         iconOn: "solar:shield-user-bold",
       },
       {
-        title: "Activity",
+        title: t("Activity"),
         url: "/activity",
         feature: "app",
         icon: "solar:clock-circle-linear",
@@ -397,30 +400,30 @@ export const SETTINGS_AREA: TNavArea = {
       },
     ),
     ...inGroup(
-      "App",
+      t("App"),
       {
-        title: "Appearance",
+        title: t("Appearance"),
         url: "/appearance",
         feature: "app",
         icon: "solar:palette-round-linear",
         iconOn: "solar:palette-round-bold",
       },
       {
-        title: "Domain",
+        title: t("Domain"),
         url: "/domain",
         feature: "app",
         icon: "solar:global-linear",
         iconOn: "solar:global-bold",
       },
       {
-        title: "Security",
+        title: t("Security"),
         url: "/security",
         feature: "app",
         icon: "solar:shield-check-linear",
         iconOn: "solar:shield-check-bold",
       },
       {
-        title: "Updates",
+        title: t("Updates"),
         url: "/updates",
         feature: "app",
         icon: "solar:refresh-circle-linear",
@@ -428,7 +431,7 @@ export const SETTINGS_AREA: TNavArea = {
       },
     ),
     ...inGroup(
-      "Developers",
+      t("Developers"),
       {
         title: "API",
         url: "/api-keys",
@@ -438,7 +441,7 @@ export const SETTINGS_AREA: TNavArea = {
         iconOn: "solar:code-square-bold",
       },
       {
-        title: "Webhooks",
+        title: t("Webhooks"),
         url: "/webhooks",
         feature: "connections",
         level: "edit",
@@ -454,28 +457,28 @@ export const SETTINGS_AREA: TNavArea = {
       },
     ),
     ...inGroup(
-      "You",
+      t("You"),
       {
-        title: "Profile",
+        title: t("Profile"),
         url: "/profile",
         icon: "solar:user-circle-linear",
         iconOn: "solar:user-circle-bold",
       },
       {
-        title: "Sign-in",
+        title: t("Sign-in"),
         url: "/profile/sign-in",
         icon: "solar:key-minimalistic-linear",
         iconOn: "solar:key-minimalistic-bold",
       },
       {
-        title: "Notifications",
+        title: t("Notifications"),
         url: "/profile/notifications",
         icon: "solar:bell-linear",
         iconOn: "solar:bell-bold",
       },
     ),
   ],
-};
+}));
 
 /** What a role allows, as useMay has it. */
 type TMay = (feature: TFeature, level?: TLevel) => boolean;
@@ -495,7 +498,7 @@ export const openAreas = (areas: TNavArea[], may: TMay) =>
 
 /** Where someone starts, whose role may not open the inbox. */
 export const firstPage = (may: TMay): string =>
-  openAreas([INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA], may)
+  openAreas([INBOX_AREA(), ...WORKSPACE_AREAS(), SETTINGS_AREA()], may)
     .flatMap(({ items }) => items)
     // What everyone has is not what they came for.
     .find(({ feature }) => feature)?.url ?? "/profile";
@@ -515,12 +518,12 @@ export function groupsOf(items: TNavItem[]) {
 export function findNav(pathname: string) {
   let best: { area: TNavArea; item: TNavItem } | null = null;
   for (const area of [
-    INBOX_AREA,
-    ...CHANNEL_AREAS,
-    ...WORKSPACE_AREAS,
+    INBOX_AREA(),
+    ...CHANNEL_AREAS(),
+    ...WORKSPACE_AREAS(),
     // Before the settings, which list its page too: it opens without a panel.
-    GUIDE_AREA,
-    SETTINGS_AREA,
+    GUIDE_AREA(),
+    SETTINGS_AREA(),
   ]) {
     for (const item of area.items) {
       const matches =
@@ -534,22 +537,22 @@ export function findNav(pathname: string) {
 
 /** Pages that fill the window and bring their own header. */
 export const isFullBleedRoute = (pathname: string) =>
-  pathname === INBOX_AREA.items[0].url ||
+  pathname === INBOX_AREA().items[0].url ||
   CHANNELS.some((channel) => pathname === `/${channel}`);
 
 const TAB_IDS = ["contacts", "deals", "tasks"];
 
 /** At the foot of a phone, with the menu (/menu) as the last one. */
-export const TAB_AREAS: TNavArea[] = [
-  INBOX_AREA,
-  ...WORKSPACE_AREAS.filter(({ id }) => TAB_IDS.includes(id)),
-];
+export const TAB_AREAS = inWords((): TNavArea[] => [
+  INBOX_AREA(),
+  ...WORKSPACE_AREAS().filter(({ id }) => TAB_IDS.includes(id)),
+]);
 
 /** The tab a path belongs to; every channel's chats are the inbox's. */
 export const tabOf = (pathname: string) =>
   isFullBleedRoute(pathname)
-    ? INBOX_AREA
-    : (TAB_AREAS.find(({ items }) =>
+    ? INBOX_AREA()
+    : (TAB_AREAS().find(({ items }) =>
         items.some(
           ({ url }) => pathname === url || pathname.startsWith(`${url}/`),
         ),
@@ -561,10 +564,10 @@ export const tabOf = (pathname: string) =>
  */
 export function phoneBack(pathname: string) {
   if (pathname === "/menu" || tabOf(pathname)) return null;
-  const { channel, items, title } = findNav(pathname)?.area ?? SETTINGS_AREA;
+  const { channel, items, title } = findNav(pathname)?.area ?? SETTINGS_AREA();
   return channel
     ? { href: items[0].url, label: title }
-    : { href: "/menu", label: "Menu" };
+    : { href: "/menu", label: t("Menu") };
 }
 
 /** Whether an area lists its pages beside the rail. An inbox puts its chats there. */

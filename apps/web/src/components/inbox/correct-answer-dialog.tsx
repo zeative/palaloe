@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 import { type TChatMessage, useCorrectAnswer } from "@/services/inbox";
 import type { TApiError } from "@/utils/api";
 
@@ -57,7 +58,7 @@ export function CorrectAnswerDialog({
       { messageId: message.id, ...data },
       {
         onSuccess: () => {
-          toast.success("Saved as an FAQ");
+          toast.success(t("Saved as an FAQ"));
           onClose();
         },
         onError: (error) =>
@@ -75,8 +76,8 @@ export function CorrectAnswerDialog({
         <DialogHeader>
           <DialogTitle>
             {message.correctedFaqId
-              ? "Change the correction"
-              : "Correct this answer"}
+              ? t("Change the correction")
+              : t("Correct this answer")}
           </DialogTitle>
         </DialogHeader>
         <Form {...form}>
@@ -90,7 +91,7 @@ export function CorrectAnswerDialog({
               name="question"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>When a customer asks</FormLabel>
+                  <FormLabel>{t("When a customer asks")}</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -103,12 +104,12 @@ export function CorrectAnswerDialog({
               name="answer"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>The AI should answer</FormLabel>
+                  <FormLabel>{t("The AI should answer")}</FormLabel>
                   <FormControl>
                     <Textarea rows={6} {...field} />
                   </FormControl>
                   <FormDescription>
-                    Any customer can get this answer
+                    {t("Any customer can get this answer")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -124,7 +125,7 @@ export function CorrectAnswerDialog({
             size="sm"
             isLoading={correct.isPending}
           >
-            Save as FAQ
+            {t("Save as FAQ")}
           </Button>
         </DialogFooter>
       </DialogContent>

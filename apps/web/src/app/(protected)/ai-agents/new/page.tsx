@@ -1,6 +1,7 @@
+import { titled } from "@/i18n/server";
 import { NewAgent } from "../_components/editor";
 
-export const metadata = { title: "New agent" };
+export const generateMetadata = titled("New agent");
 
 export default function Page() {
   return <NewAgent />;

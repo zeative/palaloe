@@ -7,13 +7,14 @@ import {
 } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/ui/segmented";
+import { inWords, t } from "@/i18n";
 import { useSetTakes } from "@/services/channels";
 
-export const PICKS_UP: { value: TCallMode; label: string }[] = [
-  { value: "OFF", label: "Nobody" },
-  { value: "TEAM", label: "Your team" },
-  { value: "AI", label: "The AI" },
-];
+export const PICKS_UP = inWords((): { value: TCallMode; label: string }[] => [
+  { value: "OFF", label: t("Nobody") },
+  { value: "TEAM", label: t("Your team") },
+  { value: "AI", label: t("The AI") },
+]);
 
 /** Who answers when a customer calls this number. */
 export function WhoPicksUp({ channel }: { channel: TCrmChannel }) {
@@ -29,24 +30,28 @@ export function WhoPicksUp({ channel }: { channel: TCrmChannel }) {
           className="text-muted-foreground size-4.5 shrink-0"
           aria-hidden
         />
-        <span className="flex-1 font-medium">Calls are picked up by</span>
+        <span className="flex-1 font-medium">
+          {t("Calls are picked up by")}
+        </span>
         <Segmented
-          label="Calls are picked up by"
+          label={t("Calls are picked up by")}
           value={mode}
           onChange={(calls) => set.mutate({ id: channel.id, calls })}
-          options={PICKS_UP}
+          options={PICKS_UP()}
         />
       </div>
       <p className="text-muted-foreground text-xs text-pretty">
         {mode === "OFF"
           ? isViaPhone(channel)
-            ? "Missed calls show up in the chat."
-            : "Customers see no call button."
+            ? t("Missed calls show up in the chat.")
+            : t("Customers see no call button.")
           : mode === "TEAM"
-            ? "It rings here for everyone on the team."
-            : "The AI answers after a few seconds, from your knowledge base. Anyone here can take over."}
+            ? t("It rings here for everyone on the team.")
+            : t(
+                "The AI answers after a few seconds, from your knowledge base. Anyone here can take over.",
+              )}
         {isViaPhone(channel) && mode !== "OFF"
-          ? " This is not WhatsApp's official way: try it with a number you can miss."
+          ? ` ${t("This is not WhatsApp's official way: try it with a number you can miss.")}`
           : null}
       </p>
     </div>

@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VoicePicker } from "@/components/voice-picker";
+import { inWords, t } from "@/i18n";
 import { useChooseVoice, useTryVoice, useVoiceModels } from "@/services/voices";
 import { useCanEdit } from "@/stores/auth";
 import {
@@ -38,11 +39,11 @@ import {
 
 const AUTO = "auto";
 
-const TONE: Record<keyof TCallTone, string> = {
-  stability: "Stability",
-  similarity: "Similarity",
-  style: "Style",
-};
+const TONE = inWords((): Record<keyof TCallTone, string> => ({
+  stability: t("Stability"),
+  similarity: t("Similarity"),
+  style: t("Style"),
+}));
 
 /** What it sounds like. */
 export function Voice({
@@ -60,11 +61,11 @@ export function Voice({
   const speech = models.data?.speech.find((one) => one.speaker === speaker);
   const can = modelCan(speaker, calls.speech[speaker] ?? speech?.usual ?? null);
   return (
-    <Section id="voice" title="Voice">
+    <Section id="voice" title={t("Voice")}>
       <SpeaksWith data={data} onConnect={onConnect} />
       <fieldset disabled={!canEdit} className="contents">
         {can.isModel ? null : (
-          <Row label="Speaks with">
+          <Row label={t("Speaks with")}>
             <Select
               value={calls.speech[speaker] ?? AUTO}
               disabled={!canEdit}
@@ -76,11 +77,11 @@ export function Voice({
                 });
               }}
             >
-              <SelectTrigger className={FIELD} aria-label="Speaks with">
+              <SelectTrigger className={FIELD} aria-label={t("Speaks with")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={AUTO}>Automatic</SelectItem>
+                <SelectItem value={AUTO}>{t("Automatic")}</SelectItem>
                 <SelectGroup>
                   <GroupName provider={speaker} />
                   {withChosen(speech?.models, calls.speech[speaker]).map(
@@ -97,7 +98,7 @@ export function Voice({
         {can.speed ? (
           <SliderRow
             key={`speed ${calls.speed}`}
-            label="Speed"
+            label={t("Speed")}
             {...CALL_SPEED}
             value={calls.speed}
             show={(value) => `${value.toFixed(2)}×`}
@@ -108,7 +109,7 @@ export function Voice({
         {can.tone.map((part) => (
           <SliderRow
             key={`${part} ${calls.tone?.[part]}`}
-            label={TONE[part]}
+            label={TONE()[part]}
             min={0}
             max={1}
             value={(calls.tone ?? PLAIN_TONE)[part]}
@@ -154,7 +155,7 @@ function SpeaksWith({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{now.name ?? name}</span>
         <span className="text-muted-foreground truncate text-xs">
-          {choice === VOICE_AUTO ? "Automatic" : name}
+          {choice === VOICE_AUTO ? t("Automatic") : name}
         </span>
       </span>
       {canEdit ? (
@@ -171,7 +172,7 @@ function SpeaksWith({
                 className="size-3"
                 aria-hidden
               />
-              {isPlaying ? "Stop" : "Listen"}
+              {isPlaying ? t("Stop") : t("Listen")}
             </Button>
           ) : null}
           <VoicePicker
@@ -180,7 +181,7 @@ function SpeaksWith({
             onConnect={onConnect}
             trigger={
               <Button variant="outline" size="sm" isLoading={choose.isPending}>
-                Change
+                {t("Change")}
               </Button>
             }
           />

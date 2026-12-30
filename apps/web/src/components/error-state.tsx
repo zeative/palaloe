@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icon";
 
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 type ErrorStateProps = {
@@ -15,10 +16,10 @@ type ErrorStateProps = {
 };
 
 function ErrorState({
-  title = "Something went wrong",
-  description = "Check your connection and try again.",
+  title = t("Something went wrong"),
+  description = t("Check your connection and try again."),
   onRetry,
-  retryLabel = "Retry",
+  retryLabel = t("Retry"),
   details,
   className,
 }: ErrorStateProps) {
@@ -48,7 +49,7 @@ function ErrorState({
       {showDetails ? (
         <details className="mt-4 max-w-xl text-left">
           <summary className="text-muted-foreground cursor-pointer text-xs">
-            Details
+            {t("Details")}
           </summary>
           <pre className="mt-2 text-xs whitespace-pre-wrap">
             {String(details)}

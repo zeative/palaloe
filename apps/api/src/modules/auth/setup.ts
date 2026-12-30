@@ -7,6 +7,7 @@ import {
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
+import { nameIn } from "$modules/crm/first-names";
 import * as Team from "$modules/team/service";
 import { webAddress } from "$pkg/address";
 import { env } from "$pkg/config";
@@ -85,6 +86,7 @@ export async function status(): Promise<Result<TAuthStatus>> {
 
 export async function createOwner({
   code: given,
+  language,
   ...person
 }: z.output<typeof createOwnerSchema>): Promise<Result<TUser>> {
   if (!(await hasNobody())) {
@@ -102,8 +104,14 @@ export async function createOwner({
       return fail("This install already has an owner. Sign in instead.", 409);
     }
     const added = await Team.create({ ...person, role: OWNER });
-    if (added.ok) log.info("Created the first owner in the browser");
-    return added;
+    if (!added.ok) return added;
+    log.info("Created the first owner in the browser");
+    if (!language) return added;
+    await Promise.all([
+      prisma.user.update({ where: { id: added.data.id }, data: { language } }),
+      nameIn(language),
+    ]);
+    return ok({ ...added.data, language });
   } finally {
     busy = false;
   }

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Icon } from "@/components/icon";
 import { OutLink } from "@/components/out-link";
+import { said, t } from "@/i18n";
 import { useLinkFound } from "@/services/detectors";
 import { useChecks } from "@/services/scans";
 import { cn } from "@/utils/classname";
@@ -28,12 +29,16 @@ const READ_ON: Partial<Record<TLinkReason, string>> = {
 function Source({ look: { by, reason } }: { look: TLinkLook }) {
   if (!by) return null;
   if (by !== "webrisk")
-    return <span className="text-xs">Says {DETECTOR_INFO[by].name}</span>;
+    return (
+      <span className="text-xs">
+        {t("Says {name}", { name: DETECTOR_INFO[by].name })}
+      </span>
+    );
   return (
     <span className="flex flex-wrap gap-x-4 gap-y-1">
-      <OutLink href={GOOGLE}>Advisory provided by Google</OutLink>
+      <OutLink href={GOOGLE}>{t("Advisory provided by Google")}</OutLink>
       {READ_ON[reason] ? (
-        <OutLink href={READ_ON[reason]}>What this is</OutLink>
+        <OutLink href={READ_ON[reason]}>{t("What this is")}</OutLink>
       ) : null}
     </span>
   );
@@ -56,7 +61,9 @@ export function ChatLink({
     return (
       <a
         href={url}
-        title={found?.goesTo && `Goes to ${found.goesTo}`}
+        title={
+          found?.goesTo && t("Goes to {address}", { address: found.goesTo })
+        }
         target="_blank"
         rel="noopener noreferrer"
         className="underline decoration-current/35 underline-offset-2 hover:decoration-current"
@@ -70,7 +77,7 @@ export function ChatLink({
     <>
       <button
         type="button"
-        title={whyOfLink(look)}
+        title={said(whyOfLink(look))}
         onClick={() => setAsking(true)}
         className={cn(
           "focus-visible:ring-ring/50 rounded-sm text-left break-all underline decoration-current/45 underline-offset-2 hover:decoration-current focus-visible:ring-2 focus-visible:outline-none",
@@ -84,25 +91,25 @@ export function ChatLink({
               : "solar:shield-warning-linear"
           }
           className="mr-1 inline size-3.5 align-[-0.15em]"
-          aria-label={isTrick ? "Probably a scam" : "Careful"}
+          aria-label={isTrick ? t("Probably a scam") : t("Careful")}
         />
         {url}
       </button>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={isTrick ? "This looks like a scam" : "Open this link?"}
+        title={isTrick ? t("This looks like a scam") : t("Open this link?")}
         description={
           <span className="flex flex-col gap-3">
-            <span>{whyOfLink(look)}.</span>
+            <span>{said(whyOfLink(look))}.</span>
             <Source look={look} />
             <span className="bg-muted text-foreground rounded-lg px-3 py-2 font-mono text-xs break-all">
               {look.host}
             </span>
           </span>
         }
-        cancelLabel="Don't open"
-        confirmLabel="Open anyway"
+        cancelLabel={t("Don't open")}
+        confirmLabel={t("Open anyway")}
         confirmVariant={isTrick ? "destructive" : "default"}
         onConfirm={() => {
           setAsking(false);

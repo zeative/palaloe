@@ -1,6 +1,7 @@
+import { titled } from "@/i18n/server";
 import { EditDocument } from "../_components/document-page";
 
-export const metadata = { title: "Document" };
+export const generateMetadata = titled("Document");
 
 export default async function Page({
   params,

@@ -1,4 +1,5 @@
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 
 /** A page on another site, by the names it has there. */
 export function OutLink({
@@ -23,7 +24,7 @@ export function OutLink({
         className="size-3 shrink-0"
         aria-hidden
       />
-      <span className="sr-only">, opens in a new tab</span>
+      <span className="sr-only">, {t("opens in a new tab")}</span>
     </a>
   );
 }

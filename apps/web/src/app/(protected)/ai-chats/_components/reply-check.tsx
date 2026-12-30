@@ -31,6 +31,7 @@ import {
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { inWords, said, t } from "@/i18n";
 import {
   useReplyCheck,
   useReplyCheckActions,
@@ -39,10 +40,10 @@ import {
 import { CanEditProvider, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
-const WHEN_SILENT: { value: TWhenSilent; label: string }[] = [
-  { value: "hand", label: "Hand to the team" },
-  { value: "send", label: "Send anyway" },
-];
+const WHEN_SILENT = inWords((): { value: TWhenSilent; label: string }[] => [
+  { value: "hand", label: t("Hand to the team") },
+  { value: "send", label: t("Send anyway") },
+]);
 
 /** The company's own say on what the AI writes, before a customer reads it. */
 export function ReplyCheck() {
@@ -56,7 +57,7 @@ export function ReplyCheck() {
   if (data === null && !mayConnect) return null;
   return (
     <CanEditProvider value={mayConnect}>
-      <Section id="reply-check" title="Reply check">
+      <Section id="reply-check" title={t("Reply check")}>
         {data === undefined ? (
           <Skeleton className="h-9 w-full" />
         ) : data === null ? (
@@ -67,7 +68,7 @@ export function ReplyCheck() {
             onClick={() => setIsEditing(true)}
           >
             <Icon icon="solar:add-linear" aria-hidden />
-            Add a check
+            {t("Add a check")}
           </Button>
         ) : (
           <div className="group/row flex min-h-9 items-center gap-3">
@@ -84,17 +85,17 @@ export function ReplyCheck() {
               {data.problem ? (
                 <span
                   className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs"
-                  title={data.problem}
+                  title={said(data.problem)}
                 >
                   <StatusGlyph shape="failed" className="size-3.5" />
-                  <span className="truncate">{data.problem}</span>
+                  <span className="truncate">{said(data.problem)}</span>
                 </span>
               ) : null}
             </button>
-            <RowMenu label="More for the reply check">
+            <RowMenu label={t("More for the reply check")}>
               <DropdownMenuItem onSelect={() => setIsEditing(true)}>
                 <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-                Change
+                {t("Change")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -106,11 +107,11 @@ export function ReplyCheck() {
                   className="size-4"
                   aria-hidden
                 />
-                Delete
+                {t("Delete")}
               </DropdownMenuItem>
             </RowMenu>
             <Switch
-              aria-label="Reply check"
+              aria-label={t("Reply check")}
               checked={isOn}
               disabled={!mayConnect || turn.isPending}
               onCheckedChange={(next) => turn.mutate(next)}
@@ -124,9 +125,9 @@ export function ReplyCheck() {
       <ConfirmDialog
         open={isRemoving}
         onOpenChange={setIsRemoving}
-        title="Delete the reply check?"
-        description="The AI's replies go out as it writes them."
-        confirmLabel="Delete"
+        title={t("Delete the reply check?")}
+        description={t("The AI's replies go out as it writes them.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() =>
@@ -162,9 +163,9 @@ function CheckDialog({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader className="flex-row items-center gap-3 pr-8">
-          <DialogTitle className="flex-1">Reply check</DialogTitle>
+          <DialogTitle className="flex-1">{t("Reply check")}</DialogTitle>
           <OutLink href={`${DOCS}/custom-logic.md#a-check-on-every-reply`}>
-            Guide
+            {t("Guide")}
           </OutLink>
         </DialogHeader>
         <form
@@ -186,13 +187,13 @@ function CheckDialog({
             autoFocus={!check}
           />
           <Field
-            label="Without an answer in 8 seconds"
-            hint="Calls are not checked."
+            label={t("Without an answer in 8 seconds")}
+            hint={t("Calls are not checked.")}
           >
             <Segmented
               wide
-              label="Without an answer in 8 seconds"
-              options={WHEN_SILENT}
+              label={t("Without an answer in 8 seconds")}
+              options={WHEN_SILENT()}
               value={whenSilent}
               onChange={setWhenSilent}
             />
@@ -214,11 +215,11 @@ function CheckDialog({
               onClick={() =>
                 attempt.mutate({
                   check: request,
-                  reply: "Hi! Thanks for writing to us.",
+                  reply: t("Hi! Thanks for writing to us."),
                 })
               }
             >
-              Try it
+              {t("Try it")}
             </Button>
             <Button
               type="submit"
@@ -226,7 +227,7 @@ function CheckDialog({
               disabled={!url.trim()}
               isLoading={save.isPending}
             >
-              Save
+              {t("Save")}
             </Button>
           </DialogFooter>
         </form>

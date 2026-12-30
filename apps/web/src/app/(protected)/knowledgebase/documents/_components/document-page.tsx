@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { inWords, t } from "@/i18n";
 import {
   createKnowledgeDocument,
   updateKnowledgeDocument,
@@ -43,7 +44,6 @@ import {
 import type { TCrmPage } from "@palaloe/contracts";
 import { UPLOAD_TYPES } from "@/services/upload";
 import { cn } from "@/utils/classname";
-import { nf } from "@/utils/format";
 import {
   ACCEPTED,
   FILE_KINDS,
@@ -93,7 +93,10 @@ type FileState =
     }
   | { stage: "error"; name: string; message: string };
 
-const BACK = { href: "/knowledgebase/documents", label: "Documents" };
+const BACK = inWords(() => ({
+  href: "/knowledgebase/documents",
+  label: t("Documents"),
+}));
 const DOCUMENT_MAX = 100_000;
 
 function Fact({
@@ -118,7 +121,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
   const isEdit = entry !== null;
   const aiOff = useAiOff();
   const actions = useKnowledgeActions("document", {
-    onDeleted: () => router.push(BACK.href),
+    onDeleted: () => router.push(BACK().href),
   });
   const [file, setFile] = useState<FileState>({ stage: "idle" });
   /** The page its words come from. They are changed there, and not here. */
@@ -170,7 +173,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       setFile({
         stage: "error",
         name: picked.name,
-        message: "Use a PDF, Word, Excel, CSV or text file, or a photo.",
+        message: t("Use a PDF, Word, Excel, CSV or text file, or a photo."),
       });
       return;
     }
@@ -220,14 +223,14 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       setFile({
         stage: "error",
         name: picked.name,
-        message: errorMessage(e, "Couldn't read this file."),
+        message: errorMessage(e, t("Couldn't read this file.")),
       });
     }
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
     if (files.isNameless) {
-      toast.error("Say what each file is, so the AI knows when to send it");
+      toast.error(t("Say what each file is, so the AI knows when to send it"));
       return;
     }
     setSaving(true);
@@ -243,7 +246,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
         form.reset(values);
         await queryClient.invalidateQueries({ queryKey: KB_KEY });
         router.replace(
-          res.content?.id ? `${BACK.href}/${res.content.id}` : BACK.href,
+          res.content?.id ? `${BACK().href}/${res.content.id}` : BACK().href,
         );
         return;
       }
@@ -259,13 +262,13 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       await updateKnowledgeDocument(entry.id, patch);
       form.reset(values);
       await queryClient.invalidateQueries({ queryKey: KB_KEY });
-      toast.success("Saved");
+      toast.success(t("Saved"));
     } catch (e) {
       for (const err of fieldErrors(e)) {
         if (err.field === "title" || err.field === "content")
           form.setError(err.field, { message: err.message });
       }
-      toast.error(errorMessage(e, "Couldn't save the document."));
+      toast.error(errorMessage(e, t("Couldn't save the document.")));
     } finally {
       setSaving(false);
     }
@@ -279,7 +282,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       setPage(null);
       await queryClient.invalidateQueries({ queryKey: KB_KEY });
     } catch (e) {
-      toast.error(errorMessage(e, "Couldn't change the document."));
+      toast.error(errorMessage(e, t("Couldn't change the document.")));
     } finally {
       setConfirmOwn(false);
     }
@@ -295,7 +298,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       await queryClient.invalidateQueries({ queryKey: KB_KEY });
     } catch (e) {
       form.setValue("isActive", !next);
-      toast.error(errorMessage(e, "Couldn't change the document."));
+      toast.error(errorMessage(e, t("Couldn't change the document.")));
     }
   };
 
@@ -303,11 +306,11 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
     <Form {...form}>
       <form onSubmit={onSubmit} noValidate className="contents">
         <Page
-          back={BACK}
-          title={entry?.title ?? "New document"}
+          back={BACK()}
+          title={entry?.title ?? t("New document")}
           actions={
             entry ? (
-              <RowMenu label="More actions">
+              <RowMenu label={t("More actions")}>
                 {entry.vectorStatus !== "PENDING" && !aiOff ? (
                   <>
                     <DropdownMenuItem
@@ -319,7 +322,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                         className="size-4"
                         aria-hidden
                       />
-                      Read again
+                      {t("Read again")}
                     </DropdownMenuItem>
                     {page ? null : <DropdownMenuSeparator />}
                   </>
@@ -332,7 +335,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                         className="size-4"
                         aria-hidden
                       />
-                      Write it here instead
+                      {t("Write it here instead")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>
@@ -346,7 +349,7 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     className="size-4"
                     aria-hidden
                   />
-                  Delete
+                  {t("Delete")}
                 </DropdownMenuItem>
               </RowMenu>
             ) : (
@@ -356,26 +359,26 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 isLoading={saving}
                 disabled={reading || files.isUploading}
               >
-                Add
+                {t("Add")}
               </Button>
             )
           }
           asideClassName="px-(--gutter) lg:px-6"
           aside={
             <div className="flex flex-col py-6 lg:sticky lg:top-14 lg:py-9">
-              <Fact label="The AI uses it">
+              <Fact label={t("The AI uses it")}>
                 <Switch
                   checked={isActive}
                   onCheckedChange={(next) => void toggle(next)}
-                  aria-label="The AI uses this document"
+                  aria-label={t("The AI uses this document")}
                 />
               </Fact>
               {entry ? (
-                <Fact label="Status">
+                <Fact label={t("Status")}>
                   <EntryStatus status={entry.vectorStatus} />
                 </Fact>
               ) : null}
-              <Fact label="Length">
+              <Fact label={t("Length")}>
                 <span
                   className={cn(
                     "tabular-nums",
@@ -384,16 +387,16 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                       "text-destructive",
                   )}
                 >
-                  {nf.format(content.length)} characters
+                  {t("{n} characters", { n: content.length })}
                 </span>
               </Fact>
               {entry && page ? (
-                <Fact label="Page">
+                <Fact label={t("Page")}>
                   <OutLink href={page}>{hostOf(page)}</OutLink>
                 </Fact>
               ) : null}
               {entry && page ? (
-                <Fact label="Looked at">
+                <Fact label={t("Looked at")}>
                   {entry.readProblem ? (
                     <span
                       title={entry.readProblem}
@@ -408,13 +411,13 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                 </Fact>
               ) : null}
               {entry ? (
-                <Fact label="Changed">
+                <Fact label={t("Changed")}>
                   <Time value={entry.updatedAt} />
                 </Fact>
               ) : null}
               <div className="flex flex-col gap-2 pt-3">
                 <span className="text-muted-foreground text-sm">
-                  The AI can send
+                  {t("The AI can send")}
                 </span>
                 <KnowledgeFiles files={files} disabled={saving} />
               </div>
@@ -452,13 +455,15 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
                     aria-hidden
                   />
                   {dragging ? (
-                    "Drop it"
+                    t("Drop it")
                   ) : (
                     <>
                       <span className="max-md:hidden">
-                        Drop a file or a photo, or write below
+                        {t("Drop a file or a photo, or write below")}
                       </span>
-                      <span className="md:hidden">Pick a file or a photo</span>
+                      <span className="md:hidden">
+                        {t("Pick a file or a photo")}
+                      </span>
                     </>
                   )}
                 </button>
@@ -515,11 +520,11 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
               name="title"
               render={({ field }) => (
                 <FormItem className="gap-0">
-                  <FormLabel className="sr-only">Title</FormLabel>
+                  <FormLabel className="sr-only">{t("Title")}</FormLabel>
                   <FormControl>
                     <input
                       {...field}
-                      placeholder="Title"
+                      placeholder={t("Title")}
                       autoComplete="off"
                       disabled={saving}
                       className="font-display placeholder:text-subtle-foreground/60 w-full bg-transparent text-[1.75rem] leading-10 font-bold tracking-[-0.03em] outline-none"
@@ -534,11 +539,11 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
               name="content"
               render={({ field }) => (
                 <FormItem className="gap-1">
-                  <FormLabel className="sr-only">Content</FormLabel>
+                  <FormLabel className="sr-only">{t("Content")}</FormLabel>
                   <FormControl>
                     <textarea
                       {...field}
-                      placeholder="What the AI should know"
+                      placeholder={t("What the AI should know")}
                       readOnly={reading || page !== null}
                       disabled={saving}
                       className={cn(
@@ -568,9 +573,9 @@ function DocumentEditor({ entry }: { entry: KnowledgeEntry | null }) {
       <ConfirmDialog
         open={confirmOwn}
         onOpenChange={setConfirmOwn}
-        title="Write it here instead?"
-        description="It keeps these words, and no longer follows the page."
-        confirmLabel="Write it here"
+        title={t("Write it here instead?")}
+        description={t("It keeps these words, and no longer follows the page.")}
+        confirmLabel={t("Write it here")}
         onConfirm={letGo}
       />
     </Form>
@@ -581,7 +586,7 @@ export function EditDocument({ id }: { id: string }) {
   const { data, isLoading, isError, error, refetch } = useKnowledgeEntry(id);
   if (isLoading)
     return (
-      <Page back={BACK} title="Document">
+      <Page back={BACK()} title={t("Document")}>
         <div
           className="mx-auto flex w-full max-w-[44rem] flex-col gap-4 px-10 pt-9"
           aria-busy="true"
@@ -596,17 +601,17 @@ export function EditDocument({ id }: { id: string }) {
   if (!data || data.type !== "DOCUMENT") {
     const gone = (error as { status?: number } | null)?.status === 404;
     return (
-      <Page back={BACK} title="Document">
+      <Page back={BACK()} title={t("Document")}>
         {isError && !gone ? (
           <ErrorState
-            title="Couldn't load this document"
+            title={t("Couldn't load this document")}
             onRetry={() => void refetch()}
           />
         ) : (
           <EmptyState
             icon={<Icon icon="solar:file-x-bold-duotone" aria-hidden />}
-            title="This document is gone"
-            action={{ label: "All documents", href: BACK.href }}
+            title={t("This document is gone")}
+            action={{ label: t("All documents"), href: BACK().href }}
           />
         )}
       </Page>
@@ -643,10 +648,13 @@ function FileStatus({
         <span className="min-w-0 truncate font-medium">{file.name}</span>
         <span className="text-subtle-foreground ml-auto shrink-0 tabular-nums">
           {file.stage === "done"
-            ? `${nf.format(file.chars)} characters`
+            ? t("{n} characters", { n: file.chars })
             : progress
-              ? `Page ${progress.page} of ${progress.pages}`
-              : "Reading…"}
+              ? t("Page {page} of {pages}", {
+                  page: progress.page,
+                  pages: progress.pages,
+                })
+              : t("Reading…")}
         </span>
       </p>
       {file.stage === "done" && onLetSend ? (
@@ -658,14 +666,14 @@ function FileStatus({
           onClick={onLetSend}
         >
           <Icon icon="solar:plain-linear" className="size-3.5" aria-hidden />
-          Let the AI send this file
+          {t("Let the AI send this file")}
         </Button>
       ) : null}
       {progress ? (
         <Progress
           value={Math.round((progress.page / progress.pages) * 100)}
           className="h-1"
-          aria-label="Reading"
+          aria-label={t("Reading")}
         />
       ) : null}
     </div>
@@ -706,13 +714,13 @@ function FromPage({
         />
         <span className="min-w-0 truncate font-medium">{placeOf(page)}</span>
         <span className="text-subtle-foreground shrink-0 text-xs">
-          Read again every hour
+          {t("Read again every hour")}
         </span>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label="Another page"
+          aria-label={t("Another page")}
           className="text-subtle-foreground ml-auto"
           onClick={onLetGo}
         >
@@ -728,9 +736,9 @@ function FromPage({
           inputMode="url"
           value={url}
           disabled={disabled}
-          aria-label="Address of a page"
+          aria-label={t("Address of a page")}
           aria-invalid={look.isError}
-          placeholder="Or a web address"
+          placeholder={t("Or a web address")}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -753,7 +761,7 @@ function FromPage({
           isLoading={look.isPending}
           onClick={read}
         >
-          Read
+          {t("Read|have the AI read a web page")}
         </Button>
       </div>
       {look.error ? (

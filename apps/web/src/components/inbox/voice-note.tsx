@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { t } from "@/i18n";
 import { useAiProviders } from "@/services/ai-providers";
 import type { TChatMessage } from "@/services/inbox";
 import { useReadVoiceNote } from "@/services/voices";
@@ -25,7 +26,9 @@ export function VoiceMessage({ msg, src }: { msg: TChatMessage; src: string }) {
       {transcript !== null ? (
         <p className="mt-2 text-sm break-words whitespace-pre-wrap">
           {transcript || (
-            <span className="text-muted-foreground">Nothing is said in it</span>
+            <span className="text-muted-foreground">
+              {t("Nothing is said in it")}
+            </span>
           )}
         </p>
       ) : canRead ? (
@@ -36,10 +39,10 @@ export function VoiceMessage({ msg, src }: { msg: TChatMessage; src: string }) {
           className="tap text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-1.5 rounded text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           {read.isPending
-            ? "Listening…"
+            ? t("Listening…")
             : read.error
-              ? `${read.error.message}. Try again`
-              : "Show as text"}
+              ? t("{reason}. Try again", { reason: read.error.message })
+              : t("Show as text")}
         </button>
       ) : null}
     </div>
@@ -93,7 +96,7 @@ export function VoiceNote({ src }: { src: string }) {
       <button
         type="button"
         onClick={toggle}
-        aria-label={isPlaying ? "Pause" : "Play the voice message"}
+        aria-label={isPlaying ? t("Pause") : t("Play the voice message")}
         className="bg-foreground text-background focus-visible:ring-ring/50 grid size-9 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         <Icon
@@ -121,7 +124,7 @@ export function VoiceNote({ src }: { src: string }) {
             setAt(next);
             if (audio.current) audio.current.currentTime = next;
           }}
-          aria-label="Position"
+          aria-label={t("Position")}
           className="track h-4 w-full"
           style={
             {
@@ -131,17 +134,17 @@ export function VoiceNote({ src }: { src: string }) {
         />
         <span className="text-muted-foreground text-2xs leading-none tabular-nums">
           {state === "failed"
-            ? "Couldn't play it"
+            ? t("Couldn't play it")
             : length
               ? `${clock(at)} / ${clock(length)}`
-              : "Voice message"}
+              : t("Voice message")}
         </span>
       </div>
       {length ? (
         <button
           type="button"
           onClick={faster}
-          aria-label={`Speed ${speed}. Change it`}
+          aria-label={t("Speed {speed}. Change it", { speed })}
           className="bg-foreground/[0.06] hover:bg-foreground/[0.1] focus-visible:ring-ring/50 text-2xs h-6 w-9 shrink-0 rounded-full font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           {speed}×

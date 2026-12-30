@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { TasksView } from "./_components/tasks-view";
 
-export const metadata: Metadata = { title: "Tasks" };
+export const generateMetadata = titled("Tasks");
 
 export default function Page() {
   return <TasksView />;

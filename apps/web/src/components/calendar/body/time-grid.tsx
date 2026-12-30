@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   addDays,
-  format,
   isSameDay,
   max as maxDate,
   min as minDate,
   startOfDay,
 } from "date-fns";
+import { t } from "@/i18n";
+import { format } from "@/i18n/dates";
 import { cn } from "@/utils/classname";
 import { useCalendarContext } from "../calendar-context";
 import { EventBlock } from "../calendar-event";
@@ -182,7 +183,9 @@ export function TimeGrid({ days }: { days: Date[] }) {
                 >
                   {format(day, "d")}
                 </span>
-                {isToday ? <span className="sr-only">(today)</span> : null}
+                {isToday ? (
+                  <span className="sr-only">{t("(today)")}</span>
+                ) : null}
               </>
             );
             return multi ? (
@@ -193,7 +196,9 @@ export function TimeGrid({ days }: { days: Date[] }) {
                   setDate(day);
                   setMode("day");
                 }}
-                aria-label={`Open ${format(day, "EEEE d MMMM")}${isToday ? ", today" : ""}`}
+                aria-label={[format(day, "EEEE d MMMM"), isToday && t("Today")]
+                  .filter(Boolean)
+                  .join(", ")}
                 className="hover:bg-muted/50 focus-visible:ring-ring flex flex-1 items-center justify-center gap-1.5 border-l py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
               >
                 {label}

@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { useLinksFound } from "@/services/detectors";
 import { type TChatMessage, useOriginal } from "@/services/inbox";
 import { useChecks } from "@/services/scans";
@@ -35,7 +36,7 @@ export function subjectsOf(messages: TChatMessage[]) {
   for (const { id, email } of messages) {
     if (!email) continue;
     const subject = bare(email.subject);
-    if (subject !== last) starts.set(id, subject || "No subject");
+    if (subject !== last) starts.set(id, subject || t("No subject"));
     last = subject;
   }
   return starts;
@@ -92,7 +93,9 @@ export function EmailFoot({
     <div className="text-muted-foreground mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
       {email.isForged ? (
         <span
-          title="Your mailbox couldn't confirm that it comes from this address"
+          title={t(
+            "Your mailbox couldn't confirm that it comes from this address",
+          )}
           className="text-warning flex items-center gap-1 font-medium"
         >
           <Icon
@@ -100,12 +103,12 @@ export function EmailFoot({
             className="size-3.5"
             aria-hidden
           />
-          Sender not confirmed
+          {t("Sender not confirmed")}
         </span>
       ) : null}
       {email.sentBy ? (
         <span
-          title="It asks to answer this customer, but someone else sent it"
+          title={t("It asks to answer this customer, but someone else sent it")}
           className="text-warning flex min-w-0 items-center gap-1 font-medium"
         >
           <Icon
@@ -113,12 +116,14 @@ export function EmailFoot({
             className="size-3.5 shrink-0"
             aria-hidden
           />
-          <span className="truncate">Sent by {email.sentBy}</span>
+          <span className="truncate">
+            {t("Sent by {address}", { address: email.sentBy })}
+          </span>
         </span>
       ) : null}
       {onUnfold ? (
         <button type="button" className={FOOT_BUTTON} onClick={onUnfold}>
-          Show all of it
+          {t("Show all of it")}
         </button>
       ) : null}
       {email.hasOriginal ? (
@@ -127,12 +132,12 @@ export function EmailFoot({
           className={FOOT_BUTTON}
           onClick={() => setShown(true)}
         >
-          Original
+          {t("Original")}
         </button>
       ) : null}
       {email.cc.length > 0 ? (
         <span className="min-w-0 truncate" title={email.cc.join(", ")}>
-          Cc {email.cc.join(", ")}
+          {t("Cc")} {email.cc.join(", ")}
         </span>
       ) : null}
       {shown ? (
@@ -273,26 +278,26 @@ function Original({
       >
         <DialogHeader className="pb-0">
           <DialogTitle className="truncate pr-8">
-            {subject || "No subject"}
+            {subject || t("No subject")}
           </DialogTitle>
         </DialogHeader>
         {hasPictures && !withPictures ? (
           <div className="bg-muted/60 flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-3 text-xs">
             <span className="text-muted-foreground flex-1">
-              Pictures are left out, so the sender isn&apos;t told.
+              {t("Pictures are left out, so the sender isn't told.")}
             </span>
             <Button
               variant="outline"
               size="xs"
               onClick={() => setWithPictures(true)}
             >
-              Show them
+              {t("Show them")}
             </Button>
           </div>
         ) : null}
         {isError ? (
           <ErrorState
-            title="Couldn't load it"
+            title={t("Couldn't load it")}
             onRetry={() => void refetch()}
             className="flex-1"
           />
@@ -381,8 +386,8 @@ export function EnvelopeFields({
           value={value.subject}
           disabled={disabled}
           maxLength={300}
-          placeholder="Subject"
-          aria-label="Subject"
+          placeholder={t("Subject")}
+          aria-label={t("Subject")}
           onChange={(event) =>
             onChange({ ...value, subject: event.target.value })
           }
@@ -395,13 +400,13 @@ export function EnvelopeFields({
             onClick={() => setWithCc(true)}
             className={cn(FOOT_BUTTON, "text-xs")}
           >
-            Cc
+            {t("Cc")}
           </button>
         )}
       </div>
       {showsCc ? (
         <label className="flex h-8 items-center gap-2 border-b">
-          <span className="text-subtle-foreground text-xs">Cc</span>
+          <span className="text-subtle-foreground text-xs">{t("Cc")}</span>
           <input
             value={value.cc}
             disabled={disabled}

@@ -1,9 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { plural } from "@/utils/format";
+import { inWords, t, tn } from "@/i18n";
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAYS = inWords(() => [
+  t("Mon"),
+  t("Tue"),
+  t("Wed"),
+  t("Thu"),
+  t("Fri"),
+  t("Sat"),
+  t("Sun"),
+]);
 const LABEL = 30;
 const ROW = 19;
 const WIDTH = 392;
@@ -33,10 +41,11 @@ export function BusyHours({ hours }: { hours: number[][] }) {
   return (
     <section className="flex min-w-0 flex-col">
       <header className="flex h-8 items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">Busy hours</h2>
+        <h2 className="text-sm font-semibold">{t("Busy hours")}</h2>
         {most > 0 ? (
           <span className="text-subtle-foreground text-xs tabular-nums">
-            {DAYS[shown.day]} {hourOf(shown.hour)}, {plural(count, "message")}
+            {DAYS()[shown.day]} {hourOf(shown.hour)},{" "}
+            {tn(count, "{n} message", "{n} messages")}
           </span>
         ) : null}
       </header>
@@ -46,12 +55,15 @@ export function BusyHours({ hours }: { hours: number[][] }) {
         role="img"
         aria-label={
           most > 0
-            ? `Customers write most on ${DAYS[peak.day]} around ${hourOf(peak.hour)}`
-            : "No messages yet"
+            ? t("Customers write most on {day} around {hour}", {
+                day: DAYS()[peak.day],
+                hour: hourOf(peak.hour),
+              })
+            : t("No messages yet")
         }
         onPointerLeave={() => setOn(null)}
       >
-        {DAYS.map((name, day) => (
+        {DAYS().map((name, day) => (
           <g key={name}>
             <text
               x={0}

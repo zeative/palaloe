@@ -21,6 +21,7 @@ import {
 import { AccountTag } from "@/components/account-tag";
 import { useFind } from "@/components/find";
 import { Icon } from "@/components/icon";
+import { LanguageSelect, chooseLanguage } from "@/components/language";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { useAddChannel } from "@/components/onboarding/add-channel";
 import { Page } from "@/components/page";
@@ -29,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
 import { REPOSITORY } from "@/constants/brand";
 import { CHANNEL_PLATFORM, PLATFORM_META } from "@/constants/platforms";
+import { inWords, language, t } from "@/i18n";
 import { useAddedChannels } from "@/services/channels";
 import { signOut } from "@/services/account";
 import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
@@ -38,13 +40,13 @@ import { useSite } from "@/stores/site";
 import { cn } from "@/utils/classname";
 
 const itemsOf = (id: string) =>
-  WORKSPACE_AREAS.find((area) => area.id === id)?.items ?? [];
+  WORKSPACE_AREAS().find((area) => area.id === id)?.items ?? [];
 
-const THEMES: { value: TThemePreference; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "system", label: "System" },
-];
+const THEMES = inWords((): { value: TThemePreference; label: string }[] => [
+  { value: "light", label: t("Light") },
+  { value: "dark", label: t("Dark") },
+  { value: "system", label: t("System") },
+]);
 
 /** On the picture at the top, so not once more in the list. */
 const PROFILE = "/profile";
@@ -62,10 +64,10 @@ export function Menu() {
   const isSetUp = onboarding
     ? stepsDone(onboarding) === GUIDE_STEPS.length
     : true;
-  const settings = SETTINGS_AREA.items.filter(
+  const settings = SETTINGS_AREA().items.filter(
     (item) =>
       item.url !== PROFILE &&
-      (item.url !== GUIDE_AREA.items[0].url || !isSetUp) &&
+      (item.url !== GUIDE_AREA().items[0].url || !isSetUp) &&
       isOpen(item, may),
   );
   const open = (ids: string[]) =>
@@ -75,7 +77,7 @@ export function Menu() {
 
   return (
     <Page
-      title="Menu"
+      title={t("Menu")}
       barClassName="bg-sidebar/90"
       className="bg-sidebar gap-6 px-(--gutter) pt-1 pb-8"
     >
@@ -105,7 +107,7 @@ export function Menu() {
           className="size-5 shrink-0"
           aria-hidden
         />
-        Find a setting
+        {t("Find a setting")}
       </button>
 
       <Channels />
@@ -139,15 +141,23 @@ export function Menu() {
               }
             />
           ))}
-          {name === "You" ? (
+          {name === t("You") ? (
             <>
               <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
-                <Label icon="solar:moon-stars-linear">Theme</Label>
+                <Label icon="solar:moon-stars-linear">{t("Theme")}</Label>
                 <Segmented
-                  label="Theme"
-                  options={THEMES}
+                  label={t("Theme")}
+                  options={THEMES()}
                   value={preference}
                   onChange={setTheme}
+                />
+              </li>
+              <li className="flex min-h-14 items-center gap-3 pr-2 pl-4">
+                <Label icon="solar:global-linear">{t("Language")}</Label>
+                <LanguageSelect
+                  value={language()}
+                  label={t("Language")}
+                  onChange={(next) => next && void chooseLanguage(next)}
                 />
               </li>
             </>
@@ -164,7 +174,7 @@ export function Menu() {
               rel="noreferrer"
               className={ROW}
             >
-              <Label icon="tabler:brand-github">Source code</Label>
+              <Label icon="tabler:brand-github">{t("Source code")}</Label>
               <Icon
                 icon="solar:arrow-right-up-linear"
                 className="text-subtle-foreground size-4"
@@ -179,7 +189,7 @@ export function Menu() {
             className={cn(ROW, "text-destructive")}
             onClick={() => setLeaving(true)}
           >
-            <Label icon="solar:logout-2-linear">Sign out</Label>
+            <Label icon="solar:logout-2-linear">{t("Sign out")}</Label>
           </button>
         </li>
       </Group>
@@ -249,16 +259,16 @@ function Channels() {
   const may = useMay();
   const entries = useChannelEntries().filter(({ area }) => openArea(area, may));
   const canAdd =
-    added.length < CHANNEL_AREAS.length && may("connections", "edit");
+    added.length < CHANNEL_AREAS().length && may("connections", "edit");
   if (entries.length === 0 && !canAdd) return null;
   const tile =
     "flex w-full flex-col items-center gap-1.5 text-center text-2xs font-medium active:opacity-60 focus-visible:outline-none focus-visible:underline";
   const box =
     "bg-card shadow-panel relative grid size-14 place-items-center rounded-2xl";
   return (
-    <section aria-label="Channels">
+    <section aria-label={t("Channels")}>
       <h2 className="text-muted-foreground mb-2 px-1 text-xs font-medium">
-        Channels
+        {t("Channels")}
       </h2>
       <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
         {entries.map(({ key, area, href, title, accountId }) => (
@@ -299,7 +309,7 @@ function Channels() {
               >
                 <Icon icon="solar:add-linear" className="size-6" aria-hidden />
               </span>
-              Add
+              {t("Add")}
             </button>
           </li>
         ) : null}

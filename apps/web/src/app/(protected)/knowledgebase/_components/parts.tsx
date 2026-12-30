@@ -25,19 +25,22 @@ import {
 } from "@/components/ui/select";
 import { nameOf, type KnowledgeActions } from "./actions";
 import type { KnowledgeEntry, VectorStatus } from "./api";
+import { inWords, t } from "@/i18n";
 
-export const STATUS_META: Record<
-  VectorStatus,
-  { label: string; shape: TStatusShape; tone?: TStatusTone }
-> = {
-  INDEXED: { label: "Ready", shape: "done" },
-  PENDING: { label: "Reading", shape: "running" },
-  FAILED: { label: "Failed", shape: "failed" },
-  DISABLED: { label: "Off", shape: "off" },
-};
+export const STATUS_META = inWords(
+  (): Record<
+    VectorStatus,
+    { label: string; shape: TStatusShape; tone?: TStatusTone }
+  > => ({
+    INDEXED: { label: t("Ready"), shape: "done" },
+    PENDING: { label: t("Reading"), shape: "running" },
+    FAILED: { label: t("Failed"), shape: "failed" },
+    DISABLED: { label: t("Off"), shape: "off" },
+  }),
+);
 
 export function EntryStatus({ status }: { status: VectorStatus }) {
-  const { label, ...look } = STATUS_META[status];
+  const { label, ...look } = STATUS_META()[status];
   return <Status {...look}>{label}</Status>;
 }
 
@@ -129,16 +132,16 @@ export function ListToolbar({
         }
       >
         <SelectTrigger
-          aria-label="Status"
+          aria-label={t("Status")}
           className="hover:bg-accent/60 h-8 w-fit shrink-0 gap-1.5 border-transparent bg-transparent px-2.5 shadow-none max-md:-mr-2.5"
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
-          <SelectItem value="ALL">All</SelectItem>
+          <SelectItem value="ALL">{t("All")}</SelectItem>
           {STATUS_VALUES.map((value) => (
             <SelectItem key={value} value={value}>
-              {STATUS_META[value].label}
+              {STATUS_META()[value].label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -159,10 +162,10 @@ export function EntryMenu({
 }) {
   const aiOff = useAiOff();
   return (
-    <RowMenu label={`More actions for ${nameOf(entry)}`}>
+    <RowMenu label={t("More actions for {name}", { name: nameOf(entry) })}>
       <DropdownMenuItem onSelect={onEdit}>
         <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-        Edit
+        {t("Edit")}
       </DropdownMenuItem>
       {entry.vectorStatus !== "PENDING" && !aiOff ? (
         <DropdownMenuItem
@@ -170,7 +173,7 @@ export function EntryMenu({
           disabled={actions.isReindexing(entry.id)}
         >
           <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
-          Read again
+          {t("Read again")}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuSeparator />
@@ -183,7 +186,7 @@ export function EntryMenu({
           className="size-4"
           aria-hidden
         />
-        Delete
+        {t("Delete")}
       </DropdownMenuItem>
     </RowMenu>
   );
@@ -195,15 +198,15 @@ export function PageMenu({ actions }: { actions: KnowledgeActions }) {
   const aiOff = useAiOff();
   return (
     <>
-      <RowMenu label="More actions">
+      <RowMenu label={t("More actions")}>
         <DropdownMenuItem onSelect={() => setTrying(true)}>
           <Icon icon="solar:magnifier-linear" className="size-4" aria-hidden />
-          Try a question
+          {t("Try a question")}
         </DropdownMenuItem>
         {aiOff ? null : (
           <DropdownMenuItem onSelect={actions.askReindexAll}>
             <Icon icon="solar:refresh-linear" className="size-4" aria-hidden />
-            Read all again
+            {t("Read all again")}
           </DropdownMenuItem>
         )}
       </RowMenu>

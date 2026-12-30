@@ -33,12 +33,13 @@ import {
   FEATURE_GROUPS,
   FEATURE_META,
   LEVEL_LABEL,
+  roleName,
 } from "@/constants/features";
+import { inWords, t, tn } from "@/i18n";
 import { useRoleActions, useRoles } from "@/services/roles";
 import { CanEditProvider, useAuth } from "@/stores/auth";
-import { plural } from "@/utils/format";
 
-const BACK = { href: "/roles", label: "Roles" };
+const BACK = inWords(() => ({ href: "/roles", label: t("Roles") }));
 /** What a new one begins as: someone who answers customers. */
 const START = "AGENT";
 
@@ -52,10 +53,10 @@ export function RolePage({ id, from }: { id: string | null; from?: string }) {
 
   if (!roles || role === undefined)
     return (
-      <Page title={id ? "Role" : "New role"} back={BACK} narrow>
+      <Page title={id ? t("Role") : t("New role")} back={BACK()} narrow>
         {isError || roles ? (
           <ErrorState
-            title={roles ? "This role is gone" : "Couldn't load the role"}
+            title={roles ? t("This role is gone") : t("Couldn't load the role")}
             onRetry={() => void refetch()}
           />
         ) : (
@@ -116,7 +117,7 @@ function RoleForm({
     if (role)
       update.mutate(
         { id: role.id, name: name.trim(), access },
-        { onSuccess: () => toast.success("Saved"), onError },
+        { onSuccess: () => toast.success(t("Saved")), onError },
       );
     else
       add.mutate(
@@ -129,19 +130,19 @@ function RoleForm({
     <form onSubmit={save} noValidate className="contents">
       <Page
         narrow
-        back={BACK}
-        title={role?.name ?? "New role"}
+        back={BACK()}
+        title={role ? roleName(role.id, role.name) : t("New role")}
         meta={
           role && role.people > 0 ? (
             <span className="text-subtle-foreground shrink-0 text-sm">
-              {plural(role.people, "person", "people")}
+              {tn(role.people, "{n} person", "{n} people")}
             </span>
           ) : null
         }
         actions={
           !isOwner ? null : role ? (
             <CanEditProvider value>
-              <RowMenu label="More actions">
+              <RowMenu label={t("More actions")}>
                 <DropdownMenuItem
                   onSelect={() => router.push(`/roles/new?from=${role.id}`)}
                 >
@@ -150,7 +151,7 @@ function RoleForm({
                     className="size-4"
                     aria-hidden
                   />
-                  Duplicate
+                  {t("Duplicate")}
                 </DropdownMenuItem>
                 {role.id === OWNER ? null : (
                   <>
@@ -165,7 +166,7 @@ function RoleForm({
                         className="size-4"
                         aria-hidden
                       />
-                      Delete
+                      {t("Delete")}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -173,16 +174,16 @@ function RoleForm({
             </CanEditProvider>
           ) : (
             <Button type="submit" size="sm" isLoading={add.isPending}>
-              Create
+              {t("Create")}
             </Button>
           )
         }
       >
         {isFixed ? null : (
-          <Section title="Name">
+          <Section title={t("Name")}>
             <Field
               id="role-name"
-              label="Name"
+              label={t("Name")}
               hideLabel
               error={nameError?.message}
             >
@@ -197,7 +198,7 @@ function RoleForm({
             </Field>
           </Section>
         )}
-        {FEATURE_GROUPS.map((group) => (
+        {FEATURE_GROUPS().map((group) => (
           <Section key={group.name} title={group.name}>
             <ul className="-my-1.5 flex flex-col">
               {group.features.map((feature) => (
@@ -229,8 +230,8 @@ function RoleForm({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={`Delete ${role?.name}?`}
-        confirmLabel="Delete"
+        title={t("Delete {name}?", { name: role?.name })}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -248,7 +249,7 @@ function RoleForm({
 const optionsFor = (feature: TFeature) =>
   LEVELS.filter(
     (level) => level !== "edit" || !VIEW_ONLY.includes(feature),
-  ).map((value) => ({ value, label: LEVEL_LABEL[value] }));
+  ).map((value) => ({ value, label: LEVEL_LABEL()[value] }));
 
 function FeatureRow({
   feature,
@@ -261,7 +262,7 @@ function FeatureRow({
   disabled: boolean;
   onChange: (level: TLevel) => void;
 }) {
-  const { label, icon } = FEATURE_META[feature];
+  const { label, icon } = FEATURE_META()[feature];
   return (
     <li className="flex min-h-12 items-center gap-3 py-1.5">
       <Icon
@@ -284,7 +285,7 @@ function FeatureRow({
       </span>
       {disabled ? (
         <span className="text-muted-foreground text-sm">
-          {LEVEL_LABEL[level]}
+          {LEVEL_LABEL()[level]}
         </span>
       ) : (
         <Segmented

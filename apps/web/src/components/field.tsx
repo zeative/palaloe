@@ -1,5 +1,6 @@
 import { Icon } from "@/components/icon";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 /** A label, its control, and only what has to be said about it. */
@@ -42,7 +43,7 @@ export function Field({
           {optional ? (
             <span className="text-subtle-foreground font-normal">
               {" "}
-              optional
+              {t("optional")}
             </span>
           ) : null}
         </Label>

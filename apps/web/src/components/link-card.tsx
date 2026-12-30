@@ -1,5 +1,5 @@
 import { DEFAULT_ACCENT, type TAppearance } from "@palaloe/contracts";
-import { APP_NAME, APP_TAGLINE } from "@/constants/brand";
+import { APP_NAME, taglineIn } from "@/constants/brand";
 import { onAccent, toneSwatch } from "@/utils/palette";
 
 /**
@@ -20,6 +20,7 @@ const INK = "#1a1a18";
 type TLook = Pick<
   TAppearance,
   | "name"
+  | "language"
   | "accent"
   | "tone"
   | "tint"
@@ -31,10 +32,10 @@ type TLook = Pick<
 
 /** What the link says beside its picture. */
 export const linkSays = (
-  look: Pick<TAppearance, "name" | "linkTitle" | "linkText">,
+  look: Pick<TAppearance, "name" | "language" | "linkTitle" | "linkText">,
 ) => ({
   title: look.linkTitle ?? look.name ?? APP_NAME,
-  text: look.linkText ?? APP_TAGLINE,
+  text: look.linkText ?? taglineIn(look.language),
 });
 
 /** Nothing of their own yet: Palaloe's picture says it better. */

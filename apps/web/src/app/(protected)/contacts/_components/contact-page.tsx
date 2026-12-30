@@ -29,6 +29,7 @@ import {
 import { TasksOf } from "@/components/records/tasks";
 import { Timeline } from "@/components/records/timeline";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { inWords, t } from "@/i18n";
 import { useForget, useMemories } from "@/services/ai-reach";
 import { useChangeContact, useContact } from "@/services/contacts";
 import { useCanEdit, useMay } from "@/stores/auth";
@@ -38,27 +39,27 @@ import { ChannelLogo } from "./contact-shared";
 import ConfirmDeleteContact from "./dialogs/confirm-delete";
 import { MessageButton } from "./message-from";
 
-const BACK = { href: "/contacts", label: "Contacts" };
+const BACK = inWords(() => ({ href: "/contacts", label: t("Contacts") }));
 
 /** Everything about one contact: who they are beside what happened with them. */
 export function ContactPage({ id }: { id: string }) {
   const { data: contact, isLoading, error, refetch } = useContact(id);
   if (contact) return <Contact contact={contact} />;
-  if (isLoading) return <RecordSkeleton back={BACK} title="Contact" />;
+  if (isLoading) return <RecordSkeleton back={BACK()} title={t("Contact")} />;
   const isGone = (error as TApiError | null)?.status === 404;
   return (
-    <Page back={BACK} title="Contact">
+    <Page back={BACK()} title={t("Contact")}>
       {isGone ? (
         <EmptyState
           icon={
             <Icon icon="solar:user-cross-rounded-bold-duotone" aria-hidden />
           }
-          title="This contact is gone"
-          action={{ label: "All contacts", href: BACK.href }}
+          title={t("This contact is gone")}
+          action={{ label: t("All contacts"), href: BACK().href }}
         />
       ) : (
         <ErrorState
-          title="Couldn't load this contact"
+          title={t("Couldn't load this contact")}
           onRetry={() => void refetch()}
         />
       )}
@@ -75,17 +76,17 @@ function Contact({ contact }: { contact: TCrmContact }) {
 
   return (
     <Page
-      back={BACK}
+      back={BACK()}
       title={name}
       actions={
         <>
           <AiFill inBar contact={contact} />
           {may("inbox", "edit") ? (
             <MessageButton contact={contact} size="sm">
-              Message
+              {t("Message|write to them")}
             </MessageButton>
           ) : null}
-          <RowMenu label="More actions">
+          <RowMenu label={t("More actions")}>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => setIsDeleting(true)}
@@ -95,7 +96,7 @@ function Contact({ contact }: { contact: TCrmContact }) {
                 className="size-4"
                 aria-hidden
               />
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </RowMenu>
         </>
@@ -111,7 +112,7 @@ function Contact({ contact }: { contact: TCrmContact }) {
         open={isDeleting}
         onOpenChange={setIsDeleting}
         contact={contact}
-        onDeleted={() => router.push(BACK.href)}
+        onDeleted={() => router.push(BACK().href)}
       />
     </Page>
   );
@@ -138,7 +139,7 @@ function Head({ contact }: { contact: TCrmContact }) {
       <ContactAvatar name={name} src={contact.avatarUrl} size={56} />
       <div className="flex min-w-0 flex-1 flex-col">
         <InlineText
-          label="Name"
+          label={t("Name")}
           value={name}
           required
           max={120}
@@ -175,29 +176,29 @@ function Facts({
     <>
       <Part>
         <dl className="flex flex-col gap-1">
-          <Fact label="Stage">
+          <Fact label={t("Stage")}>
             <StagePicker
-              label="Stage"
+              label={t("Stage")}
               value={contact.stageId}
               onChange={(stageId) => save({ stageId })}
             />
           </Fact>
-          <Fact label="Tags">
+          <Fact label={t("Tags")}>
             <TagPicker
               value={contact.tags}
               onChange={(tags) => save({ tags })}
               className="px-2"
             />
           </Fact>
-          <Fact label="Owner">
+          <Fact label={t("Owner")}>
             <PersonPicker
-              label="Owner"
+              label={t("Owner")}
               value={contact.ownerId}
               disabled={!canEdit}
               onChange={(ownerId) => save({ ownerId })}
             />
           </Fact>
-          <Fact label="Company">
+          <Fact label={t("Company")}>
             <CompanyPicker
               value={contact.company}
               disabled={!canEdit}
@@ -209,7 +210,7 @@ function Facts({
           </Fact>
           <Fact label="WhatsApp">
             <InlineText
-              label="WhatsApp number"
+              label={t("WhatsApp number")}
               inputMode="tel"
               value={
                 contact.noWhatsapp && formatWhatsappNumber(contact.noWhatsapp)
@@ -221,7 +222,7 @@ function Facts({
           </Fact>
           <Fact label="Instagram">
             <InlineText
-              label="Instagram username"
+              label={t("Instagram username")}
               value={
                 contact.instagramUsername && `@${contact.instagramUsername}`
               }
@@ -248,26 +249,30 @@ function Facts({
         </dl>
       </Part>
       {may("deals") ? (
-        <Part title="Deals" action={deal.button}>
+        <Part title={t("Deals")} action={deal.button}>
           <DealsOf contactId={id} />
           {deal.dialog}
         </Part>
       ) : null}
       {may("tasks") ? (
-        <Part title="Tasks">
+        <Part title={t("Tasks")}>
           <TasksOf contactId={id} />
         </Part>
       ) : null}
       <Memories contactId={id} />
       {customer?.connected ? (
         <Part
-          title="Orders"
+          title={t("Orders")}
           count={customer.orderCount}
           action={
             customer.paidTotal ? (
               <span className="text-muted-foreground text-xs tabular-nums">
-                {money(customer.paidTotal.amount, customer.paidTotal.currency)}{" "}
-                paid
+                {t("{amount} paid", {
+                  amount: money(
+                    customer.paidTotal.amount,
+                    customer.paidTotal.currency,
+                  ),
+                })}
               </span>
             ) : null
           }
@@ -286,7 +291,7 @@ function Memories({ contactId }: { contactId: string }) {
   const forget = useForget(contactId);
   if (!data || data.length === 0) return null;
   return (
-    <Part title="The AI remembers" count={data.length}>
+    <Part title={t("The AI remembers")} count={data.length}>
       <ul className="flex flex-col">
         {data.map(({ id, fact }) => (
           <li
@@ -297,7 +302,7 @@ function Memories({ contactId }: { contactId: string }) {
             {may("inbox", "edit") ? (
               <button
                 type="button"
-                aria-label={`Forget "${fact}"`}
+                aria-label={t('Forget "{what}"', { what: fact })}
                 onClick={() => forget.mutate(id)}
                 className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-9 grid size-7 shrink-0 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
               >

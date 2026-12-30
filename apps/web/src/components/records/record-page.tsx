@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Page } from "@/components/page";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 /**
@@ -29,13 +30,13 @@ export function RecordColumns({
           {head}
           <Segmented
             wide
-            label="What to show"
+            label={t("What to show")}
             value={shown}
             onChange={setShown}
             className="lg:hidden"
             options={[
-              { value: "activity", label: "Activity" },
-              { value: "details", label: "Details" },
+              { value: "activity", label: t("Activity") },
+              { value: "details", label: t("Details") },
             ]}
           />
           <div className={cn(shown === "details" && "max-lg:hidden")}>
@@ -48,7 +49,7 @@ export function RecordColumns({
         </div>
       </div>
       <aside
-        aria-label="Details"
+        aria-label={t("Details")}
         className="min-w-0 max-lg:hidden lg:pt-3 lg:pr-2"
       >
         {facts}

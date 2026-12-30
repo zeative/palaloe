@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { marketplaceStatusKey, useDisconnectMarketplaceShop } from "../_api";
 import { errorText, type Account } from "./account-shared";
+import { t } from "@/i18n";
 
 export function DisconnectDialog({
   account,
@@ -19,9 +20,9 @@ export function DisconnectDialog({
     <ConfirmDialog
       open={!!account}
       onOpenChange={(open) => !open && !isPending && onClose()}
-      title={`Disconnect ${account?.name}?`}
-      description="New chats stop coming in. The old ones stay."
-      confirmLabel="Disconnect"
+      title={t("Disconnect {name}?", { name: account?.name })}
+      description={t("New chats stop coming in. The old ones stay.")}
+      confirmLabel={t("Disconnect")}
       confirmVariant="destructive"
       isConfirming={isPending}
       onConfirm={async () => {

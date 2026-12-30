@@ -18,18 +18,21 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { inWords, t } from "@/i18n";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
 /** What kind of thing goes in a field, and picking one. */
 
-export const KINDS: Record<TFieldKind, { icon: string; label: string }> = {
-  text: { icon: "solar:text-field-linear", label: "Text" },
-  number: { icon: "solar:hashtag-linear", label: "Number" },
-  date: { icon: "solar:calendar-linear", label: "Date" },
-  choice: { icon: "solar:list-check-linear", label: "Choice" },
-  check: { icon: "solar:check-square-linear", label: "Yes or no" },
-};
+export const KINDS = inWords(
+  (): Record<TFieldKind, { icon: string; label: string }> => ({
+    text: { icon: "solar:text-field-linear", label: t("Text") },
+    number: { icon: "solar:hashtag-linear", label: t("Number") },
+    date: { icon: "solar:calendar-linear", label: t("Date") },
+    choice: { icon: "solar:list-check-linear", label: t("Choice") },
+    check: { icon: "solar:check-square-linear", label: t("Yes or no") },
+  }),
+);
 
 export function KindMenu({
   value,
@@ -43,15 +46,15 @@ export function KindMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Kind"
+          aria-label={t("Kind")}
           className="hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring/50 touch:h-9 flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
           <Icon
-            icon={KINDS[value].icon}
+            icon={KINDS()[value].icon}
             className="text-muted-foreground size-3.5"
             aria-hidden
           />
-          {KINDS[value].label}
+          {KINDS()[value].label}
           <Icon
             icon="solar:alt-arrow-down-linear"
             className="text-subtle-foreground size-3"
@@ -63,11 +66,11 @@ export function KindMenu({
         {FIELD_KINDS.map((one) => (
           <DropdownMenuItem key={one} onSelect={() => onChange(one)}>
             <Icon
-              icon={KINDS[one].icon}
+              icon={KINDS()[one].icon}
               className="text-muted-foreground size-4"
               aria-hidden
             />
-            {KINDS[one].label}
+            {KINDS()[one].label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -101,10 +104,10 @@ export function KindOptions({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Choices of ${name}`}
+          aria-label={t("Choices of {name}", { name })}
           className="text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent focus-visible:ring-ring/50 touch:h-9 h-7 max-w-48 truncate rounded-md px-2 text-xs focus-visible:ring-2 focus-visible:outline-none"
         >
-          {value.length > 0 ? value.join(", ") : "Choices"}
+          {value.length > 0 ? value.join(", ") : t("Choices")}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-1">
@@ -118,7 +121,7 @@ export function KindOptions({
               {canEdit && (isNew || value.length > 1) ? (
                 <button
                   type="button"
-                  aria-label={`Take out ${option}`}
+                  aria-label={t("Take out {name}", { name: option })}
                   onClick={() =>
                     onChange(value.filter((one) => one !== option))
                   }
@@ -138,8 +141,8 @@ export function KindOptions({
           <input
             value={text}
             maxLength={60}
-            aria-label="Add a choice"
-            placeholder="Add a choice"
+            aria-label={t("Add a choice")}
+            placeholder={t("Add a choice")}
             onChange={(event) => setText(event.target.value)}
             onBlur={add}
             onKeyDown={(event) => {

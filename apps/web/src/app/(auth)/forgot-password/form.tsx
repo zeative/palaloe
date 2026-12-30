@@ -16,6 +16,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 import { requestPasswordReset } from "@/services/account";
 import type { TApiError } from "@/utils/api";
 import { FormAlert, SubmitButton } from "../_components/form-parts";
@@ -30,10 +31,12 @@ export function ForgotPasswordForm() {
   if (ask.isSuccess) {
     return (
       <div role="status" className="flex flex-col gap-2 text-sm">
-        <p className="font-medium">Check your email</p>
+        <p className="font-medium">{t("Check your email")}</p>
         <p className="text-muted-foreground">
-          If {form.getValues("email")} has an account, a link is on its way. It
-          works for 30 minutes.
+          {t(
+            "If {email} has an account, a link is on its way. It works for 30 minutes.",
+            { email: form.getValues("email") },
+          )}
         </p>
       </div>
     );
@@ -61,7 +64,7 @@ export function ForgotPasswordForm() {
             </FormItem>
           )}
         />
-        <SubmitButton busy={ask.isPending}>Send the link</SubmitButton>
+        <SubmitButton busy={ask.isPending}>{t("Send the link")}</SubmitButton>
       </form>
     </Form>
   );

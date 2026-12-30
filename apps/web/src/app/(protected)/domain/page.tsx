@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { DomainView } from "./_components/domain-view";
 
-export const metadata: Metadata = { title: "Domain" };
+export const generateMetadata = titled("Domain");
 
 export default function Page() {
   return <DomainView />;

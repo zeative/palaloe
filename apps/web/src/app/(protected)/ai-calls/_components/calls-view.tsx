@@ -5,6 +5,7 @@ import { useProviderDialog } from "@/components/ai/provider-dialog";
 import { ProviderTiles, SPEAKING } from "@/components/ai/provider-tiles";
 import { ErrorState } from "@/components/error-state";
 import { Page, Section } from "@/components/page";
+import { t } from "@/i18n";
 import { useAiProviders } from "@/services/ai-providers";
 import { useChangeCalls, useTimeCall } from "@/services/voices";
 import { useMay } from "@/stores/auth";
@@ -29,7 +30,7 @@ export function CallsView() {
     <Page narrow>
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load the settings"
+          title={t("Couldn't load the settings")}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -52,7 +53,7 @@ export function CallsView() {
             </>
           ) : (
             // Nobody to speak: whoever is connected first does.
-            <Section id="voice" title="Give it a voice">
+            <Section id="voice" title={t("Give it a voice")}>
               <ProviderTiles
                 providers={SPEAKING}
                 data={data}

@@ -21,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n";
 import { useGetTemplates } from "@/services/templates";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
@@ -39,7 +40,7 @@ import {
 
 /** One message on the board, the way it lands on a customer's phone. */
 function Pinned({
-  template: t,
+  template: template,
   channel,
   actions,
 }: {
@@ -48,10 +49,11 @@ function Pinned({
   actions: ReturnType<typeof useTemplateActions>;
 }) {
   const reviewed = channel === "whatsapp";
-  const href = `/${channel}/templates/${t.id}`;
-  const name = t.displayName || t.name;
-  const { label, shape, tone } = statusOf(t.status);
-  const refused = t.status === "REJECTED" ? t.metaRejectionReason : null;
+  const href = `/${channel}/templates/${template.id}`;
+  const name = template.displayName || template.name;
+  const { label, shape, tone } = statusOf(template.status);
+  const refused =
+    template.status === "REJECTED" ? template.metaRejectionReason : null;
   return (
     <li className="group/row relative mb-9 break-inside-avoid">
       <div
@@ -60,13 +62,13 @@ function Pinned({
       >
         <MessageBubble
           channel={channel}
-          account={t.channel?.name}
-          headerType={t.headerType}
-          headerText={t.headerText}
-          headerMediaUrl={t.headerMediaUrl}
-          body={t.bodyText}
-          footer={t.footerText}
-          buttons={t.buttons}
+          account={template.channel?.name}
+          headerType={template.headerType}
+          headerText={template.headerText}
+          headerMediaUrl={template.headerMediaUrl}
+          body={template.bodyText}
+          footer={template.footerText}
+          buttons={template.buttons}
         />
       </div>
       <div className="mt-2.5 flex h-7 items-center gap-2">
@@ -82,32 +84,32 @@ function Pinned({
         >
           {name}
         </Link>
-        {t._count?.broadcasts ? (
+        {template._count?.broadcasts ? (
           <span className="text-subtle-foreground shrink-0 text-xs tabular-nums">
-            {nf.format(t._count.broadcasts)}×
+            {nf.format(template._count.broadcasts)}×
           </span>
         ) : null}
         <span className="relative z-10 -mr-1.5 ml-auto flex items-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
-          {canSubmit(channel, t.status) ? (
+          {canSubmit(channel, template.status) ? (
             <Button
               variant="ghost"
               size="xs"
-              onClick={() => actions.askSubmit(t)}
+              onClick={() => actions.askSubmit(template)}
             >
-              Submit
+              {t("Submit")}
             </Button>
-          ) : canSync(channel, t.status) ? (
+          ) : canSync(channel, template.status) ? (
             <Button
               variant="ghost"
               size="xs"
-              onClick={() => actions.runSync(t.id)}
-              isLoading={actions.syncingId === t.id}
+              onClick={() => actions.runSync(template.id)}
+              isLoading={actions.syncingId === template.id}
             >
-              Check
+              {t("Check")}
             </Button>
           ) : null}
-          <RowMenu label={`More actions for ${name}`}>
-            {isEditable(channel, t.status) ? (
+          <RowMenu label={t("More actions for {name}", { name })}>
+            {isEditable(channel, template.status) ? (
               <DropdownMenuItem asChild>
                 <Link href={`${href}/edit`}>
                   <Icon
@@ -115,7 +117,7 @@ function Pinned({
                     className="size-4"
                     aria-hidden
                   />
-                  Edit
+                  {t("Edit")}
                 </Link>
               </DropdownMenuItem>
             ) : (
@@ -126,21 +128,21 @@ function Pinned({
                     className="size-4"
                     aria-hidden
                   />
-                  Open
+                  {t("Open")}
                 </Link>
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
-              onSelect={() => actions.askDelete(t)}
+              onSelect={() => actions.askDelete(template)}
             >
               <Icon
                 icon="solar:trash-bin-minimalistic-linear"
                 className="size-4"
                 aria-hidden
               />
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </RowMenu>
         </span>
@@ -154,7 +156,7 @@ function Pinned({
 
 /** The messages one channel's campaigns are written from. */
 export function TemplateList({ channel }: { channel: TSendChannel }) {
-  const { type } = SENDING[channel];
+  const { type } = SENDING()[channel];
   const reviewed = channel === "whatsapp";
   const base = `/${channel}/templates`;
   const [status, setStatus] = useState<"ALL" | TemplateStatus>("ALL");
@@ -165,30 +167,30 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
 
   const templates = useMemo<Template[]>(() => {
     const list: Template[] = data?.content || (Array.isArray(data) ? data : []);
-    return list.filter((t) => (t.channel?.type ?? type) === type);
+    return list.filter((template) => (template.channel?.type ?? type) === type);
   }, [data, type]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return templates.filter(
-      (t) =>
-        (status === "ALL" || t.status === status) &&
+      (template) =>
+        (status === "ALL" || template.status === status) &&
         (!q ||
-          [t.displayName, t.name, t.bodyText].some((text) =>
-            text?.toLowerCase().includes(q),
+          [template.displayName, template.name, template.bodyText].some(
+            (text) => text?.toLowerCase().includes(q),
           )),
     );
   }, [templates, status, search]);
 
   const create =
     canSend === false ? null : (
-      <AddButton href={`${base}/create`}>New template</AddButton>
+      <AddButton href={`${base}/create`}>{t("New template")}</AddButton>
     );
 
   if (isError && !data)
     return (
       <Page>
         <ErrorState
-          title="Couldn't load templates"
+          title={t("Couldn't load templates")}
           onRetry={() => void refetch()}
         />
       </Page>
@@ -203,8 +205,8 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
             icon={
               <Icon icon="solar:panels-top-left-bold-duotone" aria-hidden />
             }
-            title="No templates yet"
-            action={{ label: "New template", href: `${base}/create` }}
+            title={t("No templates yet")}
+            action={{ label: t("New template"), href: `${base}/create` }}
           />
         )}
       </Page>
@@ -221,26 +223,30 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
           <SearchField
             value={search}
             onChange={setSearch}
-            placeholder="Search templates"
-            label="Search templates"
+            placeholder={t("Search templates")}
+            label={t("Search templates")}
           />
           {reviewed ? (
             <Filters>
               <FilterTabs
-                label="Status"
+                label={t("Status")}
                 value={status}
                 onChange={setStatus}
                 options={[
-                  { value: "ALL" as const, label: "All" },
-                  ...STATUS_ORDER.map((value) => ({
-                    value,
-                    label: TEMPLATE_STATUS[value].label,
-                    shape: TEMPLATE_STATUS[value].shape,
-                    tone: TEMPLATE_STATUS[value].tone,
-                    count: templates.filter((t) => t.status === value).length,
-                  })).filter(
-                    ({ count, value }) => count > 0 || value === status,
-                  ),
+                  { value: "ALL" as const, label: t("All") },
+                  ...STATUS_ORDER()
+                    .map((value) => ({
+                      value,
+                      label: TEMPLATE_STATUS()[value].label,
+                      shape: TEMPLATE_STATUS()[value].shape,
+                      tone: TEMPLATE_STATUS()[value].tone,
+                      count: templates.filter(
+                        (template) => template.status === value,
+                      ).length,
+                    }))
+                    .filter(
+                      ({ count, value }) => count > 0 || value === status,
+                    ),
                 ]}
               />
             </Filters>
@@ -250,7 +256,7 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
     >
       {isError ? (
         <RefreshFailed
-          what="the templates"
+          what={t("the templates")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
@@ -263,9 +269,9 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
               aria-hidden
             />
           }
-          title="No templates match"
+          title={t("No templates match")}
           action={{
-            label: "Clear filters",
+            label: t("Clear filters"),
             onClick: () => {
               setStatus("ALL");
               setSearch("");
@@ -281,10 +287,10 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
                   <Skeleton className="mt-3 h-3.5 w-32" />
                 </li>
               ))
-            : visible.map((t) => (
+            : visible.map((template) => (
                 <Pinned
-                  key={t.id}
-                  template={t}
+                  key={template.id}
+                  template={template}
                   channel={channel}
                   actions={actions}
                 />

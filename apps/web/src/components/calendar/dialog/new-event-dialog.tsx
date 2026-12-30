@@ -23,6 +23,7 @@ import {
   toInstants,
   type EventFormValues,
 } from "./event-form";
+import { t } from "@/i18n";
 
 // Today starts at the next full hour; any other day at 09:00.
 export function defaultStartFor(day: Date) {
@@ -51,12 +52,14 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
       },
       {
         onSuccess: () => {
-          toast.success(`"${values.title}" added to the calendar`);
+          toast.success(
+            t('"{name}" added to the calendar', { name: values.title }),
+          );
           onDone();
         },
         onError: (err) =>
-          toast.error(errorMessage(err, "Couldn't create the event"), {
-            description: "Your details are still in the form.",
+          toast.error(errorMessage(err, t("Couldn't create the event")), {
+            description: t("Your details are still in the form."),
           }),
       },
     );
@@ -77,7 +80,7 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
             onClick={onDone}
             disabled={create.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" disabled={create.isPending}>
             {create.isPending ? (
@@ -87,7 +90,7 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
                 aria-hidden
               />
             ) : null}
-            {create.isPending ? "Creating…" : "Create event"}
+            {create.isPending ? t("Creating…") : t("Create event")}
           </Button>
         </DialogFooter>
       </form>
@@ -110,10 +113,11 @@ export function NewEventDialog({
     <Dialog open={!!start} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader className="pb-0">
-          <DialogTitle>New event</DialogTitle>
+          <DialogTitle>{t("New event")}</DialogTitle>
           <DialogDescription>
-            Add a meeting to the team calendar. It isn&apos;t sent to Google
-            Calendar.
+            {t(
+              "Add a meeting to the team calendar. It isn't sent to Google Calendar.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {/* DialogContent unmounts on close, so every open starts from fresh defaults. */}

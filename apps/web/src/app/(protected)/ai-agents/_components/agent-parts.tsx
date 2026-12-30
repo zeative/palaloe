@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { inWords, t } from "@/i18n";
 import {
   deleteAiAgentConfig,
   getAiAgentConfig,
@@ -51,15 +52,15 @@ const AGENT_TYPES: AgentType[] = ["CUSTOM", "SUPPORT", "KNOWLEDGE", "CRM"];
 export const agentTypeOf = (type: string) =>
   AGENT_TYPES.find((known) => known === type) ?? "CUSTOM";
 
-export const LANGUAGES = [
+export const LANGUAGES = inWords(() => [
   // The customer's own.
-  { value: CRM_AI_LANGUAGE_AUTO, label: "Auto" },
-  { value: "id", label: "Indonesian" },
-  { value: "en", label: "English" },
-];
+  { value: CRM_AI_LANGUAGE_AUTO, label: t("Auto") },
+  { value: "id", label: t("Indonesian") },
+  { value: "en", label: t("English") },
+]);
 
 export const languageLabel = (code: string) =>
-  LANGUAGES.find((l) => l.value === code)?.label ?? code.toUpperCase();
+  LANGUAGES().find((l) => l.value === code)?.label ?? code.toUpperCase();
 
 export type AgentChannel = {
   id: string;
@@ -69,7 +70,7 @@ export type AgentChannel = {
 };
 
 export const errorMessage = (err: unknown) =>
-  (err as { message?: string } | null)?.message || "Something went wrong";
+  (err as { message?: string } | null)?.message || t("Something went wrong");
 
 /** Asks, deletes, and says what answers on its channels from then on. */
 export function useDeleteAgent({ onDeleted }: { onDeleted?: () => void } = {}) {
@@ -93,12 +94,12 @@ export function useDeleteAgent({ onDeleted }: { onDeleted?: () => void } = {}) {
           : old,
       );
       void queryClient.invalidateQueries({ queryKey: ["channels"] });
-      toast.success(`Deleted ${agent.name}`);
+      toast.success(t("Deleted {name}", { name: agent.name }));
       setTarget(null);
       onDeleted?.();
     },
     onError: (err, agent) =>
-      toast.error(`Couldn't delete ${agent.name}`, {
+      toast.error(t("Couldn't delete {name}", { name: agent.name }), {
         description: errorMessage(err),
       }),
   });
@@ -106,9 +107,9 @@ export function useDeleteAgent({ onDeleted }: { onDeleted?: () => void } = {}) {
     <ConfirmDialog
       open={!!target}
       onOpenChange={(open) => !open && !remove.isPending && setTarget(null)}
-      title={`Delete ${target?.name}?`}
-      description="Its channels go back to the default instructions."
-      confirmLabel="Delete"
+      title={t("Delete {name}?", { name: target?.name })}
+      description={t("Its channels go back to the default instructions.")}
+      confirmLabel={t("Delete")}
       confirmVariant="destructive"
       isConfirming={remove.isPending}
       onConfirm={() => {

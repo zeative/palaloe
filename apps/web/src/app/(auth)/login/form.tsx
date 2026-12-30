@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/user-shared";
+import { t } from "@/i18n";
 import { signIn, signInWithCode, signInWithPasskey } from "@/services/account";
 import { PasskeyClosed, useCanPasskey } from "@/services/passkeys";
 import { type TApiError, leaveTo } from "@/utils/api";
@@ -111,7 +112,7 @@ function PasswordForm({
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>{t("Password")}</FormLabel>
               <FormControl>
                 <PasswordInput
                   autoComplete="current-password"
@@ -124,7 +125,7 @@ function PasswordForm({
           )}
         />
         <div className="mt-1 flex flex-col gap-2">
-          <SubmitButton busy={busy}>Sign in</SubmitButton>
+          <SubmitButton busy={busy}>{t("Sign in")}</SubmitButton>
           {canPasskey ? (
             <Button
               type="button"
@@ -138,7 +139,7 @@ function PasswordForm({
               }}
             >
               <Icon icon="tabler:fingerprint" className="size-4" aria-hidden />
-              Use a passkey
+              {t("Use a passkey")}
             </Button>
           ) : null}
         </div>
@@ -195,7 +196,7 @@ function CodeForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                {isRecovery ? "Recovery code" : "Code from your app"}
+                {isRecovery ? t("Recovery code") : t("Code from your app")}
               </FormLabel>
               <FormControl>
                 <Input
@@ -224,14 +225,14 @@ function CodeForm({
             </FormItem>
           )}
         />
-        <SubmitButton busy={busy}>Sign in</SubmitButton>
+        <SubmitButton busy={busy}>{t("Sign in")}</SubmitButton>
         <div className="text-muted-foreground touch:text-sm flex justify-between text-xs">
           <button
             type="button"
             className="tap hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
             onClick={onBack}
           >
-            Back
+            {t("Back")}
           </button>
           <button
             type="button"
@@ -241,7 +242,7 @@ function CodeForm({
               setRecovery((now) => !now);
             }}
           >
-            {isRecovery ? "Use the app" : "Use a recovery code"}
+            {isRecovery ? t("Use the app") : t("Use a recovery code")}
           </button>
         </div>
       </form>

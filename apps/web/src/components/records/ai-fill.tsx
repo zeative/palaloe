@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { t } from "@/i18n";
 import { useCompanyActions, useFindCompany } from "@/services/companies";
 import { useChangeContact, useFillContact } from "@/services/contacts";
 import { useCurrency, useDealActions } from "@/services/deals";
@@ -53,19 +54,21 @@ export function AiFill({
       <Button
         variant="brand"
         size="sm"
-        title="Read the chat for what is not here yet"
+        title={t("Read the chat for what is not here yet")}
         onClick={() => {
           setIsOpen(true);
           read.mutate(contact.id);
         }}
       >
         <Icon icon="solar:sparkles-linear" aria-hidden />
-        <span className={inBar ? "max-md:sr-only" : undefined}>Fill in</span>
+        <span className={inBar ? "max-md:sr-only" : undefined}>
+          {t("Fill in")}
+        </span>
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-md" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>From the chat</DialogTitle>
+            <DialogTitle>{t("From the chat")}</DialogTitle>
           </DialogHeader>
           {read.isPending ? (
             <p
@@ -77,7 +80,7 @@ export function AiFill({
                 className="size-4 motion-safe:animate-pulse"
                 aria-hidden
               />
-              Reading…
+              {t("Reading…")}
             </p>
           ) : read.data ? (
             <Found
@@ -89,7 +92,7 @@ export function AiFill({
             <>
               <p className="text-muted-foreground py-6 text-center text-sm">
                 {(read.error as TApiError | null)?.message ??
-                  "Nothing new in there"}
+                  t("Nothing new in there")}
               </p>
               <DialogFooter>
                 <Button
@@ -97,7 +100,7 @@ export function AiFill({
                   variant="outline"
                   onClick={() => setIsOpen(false)}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
               </DialogFooter>
             </>
@@ -160,8 +163,8 @@ function Found({
           onClick={() => void keep()}
         >
           {picked.length === finds.length
-            ? "Keep all"
-            : `Keep ${picked.length}`}
+            ? t("Keep all")
+            : t("Keep {n}", { n: picked.length })}
         </Button>
       </DialogFooter>
     </>
@@ -185,7 +188,7 @@ function useFinds(contact: TCrmContact, found: TContactFill): TFind[] {
   if (name)
     finds.push({
       key: "name",
-      label: "Name",
+      label: t("Name"),
       text: name,
       keep: () => change.mutateAsync({ id, name }),
     });
@@ -199,7 +202,7 @@ function useFinds(contact: TCrmContact, found: TContactFill): TFind[] {
   if (company)
     finds.push({
       key: "company",
-      label: "Company",
+      label: t("Company"),
       text: company,
       keep: async () => {
         const known =
@@ -214,14 +217,15 @@ function useFinds(contact: TCrmContact, found: TContactFill): TFind[] {
     finds.push({
       key: fieldId,
       label: field.name,
-      text: value === true ? "Yes" : value === false ? "No" : String(value),
+      text:
+        value === true ? t("Yes") : value === false ? t("No") : String(value),
       keep: () => change.mutateAsync({ id, fields: { [fieldId]: value } }),
     });
   }
   if (deal && may("deals", "edit"))
     finds.push({
       key: "deal",
-      label: "Deal",
+      label: t("Deal"),
       text: [deal.name, deal.amount && money(deal.amount, currency)]
         .filter(Boolean)
         .join(" · "),
@@ -231,14 +235,14 @@ function useFinds(contact: TCrmContact, found: TContactFill): TFind[] {
     for (const task of found.tasks)
       finds.push({
         key: `task-${task.title}`,
-        label: "Task",
+        label: t("Task"),
         text: [task.title, dueText(task)].filter(Boolean).join(" · "),
         keep: () => addTask.mutateAsync({ ...task, contactId: id }),
       });
   if (note)
     finds.push({
       key: "note",
-      label: "Note",
+      label: t("Note"),
       text: note,
       keep: () => addNote.mutateAsync({ text: note }),
     });

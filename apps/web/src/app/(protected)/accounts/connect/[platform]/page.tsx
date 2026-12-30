@@ -7,6 +7,7 @@ import { errorText } from "../../_components/account-shared";
 import { Page } from "@/components/page";
 import { Spinner } from "@/components/ui/spinner";
 import { PLATFORM_META, shopName } from "@/constants/platforms";
+import { t } from "@/i18n";
 
 const PLATFORM_BY_SLUG: Record<string, MarketplacePlatform> = {
   shopee: "SHOPEE",
@@ -42,19 +43,21 @@ export default function MarketplaceConnectCallback() {
     };
 
     if (!platform)
-      return finish("error", "Unknown marketplace in the sign-in link.");
+      return finish("error", t("Unknown marketplace in the sign-in link."));
     const code = search.get("code");
     const state = search.get("state");
     const shopId = search.get("shop_id") ?? undefined;
     if (!code)
       return finish(
         "error",
-        `${PLATFORM_META[platform].label} didn't return an approval. Access may have been declined.`,
+        t("{name} didn't return an approval. Access may have been declined.", {
+          name: PLATFORM_META[platform].label,
+        }),
       );
     if (!state)
       return finish(
         "error",
-        "The sign-in link was incomplete. Start again from Connect shop.",
+        t("The sign-in link was incomplete. Start again from Connect shop."),
       );
 
     connect({ platform, code, state, ...(shopId ? { shopId } : {}) })
@@ -62,7 +65,7 @@ export default function MarketplaceConnectCallback() {
       .catch((err) => finish("error", errorText(err)));
   }, [platform, search, connect, router]);
 
-  const label = platform ? PLATFORM_META[platform].label : "the marketplace";
+  const label = platform ? PLATFORM_META[platform].label : t("the marketplace");
   return (
     <Page>
       <div
@@ -70,7 +73,7 @@ export default function MarketplaceConnectCallback() {
         role="status"
       >
         <Spinner />
-        Connecting your {shopName(label)}…
+        {t("Connecting your {name}…", { name: shopName(label) })}
       </div>
     </Page>
   );

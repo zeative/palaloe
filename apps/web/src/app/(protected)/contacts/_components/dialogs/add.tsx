@@ -23,6 +23,7 @@ import {
   type ContactFormInput,
   type ContactFormValues,
 } from "./contact-form";
+import { t } from "@/i18n";
 
 export default function DialogAdd({
   open,
@@ -70,12 +71,12 @@ export default function DialogAdd({
         tags: value.tags ?? [],
       });
       await queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      toast.success(`${value.name} added`);
+      toast.success(t("Added {name}", { name: value.name }));
       onCreated?.(res?.content?.id);
       onOpenChange(false);
       form.reset(initial);
     } catch (err) {
-      setError(serverMessage(err, "Couldn't add this contact. Try again."));
+      setError(serverMessage(err, t("Couldn't add this contact. Try again.")));
     }
   });
 
@@ -87,7 +88,7 @@ export default function DialogAdd({
         onInteractOutside={(e) => create.isPending && e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>Add contact</DialogTitle>
+          <DialogTitle>{t("Add contact")}</DialogTitle>
         </DialogHeader>
         <ContactForm
           form={form}

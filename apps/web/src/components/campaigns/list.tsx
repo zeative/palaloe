@@ -19,9 +19,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { t, tn } from "@/i18n";
 import { useGetBroadcasts } from "@/services/campaigns";
 import { useGetTemplates } from "@/services/templates";
-import { nf, percent } from "@/utils/format";
+import { percent } from "@/utils/format";
 import {
   CAMPAIGN_STATUS,
   CampaignActionDialog,
@@ -45,13 +46,13 @@ function progressOf(campaign: Campaign, channel: TSendChannel) {
   const sent = reachedCount(campaign);
   const total = campaign.totalRecipients;
   if (sent + campaign.failedCount === 0)
-    return `${nf.format(total)} ${total === 1 ? "person" : "people"}`;
+    return tn(total, "{n} person", "{n} people");
   return [
     campaign.status === "COMPLETED"
-      ? `${nf.format(sent)} sent`
-      : `${nf.format(sent)} of ${nf.format(total)} sent`,
-    SENDING[channel].receipts && campaign.readCount > 0
-      ? `${percent(campaign.readCount, sent)}% read`
+      ? t("{n} sent", { n: sent })
+      : t("{sent} of {total} sent", { sent, total }),
+    SENDING()[channel].receipts && campaign.readCount > 0
+      ? t("{percent}% read", { percent: percent(campaign.readCount, sent) })
       : null,
   ]
     .filter(Boolean)
@@ -109,13 +110,13 @@ function CampaignRow({
           {progressOf(c, channel)}
           {c.failedCount > 0 ? (
             <span className="text-destructive">
-              {nf.format(c.failedCount)} failed
+              {t("{n} failed", { n: c.failedCount })}
             </span>
           ) : null}
         </span>
       </div>
       <span className="relative z-10 max-md:absolute max-md:top-4 max-md:right-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
-        <RowMenu label={`Actions for ${c.name}`}>
+        <RowMenu label={t("Actions for {name}", { name: c.name })}>
           <ActionItems campaign={c} href={href} onAction={onAction} />
         </RowMenu>
       </span>
@@ -142,19 +143,19 @@ function ActionItems({
             className="size-4"
             aria-hidden
           />
-          Open
+          {t("Open")}
         </Link>
       </DropdownMenuItem>
       {canStart(status) ? (
         <DropdownMenuItem onSelect={() => onAction("start")}>
           <Icon icon="solar:play-bold" className="size-4" aria-hidden />
-          {status === "PAUSED" ? "Resume sending" : "Start sending"}
+          {status === "PAUSED" ? t("Resume sending") : t("Start sending")}
         </DropdownMenuItem>
       ) : null}
       {canPause(status) ? (
         <DropdownMenuItem onSelect={() => onAction("pause")}>
           <Icon icon="solar:pause-linear" className="size-4" aria-hidden />
-          Pause
+          {t("Pause")}
         </DropdownMenuItem>
       ) : null}
       {canCancel(status) ? (
@@ -169,7 +170,7 @@ function ActionItems({
               className="size-4"
               aria-hidden
             />
-            Cancel campaign
+            {t("Cancel campaign")}
           </DropdownMenuItem>
         </>
       ) : null}
@@ -179,7 +180,7 @@ function ActionItems({
 
 /** Every campaign of one channel, newest first. */
 export function CampaignList({ channel }: { channel: TSendChannel }) {
-  const { type } = SENDING[channel];
+  const { type } = SENDING()[channel];
   const base = `/${channel}/campaigns`;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | CampaignStatus>("all");
@@ -233,14 +234,14 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
 
   const actions =
     canSend === false ? null : (
-      <AddButton href={`${base}/create`}>New campaign</AddButton>
+      <AddButton href={`${base}/create`}>{t("New campaign")}</AddButton>
     );
 
   if (isError && !data)
     return (
       <Page actions={actions}>
         <ErrorState
-          title="Couldn't load campaigns"
+          title={t("Couldn't load campaigns")}
           onRetry={() => void refetch()}
         />
       </Page>
@@ -255,22 +256,22 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
             icon={
               <Icon icon="solar:panels-top-left-bold-duotone" aria-hidden />
             }
-            title="Start with a template"
+            title={t("Start with a template")}
             description={
               channel === "whatsapp"
-                ? "Campaigns need one that Meta has approved."
-                : "It's the message a campaign sends."
+                ? t("Campaigns need one that Meta has approved.")
+                : t("It's the message a campaign sends.")
             }
             action={{
-              label: "New template",
+              label: t("New template"),
               href: `/${channel}/templates/create`,
             }}
           />
         ) : (
           <EmptyState
             icon={<Icon icon="solar:megaphone-bold-duotone" aria-hidden />}
-            title="No campaigns yet"
-            action={{ label: "New campaign", href: `${base}/create` }}
+            title={t("No campaigns yet")}
+            action={{ label: t("New campaign"), href: `${base}/create` }}
           />
         )}
       </Page>
@@ -289,24 +290,24 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="Search campaigns"
-            label="Search campaigns"
+            placeholder={t("Search campaigns")}
+            label={t("Search campaigns")}
           />
           <Filters>
             <FilterTabs
-              label="Status"
+              label={t("Status")}
               value={status}
               onChange={(value) => {
                 setStatus(value);
                 setPage(1);
               }}
               options={[
-                { value: "all" as const, label: "All" },
-                ...(Object.keys(CAMPAIGN_STATUS) as CampaignStatus[])
+                { value: "all" as const, label: t("All") },
+                ...(Object.keys(CAMPAIGN_STATUS()) as CampaignStatus[])
                   .map((value) => ({
                     value,
-                    label: CAMPAIGN_STATUS[value].label,
-                    shape: CAMPAIGN_STATUS[value].shape,
+                    label: CAMPAIGN_STATUS()[value].label,
+                    shape: CAMPAIGN_STATUS()[value].shape,
                     count: campaigns.filter((c) => c.status === value).length,
                   }))
                   // Only what there is: a tab that leads nowhere is noise.
@@ -319,7 +320,7 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
     >
       {isError ? (
         <RefreshFailed
-          what="the campaigns"
+          what={t("the campaigns")}
           onRetry={() => void refetch()}
           retrying={isFetching}
         />
@@ -333,8 +334,8 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
               aria-hidden
             />
           }
-          title="No campaigns match"
-          action={{ label: "Clear filters", onClick: clearFilters }}
+          title={t("No campaigns match")}
+          action={{ label: t("Clear filters"), onClick: clearFilters }}
         />
       ) : (
         <ul

@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/user-shared";
+import { t } from "@/i18n";
 import { resetPassword } from "@/services/account";
 import type { TApiError } from "@/utils/api";
 import { FormAlert, SubmitButton } from "../_components/form-parts";
@@ -31,9 +32,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (reset.isSuccess) {
     return (
       <div role="status" className="flex flex-col gap-4 text-sm">
-        <p>Changed. Every device is signed out.</p>
+        <p>{t("Changed. Every device is signed out.")}</p>
         <Button asChild>
-          <Link href="/login">Sign in</Link>
+          <Link href="/login">{t("Sign in")}</Link>
         </Button>
       </div>
     );
@@ -55,7 +56,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           name="newPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>New password</FormLabel>
+              <FormLabel>{t("New password")}</FormLabel>
               <FormControl>
                 <PasswordInput
                   autoComplete="new-password"
@@ -67,7 +68,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
             </FormItem>
           )}
         />
-        <SubmitButton busy={reset.isPending}>Change password</SubmitButton>
+        <SubmitButton busy={reset.isPending}>
+          {t("Change password")}
+        </SubmitButton>
       </form>
     </Form>
   );

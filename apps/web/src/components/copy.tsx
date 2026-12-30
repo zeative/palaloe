@@ -4,6 +4,7 @@ import { Icon } from "@/components/icon";
 import { useEffect, useState } from "react";
 import { OutLink } from "@/components/out-link";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 /** Over plain http the clipboard API is missing, so fall back to the old way. */
@@ -20,7 +21,7 @@ async function copy(text: string) {
   field.select();
   const copied = document.execCommand("copy");
   field.remove();
-  if (!copied) throw new Error("Copying is blocked");
+  if (!copied) throw new Error(t("Copying is blocked"));
 }
 
 export function CopyButton({
@@ -45,8 +46,14 @@ export function CopyButton({
       variant="ghost"
       size="icon-sm"
       className={cn("text-muted-foreground shrink-0", className)}
-      title={state === "failed" ? "Select it and copy it by hand" : "Copy"}
-      aria-label={state === "copied" ? `Copied ${label}` : `Copy ${label}`}
+      title={
+        state === "failed" ? t("Select it and copy it by hand") : t("Copy")
+      }
+      aria-label={
+        state === "copied"
+          ? t("Copied {name}", { name: label })
+          : t("Copy {name}", { name: label })
+      }
       onClick={() =>
         copy(value).then(
           () => setState("copied"),

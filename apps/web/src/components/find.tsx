@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { find } from "@/constants/find";
+import { t } from "@/i18n";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 
@@ -42,7 +43,7 @@ export function Find() {
         className="gap-0 self-start overflow-hidden p-0 max-md:pt-0 md:mt-[12vh]"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Find a page or a setting</DialogTitle>
+          <DialogTitle>{t("Find a page or a setting")}</DialogTitle>
         </DialogHeader>
         <Search onDone={() => setOpen(false)} />
       </DialogContent>
@@ -87,8 +88,8 @@ function Search({ onDone }: { onDone: () => void }) {
           aria-expanded
           aria-controls={list}
           aria-activedescendant={found[at] ? `${list}-${at}` : undefined}
-          aria-label="Find a page or a setting"
-          placeholder="Find a setting"
+          aria-label={t("Find a page or a setting")}
+          placeholder={t("Find a setting")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -129,7 +130,7 @@ function Search({ onDone }: { onDone: () => void }) {
         ))}
         {found.length === 0 ? (
           <li className="text-muted-foreground m-auto text-sm">
-            Nothing found
+            {t("Nothing found")}
           </li>
         ) : null}
       </ul>

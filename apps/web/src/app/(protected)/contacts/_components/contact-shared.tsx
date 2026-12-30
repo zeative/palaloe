@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icon";
 import { contactCategoryLabel } from "@/constants/contact-categories";
 import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
 export type ContactChannel = "WHATSAPP" | "INSTAGRAM" | "DISCORD" | "EMAIL";
@@ -22,7 +23,7 @@ export function ChannelLogo({
       icon={known?.logo ?? "solar:global-linear"}
       className={cn("size-3.5", !known && "text-muted-foreground", className)}
       role="img"
-      aria-label={contactCategoryLabel(category, "Unknown channel")}
+      aria-label={contactCategoryLabel(category, t("Unknown channel"))}
     />
   );
 }

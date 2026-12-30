@@ -2,6 +2,26 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.15.0 - 2026-12-30
+
+**Palaloe speaks Bahasa Indonesia now,** next to English: every page, every error, the emails about
+your password, and the sample shop.
+
+### New
+
+- **Everyone reads it in their own language.** Choose it from your picture at the bottom left, or
+  under Settings, Profile. It is on your account, so your phone has it too.
+- **Until you choose, it is what your browser asks for,** or what the owner set for everyone
+  under Settings, Appearance. The sign-in page can be switched as well.
+- **Numbers and dates are written as you know them:** 1.204 and 24 Des, or 1,204 and 24 Dec.
+- **A new install starts in the language of its owner,** with its stages and roles.
+- **Another language** is a folder of words. Yours is missing?
+  [This is how](https://github.com/zeative/palaloe/blob/main/CONTRIBUTING.md#words).
+
+### Better
+
+- Settings are found by an Indonesian word and shown under their Indonesian name.
+
 ## 0.14.0 - 2026-12-29
 
 **Discord is a channel now:** direct messages to a bot of yours, and the channels and threads of your

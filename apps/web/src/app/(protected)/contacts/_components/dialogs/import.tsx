@@ -22,12 +22,12 @@ import {
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { t, tn } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { useFields } from "@/services/fields";
 import { useMay } from "@/stores/auth";
 import { type TApiError, request } from "@/utils/api";
 import { cn } from "@/utils/classname";
-import { nf, plural } from "@/utils/format";
 import { type TImportRow, readContacts } from "@/utils/read-contacts";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -123,25 +123,29 @@ function Import({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Import contacts</DialogTitle>
+        <DialogTitle>{t("Import contacts")}</DialogTitle>
       </DialogHeader>
       {file ? (
         <>
           <Preview rows={file.rows} />
           {file.unreachable > 0 ? (
             <p className="text-muted-foreground text-xs">
-              {plural(file.unreachable, "row")} without a number left out
+              {tn(
+                file.unreachable,
+                "{n} row without a number left out",
+                "{n} rows without a number left out",
+              )}
             </p>
           ) : null}
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="font-medium">Already here</span>
+            <span className="font-medium">{t("Already here")}</span>
             <Segmented
-              label="Contacts that are already here"
+              label={t("Contacts that are already here")}
               value={known}
               onChange={setKnown}
               options={[
-                { value: "keep", label: "Leave" },
-                { value: "update", label: "Update" },
+                { value: "keep", label: t("Leave") },
+                { value: "update", label: t("Update") },
               ]}
             />
           </div>
@@ -167,15 +171,15 @@ function Import({
             disabled={bringIn.isPending}
             onClick={() => setFile(null)}
           >
-            Another file
+            {t("Another file")}
           </Button>
           <Button
             isLoading={bringIn.isPending}
             onClick={() => bringIn.mutate({ rows: file.rows })}
           >
             {bringIn.isPending && file.rows.length > CRM_IMPORT_ROWS
-              ? `${nf.format(done)} of ${nf.format(file.rows.length)}`
-              : `Import ${nf.format(file.rows.length)}`}
+              ? t("{done} of {all}", { done, all: file.rows.length })
+              : t("Import {n}", { n: file.rows.length })}
           </Button>
         </DialogFooter>
       ) : null}
@@ -198,15 +202,17 @@ function PickFile({
     if (!file) return;
     setError(null);
     if (/\.xlsx?$/i.test(file.name))
-      return setError("Save it as CSV in Excel first, then drop that file.");
-    if (file.size > MAX_BYTES) return setError("That file is over 10 MB.");
+      return setError(t("Save it as CSV in Excel first, then drop that file."));
+    if (file.size > MAX_BYTES) return setError(t("That file is over 10 MB."));
     setReading(true);
     try {
       const read = readContacts(await file.text(), fields);
       if (read.rows.length > 0) return onRead(read);
-      setError("No numbers found. It needs a column with a name like “Phone”.");
+      setError(
+        t("No numbers found. It needs a column with a name like “Phone”."),
+      );
     } catch {
-      setError("Couldn't read that file.");
+      setError(t("Couldn't read that file."));
     } finally {
       setReading(false);
     }
@@ -245,10 +251,10 @@ function PickFile({
           />
         )}
         <span className="text-sm font-medium">
-          {dragging ? "Drop it" : "Choose or drop a file"}
+          {dragging ? t("Drop it") : t("Choose or drop a file")}
         </span>
         <span className="text-subtle-foreground text-xs">
-          CSV from Excel or Google Contacts, or a phone&apos;s .vcf
+          {t("CSV from Excel or Google Contacts, or a phone's .vcf")}
         </span>
       </button>
       <input
@@ -307,8 +313,15 @@ function Phones({
         </span>
         <span className="text-subtle-foreground text-xs tabular-nums">
           {saved === 0
-            ? "No saved names yet. The phone sends them within a few minutes."
-            : `${plural(saved, "saved name")}, ${nf.format(isNew)} new`}
+            ? t(
+                "No saved names yet. The phone sends them within a few minutes.",
+              )
+            : tn(
+                saved,
+                "{n} saved name, {added} new",
+                "{n} saved names, {added} new",
+                { added: isNew },
+              )}
         </span>
       </span>
       <Button
@@ -318,7 +331,7 @@ function Phones({
         isLoading={busy}
         onClick={() => onPick(channelId)}
       >
-        Import
+        {t("Import")}
       </Button>
     </div>
   ));
@@ -332,7 +345,7 @@ function Preview({ rows }: { rows: TImportRow[] }) {
           <ContactAvatar name={row.name} size={32} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-medium">
-              {row.name || "No name"}
+              {row.name || t("No name")}
             </span>
             <span className="text-subtle-foreground truncate text-xs tabular-nums">
               {row.phone ?? (row.instagram ? `@${row.instagram}` : row.email)}
@@ -343,7 +356,7 @@ function Preview({ rows }: { rows: TImportRow[] }) {
       ))}
       {rows.length > PREVIEW ? (
         <li className="text-subtle-foreground pl-11 text-xs tabular-nums">
-          and {nf.format(rows.length - PREVIEW)} more
+          {t("and {n} more", { n: rows.length - PREVIEW })}
         </li>
       ) : null}
     </ul>
@@ -358,14 +371,14 @@ function Imported({
   onClose: () => void;
 }) {
   const rest = [
-    result.updated > 0 && `${nf.format(result.updated)} updated`,
-    result.kept > 0 && `${nf.format(result.kept)} were here already`,
-    result.invalid > 0 && `${nf.format(result.invalid)} that can't be reached`,
+    result.updated > 0 && t("{n} updated", { n: result.updated }),
+    result.kept > 0 && t("{n} were here already", { n: result.kept }),
+    result.invalid > 0 && t("{n} that can't be reached", { n: result.invalid }),
   ].filter(Boolean);
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="sr-only">Contacts imported</DialogTitle>
+        <DialogTitle className="sr-only">{t("Contacts imported")}</DialogTitle>
       </DialogHeader>
       <div
         role="status"
@@ -378,15 +391,15 @@ function Imported({
         />
         <p className="font-display text-lg font-bold tracking-[-0.02em]">
           {result.added > 0
-            ? `${plural(result.added, "contact")} added`
-            : "Nobody new"}
+            ? tn(result.added, "{n} contact added", "{n} contacts added")
+            : t("Nobody new")}
         </p>
         {rest.length > 0 ? (
           <p className="text-muted-foreground text-sm">{rest.join(" · ")}</p>
         ) : null}
       </div>
       <DialogFooter>
-        <Button onClick={onClose}>Done</Button>
+        <Button onClick={onClose}>{t("Done")}</Button>
       </DialogFooter>
     </>
   );

@@ -63,6 +63,8 @@ policy page.
 - A new install starts with its owner's account and a guide, Get started, whose
   steps tick themselves off. A sample shop can be opened in an empty inbox; it
   is acted out, and never reaches a customer.
+- In English and Indonesian, each person in their own. What the API says stays English and is
+  translated where it is shown.
 - One shop per install, set up by whoever runs the server. A hosted SaaS needs
   many shops in one install, and channels connected from the app.
 - Someone's own AI app (Claude, ChatGPT) works in Palaloe as them, over MCP, with their role and

@@ -29,8 +29,35 @@ something that cannot be merged.
 - **Screens** follow [DESIGN.md](DESIGN.md): its components and tokens, no
   colours of their own, and both themes.
 - **Text in the app** is plain English, in sentence case, and says what to do
-  next.
+  next. It goes through `t`, so that it is in the reader's language: see
+  [Words](#words).
 - **A changed `schema.prisma`** comes with its migration (`bun run db:migrate`).
+
+## Words
+
+The English sentence is the key. Write `t("Delete {name}?", { name })` in a component or
+anything it calls, and add the sentence to `apps/web/src/i18n/id/`. When your Indonesian is not
+good enough, put in your best guess and say so in the pull request.
+
+| | |
+|---|---|
+| `t("Delete {name}?", { name })` | a sentence, with what goes in it. Numbers are written as they are there: 1,204 or 1.204 |
+| `tn(n, "{n} chat", "{n} chats")` | one of them, or several |
+| `tx("Write to <b>us</b>", { b: (text) => <b>{text}</b> })` | with something drawn in it |
+| `said(error.message)` | what the API or a schema says, which is English whoever asks (`i18n/id/server.ts`) |
+| `inWords(() => ({ open: t("Open") }))` | a table of words, which cannot be made before there is someone to read it |
+| `const { t } = await saying()` | a page of the server; `titled("Contacts")` for its title |
+
+- **Whole sentences,** never pieces put together: another language has another order.
+- **One word, two meanings?** Say which one after a bar: `t("Open|a deal, not won or lost yet")`.
+- **Dates and numbers** come from `utils/format.ts`, `inbox/format.ts` and `i18n/dates.ts`.
+- `bun test` in `apps/web` names every sentence that has no translation, and every one on a screen
+  that does not go through `t`.
+
+**Another language** is a line in `packages/contracts/src/language.ts`. `bun run typecheck` then
+names each place that needs it, and `bun test` each sentence. Start from a copy of
+`apps/web/src/i18n/id`; the notes after the bars tell what a short word is for. A language with more
+forms than one and many gives each its own: `"{n} chats": { one: "…", few: "…", other: "…" }`.
 
 ## Before you open a pull request
 

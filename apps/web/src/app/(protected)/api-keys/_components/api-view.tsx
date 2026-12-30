@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FEATURE_META, LEVEL_LABEL } from "@/constants/features";
+import { t, tx } from "@/i18n";
 import { useApiKeyActions, useApiKeys } from "@/services/developers";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -61,26 +62,28 @@ export function ApiView() {
       narrow
       actions={
         keys?.length ? (
-          <AddButton onClick={() => setIsAdding(true)}>New key</AddButton>
+          <AddButton onClick={() => setIsAdding(true)}>
+            {t("New key")}
+          </AddButton>
         ) : null
       }
     >
       <Section
         id="address"
-        title="Address"
-        action={<OutLink href={`${DOCS}/api.md`}>Guide</OutLink>}
+        title={t("Address")}
+        action={<OutLink href={`${DOCS}/api.md`}>{t("Guide")}</OutLink>}
         bodyClassName="gap-3"
       >
         <CopyValue label="API" value={`${origin}${OPEN_BASE}`} />
         <CopyValue
-          label="OpenAPI file"
+          label={t("OpenAPI file")}
           value={`${origin}${OPEN_BASE}/openapi.json`}
         />
       </Section>
-      <Section id="keys" title="Keys">
+      <Section id="keys" title={t("Keys")}>
         {isError && !data ? (
           <ErrorState
-            title="Couldn't load them"
+            title={t("Couldn't load them")}
             onRetry={() => void refetch()}
           />
         ) : !keys ? (
@@ -93,7 +96,7 @@ export function ApiView() {
             onClick={() => setIsAdding(true)}
           >
             <Icon icon="solar:add-linear" aria-hidden />
-            New key
+            {t("New key")}
           </Button>
         ) : (
           <ul className="-my-1.5 flex flex-col">
@@ -111,9 +114,9 @@ export function ApiView() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`Delete the key ${removing?.name ?? ""}?`}
-        description="Whatever uses it is shut out at once."
-        confirmLabel="Delete"
+        title={t("Delete the key {name}?", { name: removing?.name })}
+        description={t("Whatever uses it is shut out at once.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -134,16 +137,14 @@ function Row({ apiKey, onRemove }: { apiKey: TApiKey; onRemove: () => void }) {
         <span className="text-subtle-foreground flex gap-2 text-xs">
           <span className="font-mono">••••{hint}</span>
           {usedAt ? (
-            <span>
-              Used <Time value={usedAt} />
-            </span>
+            <span>{tx("Used {time}", { time: <Time value={usedAt} /> })}</span>
           ) : (
-            <span>Never used</span>
+            <span>{t("Never used")}</span>
           )}
         </span>
       </span>
       <Access access={access} />
-      <RowMenu label={`More for ${name}`}>
+      <RowMenu label={t("More for {name}", { name })}>
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onSelect={onRemove}
@@ -153,7 +154,7 @@ function Row({ apiKey, onRemove }: { apiKey: TApiKey; onRemove: () => void }) {
             className="size-4"
             aria-hidden
           />
-          Delete
+          {t("Delete")}
         </DropdownMenuItem>
       </RowMenu>
     </li>
@@ -164,9 +165,9 @@ function Row({ apiKey, onRemove }: { apiKey: TApiKey; onRemove: () => void }) {
 const Access = ({ access }: { access: TApiAccess }) => (
   <ul className="flex shrink-0 gap-1">
     {API_FEATURES.map((feature) => {
-      const { label, icon } = FEATURE_META[feature];
+      const { label, icon } = FEATURE_META()[feature];
       const level = access[feature];
-      const text = `${label}: ${LEVEL_LABEL[level]}`;
+      const text = `${label}: ${LEVEL_LABEL()[level]}`;
       return (
         <li
           key={feature}
@@ -202,7 +203,7 @@ function NewKey({ onClose }: { onClose: () => void }) {
   // Nobody gives a key more than they have.
   const levelsOf = (feature: TApiFeature) =>
     LEVELS.filter((level) => level === "none" || may(feature, level)).map(
-      (value) => ({ value, label: LEVEL_LABEL[value] }),
+      (value) => ({ value, label: LEVEL_LABEL()[value] }),
     );
   return (
     <Dialog open onOpenChange={(open) => !open && !add.isPending && onClose()}>
@@ -213,14 +214,14 @@ function NewKey({ onClose }: { onClose: () => void }) {
         onInteractOutside={(event) => made && event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{made ? made.name : "New key"}</DialogTitle>
+          <DialogTitle>{made ? made.name : t("New key")}</DialogTitle>
         </DialogHeader>
         {made ? (
           <div className="flex min-w-0 flex-col gap-4">
-            <CopyValue label="Shown only now" value={made.key} />
+            <CopyValue label={t("Shown only now")} value={made.key} />
             <DialogFooter>
               <Button size="sm" onClick={onClose}>
-                Done
+                {t("Done")}
               </Button>
             </DialogFooter>
           </div>
@@ -233,14 +234,14 @@ function NewKey({ onClose }: { onClose: () => void }) {
               add.mutate({ name: name.trim(), access }, { onSuccess: setMade });
             }}
           >
-            <Field id="key-name" label="Name">
+            <Field id="key-name" label={t("Name")}>
               <Input
                 id="key-name"
                 value={name}
                 maxLength={60}
                 autoComplete="off"
                 autoFocus
-                placeholder="Webshop"
+                placeholder={t("Webshop")}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
@@ -252,14 +253,14 @@ function NewKey({ onClose }: { onClose: () => void }) {
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon
-                      icon={FEATURE_META[feature].icon}
+                      icon={FEATURE_META()[feature].icon}
                       className="text-muted-foreground size-4"
                       aria-hidden
                     />
-                    {FEATURE_META[feature].label}
+                    {FEATURE_META()[feature].label}
                   </span>
                   <Segmented
-                    label={FEATURE_META[feature].label}
+                    label={FEATURE_META()[feature].label}
                     options={levelsOf(feature)}
                     value={access[feature]}
                     onChange={(level) =>
@@ -284,7 +285,7 @@ function NewKey({ onClose }: { onClose: () => void }) {
                   API_FEATURES.every((feature) => access[feature] === "none")
                 }
               >
-                Make the key
+                {t("Make the key")}
               </Button>
             </DialogFooter>
           </form>

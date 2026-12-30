@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 import { useMetaChoice } from "@/services/channels";
 import { createSnippet, updateSnippet } from "@/services/snippet";
 import type { TSnippet, TSnippetAttachment } from "@/services/snippet/types";
@@ -69,7 +70,7 @@ type Values = z.output<typeof schema>;
 
 function errorMessage(e: unknown, fallback: string) {
   const msg = (e as { message?: string } | null)?.message;
-  return msg && msg !== "Something went wrong" ? msg : fallback;
+  return msg && msg !== t("Something went wrong") ? msg : fallback;
 }
 
 /** What a new snippet can start with. */
@@ -120,14 +121,18 @@ export function SnippetDialog({
       if (snippet) await updateSnippet(snippet.id, body);
       else await createSnippet(body);
       if (!snippet)
-        toast.success(`Type /${values.shortcut} in a chat to use it`);
+        toast.success(
+          t("Type /{shortcut} in a chat to use it", {
+            shortcut: values.shortcut,
+          }),
+        );
       await queryClient.invalidateQueries({ queryKey: SNIPPET_KEY });
       onOpenChange(false);
     } catch (e) {
       const status = (e as { status?: number } | null)?.status;
       if (status === 409) {
         form.setError("shortcut", {
-          message: "Another snippet already uses this shortcut.",
+          message: t("Another snippet already uses this shortcut."),
         });
       } else {
         const errors =
@@ -139,7 +144,7 @@ export function SnippetDialog({
               message: err.message,
             });
         }
-        toast.error(errorMessage(e, "Couldn't save the snippet."));
+        toast.error(errorMessage(e, t("Couldn't save the snippet.")));
       }
     } finally {
       setSaving(false);
@@ -154,7 +159,9 @@ export function SnippetDialog({
         onInteractOutside={(e) => busy && e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit snippet" : "New snippet"}</DialogTitle>
+          <DialogTitle>
+            {isEdit ? t("Edit snippet") : t("New snippet")}
+          </DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
@@ -165,10 +172,10 @@ export function SnippetDialog({
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name</FormLabel>
+                    <FormLabel>{t("Name")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Greeting"
+                        placeholder={t("Greeting")}
                         disabled={saving}
                         {...field}
                       />
@@ -182,14 +189,14 @@ export function SnippetDialog({
                 name="shortcut"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Shortcut</FormLabel>
+                    <FormLabel>{t("Shortcut")}</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm">
                           /
                         </span>
                         <Input
-                          placeholder="hello"
+                          placeholder={t("hello|what a snippet is called by")}
                           className="pl-6"
                           autoCapitalize="none"
                           autoCorrect="off"
@@ -216,10 +223,10 @@ export function SnippetDialog({
                 name="channel"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Channel</FormLabel>
+                    <FormLabel>{t("Channel")}</FormLabel>
                     <Segmented
                       wide
-                      label="Channel"
+                      label={t("Channel")}
                       value={field.value ?? "ALL"}
                       onChange={field.onChange}
                       disabled={saving}
@@ -227,8 +234,8 @@ export function SnippetDialog({
                         value,
                         label:
                           value === "ALL"
-                            ? "All"
-                            : SNIPPET_CHANNEL_META[value].label,
+                            ? t("All")
+                            : SNIPPET_CHANNEL_META()[value].label,
                       }))}
                     />
                     <FormMessage />
@@ -242,10 +249,10 @@ export function SnippetDialog({
               name="content"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Message</FormLabel>
+                  <FormLabel>{t("Message")}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Hi! How can we help?"
+                      placeholder={t("Hi! How can we help?")}
                       className="max-h-[40vh] min-h-28"
                       disabled={saving}
                       {...field}
@@ -261,7 +268,7 @@ export function SnippetDialog({
               name="attachments"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Attachments</FormLabel>
+                  <FormLabel>{t("Attachments")}</FormLabel>
                   <AttachmentField
                     value={field.value}
                     onChange={(next) => {
@@ -282,7 +289,7 @@ export function SnippetDialog({
                 disabled={busy}
               />
               <Button type="submit" size="sm" disabled={busy} isLoading={busy}>
-                {isEdit ? "Save" : "Add"}
+                {isEdit ? t("Save") : t("Add")}
               </Button>
             </DialogFooter>
           </form>

@@ -15,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { modelName, useAiProviders } from "@/services/ai-providers";
 import { cn } from "@/utils/classname";
 
@@ -135,7 +136,7 @@ export function ModelPicker({
             >
               {value
                 ? modelName(value, data)
-                : (emptyLabel ?? "Choose a model")}
+                : (emptyLabel ?? t("Choose a model"))}
             </span>
             <Icon
               icon="solar:alt-arrow-down-linear"
@@ -161,8 +162,8 @@ export function ModelPicker({
               const first = groups.find(({ shown }) => shown.length > 0);
               if (query && first) pick(first.shown[0]!.ref);
             }}
-            placeholder="Search models"
-            aria-label="Search models"
+            placeholder={t("Search models")}
+            aria-label={t("Search models")}
             className="placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </div>
@@ -208,7 +209,7 @@ export function ModelPicker({
               ))}
               {hidden > 0 ? (
                 <p className="text-subtle-foreground px-2 py-1.5 text-xs">
-                  {hidden} more, search to find them
+                  {t("{n} more, search to find them", { n: hidden })}
                 </p>
               ) : null}
               {/* Not on its list, or it has none: the name as typed. */}
@@ -221,10 +222,12 @@ export function ModelPicker({
                   onClick={() => pick(modelRef(connection.id, search.trim()))}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    Use “{search.trim()}”
                     {connection[of].length === 0
-                      ? null
-                      : ` on ${AI_PROVIDER_INFO[connection.id].name}`}
+                      ? t("Use “{model}”", { model: search.trim() })
+                      : t("Use “{model}” on {provider}", {
+                          model: search.trim(),
+                          provider: AI_PROVIDER_INFO[connection.id].name,
+                        })}
                   </span>
                 </button>
               ) : null}
@@ -232,7 +235,7 @@ export function ModelPicker({
           ))}
           {missing.length > 0 ? (
             <p className="text-subtle-foreground px-2 pt-2.5 pb-1 text-xs">
-              Connect another
+              {t("Connect another")}
             </p>
           ) : null}
           {missing.map((provider) => (
@@ -257,8 +260,8 @@ export function ModelPicker({
           {data && groups.length === 0 && missing.length === 0 ? (
             <p className="text-muted-foreground px-2 py-6 text-center text-sm">
               {of === "models"
-                ? "No provider connected yet"
-                : "None of your providers has one"}
+                ? t("No provider connected yet")
+                : t("None of your providers has one")}
             </p>
           ) : null}
         </div>
@@ -272,7 +275,7 @@ function Tick() {
     <Icon
       icon="solar:check-linear"
       className="size-4 shrink-0"
-      aria-label="Chosen"
+      aria-label={t("Chosen")}
     />
   );
 }

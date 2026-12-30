@@ -15,6 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import { said, t } from "@/i18n";
 import type { TChatMessage } from "@/services/inbox";
 import { useLookAt } from "@/services/scans";
 import { cn } from "@/utils/classname";
@@ -120,8 +121,11 @@ const whyOf = ({ reason, by }: TScan) =>
   !reason
     ? ""
     : by
-      ? `${SCAN_REASONS[reason]}, says ${DETECTOR_INFO[by].name}`
-      : SCAN_REASONS[reason];
+      ? t("{what}, says {name}", {
+          what: said(SCAN_REASONS[reason]),
+          name: DETECTOR_INFO[by].name,
+        })
+      : said(SCAN_REASONS[reason]);
 
 /** What was found, under the mouse; on a phone, at a tap. */
 function WhatItIs({ scan }: { scan: TScan }) {
@@ -132,7 +136,7 @@ function WhatItIs({ scan }: { scan: TScan }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        aria-label="What was found"
+        aria-label={t("What was found")}
         onPointerEnter={hover(true)}
         onPointerLeave={hover(false)}
         // A mouse has it open already; a press would close it again.
@@ -152,7 +156,9 @@ function WhatItIs({ scan }: { scan: TScan }) {
       >
         <p className="text-sm font-medium">{whyOf(scan)}</p>
         {scan.detail ? <p className="break-words">{scan.detail}</p> : null}
-        <p className="text-muted-foreground">Blocked for the whole team</p>
+        <p className="text-muted-foreground">
+          {t("Blocked for the whole team")}
+        </p>
       </PopoverContent>
     </Popover>
   );
@@ -165,7 +171,7 @@ function WhatItIs({ scan }: { scan: TScan }) {
 export function FileCard({ msg, url }: { msg: TChatMessage; url: string }) {
   const [asking, setAsking] = useState(false);
   const { mutate: look, isPending } = useLookAt(msg);
-  const title = msg.mediaFilename || "Document";
+  const title = msg.mediaFilename || t("Document");
   const open = () => window.open(url, "_blank", "noopener,noreferrer");
   const { scan } = msg;
 
@@ -175,7 +181,7 @@ export function FileCard({ msg, url }: { msg: TChatMessage; url: string }) {
         icon="solar:shield-cross-linear"
         tone="danger"
         title={title}
-        details={["Malware"]}
+        details={[t("Malware")]}
         aside={<WhatItIs scan={scan} />}
       />
     );
@@ -184,11 +190,11 @@ export function FileCard({ msg, url }: { msg: TChatMessage; url: string }) {
     <ConfirmDialog
       open={asking}
       onOpenChange={setAsking}
-      title={`Open ${title}?`}
+      title={t("Open {name}?", { name: title })}
       description={
         scan ? [whyOf(scan), scan.detail].filter(Boolean).join(": ") : undefined
       }
-      confirmLabel="Open anyway"
+      confirmLabel={t("Open anyway")}
       onConfirm={() => {
         setAsking(false);
         open();
@@ -219,7 +225,7 @@ export function FileCard({ msg, url }: { msg: TChatMessage; url: string }) {
       <AttachmentCard
         icon="solar:document-text-linear"
         title={title}
-        details={[isPending ? "Checking" : "Open file"]}
+        details={[isPending ? t("Checking") : t("Open file")]}
         {...(isUnseen
           ? {
               isBusy: isPending,

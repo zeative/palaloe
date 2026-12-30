@@ -1,5 +1,6 @@
 "use client";
 
+import { t, tx } from "@/i18n";
 import { getError } from "@/utils/api";
 import type { BaseSyntheticEvent } from "react";
 import type { UseFormReturn } from "react-hook-form";
@@ -42,7 +43,7 @@ export const contactSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["noWhatsapp"],
-          message: "Enter a WhatsApp number",
+          message: t("Enter a WhatsApp number"),
         });
       } else if (
         !PHONE_CHARS.test(phone) ||
@@ -52,7 +53,9 @@ export const contactSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["noWhatsapp"],
-          message: "Use 8–15 digits with the country code, e.g. 6281234567890",
+          message: t(
+            "Use 8–15 digits with the country code, e.g. 6281234567890",
+          ),
         });
       }
     }
@@ -60,7 +63,7 @@ export const contactSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["email"],
-        message: "Enter an email address",
+        message: t("Enter an email address"),
       });
     }
     if (data.category === "Instagram") {
@@ -69,13 +72,13 @@ export const contactSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["instagramUsername"],
-          message: "Enter an Instagram username",
+          message: t("Enter an Instagram username"),
         });
       } else if (!IG_USERNAME.test(username)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["instagramUsername"],
-          message: "Letters, numbers, dots and underscores only (max 30)",
+          message: t("Letters, numbers, dots and underscores only (max 30)"),
         });
       }
     }
@@ -142,7 +145,7 @@ export function ContactForm({
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Name</FormLabel>
+                <FormLabel>{t("Name")}</FormLabel>
                 <FormControl>
                   <Input autoComplete="off" {...field} />
                 </FormControl>
@@ -156,10 +159,10 @@ export function ContactForm({
               name="category"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Channel</FormLabel>
+                  <FormLabel>{t("Channel")}</FormLabel>
                   <Segmented
                     wide
-                    label="Channel"
+                    label={t("Channel")}
                     value={field.value}
                     onChange={field.onChange}
                     options={[
@@ -178,7 +181,7 @@ export function ContactForm({
               name="noWhatsapp"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>WhatsApp number</FormLabel>
+                  <FormLabel>{t("WhatsApp number")}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="62 812 3456 7890"
@@ -198,7 +201,7 @@ export function ContactForm({
               name="instagramUsername"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Instagram username</FormLabel>
+                  <FormLabel>{t("Instagram username")}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="@username"
@@ -220,7 +223,7 @@ export function ContactForm({
                   Email{" "}
                   {category === "Email" ? null : (
                     <span className="text-subtle-foreground font-normal">
-                      optional
+                      {t("optional")}
                     </span>
                   )}
                 </FormLabel>
@@ -237,10 +240,13 @@ export function ContactForm({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>
-                  Tags{" "}
-                  <span className="text-subtle-foreground font-normal">
-                    optional
-                  </span>
+                  {tx("Tags <span>optional</span>", {
+                    span: (text) => (
+                      <span className="text-subtle-foreground font-normal">
+                        {text}
+                      </span>
+                    ),
+                  })}
                 </FormLabel>
                 <FormControl>
                   <TagPicker

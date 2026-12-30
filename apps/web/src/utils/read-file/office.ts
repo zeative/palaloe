@@ -1,5 +1,6 @@
 import { toTable } from "./table";
 import { type TZip, openZip } from "./zip";
+import { t } from "@/i18n";
 
 /**
  * Word and Excel files as text the AI can be given: headings stay headings,
@@ -56,7 +57,7 @@ const LIST = /^(?:list|daftar)/i;
 export async function readDocx(file: Blob): Promise<string> {
   const zip = await openZip(file);
   const xml = await zip("word/document.xml");
-  if (xml === null) throw new Error("This is not a Word document.");
+  if (xml === null) throw new Error(t("This is not a Word document."));
   const out: string[] = [];
   let paragraph = "";
   let level = 0;
@@ -175,7 +176,7 @@ export async function readXlsx(file: Blob): Promise<string> {
   const sheets = zip.names
     .filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-  if (sheets.length === 0) throw new Error("This is not an Excel file.");
+  if (sheets.length === 0) throw new Error(t("This is not an Excel file."));
   const names: string[] = [];
   walk(
     (await zip("xl/workbook.xml")) ?? "",
@@ -232,7 +233,7 @@ export async function readXlsx(file: Blob): Promise<string> {
     if (!table) continue;
     parts.push(
       sheets.length > 1
-        ? `## ${names[i] ?? `Sheet ${i + 1}`}\n\n${table}`
+        ? `## ${names[i] ?? t("Sheet {n}", { n: i + 1 })}\n\n${table}`
         : table,
     );
   }

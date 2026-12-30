@@ -6,6 +6,7 @@ import {
 } from "@palaloe/contracts";
 import Link from "next/link";
 import type { TPlatform } from "@/constants/platforms";
+import { t, tx } from "@/i18n";
 import type { TChat } from "@/services/inbox";
 import type { TSnippetChannel } from "@/services/snippet/types";
 import { UPLOAD_TYPES } from "@/services/upload";
@@ -81,7 +82,8 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
 
 /** The customer's number or handle, when it is one a person can read. */
 export function addressOf({ platform, contact }: TChat): string | undefined {
-  if (contact?.isGroup) return platform === "DISCORD" ? "Channel" : "Group";
+  if (contact?.isGroup)
+    return platform === "DISCORD" ? t("Channel") : t("Group");
   if (platform === "WHATSAPP")
     return contact?.noWhatsapp
       ? formatWhatsappNumber(contact.noWhatsapp)
@@ -109,40 +111,47 @@ export function replyLock(
   if (account && !account.canSend && platform !== "SHOPEE")
     return <Disconnected account={account} />;
   if (platform === "SHOPEE")
-    return "Shopee hasn't opened its reply API yet. Answer this buyer in Seller Centre.";
+    return t(
+      "Shopee hasn't opened its reply API yet. Answer this buyer in Seller Centre.",
+    );
   // Written to because of a comment: one message, until they answer.
   if (platform === "TIKTOK" && !lastInboundAt)
-    return "TikTok opens replies once they write back.";
+    return t("TikTok opens replies once they write back.");
   if (!BEHAVIOUR[platform].replyWindow) return null;
   if (chat.channel && isViaPhone(chat.channel)) return null;
   if (lastInboundAt && now - Date.parse(lastInboundAt) < CRM_REPLY_WINDOW_MS)
     return null;
 
   const reason = lastInboundAt
-    ? "Replies close 24 hours after their last message."
-    : "This customer hasn't written to you yet.";
+    ? t("Replies close 24 hours after their last message.")
+    : t("This customer hasn't written to you yet.");
   return platform === "WHATSAPP" ? (
     <>
-      {reason} Reach them with a{" "}
-      <Link
-        href="/whatsapp/campaigns"
-        className="text-foreground font-medium underline-offset-4 hover:underline"
-      >
-        template campaign
-      </Link>
-      .
+      {tx("{reason} Reach them with a <link>template campaign</link>.", {
+        reason,
+        link: (text) => (
+          <Link
+            href="/whatsapp/campaigns"
+            className="text-foreground font-medium underline-offset-4 hover:underline"
+          >
+            {text}
+          </Link>
+        ),
+      })}
     </>
   ) : (
-    `${reason} Instagram opens replies once they write.`
+    t("{reason} Instagram opens replies once they write.", { reason })
   );
 }
 
 /** Why the AI cannot answer here by itself, or undefined. */
 export function aiOff(chat: TChat): string | undefined {
-  if (chat.platform === "SHOPEE") return "Shopee doesn't allow AI replies";
+  if (chat.platform === "SHOPEE") return t("Shopee doesn't allow AI replies");
   if (!chat.channel?.chatbotEnabled)
-    return "AI replies are off for this account. Turn them on under AI, Chats.";
+    return t(
+      "AI replies are off for this account. Turn them on under AI, Chats.",
+    );
   if (chat.contact?.isGroup && !chat.channel.answersGroups)
-    return "The AI doesn't answer in groups. Turn it on under AI, Chats.";
+    return t("The AI doesn't answer in groups. Turn it on under AI, Chats.");
   return undefined;
 }

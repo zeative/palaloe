@@ -2,7 +2,8 @@
 
 import type { TCrmOverview, TCrmVolumePoint } from "@palaloe/contracts";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { nf } from "@/utils/format";
+import { datesIn, inWords, t } from "@/i18n";
+import { nf, formatClock } from "@/utils/format";
 
 /** How it is drawn, in pixels. */
 const HEIGHT = 312;
@@ -12,24 +13,31 @@ const GAP = 3;
 const LEAST_SLOT = 7;
 const MOST_BAR = 14;
 
-export const WHO = [
-  { key: "incoming", name: "Customers", color: "var(--chart-customers)" },
-  { key: "ai", name: "AI", color: "var(--chart-ai)" },
-  { key: "agent", name: "Team", color: "var(--chart-team)" },
-] as const;
+export const WHO = inWords(
+  () =>
+    [
+      {
+        key: "incoming",
+        name: t("Customers"),
+        color: "var(--chart-customers)",
+      },
+      { key: "ai", name: "AI", color: "var(--chart-ai)" },
+      { key: "agent", name: t("Team"), color: "var(--chart-team)" },
+    ] as const,
+);
 
 const TIME_ZONE = "Asia/Jakarta";
 const say = (options: Intl.DateTimeFormatOptions) => {
-  const format = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TIME_ZONE,
-    ...options,
-  });
-  return (at: string | number) => format.format(new Date(at));
+  const format = inWords(
+    () =>
+      new Intl.DateTimeFormat(datesIn(), { timeZone: TIME_ZONE, ...options }),
+  );
+  return (at: string | number) => format().format(new Date(at));
 };
 const dayName = say({ weekday: "short", day: "numeric", month: "short" });
 const dayMonth = say({ day: "numeric", month: "short" });
 const weekday = say({ weekday: "short" });
-const clock = say({ hour: "2-digit", minute: "2-digit" });
+const clock = (at: string | number) => formatClock(new Date(at).toISOString());
 
 const STEP_HOURS = { hour: 1, quarter: 6, day: 24 } as const;
 
@@ -89,7 +97,7 @@ function marks(points: TCrmVolumePoint[], hours: number, slot: number) {
     out.push({
       i,
       text: isToday
-        ? "Today"
+        ? t("Today")
         : days <= 7
           ? weekday(point.at)
           : dayMonth(point.at),
@@ -154,7 +162,9 @@ export function Wave({ data }: { data: Pick<TCrmOverview, "trend" | "step"> }) {
           width={width}
           height={HEIGHT}
           role="img"
-          aria-label="Messages over time: customers above the line, replies below. Use the arrow keys to read it."
+          aria-label={t(
+            "Messages over time: customers above the line, replies below. Use the arrow keys to read it.",
+          )}
           tabIndex={0}
           onPointerMove={move}
           onPointerLeave={() => setAt(null)}
@@ -266,7 +276,7 @@ export function Wave({ data }: { data: Pick<TCrmOverview, "trend" | "step"> }) {
               </span>
             ) : null}
           </p>
-          {WHO.map(({ key, name, color }) => (
+          {WHO().map(({ key, name, color }) => (
             <p key={key} className="flex h-5 items-center gap-2">
               <span
                 aria-hidden

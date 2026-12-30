@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AddWord, WordList, nextColour } from "@/components/word-list";
+import { t } from "@/i18n";
 import {
   useCurrency,
   useDealStageActions,
@@ -26,11 +27,11 @@ export function DealStagesView() {
   const actions = useDealStageActions();
   return (
     <Page narrow>
-      <Section id="deal-stages" title="Stages">
+      <Section id="deal-stages" title={t("Stages")}>
         <WordList
           words={stages}
           // Someone may have deals there: they are moved, and nothing is lost.
-          loses={() => "Deals there go to the first stage that is left."}
+          loses={() => t("Deals there go to the first stage that is left.")}
           onOrder={actions.order.mutate}
           onChange={({ id, colour }, next) =>
             actions.save.mutate({
@@ -42,7 +43,7 @@ export function DealStagesView() {
           onRemove={({ id }) => actions.remove.mutateAsync(id)}
         >
           <AddWord
-            label="Add a stage"
+            label={t("Add a stage")}
             onAdd={(name) =>
               actions.add.mutateAsync({
                 name,
@@ -52,7 +53,7 @@ export function DealStagesView() {
           />
         </WordList>
       </Section>
-      <Section id="currency" title="Currency">
+      <Section id="currency" title={t("Currency")}>
         <Currency onChange={actions.setCurrency.mutate} />
       </Section>
     </Page>
@@ -79,7 +80,7 @@ function Currency({ onChange }: { onChange: (code: string) => void }) {
   );
   return (
     <Select value={currency} onValueChange={onChange} disabled={!canEdit}>
-      <SelectTrigger aria-label="Currency" className="w-72 max-w-full">
+      <SelectTrigger aria-label={t("Currency")} className="w-72 max-w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

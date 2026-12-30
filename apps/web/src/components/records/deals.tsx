@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { inWords, t } from "@/i18n";
 import {
   useCurrency,
   useDealActions,
@@ -34,7 +35,7 @@ import {
 import { useMay } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
-import { money, symbolOf } from "@/utils/format";
+import { money, nf, symbolOf } from "@/utils/format";
 import { DueText } from "./due";
 import { Person } from "./person-picker";
 import { ContactPicker } from "./record-picker";
@@ -55,10 +56,12 @@ export function Amount({
   );
 }
 
-const OVER: Record<Exclude<TDealStatus, "open">, [string, string, string]> = {
-  won: ["Won", "solar:cup-star-bold", "text-success"],
-  lost: ["Lost", "solar:close-circle-bold", "text-destructive"],
-};
+const OVER = inWords(
+  (): Record<Exclude<TDealStatus, "open">, [string, string, string]> => ({
+    won: [t("Won"), "solar:cup-star-bold", "text-success"],
+    lost: [t("Lost"), "solar:close-circle-bold", "text-destructive"],
+  }),
+);
 
 /** Where it stands: its stage, or how it ended. */
 export function DealState({
@@ -70,7 +73,7 @@ export function DealState({
 }) {
   const stage = useDealStage(stageId);
   if (status !== "open") {
-    const [name, icon, tone] = OVER[status];
+    const [name, icon, tone] = OVER()[status];
     return (
       <span className={cn("flex items-center gap-1.5", className)}>
         <Icon
@@ -103,7 +106,7 @@ export function DealCard({ deal }: { deal: TDeal }) {
           <Icon
             icon="solar:sparkles-linear"
             className="text-brand-text mt-0.75 size-3.5 shrink-0"
-            aria-label="Nobody on the team made it"
+            aria-label={t("Nobody on the team made it")}
           />
         ) : null}
       </span>
@@ -163,7 +166,7 @@ export function StagePath({
       : -1;
   return (
     <ol
-      aria-label="Stage"
+      aria-label={t("Stage")}
       className="custom-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 py-1"
     >
       {stages.map(({ id, name }, i) => (
@@ -222,7 +225,7 @@ export function LostDialog({
     >
       <DialogContent className="max-w-sm" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Why was it lost?</DialogTitle>
+          <DialogTitle>{t("Why was it lost?")}</DialogTitle>
         </DialogHeader>
         <form
           className="flex flex-col gap-4"
@@ -242,14 +245,14 @@ export function LostDialog({
             autoFocus
             value={reason}
             maxLength={300}
-            aria-label="Why it was lost"
-            placeholder="Too expensive, bought elsewhere…"
+            aria-label={t("Why it was lost")}
+            placeholder={t("Too expensive, bought elsewhere…")}
             onChange={(event) => setReason(event.target.value)}
           />
           <DialogFooter>
             <DialogCancel onClick={onClose} />
             <Button type="submit" size="sm">
-              Lost
+              {t("Lost")}
             </Button>
           </DialogFooter>
         </form>
@@ -275,7 +278,7 @@ export function AddDealDialog({
     <Dialog open={initial !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>New deal</DialogTitle>
+          <DialogTitle>{t("New deal")}</DialogTitle>
         </DialogHeader>
         {initial ? (
           <DealForm initial={initial} onClose={onClose} onAdded={onAdded} />
@@ -326,22 +329,22 @@ function DealForm({
       }}
     >
       {initial.contact ? null : (
-        <Field label="Contact" optional>
+        <Field label={t("Contact")} optional>
           <ContactPicker boxed value={contact} onChange={setContact} />
         </Field>
       )}
-      <Field id="deal-name" label="Deal">
+      <Field id="deal-name" label={t("Deal")}>
         <Input
           id="deal-name"
           autoFocus
           autoComplete="off"
           value={name}
           maxLength={120}
-          placeholder={contact?.name ?? "20 linen shirts"}
+          placeholder={contact?.name ?? t("20 linen shirts")}
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Field id="deal-amount" label="Amount" optional>
+      <Field id="deal-amount" label={t("Amount")} optional>
         <div className="relative">
           <span className="text-subtle-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">
             {symbolOf(currency)}
@@ -355,7 +358,7 @@ function DealForm({
             onChange={(event) => setAmount(event.target.value)}
             onBlur={() => {
               const value = numberIn(amount);
-              if (value !== null) setAmount(value.toLocaleString("en-US"));
+              if (value !== null) setAmount(nf.format(value));
             }}
             style={{
               paddingLeft: `${symbolOf(currency).length * 0.55 + 1.25}rem`,
@@ -377,7 +380,7 @@ function DealForm({
           isLoading={add.isPending}
           disabled={!title}
         >
-          Add
+          {t("Add")}
         </Button>
       </DialogFooter>
     </form>
@@ -457,7 +460,7 @@ export function DealMoves({
             className="text-success size-4"
             aria-hidden
           />
-          Won
+          {t("Won")}
         </DropdownMenuItem>
       )}
       {deal.status === "lost" ? null : (
@@ -467,7 +470,7 @@ export function DealMoves({
             className="text-destructive size-4"
             aria-hidden
           />
-          Lost
+          {t("Lost")}
         </DropdownMenuItem>
       )}
     </>
@@ -501,7 +504,7 @@ export function useAddDeal(initial: TNew) {
   const canEdit = useMay()("deals", "edit");
   return {
     button: canEdit ? (
-      <PlusButton label="New deal" onClick={() => setIsOpen(true)} />
+      <PlusButton label={t("New deal")} onClick={() => setIsOpen(true)} />
     ) : null,
     dialog: (
       <AddDealDialog

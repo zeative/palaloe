@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import { t } from "@/i18n";
 import { useFields } from "@/services/fields";
 import { useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -56,7 +57,7 @@ export function AddField() {
       className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:h-10 flex h-7 w-fit items-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >
       <Icon icon="solar:add-linear" className="size-3.5" aria-hidden />
-      Field
+      {t("Field")}
     </Link>
   );
 }
@@ -119,7 +120,7 @@ function Value({
             className={cn(VALUE, PRESS, "truncate text-left")}
           >
             {value === undefined ? (
-              <span className="text-subtle-foreground">Add</span>
+              <span className="text-subtle-foreground">{t("Add")}</span>
             ) : (
               String(value)
             )}
@@ -136,7 +137,7 @@ function Value({
                 <Icon
                   icon="solar:check-linear"
                   className="size-3.5"
-                  aria-label="Now"
+                  aria-label={t("Now")}
                 />
               ) : null}
             </DropdownMenuItem>
@@ -146,7 +147,7 @@ function Value({
               className="text-muted-foreground"
               onSelect={() => onChange(null)}
             >
-              None
+              {t("None")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -161,7 +162,7 @@ function Value({
           href={text}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Open ${name}`}
+          aria-label={t("Open {name}", { name })}
           className="text-subtle-foreground hover:text-foreground grid size-7 shrink-0 place-items-center"
         >
           <Icon

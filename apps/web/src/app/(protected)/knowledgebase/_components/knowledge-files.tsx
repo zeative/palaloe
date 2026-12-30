@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Icon } from "@/components/icon";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { t } from "@/i18n";
 import { UPLOAD_TYPES, uploadFile } from "@/services/upload";
 import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
@@ -69,7 +70,11 @@ export function useKnowledgeFiles(saved: TCrmKnowledgeFile[]) {
     const room = CRM_KNOWLEDGE_FILES_MAX - value.length - uploading;
     const files = [...(picked ?? [])];
     if (files.length > room)
-      toast.error(`At most ${CRM_KNOWLEDGE_FILES_MAX} files`);
+      toast.error(
+        t("At most {max} files", {
+          max: CRM_KNOWLEDGE_FILES_MAX,
+        }),
+      );
     const taken = files.slice(0, Math.max(0, room));
     setUploading((count) => count + taken.length);
     const kept = await Promise.all(
@@ -136,15 +141,17 @@ export function KnowledgeFiles({
             onKeyDown={(event) =>
               event.key === "Enter" && event.preventDefault()
             }
-            placeholder="What is it?"
-            aria-label={`What ${file.filename} is`}
+            placeholder={t("What is it?")}
+            aria-label={t("What {name} is", { name: file.filename })}
             aria-invalid={!file.name.trim()}
           />
           <button
             type="button"
             disabled={disabled}
             onClick={() => set(value.filter((_, at) => at !== i))}
-            aria-label={`Remove ${file.name || file.filename}`}
+            aria-label={t("Remove {name}", {
+              name: file.name || file.filename,
+            })}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-10 grid size-8 shrink-0 place-items-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
           >
             <Icon icon="solar:close-linear" className="size-4" aria-hidden />
@@ -180,7 +187,7 @@ export function KnowledgeFiles({
               aria-hidden
             />
           )}
-          Photo or file
+          {t("Photo or file")}
         </button>
       )}
       <input

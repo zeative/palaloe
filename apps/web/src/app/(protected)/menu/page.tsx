@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { Menu } from "./_components/menu";
 
-export const metadata: Metadata = { title: "Menu" };
+export const generateMetadata = titled("Menu");
 
 export default function Page() {
   return <Menu />;

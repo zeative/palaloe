@@ -44,6 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PLATFORM_META, logoOf } from "@/constants/platforms";
+import { said, t, tn } from "@/i18n";
 import {
   type TChat,
   type TChatMessage,
@@ -115,7 +116,7 @@ function NewMark({ count }: { count: number }) {
   return (
     <p className="text-brand-text text-2xs mt-4 flex items-center gap-3 font-semibold">
       <span className="bg-brand/50 h-px flex-1" />
-      {count === 1 ? "1 new message" : `${count} new messages`}
+      {tn(count, "{n} new message", "{n} new messages")}
       <span className="bg-brand/50 h-px flex-1" />
     </p>
   );
@@ -131,7 +132,7 @@ export function HandoffEvent({ reason }: { reason: string | null }) {
           className="size-3.5 shrink-0"
           aria-hidden
         />
-        The AI handed this over
+        {t("The AI handed this over")}
       </p>
       {reason ? (
         <p className="text-muted-foreground text-xs text-balance break-words">
@@ -206,7 +207,7 @@ export function Thread({
 
   const { contact, messages, platform } = chat;
   const behaviour = BEHAVIOUR[platform];
-  const customerName = contact?.name ?? "Unknown";
+  const customerName = contact?.name ?? t("Unknown");
   const avatarUrl = contact?.avatarUrl;
   // Many people under one name: it has no stage and no orders, and the AI only
   // where it was let in.
@@ -291,9 +292,9 @@ export function Thread({
       { status: "RESOLVED" },
       {
         onSuccess: () =>
-          toast.success("Chat ended", {
+          toast.success(t("Chat ended"), {
             action: {
-              label: "Undo",
+              label: t("Undo"),
               onClick: () => setHandling.mutate({ status, assignedTo }),
             },
           }),
@@ -365,7 +366,7 @@ export function Thread({
   const handle = !canReply ? null : handler.kind === "mine" ? (
     <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
       <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
-      End chat
+      {t("End chat")}
     </Button>
   ) : (
     <Button
@@ -378,7 +379,7 @@ export function Thread({
       className="rounded-lg max-md:h-9"
       onClick={takeOver}
     >
-      {handler.kind === "ended" ? "Reopen" : "Take over"}
+      {handler.kind === "ended" ? t("Reopen") : t("Take over")}
     </Button>
   );
 
@@ -411,9 +412,11 @@ export function Thread({
       </div>
 
       {handedOver ? (
-        <DetailsSection title="Handed over by the AI">
+        <DetailsSection title={t("Handed over by the AI")}>
           <p className="text-sm break-words">
-            {escalationReason ?? "It gave no reason."}
+            {escalationReason
+              ? said(escalationReason)
+              : t("It gave no reason.")}
           </p>
           {chat.escalatedAt ? (
             <p className="text-subtle-foreground text-xs">
@@ -424,20 +427,20 @@ export function Thread({
       ) : null}
 
       <DetailsSection
-        title={isGroup ? "Chat" : "Contact"}
+        title={isGroup ? t("Chat") : t("Contact")}
         action={
           isGroup || !contact || !may("contacts") ? null : (
             <Link
               href={`/contacts/${contact.id}`}
               className="text-muted-foreground hover:text-foreground touch:-my-3 touch:-mr-3 touch:p-3 text-xs font-medium transition-colors"
             >
-              Open
+              {t("Open")}
             </Link>
           )
         }
       >
         <dl className="flex flex-col gap-1">
-          <Fact label="Assigned to">
+          <Fact label={t("Assigned to")}>
             <Select
               disabled={!canReply}
               value={chat.assignedTo ?? NOBODY}
@@ -450,16 +453,16 @@ export function Thread({
             >
               <SelectTrigger
                 className="hover:bg-accent data-[state=open]:bg-accent touch:h-10 h-7 w-auto max-w-full border-0 bg-transparent px-2 shadow-none"
-                aria-label="Assigned to"
+                aria-label={t("Assigned to")}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NOBODY}>Nobody yet</SelectItem>
+                <SelectItem value={NOBODY}>{t("Nobody yet")}</SelectItem>
                 {team.map((person) => (
                   <SelectItem key={person.id} value={person.id}>
                     {person.id === user.id
-                      ? `${person.fullName} (you)`
+                      ? t("{name} (you)", { name: person.fullName })
                       : person.fullName}
                   </SelectItem>
                 ))}
@@ -468,14 +471,14 @@ export function Thread({
           </Fact>
           {isGroup ? null : (
             <>
-              <Fact label="Stage">
+              <Fact label={t("Stage")}>
                 <StagePicker
-                  label="Stage"
+                  label={t("Stage")}
                   value={contact?.stageId ?? null}
                   onChange={(stageId) => sortBy({ stageId })}
                 />
               </Fact>
-              <Fact label="Tags">
+              <Fact label={t("Tags")}>
                 <TagPicker
                   value={contact?.tags ?? []}
                   onChange={(tags) => sortBy({ tags })}
@@ -488,25 +491,29 @@ export function Thread({
       </DetailsSection>
 
       {contact && !isGroup && may("deals") ? (
-        <DetailsSection title="Deals" action={newDeal.button}>
+        <DetailsSection title={t("Deals")} action={newDeal.button}>
           <DealsOf contactId={contact.id} />
         </DetailsSection>
       ) : null}
       {contact && !isGroup && may("tasks") ? (
-        <DetailsSection title="Tasks">
+        <DetailsSection title={t("Tasks")}>
           <TasksOf contactId={contact.id} />
         </DetailsSection>
       ) : null}
 
       {contact && !isGroup && customer?.connected !== false ? (
         <DetailsSection
-          title="Orders"
+          title={t("Orders")}
           count={customer?.orderCount}
           action={
             customer?.paidTotal ? (
               <span className="text-muted-foreground text-xs tabular-nums">
-                {money(customer.paidTotal.amount, customer.paidTotal.currency)}{" "}
-                paid
+                {t("{amount} paid", {
+                  amount: money(
+                    customer.paidTotal.amount,
+                    customer.paidTotal.currency,
+                  ),
+                })}
               </span>
             ) : null
           }
@@ -531,7 +538,7 @@ export function Thread({
               variant="ghost"
               size="icon"
               className="text-muted-foreground max-md:text-foreground size-7 max-md:rounded-full lg:hidden"
-              aria-label="Back to chats"
+              aria-label={t("Back to chats")}
               onClick={onClose}
             >
               <Icon
@@ -542,7 +549,7 @@ export function Thread({
             {/* On a phone the name is what opens the details. */}
             <button
               type="button"
-              aria-label={`Details of ${customerName}`}
+              aria-label={t("Details of {name}", { name: customerName })}
               onClick={() => setOnSheet(true)}
               className="active:bg-accent focus-visible:ring-ring/50 absolute inset-y-1.5 right-24 left-12 rounded-xl focus-visible:ring-2 focus-visible:outline-none md:hidden"
             />
@@ -575,8 +582,7 @@ export function Thread({
                 <span className="truncate tabular-nums">{subtitle}</span>
                 {customer && customer.orderCount > 0 ? (
                   <span className="tabular-nums">
-                    · {customer.orderCount}{" "}
-                    {customer.orderCount === 1 ? "order" : "orders"}
+                    · {tn(customer.orderCount, "{n} order", "{n} orders")}
                   </span>
                 ) : null}
               </p>
@@ -596,8 +602,8 @@ export function Thread({
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground hidden size-7 xl:inline-flex"
-                title={showDetails ? "Hide details" : "Show details"}
-                aria-label="Customer details"
+                title={showDetails ? t("Hide details") : t("Show details")}
+                aria-label={t("Customer details")}
                 aria-pressed={showDetails}
                 onClick={toggleDetails}
               >
@@ -609,8 +615,8 @@ export function Thread({
                     variant="ghost"
                     size="icon"
                     className="text-muted-foreground size-7 max-md:hidden xl:hidden"
-                    title="Customer details"
-                    aria-label="Customer details"
+                    title={t("Customer details")}
+                    aria-label={t("Customer details")}
                   >
                     <Icon icon="solar:panel-right-linear" />
                   </Button>
@@ -619,9 +625,11 @@ export function Thread({
                   side="right"
                   className="w-80 max-w-[88vw] overflow-y-auto p-0"
                 >
-                  <SheetTitle className="sr-only">Customer details</SheetTitle>
+                  <SheetTitle className="sr-only">
+                    {t("Customer details")}
+                  </SheetTitle>
                   <SheetDescription className="sr-only">
-                    Contact, orders and what the AI learned
+                    {t("Contact, orders and what the AI learned")}
                   </SheetDescription>
                   {details}
                 </SheetContent>
@@ -634,8 +642,8 @@ export function Thread({
                       variant="ghost"
                       size="icon"
                       className="text-muted-foreground size-7 max-md:rounded-full"
-                      title="More"
-                      aria-label="Conversation options"
+                      title={t("More")}
+                      aria-label={t("Conversation options")}
                     >
                       <Icon
                         icon="solar:menu-dots-bold"
@@ -647,7 +655,7 @@ export function Thread({
                     {isGroup && isWithoutAi ? null : (
                       <>
                         <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
-                          Who replies
+                          {t("Who replies")}
                         </DropdownMenuLabel>
                         <DropdownMenuRadioGroup
                           value={chat.status === "AI_HANDLED" ? "ai" : "you"}
@@ -659,10 +667,10 @@ export function Thread({
                             value="ai"
                             disabled={!!aiOff(chat)}
                           >
-                            The AI
+                            {t("The AI")}
                           </DropdownMenuRadioItem>
                           <DropdownMenuRadioItem value="you">
-                            You
+                            {t("You")}
                           </DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator />
@@ -674,7 +682,7 @@ export function Thread({
                                 className="size-4"
                                 aria-hidden
                               />
-                              Open contact
+                              {t("Open contact")}
                             </Link>
                           </DropdownMenuItem>
                         ) : null}
@@ -687,7 +695,7 @@ export function Thread({
                           className="size-4"
                           aria-hidden
                         />
-                        End chat
+                        {t("End chat")}
                       </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuSeparator />
@@ -700,7 +708,7 @@ export function Thread({
                         className="size-4"
                         aria-hidden
                       />
-                      Delete messages
+                      {t("Delete messages")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -755,7 +763,9 @@ export function Thread({
                       ))}
                     </Run>
                     {run.at(-1)!.id === handoffId ? (
-                      <HandoffEvent reason={escalationReason} />
+                      <HandoffEvent
+                        reason={escalationReason && said(escalationReason)}
+                      />
                     ) : null}
                   </Fragment>
                 ))}
@@ -776,7 +786,7 @@ export function Thread({
                   className="size-3.5"
                   aria-hidden
                 />
-                Latest messages
+                {t("Latest messages")}
               </button>
             ) : null}
             {canReply ? (
@@ -785,12 +795,12 @@ export function Thread({
                 platform={platform}
                 placeholder={
                   locked
-                    ? "Replies are closed"
+                    ? t("Replies are closed")
                     : chat.status === "AI_HANDLED" && !isGroup
-                      ? "Write to take over…"
+                      ? t("Write to take over…")
                       : isGroup
-                        ? `Message ${customerName}…`
-                        : "Write a reply…"
+                        ? t("Message {name}…", { name: customerName })
+                        : t("Write a reply…")
                 }
                 locked={locked}
                 natives={nativesOf(chat)}
@@ -836,7 +846,7 @@ export function Thread({
       </div>
 
       <aside
-        aria-label="Customer details"
+        aria-label={t("Customer details")}
         className={cn(
           "custom-scrollbar hidden w-72 shrink-0 overflow-y-auto border-l",
           showDetails && "xl:block",
@@ -851,7 +861,7 @@ export function Thread({
         onOpenChange={setClearing}
         onConfirm={async () => {
           await clearMessages.mutateAsync(chat.id);
-          toast.success("Messages deleted");
+          toast.success(t("Messages deleted"));
         }}
       />
       {editing ? (
@@ -865,9 +875,9 @@ export function Thread({
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete for everyone?"
-        description="It goes from the customer's phone too."
-        confirmLabel="Delete"
+        title={t("Delete for everyone?")}
+        description={t("It goes from the customer's phone too.")}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         onConfirm={() => {
           if (deleting) change.mutate({ id: deleting.id, content: null });

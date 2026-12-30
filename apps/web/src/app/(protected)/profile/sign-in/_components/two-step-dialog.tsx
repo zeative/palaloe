@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 import {
   WAYS_KEY,
   renewRecoveryCodes,
@@ -80,12 +81,12 @@ function SetUp({ start, onDone, onClose }: TPart & { start: TTwoStepStart }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Scan it with your app</DialogTitle>
+        <DialogTitle>{t("Scan it with your app")}</DialogTitle>
       </DialogHeader>
       <div className="flex flex-col items-center gap-4">
         <QrCode text={start.link} />
         <div className="w-full">
-          <CopyValue label="Or type this" value={start.secret} />
+          <CopyValue label={t("Or type this")} value={start.secret} />
         </div>
       </div>
       <form
@@ -96,7 +97,7 @@ function SetUp({ start, onDone, onClose }: TPart & { start: TTwoStepStart }) {
           turnOn.mutate({ code });
         }}
       >
-        <Label htmlFor="two-step-code">The code it shows</Label>
+        <Label htmlFor="two-step-code">{t("The code it shows")}</Label>
         <Input
           id="two-step-code"
           inputMode="numeric"
@@ -129,7 +130,7 @@ function SetUp({ start, onDone, onClose }: TPart & { start: TTwoStepStart }) {
           isLoading={turnOn.isPending}
           disabled={!code}
         >
-          Turn on
+          {t("Turn on")}
         </Button>
       </DialogFooter>
     </>
@@ -145,10 +146,10 @@ function Renew({ onDone, onClose }: TPart) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Make new recovery codes?</DialogTitle>
+        <DialogTitle>{t("Make new recovery codes?")}</DialogTitle>
       </DialogHeader>
       <p className="text-muted-foreground text-sm">
-        {error ? error.message : "The old ones stop working."}
+        {error ? error.message : t("The old ones stop working.")}
       </p>
       <DialogFooter>
         <DialogCancel onClick={onClose} disabled={renew.isPending} />
@@ -157,7 +158,7 @@ function Renew({ onDone, onClose }: TPart) {
           isLoading={renew.isPending}
           onClick={() => renew.mutate()}
         >
-          Make them
+          {t("Make them")}
         </Button>
       </DialogFooter>
     </>
@@ -171,7 +172,7 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const text = codes.join("\n");
   const save = () => {
     const file = new Blob(
-      [`${name} recovery codes for ${email}\n\n${text}\n`],
+      [`${t("{name} recovery codes for {email}", { name, email })}\n\n${text}`],
       {
         type: "text/plain",
       },
@@ -185,9 +186,11 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Keep these recovery codes</DialogTitle>
+        <DialogTitle>{t("Keep these recovery codes")}</DialogTitle>
         <p className="text-muted-foreground text-sm">
-          Without your phone, each signs you in once. They are not shown again.
+          {t(
+            "Without your phone, each signs you in once. They are not shown again.",
+          )}
         </p>
       </DialogHeader>
       <div className="bg-muted relative rounded-xl px-4 py-3.5">
@@ -198,7 +201,7 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
         </ol>
         <CopyButton
           value={text}
-          label="the codes"
+          label={t("the codes")}
           className="absolute top-1.5 right-1.5"
         />
       </div>
@@ -209,10 +212,10 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
             className="size-4"
             aria-hidden
           />
-          Save as a file
+          {t("Save as a file")}
         </Button>
         <Button size="sm" onClick={onClose}>
-          I have them
+          {t("I have them")}
         </Button>
       </DialogFooter>
     </>
@@ -230,7 +233,7 @@ function QrCode({ text }: { text: string }) {
   return (
     <svg
       role="img"
-      aria-label="QR code for your authenticator app"
+      aria-label={t("QR code for your authenticator app")}
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
       className="size-48 rounded-xl bg-white fill-[#1a1a18] p-3 ring-1 ring-black/5"

@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { accessOf, can, type TAccess, type TUser } from "@palaloe/contracts";
+import {
+  accessOf,
+  can,
+  isLanguage,
+  type TAccess,
+  type TUser,
+} from "@palaloe/contracts";
 import { ulid } from "ulid";
 import { requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
@@ -22,6 +28,7 @@ export type Caller = {
   role: string;
   roleName: string;
   access: TAccess;
+  language: string | null;
   sessionId: string;
   sessionExpiresAt: Date;
   /** When they last showed who they are. */
@@ -65,7 +72,7 @@ export async function find(token: string): Promise<Caller | null> {
   // One question to the database, where Prisma would ask two: every request
   // starts here.
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
-    SELECT u.id, u."fullName", u.email, u.role, u."createdAt",
+    SELECT u.id, u."fullName", u.email, u.role, u.language, u."createdAt",
       r.name AS "roleName", r.access,
       s.id AS "sessionId", s."expiresAt", s."lastSeenAt", s."provenAt"
     FROM "Session" s JOIN "User" u ON u.id = s."userId"
@@ -87,16 +94,17 @@ export async function find(token: string): Promise<Caller | null> {
       },
     });
   }
-  const { id, fullName, email, role, roleName, createdAt, sessionId } = session;
+  const { id, fullName, email, role, roleName, language } = session;
   return {
     id,
     fullName,
     email,
     role,
     roleName,
+    language,
     access: accessOf(role, session.access),
-    createdAt,
-    sessionId,
+    createdAt: session.createdAt,
+    sessionId: session.sessionId,
     sessionExpiresAt: expiresAt,
     provenAt: session.provenAt,
   };
@@ -150,6 +158,7 @@ export const userView = ({
   fullName,
   email,
   role,
+  language,
   createdAt,
   teamRole,
 }: {
@@ -157,6 +166,7 @@ export const userView = ({
   fullName: string;
   email: string;
   role: string;
+  language: string | null;
   createdAt: Date;
   teamRole: { name: string; access: unknown };
 }): TUser => ({
@@ -167,6 +177,7 @@ export const userView = ({
   roleName: teamRole.name,
   access: accessOf(role, teamRole.access),
   createdAt: createdAt.toISOString(),
+  language: isLanguage(language) ? language : null,
 });
 
 /** The same of whoever is asking. */

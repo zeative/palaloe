@@ -15,6 +15,7 @@ import { Icon } from "@/components/icon";
 import { useTeam } from "@/components/inbox/handler";
 import { Dot, StageBadge, TagBadge } from "@/components/labels";
 import { logoOf } from "@/constants/platforms";
+import { inWords, t } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { useDealStage } from "@/services/deals";
 import { cn } from "@/utils/classname";
@@ -23,117 +24,131 @@ import { cn } from "@/utils/classname";
 
 type TLook = { icon: string; label: string };
 
-export const TRIGGERS: Record<TAutomationTrigger, TLook> = {
-  comment: { icon: "solar:chat-square-like-linear", label: "New comment" },
+export const TRIGGERS = inWords((): Record<TAutomationTrigger, TLook> => ({
+  comment: { icon: "solar:chat-square-like-linear", label: t("New comment") },
   "first-message": {
     icon: "solar:hand-shake-linear",
-    label: "First message",
+    label: t("First message"),
   },
-  message: { icon: "solar:chat-round-dots-linear", label: "Any message" },
-  "missed-call": { icon: "solar:phone-calling-linear", label: "Missed call" },
-  stage: { icon: "solar:flag-linear", label: "Contact stage" },
-  tag: { icon: "solar:tag-linear", label: "New tag" },
+  message: { icon: "solar:chat-round-dots-linear", label: t("Any message") },
+  "missed-call": {
+    icon: "solar:phone-calling-linear",
+    label: t("Missed call"),
+  },
+  stage: { icon: "solar:flag-linear", label: t("Contact stage") },
+  tag: { icon: "solar:tag-linear", label: t("New tag") },
   "deal-stage": {
     icon: "solar:round-arrow-right-linear",
-    label: "Deal stage",
+    label: t("Deal stage"),
   },
-  "deal-won": { icon: "solar:cup-star-linear", label: "Deal won" },
-  "deal-lost": { icon: "solar:close-circle-linear", label: "Deal lost" },
-};
+  "deal-won": { icon: "solar:cup-star-linear", label: t("Deal won") },
+  "deal-lost": { icon: "solar:close-circle-linear", label: t("Deal lost") },
+}));
 
 /** `is` and `not`: how it reads one way and the other. */
-export const CONDITIONS: Record<
-  TConditionField,
-  TLook & { is: string; not: string }
-> = {
-  words: {
-    icon: "solar:text-field-linear",
-    label: "Words",
-    is: "any of",
-    not: "none of",
-  },
-  post: {
-    icon: "solar:gallery-minimalistic-linear",
-    label: "Post",
-    is: "is",
-    not: "isn't",
-  },
-  account: {
-    icon: "solar:plug-circle-linear",
-    label: "Account",
-    is: "is",
-    not: "isn't",
-  },
-  hours: {
-    icon: "solar:clock-circle-linear",
-    label: "Time",
-    is: "during",
-    not: "outside",
-  },
-  stage: { icon: "solar:flag-linear", label: "Stage", is: "is", not: "isn't" },
-  tag: {
-    icon: "solar:tag-linear",
-    label: "Tag",
-    is: "any of",
-    not: "none of",
-  },
-  follows: {
-    icon: "tabler:brand-instagram",
-    label: "Instagram follow",
-    is: "is",
-    not: "isn't",
-  },
-  "deal-stage": {
-    icon: "solar:round-arrow-right-linear",
-    label: "Deal stage",
-    is: "is",
-    not: "isn't",
-  },
-};
+export const CONDITIONS = inWords(
+  (): Record<TConditionField, TLook & { is: string; not: string }> => ({
+    words: {
+      icon: "solar:text-field-linear",
+      label: t("Words"),
+      is: t("any of"),
+      not: t("none of"),
+    },
+    post: {
+      icon: "solar:gallery-minimalistic-linear",
+      label: t("Post"),
+      is: t("is"),
+      not: t("isn't"),
+    },
+    account: {
+      icon: "solar:plug-circle-linear",
+      label: t("Account"),
+      is: t("is"),
+      not: t("isn't"),
+    },
+    hours: {
+      icon: "solar:clock-circle-linear",
+      label: t("Time"),
+      is: t("during"),
+      not: t("outside"),
+    },
+    stage: {
+      icon: "solar:flag-linear",
+      label: t("Stage"),
+      is: t("is"),
+      not: t("isn't"),
+    },
+    tag: {
+      icon: "solar:tag-linear",
+      label: t("Tag"),
+      is: t("any of"),
+      not: t("none of"),
+    },
+    follows: {
+      icon: "tabler:brand-instagram",
+      label: t("Instagram follow"),
+      is: t("is"),
+      not: t("isn't"),
+    },
+    "deal-stage": {
+      icon: "solar:round-arrow-right-linear",
+      label: t("Deal stage"),
+      is: t("is"),
+      not: t("isn't"),
+    },
+  }),
+);
 
-export const FOLLOW_LABEL: Record<TFollows, string> = {
-  us: "They follow us",
-  them: "We follow them",
-  both: "We follow each other",
-};
+export const FOLLOW_LABEL = inWords((): Record<TFollows, string> => ({
+  us: t("They follow us"),
+  them: t("We follow them"),
+  both: t("We follow each other"),
+}));
 
-export const ACTIONS: Record<TActionType, TLook> = {
-  message: { icon: "solar:plain-2-linear", label: "Send a message" },
+export const ACTIONS = inWords((): Record<TActionType, TLook> => ({
+  message: { icon: "solar:plain-2-linear", label: t("Send a message") },
   comment: {
     icon: "solar:chat-square-line-linear",
-    label: "Reply under the comment",
+    label: t("Reply under the comment"),
   },
-  stage: { icon: "solar:flag-linear", label: "Move to a stage" },
-  tag: { icon: "solar:tag-linear", label: "Add tags" },
-  untag: { icon: "solar:tag-linear", label: "Remove tags" },
-  assign: { icon: "solar:user-check-rounded-linear", label: "Assign to" },
-  hand: { icon: "solar:transfer-horizontal-linear", label: "Hand over to" },
-  deal: { icon: "solar:hand-money-linear", label: "Add a deal" },
-  task: { icon: "solar:check-circle-linear", label: "Add a task" },
-};
+  stage: { icon: "solar:flag-linear", label: t("Move to a stage") },
+  tag: { icon: "solar:tag-linear", label: t("Add tags") },
+  untag: { icon: "solar:tag-linear", label: t("Remove tags") },
+  assign: { icon: "solar:user-check-rounded-linear", label: t("Assign to") },
+  hand: { icon: "solar:transfer-horizontal-linear", label: t("Hand over to") },
+  deal: { icon: "solar:hand-money-linear", label: t("Add a deal") },
+  task: { icon: "solar:check-circle-linear", label: t("Add a task") },
+}));
 
 /** When a task of an automation is due. */
 export const inDays = (days: number) =>
-  days === 0 ? "that day" : days === 1 ? "a day later" : `${days} days later`;
+  days === 0
+    ? t("that day")
+    : days === 1
+      ? t("a day later")
+      : t("{n} days later", { n: days });
 
 /** Monday first, as the week goes; Sunday is 0 to a computer. */
-export const DAYS = [
-  [1, "Mon"],
-  [2, "Tue"],
-  [3, "Wed"],
-  [4, "Thu"],
-  [5, "Fri"],
-  [6, "Sat"],
-  [0, "Sun"],
-] as const;
+export const DAYS = inWords(
+  () =>
+    [
+      [1, t("Mon")],
+      [2, t("Tue")],
+      [3, t("Wed")],
+      [4, t("Thu")],
+      [5, t("Fri")],
+      [6, t("Sat")],
+      [0, t("Sun")],
+    ] as const,
+);
 
 /** "Mon–Fri", "Sat, Sun", or nothing for every day. */
 export function daysIn(days: number[]): string {
   if (days.length === 7) return "";
-  const on = DAYS.map(([day]) => days.includes(day));
+  const on = DAYS().map(([day]) => days.includes(day));
   const first = on.indexOf(true);
   const last = on.lastIndexOf(true);
-  const names = DAYS.map(([, name]) => name);
+  const names = DAYS().map(([, name]) => name);
   return last - first >= 2 && on.slice(first, last + 1).every(Boolean)
     ? `${names[first]}–${names[last]}`
     : names.filter((_, i) => on[i]).join(", ");
@@ -175,10 +190,11 @@ export function PostPicture({
 
 export function AccountName({ id }: { id: string }) {
   const account = useChannels().data?.find((one) => one.id === id);
-  if (!account) return <span className="text-subtle-foreground">Gone</span>;
+  if (!account)
+    return <span className="text-subtle-foreground">{t("Gone")}</span>;
   return (
     <span
-      title={account.canSend ? undefined : "Not connected"}
+      title={account.canSend ? undefined : t("Not connected")}
       className={cn(
         "flex min-w-0 items-center gap-1.5",
         !account.canSend && "opacity-45",
@@ -202,7 +218,7 @@ export function DealStageBadge({
   return (
     <span className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
       <Dot colour={stage?.colour} />
-      <span className="truncate">{stage?.name ?? "Gone"}</span>
+      <span className="truncate">{stage?.name ?? t("Gone")}</span>
     </span>
   );
 }
@@ -221,7 +237,7 @@ export function ConditionLine({
   one: TAutomationCondition;
   posts: TPost[];
 }) {
-  const { is, not } = CONDITIONS[one.field];
+  const { is, not } = CONDITIONS()[one.field];
   return (
     <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {one.is && one.field !== "hours" ? null : (
@@ -254,7 +270,7 @@ export function ConditionLine({
             className="size-3.5 shrink-0"
             aria-hidden
           />
-          {one.values.map((who) => FOLLOW_LABEL[who]).join(" or ")}
+          {one.values.map((who) => FOLLOW_LABEL()[who]).join(` ${t("or")} `)}
         </span>
       ) : (
         <span className="tabular-nums">
@@ -275,7 +291,7 @@ export function ActionLine({ one }: { one: TAutomationAction }) {
         {one.text}
       </span>
     );
-  const { icon, label } = ACTIONS[one.type];
+  const { icon, label } = ACTIONS()[one.type];
   return (
     <span className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
       <Icon icon={icon} className="size-4 shrink-0" aria-label={label} />
@@ -305,9 +321,9 @@ export function ActionLine({ one }: { one: TAutomationAction }) {
         <span className="text-foreground truncate">
           {one.type === "hand"
             ? one.to === "AI"
-              ? "The AI"
-              : "The team"
-            : (team.find(({ id }) => id === one.userId)?.fullName ?? "Gone")}
+              ? t("The AI")
+              : t("The team")
+            : (team.find(({ id }) => id === one.userId)?.fullName ?? t("Gone"))}
         </span>
       )}
     </span>
@@ -322,38 +338,52 @@ export const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** To start from: the hard part of the first one is to think of it. */
 export const starters = (): { label: string; draft: TDraft }[] => [
   {
-    label: "Answer “price?” with a DM",
+    label: t("Answer “price?” with a DM"),
     draft: {
       trigger: "comment",
-      conditions: [{ field: "words", is: true, values: ["price", "order"] }],
+      conditions: [
+        {
+          field: "words",
+          is: true,
+          values: [t("price"), t("order|a word a customer may write")],
+        },
+      ],
       actions: [
-        { type: "message", text: "Hi {name}! Shall I put one aside for you?" },
-        { type: "comment", text: "Check your DMs 💌" },
+        {
+          type: "message",
+          text: t("Hi {name}! Shall I put one aside for you?"),
+        },
+        { type: "comment", text: t("Check your DMs 💌") },
       ],
     },
   },
   {
-    label: "Greet new customers",
+    label: t("Greet new customers"),
     draft: {
       trigger: "first-message",
       conditions: [],
       actions: [
-        { type: "message", text: "Hi {name}, thanks for writing to us!" },
+        { type: "message", text: t("Hi {name}, thanks for writing to us!") },
       ],
     },
   },
   {
-    label: "Follow up on every deal",
+    label: t("Follow up on every deal"),
     draft: {
       trigger: "deal-stage",
       conditions: [],
       actions: [
-        { type: "task", title: "Ask {name} about it", days: 3, userId: null },
+        {
+          type: "task",
+          title: t("Ask {name} about it"),
+          days: 3,
+          userId: null,
+        },
       ],
     },
   },
   {
-    label: "Say when you're back",
+    label: t("Say when you're back"),
     draft: {
       trigger: "message",
       conditions: [
@@ -369,20 +399,20 @@ export const starters = (): { label: string; draft: TDraft }[] => [
       actions: [
         {
           type: "message",
-          text: "We're closed right now, and back at 9 tomorrow morning.",
+          text: t("We're closed right now, and back at 9 tomorrow morning."),
         },
       ],
     },
   },
   {
-    label: "Write back after a missed call",
+    label: t("Write back after a missed call"),
     draft: {
       trigger: "missed-call",
       conditions: [],
       actions: [
         {
           type: "message",
-          text: "Sorry we missed your call, {name}. How can we help?",
+          text: t("Sorry we missed your call, {name}. How can we help?"),
         },
       ],
     },

@@ -1,6 +1,7 @@
 import type { TConnection, TConnectionFieldName } from "@palaloe/contracts";
 import { REPOSITORY } from "@/constants/brand";
 import { PLATFORM_META } from "@/constants/platforms";
+import { inWords, t } from "@/i18n";
 
 /**
  * What the owner reads while connecting a service. For every value: what the
@@ -97,495 +98,515 @@ export const META_PAGES = {
     "https://business.facebook.com/latest/whatsapp_manager/phone-numbers/",
 } as const;
 
-const APP_FIELDS = {
-  appId: {
-    label: "App ID",
-    where: "Your apps",
-    url: MY_APPS,
-    placeholder: "1234567890123456",
-    inputMode: "numeric",
-  },
-  appSecret: {
-    label: "App secret",
-    where: "App settings, Basic",
-    url: inApp("settings/basic/"),
-  },
-} satisfies Record<string, TFieldGuide>;
+const APP_FIELDS = inWords(
+  () =>
+    ({
+      appId: {
+        label: t("App ID"),
+        where: t("Your apps"),
+        url: MY_APPS,
+        placeholder: "1234567890123456",
+        inputMode: "numeric",
+      },
+      appSecret: {
+        label: t("App secret"),
+        where: t("App settings, Basic"),
+        url: inApp("settings/basic/"),
+      },
+    }) satisfies Record<string, TFieldGuide>,
+);
 
 const STORE_GUIDE = `${REPOSITORY}/blob/main/docs/store-connection.md`;
 const SHOPEE_APPS = "https://open.shopee.com/console/app";
 const TIKTOK_APPS = "https://partner.tiktokshop.com";
 const TIKTOK_BUSINESS_APPS = "https://business-api.tiktok.com/portal/apps";
 
-export const CONNECTION_GUIDE: { [K in TConnection]: TGuide<K> } = {
-  whatsapp: {
-    label: PLATFORM_META.WHATSAPP.label,
-    logo: "brand:whatsapp-meta",
-    gives: "Chats, campaigns and templates",
-    fields: {
-      ...APP_FIELDS,
-      accountId: {
-        label: "Messaging account ID",
-        where: "WhatsApp, API Setup",
-        url: META_PAGES.whatsappSetup,
-        placeholder: "102290129340398",
-        hint: "Once called WhatsApp Business Account ID.",
-        inputMode: "numeric",
-      },
-      accessToken: {
-        label: "Access token",
-        where: "Business settings, System users",
-        url: META_PAGES.business,
-        hint: "Open System users in the menu. Add an Employee, assign your app, WhatsApp account and Messaging account, then generate a token that never expires, with whatsapp_business_messaging and whatsapp_business_management.",
-      },
-      phoneNumberId: { label: "Which number?" },
-      pin: {
-        label: "A PIN for the number",
-        placeholder: "Six digits",
-        where: "WhatsApp Manager, Phone numbers",
-        url: META_PAGES.numbers,
-        hint: "Meta locks a new number with one. Make it up and keep it.",
-        inputMode: "numeric",
-      },
-    },
-  },
-  "whatsapp-web": {
-    label: PLATFORM_META.WHATSAPP.label,
-    logo: "brand:whatsapp-qr",
-    gives: "Chats",
-    fields: {},
-  },
-  instagram: {
-    label: PLATFORM_META.INSTAGRAM.label,
-    logo: PLATFORM_META.INSTAGRAM.logo,
-    gives: "Direct messages",
-    fields: {
-      ...APP_FIELDS,
-      accessToken: {
-        label: "Access token",
-        where: "Instagram, API setup",
-        url: META_PAGES.instagramSetup,
-        hint: "Add your account there, say yes in Instagram, then Generate token.",
-      },
-      instagramId: { label: "Which account?" },
-      instagramAppSecret: {
-        label: "Instagram app secret",
-        where: "Instagram, API setup",
-        url: META_PAGES.instagramSetup,
-        hint: "Your app is an older one, which has this at the top of that page.",
-      },
-    },
-  },
-  discord: {
-    label: PLATFORM_META.DISCORD.label,
-    logo: PLATFORM_META.DISCORD.logo,
-    gives: "Direct messages, and the channels of your server",
-    fields: {
-      token: {
-        label: "Bot token",
-        where: "Your app, Bot, Reset Token",
-        url: "https://discord.com/developers/applications/select/bot",
-        hint: "Make a new app if you have none. Use a bot that no other program answers with.",
-      },
-    },
-  },
-  mailbox: {
-    label: PLATFORM_META.EMAIL.label,
-    logo: PLATFORM_META.EMAIL.logo,
-    gives: "Mail from customers, and your answers",
-    presets: [
-      {
-        id: "gmail",
-        label: "Gmail",
-        values: {},
-        asks: ["address", "password", "name"],
-        matches: ({ imap }) => imap === "imap.gmail.com:993",
-        fields: {
-          password: {
-            label: "App password",
-            where: "Google Account, App passwords",
-            url: "https://myaccount.google.com/apppasswords",
-            placeholder: "abcd efgh ijkl mnop",
-            hint: "Not your own password. Needs 2-Step Verification.",
-          },
+export const CONNECTION_GUIDE = inWords(
+  (): { [K in TConnection]: TGuide<K> } => ({
+    whatsapp: {
+      label: PLATFORM_META.WHATSAPP.label,
+      logo: "brand:whatsapp-meta",
+      gives: t("Chats, campaigns and templates"),
+      fields: {
+        ...APP_FIELDS(),
+        accountId: {
+          label: t("Messaging account ID"),
+          where: t("WhatsApp, API Setup"),
+          url: META_PAGES.whatsappSetup,
+          placeholder: "102290129340398",
+          hint: t("Once called WhatsApp Business Account ID."),
+          inputMode: "numeric",
+        },
+        accessToken: {
+          label: t("Access token"),
+          where: t("Business settings, System users"),
+          url: META_PAGES.business,
+          hint: t(
+            "Open System users in the menu. Add an Employee, assign your app, WhatsApp account and Messaging account, then generate a token that never expires, with whatsapp_business_messaging and whatsapp_business_management.",
+          ),
+        },
+        phoneNumberId: { label: t("Which number?") },
+        pin: {
+          label: t("A PIN for the number"),
+          placeholder: t("Six digits"),
+          where: t("WhatsApp Manager, Phone numbers"),
+          url: META_PAGES.numbers,
+          hint: t("Meta locks a new number with one. Make it up and keep it."),
+          inputMode: "numeric",
         },
       },
-      {
-        id: "resend",
-        label: "Resend",
-        values: { via: "resend" },
-        asks: ["address", "key", "name"],
-        matches: ({ via }) => via === "resend",
-        fields: {
-          address: {
-            where: "Domains",
-            url: "https://resend.com/domains",
-          },
-          key: {
-            label: "API key",
-            where: "API keys",
-            url: "https://resend.com/api-keys",
-            hint: "With full access.",
-          },
-        },
-      },
-      {
-        id: "mailtrap",
-        label: "Mailtrap",
-        values: { via: "mailtrap" },
-        asks: ["address", "key", "name"],
-        matches: ({ via }) => via === "mailtrap",
-        fields: {
-          address: {
-            where: "Sending domains",
-            url: "https://mailtrap.io/sending/domains",
-          },
-          key: {
-            label: "API token",
-            where: "API tokens",
-            url: "https://mailtrap.io/api-tokens",
-            hint: "With admin access to the account.",
-          },
-        },
-      },
-      {
-        id: "other",
-        label: "Other",
-        values: {},
-        asks: ["address", "password", "name", "imap", "smtp", "user"],
-        matches: ({ address }) => Boolean(address),
-        fields: {
-          password: {
-            hint: "Yahoo, iCloud and Zoho want an app password.",
-          },
-        },
-      },
-    ],
-    fields: {
-      address: {
-        label: "Address",
-        placeholder: "hello@yourshop.com",
-        inputMode: "email",
-      },
-      password: { label: "Password", needed: true },
-      key: { label: "Key", needed: true },
-      name: { label: "Name", placeholder: "Your shop" },
-      imap: { label: "Incoming server", placeholder: "mail.yourshop.com" },
-      smtp: { label: "Outgoing server", placeholder: "mail.yourshop.com" },
-      user: { label: "User", hint: "When it isn't the address." },
     },
-  },
-  tiktok: {
-    label: PLATFORM_META.TIKTOK.label,
-    logo: PLATFORM_META.TIKTOK.logo,
-    gives: "Messages and comments",
-    fields: {
-      appId: {
-        label: "App ID",
-        where: "My apps, your app",
-        url: TIKTOK_BUSINESS_APPS,
-        inputMode: "numeric",
-      },
-      appSecret: {
-        label: "Secret",
-        where: "My apps, your app",
-        url: TIKTOK_BUSINESS_APPS,
+    "whatsapp-web": {
+      label: PLATFORM_META.WHATSAPP.label,
+      logo: "brand:whatsapp-qr",
+      gives: t("Chats"),
+      fields: {},
+    },
+    instagram: {
+      label: PLATFORM_META.INSTAGRAM.label,
+      logo: PLATFORM_META.INSTAGRAM.logo,
+      gives: t("Direct messages"),
+      fields: {
+        ...APP_FIELDS(),
+        accessToken: {
+          label: t("Access token"),
+          where: t("Instagram, API setup"),
+          url: META_PAGES.instagramSetup,
+          hint: t(
+            "Add your account there, say yes in Instagram, then Generate token.",
+          ),
+        },
+        instagramId: { label: t("Which account?") },
+        instagramAppSecret: {
+          label: t("Instagram app secret"),
+          where: t("Instagram, API setup"),
+          url: META_PAGES.instagramSetup,
+          hint: t(
+            "Your app is an older one, which has this at the top of that page.",
+          ),
+        },
       },
     },
-  },
-  shopee: {
-    label: PLATFORM_META.SHOPEE.label,
-    logo: PLATFORM_META.SHOPEE.logo,
-    gives: "Buyer chats",
-    fields: {
-      partnerId: {
-        label: "Partner ID",
-        where: "App list, your app",
-        url: SHOPEE_APPS,
-        placeholder: "2001234",
-        inputMode: "numeric",
-      },
-      partnerKey: {
-        label: "Partner key",
-        where: "App list, your app",
-        url: SHOPEE_APPS,
-      },
-      environment: {
-        label: "Which pair is it?",
-        options: [
-          { value: "live", label: "Live" },
-          { value: "sandbox", label: "Test" },
-        ],
+    discord: {
+      label: PLATFORM_META.DISCORD.label,
+      logo: PLATFORM_META.DISCORD.logo,
+      gives: t("Direct messages, and the channels of your server"),
+      fields: {
+        token: {
+          label: t("Bot token"),
+          where: t("Your app, Bot, Reset Token"),
+          url: "https://discord.com/developers/applications/select/bot",
+          hint: t(
+            "Make a new app if you have none. Use a bot that no other program answers with.",
+          ),
+        },
       },
     },
-  },
-  "tiktok-shop": {
-    label: PLATFORM_META.TIKTOK_SHOP.label,
-    logo: PLATFORM_META.TIKTOK_SHOP.logo,
-    gives: "Buyer chats",
-    fields: {
-      serviceId: {
-        label: "Service ID",
-        where: "App & Service, under the app's name",
-        url: TIKTOK_APPS,
-        inputMode: "numeric",
-      },
-      appKey: {
-        label: "App key",
-        where: "App & Service, your app",
-        url: TIKTOK_APPS,
-      },
-      appSecret: {
-        label: "App secret",
-        where: "App & Service, your app",
-        url: TIKTOK_APPS,
+    mailbox: {
+      label: PLATFORM_META.EMAIL.label,
+      logo: PLATFORM_META.EMAIL.logo,
+      gives: t("Mail from customers, and your answers"),
+      presets: [
+        {
+          id: "gmail",
+          label: "Gmail",
+          values: {},
+          asks: ["address", "password", "name"],
+          matches: ({ imap }) => imap === "imap.gmail.com:993",
+          fields: {
+            password: {
+              label: t("App password"),
+              where: t("Google Account, App passwords"),
+              url: "https://myaccount.google.com/apppasswords",
+              placeholder: "abcd efgh ijkl mnop",
+              hint: t("Not your own password. Needs 2-Step Verification."),
+            },
+          },
+        },
+        {
+          id: "resend",
+          label: "Resend",
+          values: { via: "resend" },
+          asks: ["address", "key", "name"],
+          matches: ({ via }) => via === "resend",
+          fields: {
+            address: {
+              where: t("Domains"),
+              url: "https://resend.com/domains",
+            },
+            key: {
+              label: t("API key"),
+              where: t("API keys"),
+              url: "https://resend.com/api-keys",
+              hint: t("With full access."),
+            },
+          },
+        },
+        {
+          id: "mailtrap",
+          label: "Mailtrap",
+          values: { via: "mailtrap" },
+          asks: ["address", "key", "name"],
+          matches: ({ via }) => via === "mailtrap",
+          fields: {
+            address: {
+              where: t("Sending domains"),
+              url: "https://mailtrap.io/sending/domains",
+            },
+            key: {
+              label: t("API token"),
+              where: t("API tokens"),
+              url: "https://mailtrap.io/api-tokens",
+              hint: t("With admin access to the account."),
+            },
+          },
+        },
+        {
+          id: "other",
+          label: t("Other"),
+          values: {},
+          asks: ["address", "password", "name", "imap", "smtp", "user"],
+          matches: ({ address }) => Boolean(address),
+          fields: {
+            password: {
+              hint: t("Yahoo, iCloud and Zoho want an app password."),
+            },
+          },
+        },
+      ],
+      fields: {
+        address: {
+          label: t("Address"),
+          placeholder: "hello@yourshop.com",
+          inputMode: "email",
+        },
+        password: { label: t("Password"), needed: true },
+        key: { label: t("Key"), needed: true },
+        name: { label: t("Name"), placeholder: t("Your shop") },
+        imap: { label: t("Incoming server"), placeholder: "mail.yourshop.com" },
+        smtp: { label: t("Outgoing server"), placeholder: "mail.yourshop.com" },
+        user: { label: t("User"), hint: t("When it isn't the address.") },
       },
     },
-  },
-  store: {
-    label: "Your store",
-    logo: "solar:shop-2-linear",
-    gives: "Products and orders",
-    fields: {
-      url: {
-        label: "Address",
-        where: "For whoever built it",
-        url: STORE_GUIDE,
-        placeholder: "https://shop.example.com/api/palaloe",
-        inputMode: "url",
-      },
-      key: {
-        label: "Key",
-        where: "For whoever built it",
-        url: STORE_GUIDE,
-        hint: "Whatever your store checks it with.",
+    tiktok: {
+      label: PLATFORM_META.TIKTOK.label,
+      logo: PLATFORM_META.TIKTOK.logo,
+      gives: t("Messages and comments"),
+      fields: {
+        appId: {
+          label: t("App ID"),
+          where: t("My apps, your app"),
+          url: TIKTOK_BUSINESS_APPS,
+          inputMode: "numeric",
+        },
+        appSecret: {
+          label: t("Secret"),
+          where: t("My apps, your app"),
+          url: TIKTOK_BUSINESS_APPS,
+        },
       },
     },
-  },
-  storage: {
-    label: "Photos and files",
-    logo: "solar:gallery-minimalistic-linear",
-    gives: "On this server, or in your bucket",
-    presets: [
-      {
-        id: "r2",
-        label: "Cloudflare R2",
-        values: { region: "auto" },
-        matches: ({ endpoint = "" }) => endpoint.includes("cloudflarestorage"),
-        fields: {
-          bucket: {
-            where: "R2, Overview",
-            url: "https://dash.cloudflare.com/?to=/:account/r2/overview",
-          },
-          endpoint: {
-            where: "Manage API tokens",
-            url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
-            placeholder: "https://….r2.cloudflarestorage.com",
-            hint: "With read and write of objects. The page shows this and the next two once.",
-          },
-          accessKeyId: {
-            where: "Manage API tokens",
-            url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
-          },
-          secretAccessKey: {
-            where: "Manage API tokens",
-            url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
-          },
-          publicUrl: {
-            where: "The bucket's Settings",
-            url: "https://dash.cloudflare.com/?to=/:account/r2/overview",
-            placeholder: "https://files.example.com",
-            hint: "Under Custom domains, or Public development URL.",
-          },
+    shopee: {
+      label: PLATFORM_META.SHOPEE.label,
+      logo: PLATFORM_META.SHOPEE.logo,
+      gives: t("Buyer chats"),
+      fields: {
+        partnerId: {
+          label: t("Partner ID"),
+          where: t("App list, your app"),
+          url: SHOPEE_APPS,
+          placeholder: "2001234",
+          inputMode: "numeric",
         },
-      },
-      {
-        id: "s3",
-        label: "AWS S3",
-        values: {},
-        matches: ({ endpoint = "" }) => endpoint.includes("amazonaws"),
-        fields: {
-          bucket: {
-            where: "S3, Buckets",
-            url: "https://console.aws.amazon.com/s3/buckets",
-          },
-          region: { placeholder: "ap-southeast-3" },
-          endpoint: { placeholder: "https://s3.ap-southeast-3.amazonaws.com" },
-          accessKeyId: {
-            where: "IAM, Users",
-            url: "https://console.aws.amazon.com/iam/home#/users",
-          },
-          secretAccessKey: {
-            where: "IAM, Users",
-            url: "https://console.aws.amazon.com/iam/home#/users",
-          },
-          publicUrl: {
-            placeholder: "https://….s3.ap-southeast-3.amazonaws.com",
-          },
+        partnerKey: {
+          label: t("Partner key"),
+          where: t("App list, your app"),
+          url: SHOPEE_APPS,
         },
-      },
-      {
-        id: "other",
-        label: "Other",
-        values: {},
-        matches: ({ endpoint }) => Boolean(endpoint),
-        fields: {},
-      },
-    ],
-    fields: {
-      bucket: { label: "Bucket", placeholder: "palaloe" },
-      endpoint: {
-        label: "Address",
-        placeholder: "https://s3.example.com",
-        inputMode: "url",
-      },
-      region: { label: "Region", placeholder: "auto" },
-      accessKeyId: { label: "Access key ID" },
-      secretAccessKey: { label: "Secret access key" },
-      publicUrl: {
-        label: "Public address",
-        placeholder: "https://files.example.com",
-        hint: "WhatsApp and Instagram fetch files there.",
-        inputMode: "url",
+        environment: {
+          label: t("Which pair is it?"),
+          options: [
+            { value: "live", label: t("Live") },
+            { value: "sandbox", label: t("Test") },
+          ],
+        },
       },
     },
-  },
-  email: {
-    label: "Password resets",
-    logo: "solar:key-minimalistic-square-linear",
-    gives: "The mail server they're sent from",
-    presets: [
-      {
-        id: "gmail",
-        label: "Gmail",
-        values: { host: "smtp.gmail.com", port: "587" },
-        matches: ({ host }) => host === "smtp.gmail.com",
-        fields: {
-          user: {
-            label: "Gmail address",
-            placeholder: "yourshop@gmail.com",
-            needed: true,
-          },
-          password: {
-            label: "App password",
-            where: "Google Account, App passwords",
-            url: "https://myaccount.google.com/apppasswords",
-            hint: "Not your own password. Needs 2-Step Verification.",
-            needed: true,
-          },
+    "tiktok-shop": {
+      label: PLATFORM_META.TIKTOK_SHOP.label,
+      logo: PLATFORM_META.TIKTOK_SHOP.logo,
+      gives: t("Buyer chats"),
+      fields: {
+        serviceId: {
+          label: t("Service ID"),
+          where: t("App & Service, under the app's name"),
+          url: TIKTOK_APPS,
+          inputMode: "numeric",
         },
-      },
-      {
-        id: "resend",
-        label: "Resend",
-        values: { host: "smtp.resend.com", port: "587", user: "resend" },
-        matches: ({ host }) => host === "smtp.resend.com",
-        fields: {
-          password: {
-            label: "API key",
-            where: "API keys",
-            url: "https://resend.com/api-keys",
-            needed: true,
-          },
-          from: {
-            where: "Domains",
-            url: "https://resend.com/domains",
-            hint: "At a domain you verified there.",
-          },
+        appKey: {
+          label: t("App key"),
+          where: t("App & Service, your app"),
+          url: TIKTOK_APPS,
         },
-      },
-      {
-        id: "mailtrap",
-        label: "Mailtrap",
-        values: { host: "live.smtp.mailtrap.io", port: "587", user: "api" },
-        matches: ({ host }) => host === "live.smtp.mailtrap.io",
-        fields: {
-          password: {
-            label: "API token",
-            where: "API tokens",
-            url: "https://mailtrap.io/api-tokens",
-            needed: true,
-          },
-          from: {
-            where: "Sending Domains",
-            url: "https://mailtrap.io/sending/domains",
-            hint: "At a domain you verified there.",
-          },
+        appSecret: {
+          label: t("App secret"),
+          where: t("App & Service, your app"),
+          url: TIKTOK_APPS,
         },
-      },
-      {
-        id: "brevo",
-        label: "Brevo",
-        values: { host: "smtp-relay.brevo.com", port: "587" },
-        matches: ({ host }) => host === "smtp-relay.brevo.com",
-        fields: {
-          user: {
-            label: "Login",
-            where: "SMTP & API",
-            url: "https://app.brevo.com/settings/keys/smtp",
-            needed: true,
-          },
-          password: {
-            label: "SMTP key",
-            where: "SMTP & API",
-            url: "https://app.brevo.com/settings/keys/smtp",
-            needed: true,
-          },
-        },
-      },
-      {
-        id: "other",
-        label: "Other",
-        values: { port: "587" },
-        matches: ({ host }) => Boolean(host),
-        fields: {},
-      },
-    ],
-    fields: {
-      host: { label: "Server", placeholder: "smtp.example.com" },
-      port: { label: "Port", placeholder: "587", inputMode: "numeric" },
-      user: { label: "User" },
-      password: { label: "Password" },
-      from: {
-        label: "Sent from",
-        placeholder: "Your shop <hello@example.com>",
       },
     },
-  },
-};
+    store: {
+      label: t("Your store"),
+      logo: "solar:shop-2-linear",
+      gives: t("Products and orders"),
+      fields: {
+        url: {
+          label: t("Address"),
+          where: t("For whoever built it"),
+          url: STORE_GUIDE,
+          placeholder: "https://shop.example.com/api/palaloe",
+          inputMode: "url",
+        },
+        key: {
+          label: t("Key"),
+          where: t("For whoever built it"),
+          url: STORE_GUIDE,
+          hint: t("Whatever your store checks it with."),
+        },
+      },
+    },
+    storage: {
+      label: t("Photos and files"),
+      logo: "solar:gallery-minimalistic-linear",
+      gives: t("On this server, or in your bucket"),
+      presets: [
+        {
+          id: "r2",
+          label: "Cloudflare R2",
+          values: { region: "auto" },
+          matches: ({ endpoint = "" }) =>
+            endpoint.includes("cloudflarestorage"),
+          fields: {
+            bucket: {
+              where: t("R2, Overview"),
+              url: "https://dash.cloudflare.com/?to=/:account/r2/overview",
+            },
+            endpoint: {
+              where: t("Manage API tokens"),
+              url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
+              placeholder: "https://….r2.cloudflarestorage.com",
+              hint: t(
+                "With read and write of objects. The page shows this and the next two once.",
+              ),
+            },
+            accessKeyId: {
+              where: t("Manage API tokens"),
+              url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
+            },
+            secretAccessKey: {
+              where: t("Manage API tokens"),
+              url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
+            },
+            publicUrl: {
+              where: t("The bucket's Settings"),
+              url: "https://dash.cloudflare.com/?to=/:account/r2/overview",
+              placeholder: "https://files.example.com",
+              hint: t("Under Custom domains, or Public development URL."),
+            },
+          },
+        },
+        {
+          id: "s3",
+          label: "AWS S3",
+          values: {},
+          matches: ({ endpoint = "" }) => endpoint.includes("amazonaws"),
+          fields: {
+            bucket: {
+              where: t("S3, Buckets"),
+              url: "https://console.aws.amazon.com/s3/buckets",
+            },
+            region: { placeholder: "ap-southeast-3" },
+            endpoint: {
+              placeholder: "https://s3.ap-southeast-3.amazonaws.com",
+            },
+            accessKeyId: {
+              where: t("IAM, Users"),
+              url: "https://console.aws.amazon.com/iam/home#/users",
+            },
+            secretAccessKey: {
+              where: t("IAM, Users"),
+              url: "https://console.aws.amazon.com/iam/home#/users",
+            },
+            publicUrl: {
+              placeholder: "https://….s3.ap-southeast-3.amazonaws.com",
+            },
+          },
+        },
+        {
+          id: "other",
+          label: t("Other"),
+          values: {},
+          matches: ({ endpoint }) => Boolean(endpoint),
+          fields: {},
+        },
+      ],
+      fields: {
+        bucket: { label: t("Bucket"), placeholder: "palaloe" },
+        endpoint: {
+          label: t("Address"),
+          placeholder: "https://s3.example.com",
+          inputMode: "url",
+        },
+        region: { label: t("Region"), placeholder: "auto" },
+        accessKeyId: { label: t("Access key ID") },
+        secretAccessKey: { label: t("Secret access key") },
+        publicUrl: {
+          label: t("Public address"),
+          placeholder: "https://files.example.com",
+          hint: t("WhatsApp and Instagram fetch files there."),
+          inputMode: "url",
+        },
+      },
+    },
+    email: {
+      label: t("Password resets"),
+      logo: "solar:key-minimalistic-square-linear",
+      gives: t("The mail server they're sent from"),
+      presets: [
+        {
+          id: "gmail",
+          label: "Gmail",
+          values: { host: "smtp.gmail.com", port: "587" },
+          matches: ({ host }) => host === "smtp.gmail.com",
+          fields: {
+            user: {
+              label: t("Gmail address"),
+              placeholder: "yourshop@gmail.com",
+              needed: true,
+            },
+            password: {
+              label: t("App password"),
+              where: t("Google Account, App passwords"),
+              url: "https://myaccount.google.com/apppasswords",
+              hint: t("Not your own password. Needs 2-Step Verification."),
+              needed: true,
+            },
+          },
+        },
+        {
+          id: "resend",
+          label: "Resend",
+          values: { host: "smtp.resend.com", port: "587", user: "resend" },
+          matches: ({ host }) => host === "smtp.resend.com",
+          fields: {
+            password: {
+              label: t("API key"),
+              where: t("API keys"),
+              url: "https://resend.com/api-keys",
+              needed: true,
+            },
+            from: {
+              where: t("Domains"),
+              url: "https://resend.com/domains",
+              hint: t("At a domain you verified there."),
+            },
+          },
+        },
+        {
+          id: "mailtrap",
+          label: "Mailtrap",
+          values: { host: "live.smtp.mailtrap.io", port: "587", user: "api" },
+          matches: ({ host }) => host === "live.smtp.mailtrap.io",
+          fields: {
+            password: {
+              label: t("API token"),
+              where: t("API tokens"),
+              url: "https://mailtrap.io/api-tokens",
+              needed: true,
+            },
+            from: {
+              where: t("Sending Domains"),
+              url: "https://mailtrap.io/sending/domains",
+              hint: t("At a domain you verified there."),
+            },
+          },
+        },
+        {
+          id: "brevo",
+          label: "Brevo",
+          values: { host: "smtp-relay.brevo.com", port: "587" },
+          matches: ({ host }) => host === "smtp-relay.brevo.com",
+          fields: {
+            user: {
+              label: t("Login"),
+              where: t("SMTP & API"),
+              url: "https://app.brevo.com/settings/keys/smtp",
+              needed: true,
+            },
+            password: {
+              label: t("SMTP key"),
+              where: t("SMTP & API"),
+              url: "https://app.brevo.com/settings/keys/smtp",
+              needed: true,
+            },
+          },
+        },
+        {
+          id: "other",
+          label: t("Other"),
+          values: { port: "587" },
+          matches: ({ host }) => Boolean(host),
+          fields: {},
+        },
+      ],
+      fields: {
+        host: { label: t("Server"), placeholder: "smtp.example.com" },
+        port: { label: t("Port"), placeholder: "587", inputMode: "numeric" },
+        user: { label: t("User") },
+        password: { label: t("Password") },
+        from: {
+          label: t("Sent from"),
+          placeholder: t("Your shop <hello@example.com>"),
+        },
+      },
+    },
+  }),
+);
 
 /** Where an address of ours has to be pasted, by its name there. */
 export type TPasteAt = { where: string; url: string };
 
-export const PASTE_AT: Record<
-  "shopee" | "tiktok" | "tiktok-shop",
-  { redirect: TPasteAt; webhook?: TPasteAt }
-> = {
-  // Its webhook is set for them, once the app has its keys.
-  tiktok: {
-    redirect: {
-      where: "Your app, TikTok account holder redirect URL",
-      url: TIKTOK_BUSINESS_APPS,
+export const PASTE_AT = inWords(
+  (): Record<
+    "shopee" | "tiktok" | "tiktok-shop",
+    { redirect: TPasteAt; webhook?: TPasteAt }
+  > => ({
+    // Its webhook is set for them, once the app has its keys.
+    tiktok: {
+      redirect: {
+        where: t("Your app, TikTok account holder redirect URL"),
+        url: TIKTOK_BUSINESS_APPS,
+      },
     },
-  },
-  shopee: {
-    redirect: {
-      where: "App list, your app, Redirect URL domain",
-      url: SHOPEE_APPS,
+    shopee: {
+      redirect: {
+        where: t("App list, your app, Redirect URL domain"),
+        url: SHOPEE_APPS,
+      },
+      webhook: { where: t("Push mechanism, Set push"), url: SHOPEE_APPS },
     },
-    webhook: { where: "Push mechanism, Set push", url: SHOPEE_APPS },
-  },
-  "tiktok-shop": {
-    redirect: {
-      where: "App & Service, your app, Redirect URL",
-      url: TIKTOK_APPS,
+    "tiktok-shop": {
+      redirect: {
+        where: t("App & Service, your app, Redirect URL"),
+        url: TIKTOK_APPS,
+      },
+      webhook: {
+        where: t("App & Service, your app, Webhook URL"),
+        url: TIKTOK_APPS,
+      },
     },
-    webhook: {
-      where: "App & Service, your app, Webhook URL",
-      url: TIKTOK_APPS,
-    },
-  },
-};
+  }),
+);
 
 /** Channels have their own place; these are what the rest of the app can use. */
 export const EXTRA_CONNECTIONS = ["store", "storage", "email"] as const;

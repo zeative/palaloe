@@ -1,15 +1,16 @@
 /**
  * Numbers and dates outside the inbox, one way everywhere. Dates are in
  * Jakarta time (WIB, UTC+7), which the shop works on; the inbox uses the
- * reader's own (components/inbox/format.ts).
+ * reader's own (components/inbox/format.ts). How they are written is the
+ * language's (i18n), but a clock is "21:27" in every one.
  */
 
-/** 1204 → "1,204" */
-export const nf = new Intl.NumberFormat("en-US");
+import { datesIn, inWords, numbersIn, t } from "@/i18n";
 
-/** "1 chat", "2 chats" */
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${nf.format(count)} ${count === 1 ? one : many}`;
+const numbers = inWords(() => new Intl.NumberFormat(numbersIn()));
+
+/** 1204 → "1,204", or "1.204" where they write it so. */
+export const nf = { format: (n: number) => numbers().format(n) };
 
 export function percent(part: number, whole: number) {
   return whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
@@ -30,7 +31,7 @@ const yearOf = (date: Date) =>
 export function formatDate(iso: string | null | undefined) {
   const date = parse(iso);
   if (!date) return "";
-  return date.toLocaleDateString("en-GB", {
+  return date.toLocaleDateString(datesIn(), {
     ...ZONE,
     day: "numeric",
     month: "short",
@@ -58,7 +59,7 @@ export function formatDateTime(iso: string | null | undefined) {
 export function formatExact(iso: string | null | undefined) {
   const date = parse(iso);
   if (!date) return "";
-  const day = date.toLocaleDateString("en-GB", {
+  const day = date.toLocaleDateString(datesIn(), {
     ...ZONE,
     weekday: "short",
     day: "numeric",
@@ -73,16 +74,17 @@ export function formatAgo(iso: string | null | undefined, now = Date.now()) {
   const date = parse(iso);
   if (!date) return "";
   const minutes = Math.floor((now - date.getTime()) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
-  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / 1440)}d ago`;
+  if (minutes < 1) return t("now");
+  if (minutes < 60) return t("{n}m ago", { n: minutes });
+  if (minutes < 24 * 60) return t("{n}h ago", { n: Math.floor(minutes / 60) });
+  if (minutes < 7 * 24 * 60)
+    return t("{n}d ago", { n: Math.floor(minutes / 1440) });
   return formatDate(iso);
 }
 
 /** "Rp 4,500,000", "$12.50": cents only where there are any. */
 export const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
+  new Intl.NumberFormat(numbersIn(), {
     style: "currency",
     currency,
     currencyDisplay: "narrowSymbol",
@@ -92,7 +94,7 @@ export const money = (amount: number, currency: string) =>
 
 /** What goes before an amount: "Rp", "$". */
 export const symbolOf = (currency: string) =>
-  new Intl.NumberFormat("en-US", {
+  new Intl.NumberFormat(numbersIn(), {
     style: "currency",
     currency,
     currencyDisplay: "narrowSymbol",
@@ -106,9 +108,10 @@ export function formatDayName(iso: string) {
   if (!date) return "";
   const key = (day: Date) => day.toLocaleDateString("en-CA", ZONE);
   const now = Date.now();
-  if (key(date) === key(new Date(now))) return "Today";
-  if (key(date) === key(new Date(now - 24 * 60 * 60_000))) return "Yesterday";
-  return date.toLocaleDateString("en-GB", {
+  if (key(date) === key(new Date(now))) return t("Today");
+  if (key(date) === key(new Date(now - 24 * 60 * 60_000)))
+    return t("Yesterday");
+  return date.toLocaleDateString(datesIn(), {
     ...ZONE,
     weekday: "short",
     day: "numeric",

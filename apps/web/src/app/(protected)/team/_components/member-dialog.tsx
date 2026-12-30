@@ -40,6 +40,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PasswordInput } from "@/components/user-shared";
+import { roleName } from "@/constants/features";
+import { t } from "@/i18n";
 import { TEAM_KEY, addMember, updateMember } from "@/services/account";
 import { useRoles } from "@/services/roles";
 import { useAuth } from "@/stores/auth";
@@ -93,7 +95,9 @@ export function MemberDialog({
         : addMember({ ...values, password }),
     onSuccess: ({ fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
-      toast.success(member ? "Saved" : `${fullName} can sign in now`);
+      toast.success(
+        member ? t("Saved") : t("{name} can sign in now", { name: fullName }),
+      );
       onClose();
     },
     onError: (error) => {
@@ -113,7 +117,9 @@ export function MemberDialog({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{member ? member.fullName : "Add someone"}</DialogTitle>
+          <DialogTitle>
+            {member ? member.fullName : t("Add someone")}
+          </DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form
@@ -127,7 +133,7 @@ export function MemberDialog({
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>{t("Name")}</FormLabel>
                   <FormControl>
                     <Input autoComplete="off" {...field} />
                   </FormControl>
@@ -155,20 +161,20 @@ export function MemberDialog({
                   name="role"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Role</FormLabel>
+                      <FormLabel>{t("Role")}</FormLabel>
                       <Select
                         value={field.value}
                         onValueChange={field.onChange}
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Choose one" />
+                            <SelectValue placeholder={t("Choose one")} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                           {roles.map(({ id, name }) => (
                             <SelectItem key={id} value={id}>
-                              {name}
+                              {roleName(id, name)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -184,15 +190,15 @@ export function MemberDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        {member ? "New password" : "Password"}
+                        {member ? t("New password") : t("Password")}
                       </FormLabel>
                       <FormControl>
                         <PasswordInput autoComplete="new-password" {...field} />
                       </FormControl>
                       <FormDescription>
                         {member
-                          ? "Empty keeps the current one"
-                          : "Pass it on yourself; they can change it"}
+                          ? t("Empty keeps the current one")
+                          : t("Pass it on yourself; they can change it")}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -210,7 +216,7 @@ export function MemberDialog({
             size="sm"
             isLoading={save.isPending}
           >
-            {member ? "Save" : "Add"}
+            {member ? t("Save") : t("Add")}
           </Button>
         </DialogFooter>
       </DialogContent>

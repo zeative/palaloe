@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useSettled } from "@/hooks/use-settled";
+import { t } from "@/i18n";
 import { useCompanies, useCompanyActions } from "@/services/companies";
 import { useFindContacts } from "@/services/contacts";
 import { useMay } from "@/stores/auth";
@@ -81,7 +82,7 @@ function Picker({
         >
           {shown ?? (
             <span className="text-subtle-foreground">
-              {boxed ? "Pick one" : "Add"}
+              {boxed ? t("Pick one") : t("Add")}
             </span>
           )}
         </button>
@@ -150,7 +151,7 @@ function Picker({
                 className="size-3.5"
                 aria-hidden
               />
-              Take out
+              {t("Take out")}
             </button>
           </div>
         ) : null}
@@ -201,8 +202,8 @@ export function CompanyPicker({
     );
   return (
     <Picker
-      label="Company"
-      placeholder="Find or make one"
+      label={t("Company")}
+      placeholder={t("Find or make one")}
       shown={shown}
       boxed={boxed}
       text={text}
@@ -266,8 +267,8 @@ export function ContactPicker({
     );
   return (
     <Picker
-      label="Contact"
-      placeholder="Find a contact"
+      label={t("Contact")}
+      placeholder={t("Find a contact")}
       shown={shown}
       boxed={boxed}
       text={text}

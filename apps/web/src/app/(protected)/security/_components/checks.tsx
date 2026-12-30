@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { said, t } from "@/i18n";
 import { useChangeDetector, useDetectors } from "@/services/detectors";
 import { useChangeChecks, useChecks } from "@/services/scans";
 import { REPOSITORY } from "@/constants/brand";
@@ -57,11 +58,14 @@ export function Checks({
       <ul>
         <li className={ROW}>
           <span className="min-w-0 flex-1">
-            <Name about={`${REPOSITORY}/${code}`} title="Read how it works">
+            <Name
+              about={`${REPOSITORY}/${code}`}
+              title={t("Read how it works")}
+            >
               Palaloe
             </Name>
           </span>
-          <Badge variant="secondary">Nothing leaves</Badge>
+          <Badge variant="secondary">{t("Nothing leaves")}</Badge>
           <Switch
             aria-label={label}
             checked={isOn}
@@ -107,14 +111,14 @@ function Name({
       href={about}
       target="_blank"
       rel="noreferrer"
-      title={title ?? `About ${children}`}
+      title={title ?? t("About {name}", { name: children })}
       className="group/about focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-1.5 rounded focus-visible:ring-2 focus-visible:outline-none"
     >
       <span className="truncate">{children}</span>
       <Icon
         icon="solar:arrow-right-up-linear"
         className="text-subtle-foreground group-hover/about:text-foreground size-3 shrink-0 transition-colors"
-        aria-label="opens in a new tab"
+        aria-label={t("opens in a new tab")}
       />
     </a>
   );
@@ -142,23 +146,23 @@ function Detector({
   return (
     <li className={cn(ROW, isOff && "opacity-50")}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Name about={about}>{name}</Name>
+        <Name about={about}>{said(name)}</Name>
         {state?.problem ? (
           <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <StatusGlyph shape="failed" className="size-3.5" />
-            {state.problem}
+            {said(state.problem)}
           </span>
         ) : null}
       </span>
       {keyUrl && state?.hasKey && canEdit ? (
         <Button variant="ghost" size="xs" onClick={onKey}>
-          Key
+          {t("Key")}
         </Button>
       ) : null}
-      <Badge variant="secondary">{told}</Badge>
+      <Badge variant="secondary">{said(told)}</Badge>
       {state ? (
         <Switch
-          aria-label={name}
+          aria-label={said(name)}
           checked={isOn}
           disabled={!canEdit || isOff || change.isPending}
           onCheckedChange={(next) => {
@@ -207,7 +211,7 @@ function KeyDialog({
               { id, isOn: true, key: key.trim() },
               {
                 onSuccess: () => {
-                  toast.success(`${name} is on`);
+                  toast.success(t("{name} is on", { name }));
                   onClose();
                 },
               },
@@ -216,7 +220,7 @@ function KeyDialog({
         >
           <Field
             id="detector-key"
-            label={hasKey ? "New API key" : "API key"}
+            label={hasKey ? t("New API key") : t("API key")}
             error={change.error?.message}
             action={
               keyUrl ? (
@@ -226,7 +230,7 @@ function KeyDialog({
                   rel="noreferrer"
                   className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs"
                 >
-                  Get a key
+                  {t("Get a key")}
                   <Icon
                     icon="solar:arrow-right-up-linear"
                     className="size-3"
@@ -241,7 +245,7 @@ function KeyDialog({
               type="password"
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder="Paste it here"
+              placeholder={t("Paste it here")}
               autoComplete="off"
               data-1p-ignore
               data-lpignore="true"
@@ -255,7 +259,7 @@ function KeyDialog({
               isLoading={change.isPending}
               disabled={!key.trim()}
             >
-              Turn on
+              {t("Turn on")}
             </Button>
           </DialogFooter>
         </form>

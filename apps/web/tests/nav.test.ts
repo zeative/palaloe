@@ -36,7 +36,7 @@ test("a tab has no arrow back, and what is under it has one", () => {
     href: "/whatsapp",
     label: "WhatsApp",
   });
-  for (const { url } of SETTINGS_AREA.items)
+  for (const { url } of SETTINGS_AREA().items)
     expect(phoneBack(url)?.href).toBe("/menu");
 });
 
@@ -53,7 +53,7 @@ const roleMay = (id: string) => {
 };
 
 test("the rail has what a role opens", () => {
-  const areas = [INBOX_AREA, ...WORKSPACE_AREAS, SETTINGS_AREA];
+  const areas = [INBOX_AREA(), ...WORKSPACE_AREAS(), SETTINGS_AREA()];
   const names = (id: string) =>
     openAreas(areas, roleMay(id)).map(({ title }) => title);
   expect(names("OWNER")).toEqual(areas.map(({ title }) => title));
@@ -67,7 +67,7 @@ test("the rail has what a role opens", () => {
     "Settings",
   ]);
   // Your own pages are there whatever the role.
-  const [settings] = openAreas([SETTINGS_AREA], roleMay("TRAINER"));
+  const [settings] = openAreas([SETTINGS_AREA()], roleMay("TRAINER"));
   expect(settings?.items.map(({ title }) => title)).toEqual([
     "MCP",
     "Profile",

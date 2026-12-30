@@ -7,6 +7,7 @@ import { Field } from "@/components/field";
 import { Status } from "@/components/status";
 import { Input } from "@/components/ui/input";
 import { REPOSITORY } from "@/constants/brand";
+import { t } from "@/i18n";
 
 /** What a company's own service is set up with, wherever that is. */
 
@@ -53,7 +54,7 @@ export function ServiceFields({
     <>
       <Field
         id={`${id}-url`}
-        label="Address"
+        label={t("Address")}
         error={problem("url")}
         action={
           isSigned ? (
@@ -61,7 +62,7 @@ export function ServiceFields({
               href="/webhooks#signing"
               className="tap text-muted-foreground hover:text-foreground text-xs"
             >
-              Signing key
+              {t("Signing key")}
             </Link>
           ) : null
         }
@@ -81,7 +82,7 @@ export function ServiceFields({
       </Field>
       <Field
         id={`${id}-key`}
-        label="Key"
+        label={t("Key")}
         optional={!isKept}
         error={problem("key")}
         action={
@@ -91,7 +92,7 @@ export function ServiceFields({
               className="tap text-muted-foreground hover:text-foreground text-xs"
               onClick={() => onKey(null)}
             >
-              Remove
+              {t("Remove")}
             </button>
           ) : null
         }
@@ -127,9 +128,14 @@ export function Tried({ result }: { result: TServiceTry }) {
   return (
     <div className="flex min-w-0 flex-col gap-2" role="status">
       <Status shape={isFine ? "done" : "failed"}>
-        {isFine ? `${status}, in ${ms} ms` : (status ?? "No answer")}
+        {isFine
+          ? t("{status}, in {ms} ms", { status, ms })
+          : (status ?? t("No answer"))}
       </Status>
-      <CopyBlock label="answer" value={pretty(answer) || "(empty)"} />
+      <CopyBlock
+        label={t("answer")}
+        value={pretty(answer) || `(${t("empty")})`}
+      />
     </div>
   );
 }

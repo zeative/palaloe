@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { said, t } from "@/i18n";
 import { useMcpServerActions, useMcpServers } from "@/services/mcp-servers";
 import { useCanEdit } from "@/stores/auth";
 import { cn } from "@/utils/classname";
@@ -31,9 +32,12 @@ export function McpServers() {
   // Nothing there, and nothing they could do about it.
   if (data?.length === 0 && !canEdit) return null;
   return (
-    <Section id="mcp-servers" title="MCP servers">
+    <Section id="mcp-servers" title={t("MCP servers")}>
       {isError && !data ? (
-        <ErrorState title="Couldn't load them" onRetry={() => void refetch()} />
+        <ErrorState
+          title={t("Couldn't load them")}
+          onRetry={() => void refetch()}
+        />
       ) : !data ? (
         <Skeleton className="h-12 w-full" />
       ) : (
@@ -58,7 +62,7 @@ export function McpServers() {
               onClick={() => setEditing("new")}
             >
               <Icon icon="solar:add-linear" aria-hidden />
-              Connect a server
+              {t("Connect a server")}
             </Button>
           ) : null}
         </>
@@ -73,8 +77,8 @@ export function McpServers() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`Delete ${removing?.name ?? ""}?`}
-        confirmLabel="Delete"
+        title={t("Delete {name}?", { name: removing?.name })}
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={() => {
@@ -120,23 +124,27 @@ function Server({
           {problem ? (
             <span
               className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs"
-              title={problem}
+              title={said(problem)}
             >
               <StatusGlyph shape="failed" className="size-3.5" />
-              <span className="truncate">{problem}</span>
+              <span className="truncate">{said(problem)}</span>
             </span>
           ) : (
             <span className="text-subtle-foreground truncate text-xs">
-              {hostOf(url)}, {on.length} of {tools.length} tools
+              {t("{host}, {on} of {all} tools", {
+                host: hostOf(url),
+                on: on.length,
+                all: tools.length,
+              })}
             </span>
           )}
         </span>
       </button>
       {canEdit ? (
-        <RowMenu label={`More for ${name}`}>
+        <RowMenu label={t("More for {name}", { name })}>
           <DropdownMenuItem onSelect={onEdit}>
             <Icon icon="solar:pen-linear" className="size-4" aria-hidden />
-            Change
+            {t("Change")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -148,7 +156,7 @@ function Server({
               className="size-4"
               aria-hidden
             />
-            Delete
+            {t("Delete")}
           </DropdownMenuItem>
         </RowMenu>
       ) : null}

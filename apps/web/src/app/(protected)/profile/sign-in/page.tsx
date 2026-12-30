@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/server";
 import { SignInWays } from "./_components/ways";
 
-export const metadata: Metadata = { title: "Sign-in" };
+export const generateMetadata = titled("Sign-in");
 
 export default function Page() {
   return <SignInWays />;

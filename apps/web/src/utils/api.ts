@@ -4,6 +4,7 @@ import {
   type TResponse,
 } from "@palaloe/contracts";
 import { forgetCached } from "@/components/analytics/cached-query";
+import { said, t } from "@/i18n";
 import { confirmItsYou } from "@/stores/proof";
 
 /** The API as the browser reaches it: this app's own server adds the session. */
@@ -62,14 +63,15 @@ async function ask(
           }),
     });
   } catch {
-    throw new ApiFailure("Can't reach the server. Check your connection.");
+    throw new ApiFailure(t("Can't reach the server. Check your connection."));
   }
   if (response.ok) return response;
   const body = (await response.json().catch(() => null)) as unknown;
   const { errors = [], message } = (body ?? {}) as Partial<TResponse<unknown>>;
+  // The API speaks English to everyone; from here on it is theirs.
   throw new ApiFailure(
-    errors[0]?.message ?? message ?? "Something went wrong",
-    errors,
+    said(errors[0]?.message ?? message ?? t("Something went wrong")),
+    errors.map((error) => ({ ...error, message: said(error.message) })),
     response.status,
   );
 }
@@ -93,7 +95,7 @@ async function signedIn<T>(run: () => Promise<T>): Promise<T> {
     return await run().catch(async (error) => {
       if (getError(error).status !== PROOF_NEEDED) throw error;
       if (await confirmItsYou()) return run();
-      throw new ApiFailure("Nothing was changed", [], PROOF_NEEDED);
+      throw new ApiFailure(t("Nothing was changed"), [], PROOF_NEEDED);
     });
   } catch (error) {
     if (getError(error).status === 401) goToLogin();
@@ -120,7 +122,7 @@ export const api = {
 export const getError = (error: unknown): TApiError =>
   error instanceof ApiFailure
     ? error
-    : { message: "Something went wrong", errors: [] };
+    : { message: t("Something went wrong"), errors: [] };
 
 /** `api.get` and friends, unwrapped: the content, or a thrown TApiError. */
 export async function request<T>(

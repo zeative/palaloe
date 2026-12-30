@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { t } from "@/i18n";
 import {
   useDeleteTemplate,
   useSubmitTemplate,
@@ -19,7 +20,7 @@ type Target = {
 };
 
 const nameOf = (target: Target | null) =>
-  target?.displayName || target?.name || "This template";
+  target?.displayName || target?.name || t("This template");
 
 // One place for submit / sync / delete so the list and detail pages confirm and report the same way.
 export function useTemplateActions({
@@ -40,11 +41,15 @@ export function useTemplateActions({
     if (!submitTarget) return;
     submit.mutate(submitTarget.id, {
       onSuccess: () => {
-        toast.success(`${nameOf(submitTarget)} is with Meta for review`);
+        toast.success(
+          t("{name} is with Meta for review", {
+            name: nameOf(submitTarget),
+          }),
+        );
         setSubmitTarget(null);
         refresh();
       },
-      onError: (e) => toast.error(errorMessage(e, "Couldn't submit it")),
+      onError: (e) => toast.error(errorMessage(e, t("Couldn't submit it"))),
     });
   };
 
@@ -52,10 +57,14 @@ export function useTemplateActions({
     setSyncingId(id);
     sync.mutate(id, {
       onSuccess: (res: ApiResult<{ status: string }>) => {
-        toast.success(`Meta says: ${statusOf(unwrap(res)?.status).label}`);
+        toast.success(
+          t("Meta says: {status}", {
+            status: statusOf(unwrap(res)?.status).label,
+          }),
+        );
         refresh();
       },
-      onError: (e) => toast.error(errorMessage(e, "Couldn't ask Meta")),
+      onError: (e) => toast.error(errorMessage(e, t("Couldn't ask Meta"))),
       onSettled: () => setSyncingId(null),
     });
   };
@@ -64,7 +73,11 @@ export function useTemplateActions({
     if (!deleteTarget) return;
     remove.mutate(deleteTarget.id, {
       onSuccess: () => {
-        toast.success(`${nameOf(deleteTarget)} was deleted`);
+        toast.success(
+          t("{name} was deleted", {
+            name: nameOf(deleteTarget),
+          }),
+        );
         setDeleteTarget(null);
         onDeleted?.();
         // The list only: its own page may still be open, and would ask again.
@@ -73,7 +86,7 @@ export function useTemplateActions({
           exact: true,
         });
       },
-      onError: (e) => toast.error(errorMessage(e, "Couldn't delete it")),
+      onError: (e) => toast.error(errorMessage(e, t("Couldn't delete it"))),
     });
   };
 
@@ -84,9 +97,11 @@ export function useTemplateActions({
         onOpenChange={(open) => {
           if (!open && !submit.isPending) setSubmitTarget(null);
         }}
-        title={`Submit ${nameOf(submitTarget)}?`}
-        description="Meta reviews it, usually within minutes."
-        confirmLabel="Submit"
+        title={t("Submit {name}?", {
+          name: nameOf(submitTarget),
+        })}
+        description={t("Meta reviews it, usually within minutes.")}
+        confirmLabel={t("Submit")}
         isConfirming={submit.isPending}
         onConfirm={runSubmit}
       />
@@ -95,13 +110,17 @@ export function useTemplateActions({
         onOpenChange={(open) => {
           if (!open && !remove.isPending) setDeleteTarget(null);
         }}
-        title={`Delete ${nameOf(deleteTarget)}?`}
+        title={t("Delete {name}?", {
+          name: nameOf(deleteTarget),
+        })}
         description={
           deleteTarget?.metaTemplateId
-            ? "It goes from your WhatsApp account at Meta too. This can't be undone."
-            : "This can't be undone."
+            ? t(
+                "It goes from your WhatsApp account at Meta too. This can't be undone.",
+              )
+            : t("This can't be undone.")
         }
-        confirmLabel="Delete"
+        confirmLabel={t("Delete")}
         confirmVariant="destructive"
         isConfirming={remove.isPending}
         onConfirm={runDelete}

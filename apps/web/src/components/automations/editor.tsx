@@ -39,6 +39,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { logoOf } from "@/constants/platforms";
+import { t } from "@/i18n";
 import { useAutomationActions, usePosts } from "@/services/automations";
 import { isOffered, useAddedChannels, useChannels } from "@/services/channels";
 import { useDealStages } from "@/services/deals";
@@ -164,7 +165,7 @@ export function AutomationEditor({
       >
         <header className="flex h-12 shrink-0 items-center border-b px-5 max-md:h-14">
           <SheetTitle className="text-sm">
-            {id ? "Automation" : "New automation"}
+            {id ? t("Automation") : t("New automation")}
           </SheetTitle>
         </header>
         <form
@@ -179,7 +180,7 @@ export function AutomationEditor({
           }}
         >
           <div className="custom-scrollbar flex flex-1 flex-col gap-7 overflow-y-auto px-5 py-5">
-            <Part name="When">
+            <Part name={t("When|what starts an automation")}>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                 {AUTOMATION_TRIGGERS.map((one) => (
                   <button
@@ -195,19 +196,19 @@ export function AutomationEditor({
                     )}
                   >
                     <Icon
-                      icon={TRIGGERS[one].icon}
+                      icon={TRIGGERS()[one].icon}
                       className="size-4 shrink-0"
                       aria-hidden
                     />
-                    <span className="truncate">{TRIGGERS[one].label}</span>
+                    <span className="truncate">{TRIGGERS()[one].label}</span>
                   </button>
                 ))}
               </div>
             </Part>
 
-            <Part name="If">
+            <Part name={t("If|its conditions")}>
               {conditions.map((one, i) => {
-                const look = CONDITIONS[one.field];
+                const look = CONDITIONS()[one.field];
                 const change = (next: TAutomationCondition) =>
                   setConditions(conditions.with(i, next));
                 return (
@@ -218,7 +219,10 @@ export function AutomationEditor({
                     side={
                       <button
                         type="button"
-                        aria-label={`${look.label} ${one.is ? look.is : look.not}: switch`}
+                        aria-label={t("{name} {word}: switch", {
+                          name: look.label,
+                          word: one.is ? look.is : look.not,
+                        })}
                         onClick={() => change({ ...one, is: !one.is })}
                         className={cn(
                           "tap touch:px-2.5 touch:py-0.5 touch:text-sm hover:bg-accent focus-visible:ring-ring/50 rounded-md border px-1.5 text-xs leading-5 focus-visible:ring-2 focus-visible:outline-none",
@@ -262,7 +266,7 @@ export function AutomationEditor({
                       />
                     ) : one.field === "deal-stage" ? (
                       <Pills
-                        label="Deal stages"
+                        label={t("Deal stages")}
                         value={one.values}
                         onChange={(values) => change({ ...one, values })}
                         options={dealStages.map(({ id }) => ({
@@ -272,12 +276,12 @@ export function AutomationEditor({
                       />
                     ) : one.field === "follows" ? (
                       <Pills
-                        label="Who follows whom"
+                        label={t("Who follows whom")}
                         value={one.values}
                         onChange={(values) => change({ ...one, values })}
                         options={FOLLOWS.map((who) => ({
                           value: who,
-                          label: FOLLOW_LABEL[who],
+                          label: FOLLOW_LABEL()[who],
                         }))}
                       />
                     ) : (
@@ -287,8 +291,8 @@ export function AutomationEditor({
                 );
               })}
               <Add
-                label="Condition"
-                looks={CONDITIONS}
+                label={t("Condition")}
+                looks={CONDITIONS()}
                 options={takes.conditions.filter(
                   (field) =>
                     !conditions.some((one) => one.field === field) &&
@@ -300,9 +304,9 @@ export function AutomationEditor({
               />
             </Part>
 
-            <Part name="Then">
+            <Part name={t("Then|what it does")}>
               {actions.map((one, i) => {
-                const look = ACTIONS[one.type];
+                const look = ACTIONS()[one.type];
                 const change = (next: TAutomationAction) =>
                   setActions(actions.with(i, next));
                 return (
@@ -330,7 +334,7 @@ export function AutomationEditor({
                         aria-label={look.label}
                         value={one.text}
                         maxLength={COMMENT_REPLY_MAX}
-                        placeholder="Check your DMs 💌"
+                        placeholder={t("Check your DMs 💌")}
                         onChange={(event) =>
                           change({ ...one, text: event.target.value })
                         }
@@ -353,7 +357,7 @@ export function AutomationEditor({
                         onValueChange={(userId) => change({ ...one, userId })}
                       >
                         <SelectTrigger aria-label={look.label}>
-                          <SelectValue placeholder="Pick someone" />
+                          <SelectValue placeholder={t("Pick someone")} />
                         </SelectTrigger>
                         <SelectContent>
                           {team.map((person) => (
@@ -368,8 +372,8 @@ export function AutomationEditor({
                         value={one.stageId}
                         onValueChange={(stageId) => change({ ...one, stageId })}
                       >
-                        <SelectTrigger aria-label="Deal stage">
-                          <SelectValue placeholder="Pick a stage" />
+                        <SelectTrigger aria-label={t("Deal stage")}>
+                          <SelectValue placeholder={t("Pick a stage")} />
                         </SelectTrigger>
                         <SelectContent>
                           {dealStages.map(({ id }) => (
@@ -387,8 +391,8 @@ export function AutomationEditor({
                         value={one.to}
                         onChange={(to) => change({ ...one, to })}
                         options={[
-                          { value: "TEAM", label: "The team" },
-                          { value: "AI", label: "The AI" },
+                          { value: "TEAM", label: t("The team") },
+                          { value: "AI", label: t("The AI") },
                         ]}
                       />
                     )}
@@ -396,8 +400,8 @@ export function AutomationEditor({
                 );
               })}
               <Add
-                label="Action"
-                looks={ACTIONS}
+                label={t("Action")}
+                looks={ACTIONS()}
                 options={takes.actions.filter(
                   (type) => !actions.some((one) => one.type === type),
                 )}
@@ -419,7 +423,7 @@ export function AutomationEditor({
               isLoading={save.isPending}
               disabled={!isWhole || (!!id && !isChanged)}
             >
-              {id ? "Save" : "Turn on"}
+              {id ? t("Save") : t("Turn on")}
             </Button>
           </footer>
         </form>
@@ -465,7 +469,7 @@ function Block({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`Remove: ${label}`}
+          aria-label={t("Remove: {name}", { name: label })}
           onClick={onRemove}
           className="text-subtle-foreground -mr-1 ml-auto"
         >
@@ -547,7 +551,7 @@ function Words({
           {word}
           <button
             type="button"
-            aria-label={`Remove ${word}`}
+            aria-label={t("Remove {name}", { name: word })}
             onClick={() => onChange(value.filter((one) => one !== word))}
             className="text-subtle-foreground hover:text-foreground focus-visible:ring-ring/50 touch:size-8 grid size-4 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
           >
@@ -561,7 +565,7 @@ function Words({
       ))}
       <input
         value={text}
-        aria-label="Words"
+        aria-label={t("Words")}
         placeholder={value.length > 0 ? "" : "price, order, 🔥"}
         onChange={(event) =>
           event.target.value.includes(",")
@@ -608,11 +612,13 @@ function Accounts({
   );
   if (accounts.length === 0)
     return (
-      <p className="text-muted-foreground text-sm">No account connected yet</p>
+      <p className="text-muted-foreground text-sm">
+        {t("No account connected yet")}
+      </p>
     );
   return (
     <Pills
-      label="Accounts"
+      label={t("Accounts")}
       value={value}
       onChange={onChange}
       options={accounts.map(({ id }) => ({
@@ -653,7 +659,7 @@ function Posts({
     <div className="flex min-w-0 flex-col gap-2">
       {accounts.length > 1 ? (
         <Segmented
-          label="Account"
+          label={t("Account")}
           value={channelId ?? ""}
           onChange={setAt}
           options={accounts.map((account) => ({
@@ -669,7 +675,7 @@ function Posts({
             key={post.id}
             type="button"
             aria-pressed={isPicked(post)}
-            aria-label={post.caption || "Post"}
+            aria-label={post.caption || t("Post")}
             onClick={() => {
               onSeen([...seen.filter(({ id }) => id !== post.id), post]);
               onChange(
@@ -716,7 +722,7 @@ function Hours({
   const time = (name: "from" | "to") => (
     <Input
       type="time"
-      aria-label={name === "from" ? "From" : "To"}
+      aria-label={name === "from" ? t("From") : t("To")}
       value={value[name]}
       onChange={(event) =>
         event.target.value && onChange({ ...value, [name]: event.target.value })
@@ -731,8 +737,8 @@ function Hours({
         <span className="text-subtle-foreground">–</span>
         {time("to")}
       </div>
-      <div className="flex gap-0.5" role="group" aria-label="Days">
-        {DAYS.map(([day, name]) => {
+      <div className="flex gap-0.5" role="group" aria-label={t("Days")}>
+        {DAYS().map(([day, name]) => {
           const isOn = value.days.includes(day);
           return (
             <button
@@ -782,10 +788,10 @@ function Message({
       <Textarea
         ref={field}
         rows={3}
-        aria-label="Message"
+        aria-label={t("Message")}
         value={value}
         maxLength={max}
-        placeholder="Hi {name}! It's Rp 150.000 for 250 g."
+        placeholder={t("Hi {name}! It's Rp 150.000 for 250 g.")}
         onChange={(event) => onChange(event.target.value)}
       />
       <div className="flex items-start gap-3">
@@ -799,11 +805,11 @@ function Message({
             field.current?.focus();
           }}
         >
-          Their name
+          {t("Their name")}
         </Button>
         {toCommenters && hasTiktok ? (
           <p className="text-subtle-foreground flex-1 pt-0.5 text-xs text-pretty">
-            TikTok only delivers it to comments it finds eager to buy.
+            {t("TikTok only delivers it to comments it finds eager to buy.")}
           </p>
         ) : null}
       </div>
@@ -827,10 +833,10 @@ function Task({
   return (
     <div className="flex flex-col gap-2">
       <Input
-        aria-label="What to do"
+        aria-label={t("What to do")}
         value={value.title}
         maxLength={TASK_TITLE_MAX}
-        placeholder="Call {name} back"
+        placeholder={t("Call {name} back")}
         onChange={(event) => onChange({ ...value, title: event.target.value })}
       />
       <div className="grid grid-cols-2 gap-2">
@@ -838,7 +844,7 @@ function Task({
           value={String(value.days)}
           onValueChange={(next) => onChange({ ...value, days: Number(next) })}
         >
-          <SelectTrigger aria-label="Due">
+          <SelectTrigger aria-label={t("Due")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -855,11 +861,11 @@ function Task({
             onChange({ ...value, userId: next === WHOEVER ? null : next })
           }
         >
-          <SelectTrigger aria-label="Whose it is">
+          <SelectTrigger aria-label={t("Whose it is")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={WHOEVER}>Whoever has them</SelectItem>
+            <SelectItem value={WHOEVER}>{t("Whoever has them")}</SelectItem>
             {team.map(({ id, fullName }) => (
               <SelectItem key={id} value={id}>
                 {fullName}

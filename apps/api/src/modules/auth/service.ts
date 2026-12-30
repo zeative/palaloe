@@ -14,16 +14,15 @@ import type {
 import { ulid } from "ulid";
 import type { z } from "zod";
 import { deviceOf } from "$lib/device";
-import { escaped } from "$lib/html";
 import { fail, ok, type Result } from "$lib/result";
 import { createBucket } from "$lib/throttle";
 import { createTickets } from "$lib/tickets";
 import * as Activity from "$modules/activity/service";
 import { webAddress } from "$pkg/address";
-import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
-import { isPasswordResetConfigured, sendMail } from "$pkg/mailer";
+import { isPasswordResetConfigured } from "$pkg/mailer";
 import { prisma } from "$pkg/prisma";
+import { sendMoved, sendReset } from "./letters";
 import * as Passkeys from "./passkeys";
 import * as Sessions from "./sessions";
 import * as TwoStep from "./two-step";
@@ -234,25 +233,13 @@ export async function updateProfile(
     await Activity.note("email_changed", {
       note: `${caller.email} to ${data.email}`,
     });
-    tellOldAddress(caller.email, data.email).catch((error) =>
-      log.error("The old address was not told of the new one", { error })
-    );
+    if (isPasswordResetConfigured()) {
+      sendMoved(caller, data.email).catch((error) =>
+        log.error("The old address was not told of the new one", { error })
+      );
+    }
   }
   return ok(Sessions.userView(user));
-}
-
-/** Whoever had the account until now hears of it, in case it was not them. */
-async function tellOldAddress(before: string, now: string) {
-  if (!isPasswordResetConfigured()) return;
-  const name = await installName();
-  const what = `Your ${name} account is signed in to with ${now} from now on, instead of this address.`;
-  const ifNot = `If that was not you, tell the owner of ${name}.`;
-  await sendMail({
-    to: before,
-    subject: `Your ${name} email was changed`,
-    text: `${what}\n\n${ifNot}`,
-    html: `<p>${escaped(what)}</p><p>${escaped(ifNot)}</p>`,
-  });
 }
 
 export async function changePassword(
@@ -288,16 +275,7 @@ export async function requestReset(email: string): Promise<void> {
   }
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return;
-  const [link, name] = await Promise.all([
-    newResetLink(user.id),
-    installName(),
-  ]);
-  await sendMail({
-    to: user.email,
-    subject: `Reset your ${name} password`,
-    text: `Choose a new password here:\n${link}\n\nThe link works once, for 30 minutes. If you did not ask for it, ignore this email.`,
-    html: `<p>Choose a new password for your ${escaped(name)} account.</p><p><a href="${link}">Choose a new password</a></p><p>The link works once, for 30 minutes. If you did not ask for it, ignore this email.</p>`,
-  });
+  await sendReset(user, await newResetLink(user.id));
 }
 
 /** A page to choose a new password on. Without a known address, only its path. */

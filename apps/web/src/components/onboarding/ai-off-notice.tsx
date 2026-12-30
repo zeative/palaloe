@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { useOnboarding } from "@/services/onboarding";
 
 /** True once the AI is known to have no model, so nothing flashes before. */
@@ -16,12 +17,14 @@ export function AiOffNotice() {
       tone="brand"
       action={
         <Button asChild variant="outline" size="xs">
-          <Link href="/ai-models">Connect a provider</Link>
+          <Link href="/ai-models">{t("Connect a provider")}</Link>
         </Button>
       }
     >
-      <span className="font-semibold">The AI is off.</span>{" "}
-      <span className="text-muted-foreground">It needs a model to run on.</span>
+      <span className="font-semibold">{t("The AI is off.")}</span>{" "}
+      <span className="text-muted-foreground">
+        {t("It needs a model to run on.")}
+      </span>
     </Notice>
   );
 }

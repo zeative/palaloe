@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META } from "@/constants/platforms";
 import { useListParams } from "@/hooks/use-list-params";
+import { t } from "@/i18n";
 import { useContactChoice } from "@/services/channels";
 import { useTeam } from "@/components/inbox/handler";
 import { useSortContact, useStages, useTags } from "@/services/labels";
@@ -148,7 +149,7 @@ export default function Container({
 
   return (
     <Page
-      title="Contacts"
+      title={t("Contacts")}
       count={isLoading || isFiltered ? undefined : totalData}
       meta={
         channel ? null : (
@@ -162,7 +163,7 @@ export default function Container({
             // Everyone the filters match, not only this page.
             <Button asChild variant="ghost" size="sm" className="max-md:hidden">
               <a href={exportHref} download>
-                Export
+                {t("Export")}
               </a>
             </Button>
           ) : null}
@@ -173,12 +174,12 @@ export default function Container({
               className="max-md:hidden"
               onClick={openImport}
             >
-              Import
+              {t("Import")}
             </Button>
           ) : null}
           {isByHand || totalData > 0 ? (
             <span className="md:hidden">
-              <RowMenu label="More">
+              <RowMenu label={t("More")}>
                 {isByHand ? (
                   <DropdownMenuItem onSelect={openImport}>
                     <Icon
@@ -186,7 +187,7 @@ export default function Container({
                       className="size-4"
                       aria-hidden
                     />
-                    Import
+                    {t("Import")}
                   </DropdownMenuItem>
                 ) : null}
                 {totalData > 0 ? (
@@ -197,7 +198,7 @@ export default function Container({
                         className="size-4"
                         aria-hidden
                       />
-                      Export
+                      {t("Export")}
                     </a>
                   </DropdownMenuItem>
                 ) : null}
@@ -205,7 +206,7 @@ export default function Container({
             </span>
           ) : null}
           {isByHand ? (
-            <AddButton onClick={openAdd}>Add contact</AddButton>
+            <AddButton onClick={openAdd}>{t("Add contact")}</AddButton>
           ) : null}
         </>
       }
@@ -222,16 +223,16 @@ export default function Container({
                 setSearchInput(value);
                 setSearch(value.trim());
               }}
-              placeholder="Search contacts"
-              label="Search contacts"
+              placeholder={t("Search contacts")}
+              label={t("Search contacts")}
             />
             <Filters>
               {channel ? null : (
                 <PeopleOrCompanies className="shrink-0 md:hidden" />
               )}
               <FilterMenu
-                label="Stage"
-                edit={{ href: "/labels", label: "Edit stages" }}
+                label={t("Stage")}
+                edit={{ href: "/labels", label: t("Edit stages") }}
                 value={stageFilter}
                 onChange={(id) => setFilter("stage", id || undefined)}
                 options={stages.map(({ id, name, colour }) => ({
@@ -241,8 +242,8 @@ export default function Container({
                 }))}
               />
               <FilterMenu
-                label="Tag"
-                edit={{ href: "/labels", label: "Edit tags" }}
+                label={t("Tag")}
+                edit={{ href: "/labels", label: t("Edit tags") }}
                 value={tagFilter}
                 onChange={(name) => setFilter("tags", name || undefined)}
                 options={tags.map(({ name, colour }) => ({
@@ -253,7 +254,7 @@ export default function Container({
               />
               {team.length > 1 ? (
                 <FilterMenu
-                  label="Owner"
+                  label={t("Owner")}
                   value={ownerFilter}
                   onChange={(id) => setFilter("owner", id || undefined)}
                   options={team.map(({ id, fullName }) => ({
@@ -264,13 +265,13 @@ export default function Container({
               ) : null}
               {channel || choice.length === 0 ? null : (
                 <FilterTabs
-                  label="Channel"
+                  label={t("Channel")}
                   value={categoryFilter}
                   onChange={(value) =>
                     setFilter("category", value === "all" ? undefined : value)
                   }
                   options={[
-                    { value: "all" as const, label: "All" },
+                    { value: "all" as const, label: t("All") },
                     ...choice.map((value) => ({
                       value,
                       label: PLATFORM_META[value].label,
@@ -285,7 +286,7 @@ export default function Container({
     >
       {isError && !data ? (
         <ErrorState
-          title="Couldn't load contacts"
+          title={t("Couldn't load contacts")}
           onRetry={() => void refetch()}
         />
       ) : isEmpty ? (
@@ -297,17 +298,17 @@ export default function Container({
                 aria-hidden
               />
             }
-            title="No contacts match"
-            action={{ label: "Clear filters", onClick: clearFilters }}
+            title={t("No contacts match")}
+            action={{ label: t("Clear filters"), onClick: clearFilters }}
           />
         ) : (
           <EmptyState
             icon={
               <Icon icon="solar:users-group-rounded-bold-duotone" aria-hidden />
             }
-            title="No contacts yet"
+            title={t("No contacts yet")}
             action={
-              isByHand ? { label: "Import", onClick: openImport } : undefined
+              isByHand ? { label: t("Import"), onClick: openImport } : undefined
             }
           />
         )
@@ -315,7 +316,7 @@ export default function Container({
         <>
           {isError ? (
             <RefreshFailed
-              what="the contacts"
+              what={t("the contacts")}
               onRetry={() => void refetch()}
               retrying={isFetching}
             />

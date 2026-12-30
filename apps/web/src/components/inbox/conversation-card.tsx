@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { type TChat, useChat } from "@/services/inbox";
 import { useAiTyping } from "@/services/inbox/live";
 import { BEHAVIOUR, addressOf } from "./channels";
@@ -27,7 +28,7 @@ export function ConversationCard({
   const handler = useHandler(chat);
   const agentName = useAgentName();
   const aiTyping = useAiTyping(chat.id);
-  const name = chat.contact?.name ?? "Unknown";
+  const name = chat.contact?.name ?? t("Unknown");
   const avatarUrl = chat.contact?.avatarUrl;
   const subtitle = addressLine(addressOf(chat), name);
   const messages = (data?.messages ?? []).slice(-SHOWN);
@@ -56,8 +57,8 @@ export function ConversationCard({
           variant="ghost"
           size="icon"
           className="text-muted-foreground size-7"
-          title="Open chat"
-          aria-label={`Open chat with ${name}`}
+          title={t("Open chat")}
+          aria-label={t("Open chat with {name}", { name })}
           onClick={onOpen}
         >
           <Icon icon="solar:full-screen-linear" className="size-3.5" />
@@ -77,7 +78,7 @@ export function ConversationCard({
             <div
               className="mb-auto flex flex-col gap-4 p-3"
               aria-busy="true"
-              aria-label="Loading messages"
+              aria-label={t("Loading messages")}
             >
               {[70, 90, 55].map((width) => (
                 <div key={width} className="flex gap-2.5">
@@ -88,7 +89,7 @@ export function ConversationCard({
             </div>
           ) : messages.length === 0 ? (
             <p className="text-muted-foreground m-auto text-xs">
-              {isError ? "Couldn't load the messages" : "No messages yet"}
+              {isError ? t("Couldn't load the messages") : t("No messages yet")}
             </p>
           ) : (
             <>

@@ -9,12 +9,14 @@ import {
   WordList,
   nextColour,
 } from "@/components/word-list";
+import { t, tn } from "@/i18n";
 import { useLabelActions, useLabels } from "@/services/labels";
-import { plural } from "@/utils/format";
 
-const people = (count: number) => plural(count, "contact");
+const people = (count: number) => tn(count, "{n} contact", "{n} contacts");
 const loses = ({ count }: TWord) =>
-  count ? `${people(count)} will lose it.` : null;
+  count
+    ? tn(count, "{n} contact will lose it.", "{n} contacts will lose it.")
+    : null;
 
 /** The stages, in the order they come, and the tags. Each is changed where it is. */
 export function LabelsView() {
@@ -23,12 +25,15 @@ export function LabelsView() {
   return (
     <Page narrow>
       {isError && !labels ? (
-        <ErrorState title="Couldn't load them" onRetry={() => void refetch()} />
+        <ErrorState
+          title={t("Couldn't load them")}
+          onRetry={() => void refetch()}
+        />
       ) : !labels ? (
         <Skeleton className="mt-6 h-64 w-full rounded-2xl" />
       ) : (
         <>
-          <Section id="stages" title="Stages">
+          <Section id="stages" title={t("Stages")}>
             <WordList
               words={labels.stages.map(({ contacts, ...stage }) => ({
                 ...stage,
@@ -47,7 +52,7 @@ export function LabelsView() {
               onRemove={({ id }) => actions.removeStage.mutateAsync(id)}
             >
               <AddWord
-                label="Add a stage"
+                label={t("Add a stage")}
                 onAdd={(name) =>
                   actions.addStage.mutateAsync({
                     name,
@@ -57,7 +62,7 @@ export function LabelsView() {
               />
             </WordList>
           </Section>
-          <Section id="tags" title="Tags">
+          <Section id="tags" title={t("Tags")}>
             <WordList
               canClear
               words={labels.tags.map(({ name, colour, contacts }) => ({
@@ -74,7 +79,7 @@ export function LabelsView() {
               onRemove={({ name }) => actions.removeTag.mutateAsync(name)}
             >
               <AddWord
-                label="Add a tag"
+                label={t("Add a tag")}
                 onAdd={(name) =>
                   actions.addTag.mutateAsync({
                     name,

@@ -13,6 +13,7 @@ import { LINK_CARD, LinkCard, isPlain, linkSays } from "@/components/link-card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { pictureUrl } from "@/constants/brand";
+import { t } from "@/i18n";
 import { toneSwatch } from "@/utils/palette";
 import { PictureSlot } from "./picture-slot";
 
@@ -28,8 +29,8 @@ export function Logos({ look, change }: TProps) {
     <div className="flex flex-wrap items-start gap-5 max-sm:gap-3">
       <PictureSlot
         picture="logo"
-        label="Logo"
-        caption="Light"
+        label={t("Logo")}
+        caption={t("Light")}
         value={look.logo}
         onChange={(logo) => change({ logo })}
         className="h-20 min-w-28 bg-white px-5 max-sm:min-w-24 max-sm:px-4"
@@ -38,8 +39,8 @@ export function Logos({ look, change }: TProps) {
       </PictureSlot>
       <PictureSlot
         picture="logoDark"
-        label="Logo in the dark theme"
-        caption="Dark"
+        label={t("Logo in the dark theme")}
+        caption={t("Dark")}
         value={look.logoDark}
         onChange={(logoDark) => change({ logoDark })}
         className="h-20 min-w-28 border-[#5a5a62] bg-[#18181b] px-5 max-sm:min-w-24 max-sm:px-4"
@@ -48,8 +49,8 @@ export function Logos({ look, change }: TProps) {
       </PictureSlot>
       <PictureSlot
         picture="icon"
-        label="Icon of the tab and the home screen"
-        caption="Tab icon"
+        label={t("Icon of the tab and the home screen")}
+        caption={t("Tab icon")}
         value={look.icon}
         onChange={(value) => change({ icon: value })}
         className="size-20 bg-white"
@@ -80,11 +81,11 @@ export function LinkPreview({ look, change, host }: TProps & { host: string }) {
       <figure
         className="flex flex-col gap-2.5"
         style={{ width: CARD_WIDTH }}
-        aria-label="The link in a chat"
+        aria-label={t("The link in a chat")}
       >
         <PictureSlot
           picture="preview"
-          label="Picture of the link"
+          label={t("Picture of the link")}
           value={look.preview}
           onChange={(preview) => change({ preview })}
           className="block text-left"
@@ -149,7 +150,7 @@ export function LinkPreview({ look, change, host }: TProps & { host: string }) {
       <div className="flex max-w-md flex-col gap-4">
         <Field
           id="link-title"
-          label="Title"
+          label={t("Title")}
           counter={{ value: look.linkTitle?.length ?? 0, max: LINK_TITLE_MAX }}
         >
           <Input
@@ -164,7 +165,7 @@ export function LinkPreview({ look, change, host }: TProps & { host: string }) {
         </Field>
         <Field
           id="link-text"
-          label="Description"
+          label={t("Description")}
           counter={{ value: look.linkText?.length ?? 0, max: LINK_TEXT_MAX }}
         >
           <Textarea
@@ -188,7 +189,7 @@ export function SignInPicture({ look, change }: TProps) {
   return (
     <PictureSlot
       picture="signIn"
-      label="Picture behind the sign-in form"
+      label={t("Picture behind the sign-in form")}
       value={look.signIn}
       onChange={(signIn) => change({ signIn })}
       className="block"

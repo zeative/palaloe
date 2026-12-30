@@ -1,5 +1,6 @@
 import type { TSendChannel } from "@/components/campaigns/shared";
 import type { TStatusShape, TStatusTone } from "@/components/status";
+import { inWords, t } from "@/i18n";
 import { getError } from "@/utils/api";
 
 export type TemplateStatus =
@@ -45,81 +46,86 @@ export const unwrap = <T>(res: ApiResult<T>): Partial<T> | undefined =>
   res?.content ?? res;
 
 /** Meta's review. Instagram has none: its templates can be used at once. */
-export const TEMPLATE_STATUS: Record<
-  TemplateStatus,
-  { label: string; shape: TStatusShape; tone?: TStatusTone }
-> = {
-  DRAFT: { label: "Draft", shape: "draft" },
-  PENDING: { label: "In review", shape: "waiting", tone: "warning" },
-  APPROVED: { label: "Approved", shape: "done" },
-  REJECTED: { label: "Rejected", shape: "failed" },
-  PAUSED: { label: "Paused by Meta", shape: "paused" },
-  DISABLED: { label: "Disabled by Meta", shape: "off" },
-};
-export const STATUS_ORDER = Object.keys(TEMPLATE_STATUS) as TemplateStatus[];
+export const TEMPLATE_STATUS = inWords(
+  (): Record<
+    TemplateStatus,
+    { label: string; shape: TStatusShape; tone?: TStatusTone }
+  > => ({
+    DRAFT: { label: t("Draft"), shape: "draft" },
+    PENDING: { label: t("In review"), shape: "waiting", tone: "warning" },
+    APPROVED: { label: t("Approved"), shape: "done" },
+    REJECTED: { label: t("Rejected"), shape: "failed" },
+    PAUSED: { label: t("Paused by Meta"), shape: "paused" },
+    DISABLED: { label: t("Disabled by Meta"), shape: "off" },
+  }),
+);
+export const STATUS_ORDER = inWords(
+  () => Object.keys(TEMPLATE_STATUS()) as TemplateStatus[],
+);
 
-export const CATEGORY_LABEL: Record<string, string> = {
-  MARKETING: "Marketing",
-  UTILITY: "Utility",
-  AUTHENTICATION: "Authentication",
-};
-export const LANGUAGE_LABEL: Record<string, string> = {
-  id: "Indonesian",
-  en: "English",
-};
+export const CATEGORY_LABEL = inWords((): Record<string, string> => ({
+  MARKETING: t("Marketing"),
+  UTILITY: t("Utility"),
+  AUTHENTICATION: t("Authentication"),
+}));
+export const LANGUAGE_LABEL = inWords((): Record<string, string> => ({
+  id: t("Indonesian"),
+  en: t("English"),
+}));
 
-export const BUTTON_META: Record<
-  TemplateButton["type"],
-  { label: string; icon: string }
-> = {
-  QUICK_REPLY: { label: "Quick reply", icon: "solar:reply-linear" },
-  URL: { label: "Link", icon: "solar:square-share-line-linear" },
-  PHONE_NUMBER: { label: "Call", icon: "solar:phone-rounded-linear" },
-};
+export const BUTTON_META = inWords(
+  (): Record<TemplateButton["type"], { label: string; icon: string }> => ({
+    QUICK_REPLY: { label: t("Quick reply"), icon: "solar:reply-linear" },
+    URL: { label: t("Link"), icon: "solar:square-share-line-linear" },
+    PHONE_NUMBER: { label: t("Call"), icon: "solar:phone-rounded-linear" },
+  }),
+);
 
 /** What can stand above the text. Instagram sends no titles or documents. */
-export const HEADER_OPTIONS: {
-  value: HeaderType;
-  label: string;
-  icon: string;
-  on: TSendChannel[];
-}[] = [
-  {
-    value: "NONE",
-    label: "None",
-    icon: "solar:minus-linear",
-    on: ["whatsapp", "instagram"],
-  },
-  {
-    value: "TEXT",
-    label: "Title",
-    icon: "solar:text-format-linear",
-    on: ["whatsapp"],
-  },
-  {
-    value: "IMAGE",
-    label: "Image",
-    icon: "solar:gallery-linear",
-    on: ["whatsapp", "instagram"],
-  },
-  {
-    value: "VIDEO",
-    label: "Video",
-    icon: "solar:videocamera-linear",
-    on: ["whatsapp", "instagram"],
-  },
-  {
-    value: "DOCUMENT",
-    label: "PDF",
-    icon: "solar:document-text-linear",
-    on: ["whatsapp"],
-  },
-];
+export const HEADER_OPTIONS = inWords(
+  (): {
+    value: HeaderType;
+    label: string;
+    icon: string;
+    on: TSendChannel[];
+  }[] => [
+    {
+      value: "NONE",
+      label: t("None"),
+      icon: "solar:minus-linear",
+      on: ["whatsapp", "instagram"],
+    },
+    {
+      value: "TEXT",
+      label: t("Title"),
+      icon: "solar:text-format-linear",
+      on: ["whatsapp"],
+    },
+    {
+      value: "IMAGE",
+      label: t("Image"),
+      icon: "solar:gallery-linear",
+      on: ["whatsapp", "instagram"],
+    },
+    {
+      value: "VIDEO",
+      label: t("Video"),
+      icon: "solar:videocamera-linear",
+      on: ["whatsapp", "instagram"],
+    },
+    {
+      value: "DOCUMENT",
+      label: t("PDF"),
+      icon: "solar:document-text-linear",
+      on: ["whatsapp"],
+    },
+  ],
+);
 export const isMedia = (type?: string | null) =>
   type === "IMAGE" || type === "VIDEO" || type === "DOCUMENT";
 
 export const statusOf = (status?: string) =>
-  TEMPLATE_STATUS[status as TemplateStatus] ?? TEMPLATE_STATUS.DRAFT;
+  TEMPLATE_STATUS()[status as TemplateStatus] ?? TEMPLATE_STATUS().DRAFT;
 
 /** On Instagram always; on WhatsApp only before Meta has it, or turned it down. */
 export const isEditable = (channel: TSendChannel, status?: string) =>
@@ -131,7 +137,7 @@ export const canSync = (channel: TSendChannel, status?: string) =>
 
 export function errorMessage(e: unknown, fallback: string) {
   const msg = getError(e).message;
-  if (msg && msg !== "Something went wrong") return msg;
+  if (msg && msg !== t("Something went wrong")) return msg;
   return (e as Error)?.message || fallback;
 }
 
@@ -160,5 +166,5 @@ const hasWhatsappFormatting = (text: string) =>
 /** Where an Instagram DM differs from what was written, so nobody is surprised. */
 export const instagramNotes = (body?: string | null) =>
   body && hasWhatsappFormatting(body)
-    ? ["Instagram has no bold or italic: * and _ show as typed."]
+    ? [t("Instagram has no bold or italic: * and _ show as typed.")]
     : [];

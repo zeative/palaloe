@@ -83,8 +83,8 @@ export function parseTemplateContent(raw: string): ParsedTemplateContent {
   if (simpleBtnMatch && buttons.length === 0) {
     const parts = simpleBtnMatch[1].split(",");
     for (const p of parts) {
-      const t = p.trim();
-      if (t) buttons.push({ type: "QUICK_REPLY", text: t });
+      const words = p.trim();
+      if (words) buttons.push({ type: "QUICK_REPLY", text: words });
     }
   }
 

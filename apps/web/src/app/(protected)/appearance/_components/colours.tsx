@@ -7,31 +7,32 @@ import {
   type TAppearanceTone,
 } from "@palaloe/contracts";
 import { useState } from "react";
+import { inWords, t } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { toneSwatch } from "@/utils/palette";
 
 /** Chosen to sit well beside ink and every mood; any other can be typed. */
-const ACCENTS = [
-  { value: DEFAULT_ACCENT, name: "Saffron" },
-  { value: "#ff7a45", name: "Tangerine" },
-  { value: "#ef5a6f", name: "Watermelon" },
-  { value: "#e667b1", name: "Orchid" },
-  { value: "#8b6cf6", name: "Violet" },
-  { value: "#4c7df0", name: "Cornflower" },
-  { value: "#1ba7b8", name: "Lagoon" },
-  { value: "#2ea86a", name: "Fern" },
-  { value: "#1a1a19", name: "Ink" },
-] as const;
+const ACCENTS = inWords(() => [
+  { value: DEFAULT_ACCENT, name: t("Saffron") },
+  { value: "#ff7a45", name: t("Tangerine") },
+  { value: "#ef5a6f", name: t("Watermelon") },
+  { value: "#e667b1", name: t("Orchid") },
+  { value: "#8b6cf6", name: t("Violet") },
+  { value: "#4c7df0", name: t("Cornflower") },
+  { value: "#1ba7b8", name: t("Lagoon") },
+  { value: "#2ea86a", name: t("Fern") },
+  { value: "#1a1a19", name: t("Ink") },
+]);
 
-const TONE_NAME: Record<TAppearanceTone, string> = {
-  paper: "Paper",
-  plain: "Plain",
-  sand: "Sand",
-  sage: "Sage",
-  mist: "Mist",
-  lilac: "Lilac",
-  rose: "Rose",
-};
+const TONE_NAME = inWords((): Record<TAppearanceTone, string> => ({
+  paper: t("Paper"),
+  plain: t("Plain"),
+  sand: t("Sand"),
+  sage: t("Sage"),
+  mist: t("Mist"),
+  lilac: t("Lilac"),
+  rose: t("Rose"),
+}));
 const PICK =
   "focus-visible:ring-ring/50 rounded-full transition-[box-shadow,scale] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none";
 const ringed = (on: boolean) =>
@@ -52,15 +53,15 @@ export function Accent({
     setLast(value);
     setTyped(value);
   }
-  const isOwn = !ACCENTS.some((accent) => accent.value === value);
+  const isOwn = !ACCENTS().some((accent) => accent.value === value);
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <div
         role="radiogroup"
-        aria-label="Accent"
+        aria-label={t("Accent")}
         className="flex gap-2.5 max-md:grid max-md:w-full max-md:grid-cols-9 max-md:gap-2"
       >
-        {ACCENTS.map((accent) => (
+        {ACCENTS().map((accent) => (
           <button
             key={accent.value}
             type="button"
@@ -96,7 +97,7 @@ export function Accent({
             type="color"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            aria-label="Another colour"
+            aria-label={t("Another colour")}
             className="absolute -inset-2 size-12 cursor-pointer opacity-0"
           />
         </span>
@@ -110,7 +111,7 @@ export function Accent({
           }}
           onBlur={() => setTyped(value)}
           spellCheck={false}
-          aria-label="Accent as a hex code"
+          aria-label={t("Accent as a hex code")}
           className="touch:w-22 w-17 bg-transparent text-xs tabular-nums outline-none"
         />
       </label>
@@ -174,7 +175,7 @@ export function Mood({
   return (
     <div
       role="radiogroup"
-      aria-label="Mood"
+      aria-label={t("Mood")}
       className="grid grid-cols-4 gap-x-3 gap-y-4 sm:grid-cols-8"
     >
       {APPEARANCE_TONES.map((tone) => {
@@ -190,7 +191,7 @@ export function Mood({
           >
             <MoodPicture look={{ tone, tint: null }} on={on} />
             <span className={on ? "font-medium" : "text-muted-foreground"}>
-              {TONE_NAME[tone]}
+              {TONE_NAME()[tone]}
             </span>
           </button>
         );
@@ -203,12 +204,12 @@ export function Mood({
             onChange={(event) =>
               onChange({ tone: chosen, tint: event.target.value })
             }
-            aria-label="A mood from a colour of your own"
+            aria-label={t("A mood from a colour of your own")}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
           />
         </MoodPicture>
         <span className={tint ? "font-medium" : "text-muted-foreground"}>
-          Own
+          {t("Own")}
         </span>
       </label>
     </div>
