@@ -92,6 +92,30 @@ const ACCENTS = [
 
 type TAccent = (typeof ACCENTS)[number];
 
+/** The languages of the app, and what its inbox says in each. */
+const LANGUAGES = {
+  en: {
+    name: "English",
+    replying: "AI replying",
+    asks: "Hello, who is this?",
+    ai: (shop: string) => `${shop} AI`,
+    answers: (shop: string) => `I'm the assistant of ${shop}. How can I help?`,
+    write: "Write a reply",
+    replies: "AI replies",
+  },
+  id: {
+    name: "Bahasa Indonesia",
+    replying: "AI membalas",
+    asks: "Halo, ini siapa ya?",
+    ai: (shop: string) => `AI ${shop}`,
+    answers: (shop: string) =>
+      `Aku asisten ${shop}. Ada yang bisa dibantu, kak?`,
+    write: "Tulis balasan",
+    replies: "Balasan AI",
+  },
+} as const;
+type TLanguage = keyof typeof LANGUAGES;
+
 /** Dresses the whole page, as choosing one in the app dresses all of it. */
 function wear({ brand, on, ground, soft, text }: TAccent) {
   const page = document.documentElement.style;
@@ -106,6 +130,8 @@ export function Yours() {
   const [accent, setAccent] = useState<TAccent>(ACCENTS[0]);
   const [name, setName] = useState("");
   const shop = name.trim() || "Senja";
+  const [language, setLanguage] = useState<TLanguage>("en");
+  const say = LANGUAGES[language];
 
   return (
     <section
@@ -114,7 +140,7 @@ export function Yours() {
     >
       <div>
         <h2 id="yours" className="type-section">
-          Your name on it, in your colour
+          Your name on it, in your colour and language
         </h2>
         <div className="mt-9 flex max-w-[25.5rem] flex-col gap-7">
           <label className="text-[0.9375rem] font-medium">
@@ -151,6 +177,27 @@ export function Yours() {
                     className="size-6 rounded-full shadow-[0_0_0_2px_#fff,0_1px_3px_2px_rgb(0_0_0/12%)] sm:size-7"
                     style={{ background: one.brand }}
                   />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="text-[0.9375rem] font-medium">Language</legend>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {(Object.keys(LANGUAGES) as TLanguage[]).map((code) => (
+                <label
+                  key={code}
+                  lang={code}
+                  className="has-focus-visible:outline-on-ground flex h-11 cursor-pointer items-center rounded-xl px-4 text-[0.9375rem] font-medium shadow-[inset_0_0_0_1.5px_currentcolor] has-checked:shadow-[inset_0_0_0_3px_currentcolor] has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+                >
+                  <input
+                    type="radio"
+                    name="language"
+                    checked={code === language}
+                    onChange={() => setLanguage(code)}
+                    className="sr-only"
+                  />
+                  {LANGUAGES[code].name}
                 </label>
               ))}
             </div>
@@ -194,25 +241,27 @@ export function Yours() {
         <div className="bg-background shadow-lift flex min-w-0 flex-1 flex-col rounded-[0.875rem]">
           <div className="flex items-center gap-2.5 px-4 py-3">
             <Person name="Raka Pradana" size={36} />
-            <p className="mr-auto text-[0.9375rem] font-medium">Raka Pradana</p>
-            <span className="bg-brand-soft text-brand-text text-2xs flex h-5 items-center gap-1 rounded-md px-1.5 font-medium">
+            <p className="mr-auto truncate text-[0.9375rem] font-medium">
+              Raka Pradana
+            </p>
+            <span className="bg-brand-soft text-brand-text text-2xs flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 font-medium whitespace-nowrap">
               <Icon name="solar:sparkles-linear" className="size-3" />
-              AI replying
+              {say.replying}
             </span>
           </div>
           <div className="flex flex-1 flex-col justify-end gap-3 px-4 pb-4">
             <Message by="them" time="10:02">
-              Hello, who is this?
+              {say.asks}
             </Message>
-            <Message by="ai" name={`${shop} AI`} time="10:02">
-              I&apos;m the assistant of {shop}. How can I help?
+            <Message by="ai" name={say.ai(shop)} time="10:02">
+              {say.answers(shop)}
             </Message>
             <div className="shadow-float mt-2 flex items-center gap-2 rounded-2xl p-2 pl-4 text-[0.875rem]">
               <span className="text-subtle-foreground mr-auto">
-                Write a reply
+                {say.write}
               </span>
               <span className="text-brand-text flex items-center gap-1.5 text-xs font-medium">
-                AI replies
+                {say.replies}
                 <span className="bg-brand flex h-4.5 w-8 justify-end rounded-full p-0.5">
                   <span className="size-3.5 rounded-full bg-white" />
                 </span>

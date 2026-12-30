@@ -737,13 +737,19 @@ the rail, "Theme"; until they do, they see what the owner chose.
   control, the icon or the line next to it already says.
 - Sentence case, no exclamation marks in the interface, no jokes about the
   name. The pun is in the name only.
+- **Every word is there in each language** (`src/i18n`, and [Words](CONTRIBUTING.md#words)). A
+  sentence is a third longer in some: give a label room to grow, let a button's text keep to one
+  line, and look at the screen in Indonesian too, at the width of a phone.
+- **In Indonesian** the reader is "Anda", and only where a sentence needs someone. What the trade
+  says in English stays so: chat, inbox, deal, template, key, domain. Buttons are the bare verb:
+  Simpan, Hapus, Sambungkan.
 - Sample data in screenshots and marketing is labelled as sample data.
 
 ## What an owner can change
 
 Under Settings, Appearance, without touching the code: the name, the logo, the
 accent, the mood (the tint of everything around the page), the corners, and the
-theme people start in. Whatever they pick:
+theme and the language people start in. Whatever they pick:
 
 - **The layout stays.** Nothing moves, grows or goes away.
 - **Text stays readable.** `src/utils/palette.ts` works the other shades out from
@@ -753,7 +759,7 @@ theme people start in. Whatever they pick:
   `brand-soft`, `brand-text`), never the hex.
 - **A logo** is redrawn by the browser as a small PNG, whatever was uploaded.
 
-For a fork: `APP_NAME`, `APP_TAGLINE` and `REPOSITORY` in `src/constants/brand.ts`,
+For a fork: `APP_NAME`, its tagline and `REPOSITORY` in `src/constants/brand.ts`,
 the paths in `src/components/brand.tsx`, the files in `public/brand/` and
 `design/brand/og-image.svg`; then run `bun design/brand/build.mjs`. Whose privacy
 policy it is comes from the environment: `OPERATOR_NAME` and `OPERATOR_EMAIL`.
