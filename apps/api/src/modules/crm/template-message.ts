@@ -149,6 +149,12 @@ export function reviewComponents(
   return components;
 }
 
+/** The first variable without a value: nobody gets "Hi [name]". */
+export const missingValue = (
+  { bodyVariables }: Pick<TTemplateParts, "bodyVariables">,
+  values: Record<string, string>
+): string | null => bodyVariables.find((name) => !values[name]?.trim()) ?? null;
+
 /**
  * The parameters one sent copy fills in: the header's media link and each body
  * variable in order. Null with the first variable that has no value, because
@@ -160,6 +166,8 @@ export function sendComponents(
 ):
   | { components: TWhatsappTemplateComponent[]; missing: null }
   | { components: null; missing: string } {
+  const missing = missingValue(template, values);
+  if (missing !== null) return { components: null, missing };
   const components: TWhatsappTemplateComponent[] = [];
 
   if (isMediaHeader(template.headerType) && template.headerMediaUrl) {
@@ -171,16 +179,29 @@ export function sendComponents(
   }
 
   if (template.bodyVariables.length > 0) {
-    const parameters = [];
-    for (const name of template.bodyVariables) {
-      const text = values[name]?.trim();
-      if (!text) return { components: null, missing: name };
-      parameters.push({ type: "text", text });
-    }
-    components.push({ type: "body", parameters });
+    components.push({
+      type: "body",
+      parameters: template.bodyVariables.map((name) => ({
+        type: "text",
+        text: values[name].trim(),
+      })),
+    });
   }
 
   return { components, missing: null };
+}
+
+/** What the inbox shows above a campaign message. */
+function markers(
+  { headerType }: TTemplateParts,
+  campaignName: string | null
+): string[] {
+  return [
+    ...(campaignName === null
+      ? []
+      : [`[📢 BROADCAST: ${campaignName.replace(/[[\]]/g, "")}]`, ""]),
+    ...(isMediaHeader(headerType) ? [`[Media Header: ${headerType}]`, ""] : []),
+  ];
 }
 
 /**
@@ -194,13 +215,8 @@ export function inboxText(
   /** Null for one that went to one person only. */
   campaignName: string | null
 ): string {
-  const lines =
-    campaignName === null
-      ? []
-      : [`[📢 BROADCAST: ${campaignName.replace(/[[\]]/g, "")}]`, ""];
-  if (isMediaHeader(template.headerType)) {
-    lines.push(`[Media Header: ${template.headerType}]`, "");
-  } else if (template.headerType === "TEXT" && template.headerText) {
+  const lines = markers(template, campaignName);
+  if (template.headerType === "TEXT" && template.headerText) {
     lines.push(`*${template.headerText}*`, "");
   }
   lines.push(renderBody(template.bodyText, values));
@@ -253,6 +269,12 @@ export function resolveVariables(
   );
 }
 
+/** Buttons where there are none: what each one opens, a line each. */
+const linkLines = (buttons: unknown) =>
+  buttonsOf(buttons).flatMap(({ text, url, phone_number: phone }) =>
+    url || phone ? [`${text}: ${url || phone}`] : []
+  );
+
 /**
  * An Instagram campaign message: Instagram has no templates, so the body goes
  * as plain text, with the footer and each link or number button under it.
@@ -263,15 +285,39 @@ export function instagramText(
 ): string {
   const lines = [renderBody(template.bodyText, values)];
   if (template.footerText) lines.push("", template.footerText);
-  const links = buttonsOf(template.buttons).filter(
-    (button) => button.url || button.phone_number
-  );
-  if (links.length > 0) lines.push("");
-  for (const button of links) {
-    lines.push(`${button.text}: ${button.url ?? button.phone_number}`);
-  }
+  const links = linkLines(template.buttons);
+  if (links.length > 0) lines.push("", ...links);
   return lines.join("\n");
 }
+
+/**
+ * The same from a WhatsApp number linked by its QR code. Only Meta has templates, so
+ * it is one message with the title in bold and the footer in italics. A header with a
+ * file goes along as the picture this is the caption of.
+ */
+export function phoneText(
+  template: TTemplateParts,
+  values: Record<string, string>
+): string {
+  const title =
+    template.headerType === "TEXT" ? template.headerText?.trim() : null;
+  const footer = template.footerText?.trim();
+  return [
+    title && `*${title}*`,
+    renderBody(template.bodyText, values),
+    linkLines(template.buttons).join("\n"),
+    footer && `_${footer}_`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** …and how it reads in the inbox: what was sent, under its badge. */
+export const phoneInboxText = (
+  template: TTemplateParts,
+  text: string,
+  campaignName: string | null
+) => [...markers(template, campaignName), text].join("\n");
 
 /** What Instagram calls each header kind when sent as an attachment. */
 export const INSTAGRAM_ATTACHMENT = {

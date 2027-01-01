@@ -57,6 +57,9 @@ export type Campaign = {
   skippedCount: number;
   filterStages?: string[];
   filterTags?: string[];
+  onlyKnown?: boolean;
+  /** Why it stopped by itself. */
+  problem?: string | null;
   scheduledAt?: string | null;
   startedAt?: string | null;
   completedAt?: string | null;

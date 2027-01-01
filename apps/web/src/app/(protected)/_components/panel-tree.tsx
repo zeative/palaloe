@@ -15,7 +15,11 @@ import {
 } from "@/components/campaigns/shared";
 import { Icon } from "@/components/icon";
 import { StatusGlyph } from "@/components/status";
-import { statusOf, type Template } from "@/components/templates/shared";
+import {
+  goesToMeta,
+  statusOf,
+  type Template,
+} from "@/components/templates/shared";
 import { WORKSPACE_AREAS } from "@/app/(protected)/_constants/nav";
 import { AI_PROVIDER_INFO, parseModelRef } from "@palaloe/contracts";
 import { inWords, t } from "@/i18n";
@@ -400,7 +404,7 @@ export function SendTree({ channel }: { channel: TSendChannel }) {
               href={href}
               active={pathname.startsWith(href)}
               glyph={
-                channel === "whatsapp" ? (
+                goesToMeta(template) ? (
                   <StatusGlyph shape={shape} tone={tone} />
                 ) : (
                   glyph("solar:chat-round-line-linear")

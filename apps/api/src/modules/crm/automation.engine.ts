@@ -16,6 +16,7 @@ import * as Deals from "./deals.service";
 import * as Events from "./events.service";
 import * as Realtime from "./realtime";
 import * as Reply from "./reply";
+import { worksIn } from "./sight";
 import * as Tasks from "./tasks.service";
 
 /**
@@ -279,6 +280,9 @@ async function handOver(
   const isAi = to === "AI";
   if (isAi && (await openStatusFor(chat.channelId)) !== "AI_HANDLED") {
     throw new Error("AI replies are off for this account");
+  }
+  if (!isAi && to !== "TEAM" && !(await worksIn(to, chat.channelId))) {
+    throw new Error("They do not work in this channel");
   }
   const { status, assignedTo } = await ConversationRepository.update(
     chat.id,

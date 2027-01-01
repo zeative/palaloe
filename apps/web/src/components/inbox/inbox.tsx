@@ -33,6 +33,7 @@ import {
 } from "@/services/inbox";
 import { useChannels } from "@/services/channels";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSelection } from "@/hooks/use-selection";
 import { useSettled } from "@/hooks/use-settled";
 import { useMay } from "@/stores/auth";
 import { accountAddress } from "@/utils/account-tags";
@@ -40,6 +41,7 @@ import { cn } from "@/utils/classname";
 import { ConversationCard } from "./conversation-card";
 import { ChatMenu } from "./chat-menu";
 import { ConversationRow } from "./conversation-row";
+import { ChatsSelection } from "./chats-selection";
 import { AccountOff, AccountOffBar } from "./disconnected";
 import {
   ActiveFilterChips,
@@ -167,6 +169,8 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     !list.isPlaceholderData &&
     loaded.length === 0;
 
+  const mayReply = useMay()("inbox", "edit");
+  const selection = useSelection(chats.map(({ id }) => id));
   const open = useOpenChat(url.chatId, loaded);
   const showChat = !!url.chatId && !grid;
 
@@ -263,19 +267,34 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
             isFiltered={countActiveFilters(filters) > 0}
             onClearFilters={() => setFilters(EMPTY_FILTERS)}
             renderRow={(chat) => (
-              <ChatMenu chat={chat}>
+              <ChatMenu
+                chat={chat}
+                onSelect={
+                  mayReply && !selection.isOn
+                    ? () => selection.toggle(chat.id)
+                    : undefined
+                }
+              >
                 <ConversationRow
                   chat={chat}
                   showChannel={!platform && mixed}
                   showAccount={!accountId}
                   agentName={agentName}
                   active={showChat && chat.id === url.chatId}
+                  selection={mayReply ? selection : undefined}
                   onOpen={() => openChat(chat.id)}
                 />
               </ChatMenu>
             )}
           />
         </div>
+        {selection.isOn ? (
+          <ChatsSelection
+            selection={selection}
+            chats={chats}
+            className="mx-2 mb-[calc(var(--tab-bar)+0.5rem)] shrink-0"
+          />
+        ) : null}
       </section>
 
       <div

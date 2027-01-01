@@ -81,22 +81,25 @@ export function patchAuthor(
   });
 }
 
-/** Changes one message of an open thread. */
+/** Changes one message: in its thread, and in the lists, which show the last one. */
 export function patchMessage(
   client: QueryClient,
   chatId: string,
   messageId: string,
   changes: Partial<TChatMessage>,
 ) {
-  client.setQueryData<TChat>(inboxKeys.chat(chatId), (chat) =>
-    chat
+  const change = (chat: TChat): TChat =>
+    chat.id === chatId && chat.messages.some(({ id }) => id === messageId)
       ? {
           ...chat,
           messages: chat.messages.map((message) =>
             message.id === messageId ? { ...message, ...changes } : message,
           ),
         }
-      : chat,
+      : chat;
+  patchLists(client, (list) => mapEntries(list, (chats) => chats.map(change)));
+  client.setQueryData<TChat>(inboxKeys.chat(chatId), (chat) =>
+    chat ? change(chat) : chat,
   );
 }
 

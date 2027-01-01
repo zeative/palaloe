@@ -5,7 +5,7 @@ import { VERSION } from "$modules/updates/service";
 import { installName } from "$pkg/install";
 import { log } from "$pkg/logger";
 import type { TGuest } from "./grants";
-import { TOOLS, type TTool } from "./tools";
+import { isInSight, TOOLS, type TTool } from "./tools";
 
 /**
  * Speaks MCP: one JSON-RPC message in, one answer out, and nothing remembered in
@@ -134,6 +134,9 @@ async function use(params: TJson, guest: TGuest): Promise<TJson> {
     );
   }
   try {
+    if (!(await isInSight(tool, read.data))) {
+      return said("This is not here, or not theirs to see.", true);
+    }
     const result = await tool.run(read.data as never, guest);
     return result.ok
       ? said(JSON.stringify(result.data ?? { ok: true }))

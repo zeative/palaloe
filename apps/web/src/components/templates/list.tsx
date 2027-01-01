@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountTag } from "@/components/account-tag";
 import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
@@ -32,6 +33,7 @@ import {
   TEMPLATE_STATUS,
   canSubmit,
   canSync,
+  goesToMeta,
   isEditable,
   statusOf,
   type Template,
@@ -48,7 +50,7 @@ function Pinned({
   channel: TSendChannel;
   actions: ReturnType<typeof useTemplateActions>;
 }) {
-  const reviewed = channel === "whatsapp";
+  const reviewed = goesToMeta(template);
   const href = `/${channel}/templates/${template.id}`;
   const name = template.displayName || template.name;
   const { label, shape, tone } = statusOf(template.status);
@@ -84,13 +86,14 @@ function Pinned({
         >
           {name}
         </Link>
+        <AccountTag accountId={template.channel?.id} />
         {template._count?.broadcasts ? (
           <span className="text-subtle-foreground shrink-0 text-xs tabular-nums">
             {nf.format(template._count.broadcasts)}×
           </span>
         ) : null}
         <span className="relative z-10 -mr-1.5 ml-auto flex items-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
-          {canSubmit(channel, template.status) ? (
+          {canSubmit(template) ? (
             <Button
               variant="ghost"
               size="xs"
@@ -98,7 +101,7 @@ function Pinned({
             >
               {t("Submit")}
             </Button>
-          ) : canSync(channel, template.status) ? (
+          ) : canSync(template) ? (
             <Button
               variant="ghost"
               size="xs"
@@ -109,7 +112,7 @@ function Pinned({
             </Button>
           ) : null}
           <RowMenu label={t("More actions for {name}", { name })}>
-            {isEditable(channel, template.status) ? (
+            {isEditable(template) ? (
               <DropdownMenuItem asChild>
                 <Link href={`${href}/edit`}>
                   <Icon
@@ -157,7 +160,6 @@ function Pinned({
 /** The messages one channel's campaigns are written from. */
 export function TemplateList({ channel }: { channel: TSendChannel }) {
   const { type } = SENDING()[channel];
-  const reviewed = channel === "whatsapp";
   const base = `/${channel}/templates`;
   const [status, setStatus] = useState<"ALL" | TemplateStatus>("ALL");
   const [search, setSearch] = useState("");
@@ -169,11 +171,13 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
     const list: Template[] = data?.content || (Array.isArray(data) ? data : []);
     return list.filter((template) => (template.channel?.type ?? type) === type);
   }, [data, type]);
+  const reviewed = useMemo(() => templates.filter(goesToMeta), [templates]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return templates.filter(
       (template) =>
-        (status === "ALL" || template.status === status) &&
+        (status === "ALL" ||
+          (goesToMeta(template) && template.status === status)) &&
         (!q ||
           [template.displayName, template.name, template.bodyText].some(
             (text) => text?.toLowerCase().includes(q),
@@ -226,7 +230,7 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
             placeholder={t("Search templates")}
             label={t("Search templates")}
           />
-          {reviewed ? (
+          {reviewed.length > 0 ? (
             <Filters>
               <FilterTabs
                 label={t("Status")}
@@ -240,7 +244,7 @@ export function TemplateList({ channel }: { channel: TSendChannel }) {
                       label: TEMPLATE_STATUS()[value].label,
                       shape: TEMPLATE_STATUS()[value].shape,
                       tone: TEMPLATE_STATUS()[value].tone,
-                      count: templates.filter(
+                      count: reviewed.filter(
                         (template) => template.status === value,
                       ).length,
                     }))

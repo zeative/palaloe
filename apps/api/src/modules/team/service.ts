@@ -33,6 +33,48 @@ import * as Roles from "./roles.service";
 
 const NOT_FOUND = () => fail("That person is not on the team", 404);
 const TOO_MUCH = () => fail("This role may do more than yours", 403);
+const TOO_FAR = () => fail("They work in channels that you do not", 403);
+
+type TPlaces = { allChannels: boolean; channelIds: string[] };
+
+/** The accounts they are to work in, as they are kept. The owner has them all. */
+async function placesIn(
+  role: string,
+  channels: string[] | null
+): Promise<Result<TPlaces>> {
+  if (role === OWNER || channels === null) {
+    return ok({ allChannels: true, channelIds: [] });
+  }
+  const ids = [...new Set(channels)];
+  const there = await prisma.crmChannel.findMany({
+    where: { id: { in: ids } },
+    select: { id: true },
+  });
+  const channelIds = ids.filter((id) => there.some((one) => one.id === id));
+  return channelIds.length > 0
+    ? ok({ allChannels: false, channelIds })
+    : fail("Choose at least one channel", 422, [
+        { field: "channels", message: "Choose at least one channel" },
+      ]);
+}
+
+/** Nobody gives away more than they have, nor changes someone who has more. */
+const isWithinReach = (
+  caller: Sessions.Caller,
+  theirs: string[] | null
+): boolean =>
+  caller.channels === null ||
+  (theirs?.every((id) => caller.channels?.includes(id)) ?? false);
+
+/** What the list of who did what says of it. */
+async function placeNames({ allChannels, channelIds }: TPlaces) {
+  if (allChannels) return "Every channel";
+  const rows = await prisma.crmChannel.findMany({
+    where: { id: { in: channelIds } },
+    select: { name: true },
+  });
+  return rows.map(({ name }) => name).join(" + ");
+}
 
 /** Whether `caller` may hand out this role, or change someone who has it. */
 async function mayHandle(
@@ -73,6 +115,7 @@ export async function add(
 ): Promise<Result<TUser>> {
   const allowed = await mayHandle(caller, data.role);
   if (!allowed.ok) return allowed;
+  if (!isWithinReach(caller, data.channels)) return TOO_FAR();
   return Activity.noted(
     await create(data),
     "member_added",
@@ -81,14 +124,20 @@ export async function add(
 }
 
 /** Without asking who does it: for the first owner. */
-export async function create(
-  data: z.output<typeof addMemberSchema>
-): Promise<Result<TUser>> {
+export async function create({
+  channels = null,
+  ...data
+}: Omit<z.output<typeof addMemberSchema>, "channels"> & {
+  channels?: string[] | null;
+}): Promise<Result<TUser>> {
   if (await isEmailTaken(data.email)) return EMAIL_TAKEN();
+  const places = await placesIn(data.role, channels);
+  if (!places.ok) return places;
   const user = await prisma.user.create({
     data: {
       id: ulid(),
       ...data,
+      ...places.data,
       password: await hashPassword(data.password),
     },
     include: Sessions.WITH_ROLE,
@@ -99,7 +148,7 @@ export async function create(
 export async function update(
   caller: Sessions.Caller,
   id: string,
-  { password, ...data }: z.output<typeof updateMemberSchema>
+  { password, channels, ...data }: z.output<typeof updateMemberSchema>
 ): Promise<Result<TUser>> {
   const member = await prisma.user.findUnique({
     where: { id },
@@ -113,7 +162,24 @@ export async function update(
   if (id === caller.id && password) {
     return fail("Change your own password from your profile", 422);
   }
+  const before = Sessions.channelsOf(member);
+  const places = await placesIn(
+    data.role ?? member.role,
+    channels === undefined ? before : channels
+  );
+  if (!places.ok) return places;
+  const isMoved =
+    places.data.allChannels !== (before === null) ||
+    places.data.channelIds.toSorted().join() !==
+      (before ?? []).toSorted().join();
+  if (id === caller.id && isMoved && channels !== undefined) {
+    return fail("You cannot change your own channels", 422);
+  }
   if (id !== caller.id) {
+    const after = places.data.allChannels ? null : places.data.channelIds;
+    if (!isWithinReach(caller, before) || !isWithinReach(caller, after)) {
+      return TOO_FAR();
+    }
     for (const role of new Set([member.role, data.role ?? member.role])) {
       const allowed = await mayHandle(caller, role);
       if (!allowed.ok) return allowed;
@@ -125,10 +191,21 @@ export async function update(
     where: { id },
     data: {
       ...data,
+      ...(isMoved ? places.data : {}),
       ...(password ? { password: await hashPassword(password) } : {}),
     },
     include: Sessions.WITH_ROLE,
   });
+  // What they cannot open any more goes back to everyone who can.
+  if (isMoved && !places.data.allChannels) {
+    await prisma.crmConversation.updateMany({
+      where: {
+        assignedTo: id,
+        channelId: { notIn: places.data.channelIds },
+      },
+      data: { assignedTo: null },
+    });
+  }
   if (password || data.email) await dropResetLinks(id);
   if (password) await Sessions.endAll(id);
   const changes = [
@@ -136,6 +213,7 @@ export async function update(
       `${member.teamRole.name} to ${user.teamRole.name}`,
     password && "New password",
     user.email !== member.email && `${member.email} to ${user.email}`,
+    isMoved && `Works in: ${await placeNames(places.data)}`,
     user.fullName !== member.fullName && `Was ${member.fullName}`,
   ].filter(Boolean);
   if (changes.length > 0) {
@@ -154,6 +232,7 @@ export async function turnOffTwoStep(
 ): Promise<Result<null>> {
   const member = await prisma.user.findUnique({ where: { id } });
   if (!member) return NOT_FOUND();
+  if (!isWithinReach(caller, Sessions.channelsOf(member))) return TOO_FAR();
   const allowed = await mayHandle(caller, member.role);
   return allowed.ok ? TwoStep.turnOff(id, member.fullName) : allowed;
 }
@@ -165,6 +244,7 @@ export async function remove(
   if (id === caller.id) return fail("You cannot remove yourself", 422);
   const member = await prisma.user.findUnique({ where: { id } });
   if (!member) return NOT_FOUND();
+  if (!isWithinReach(caller, Sessions.channelsOf(member))) return TOO_FAR();
   const allowed = await mayHandle(caller, member.role);
   if (!allowed.ok) return allowed;
   if (await names({ user: id })) {

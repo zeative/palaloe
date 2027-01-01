@@ -28,7 +28,7 @@ export function OpenRow({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof TableRow>, "onClick" | "ref"> & {
-  onOpen: () => void;
+  onOpen: (event: React.MouseEvent | React.KeyboardEvent) => void;
   label: string;
 }) {
   return (
@@ -40,7 +40,7 @@ export function OpenRow({
         if (event.target !== event.currentTarget) return;
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
-        onOpen();
+        onOpen(event);
       }}
       className={cn(
         "focus-visible:bg-accent/60 cursor-pointer focus-visible:shadow-[inset_2px_0_0_var(--foreground)] focus-visible:outline-none",

@@ -141,6 +141,17 @@ The owner changes them, copies one, or makes a new one, and it counts at once fo
 has it. Someone who may change the team stays within their own role: they cannot add a
 person, or change the account of one, who may do more than they can.
 
+### Channels for each person
+
+Someone can work in some of the channels only: one WhatsApp number, or that and the Instagram.
+Choose them under Settings, Team. What is in the others is not there for them: chats, calls,
+campaigns, templates and the numbers on the dashboard, and the contacts, deals and tasks that go
+with them. They do see whoever they look after themselves, wherever those wrote. The same goes for
+an [AI app](mcp.md) they let in. The owner always has every channel.
+
+Automations, the AI and what it knows, and the keys under Connections are the whole shop's: a
+role that opens those opens them for every channel.
+
 ### Signing in
 
 Everyone sets up their own under Settings, Sign-in:

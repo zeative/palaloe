@@ -2,6 +2,35 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.16.0 - 2027-01-01
+
+**Campaigns and templates work on a number linked by its QR code now,** and everyone on the team can
+have channels of their own.
+
+### New
+
+- **Campaigns from a QR number.** A template for it is ready as soon as it is saved, and goes out as an
+  ordinary message with its picture, video or document. It goes to people who wrote to the number before,
+  one every few seconds, and pauses by itself when WhatsApp complains. To write to others as well is a
+  switch; WhatsApp can block the number for it. How:
+  [Campaigns by QR code](https://github.com/zeative/palaloe/blob/main/docs/channels.md#campaigns-from-a-number-by-qr-code).
+- **Channels for each person.** Under Settings, Team, choose where someone works: one WhatsApp number, two
+  and the Instagram, or all of them. The rest is not there for them: its chats, its people, its deals,
+  tasks, calls and numbers, nor in an AI app they connect. Everyone there is now has all of them, as before.
+- **Choose many at once.** Press the picture of a contact or a chat, or hold Shift for a row of them. Then
+  stages, tags, an owner, who answers, mark as read, end or delete, for up to 2,000 contacts. On a phone,
+  hold a chat, or take "Select" from the menu of Contacts. Automations stay quiet for it.
+
+### Better
+
+- A campaign that paused or stopped by itself says why.
+- Several campaigns go out next to each other, one for each account.
+
+### Fixed
+
+- The ticks in the list of chats keep up with those in the chat.
+- A photo with words under it was squeezed to a strip in the grid of chats.
+
 ## 0.15.1 - 2027-01-01
 
 ### Fixed

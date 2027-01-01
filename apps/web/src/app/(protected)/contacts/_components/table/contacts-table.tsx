@@ -4,6 +4,8 @@ import { formatWhatsappNumber } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { StagePicker, TagBadge } from "@/components/labels";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { type TSelection, isPicking } from "@/hooks/use-selection";
 import { OpenRow, RowActions, RowMenu, SkeletonRows } from "@/components/list";
 import { Time } from "@/components/time";
 import {
@@ -60,12 +62,57 @@ function Handle({
   );
 }
 
+/** Their face, and a box to tick in its place while several are being chosen. */
+function Pick({
+  isOn,
+  isOff,
+  isChosen,
+  children,
+}: {
+  isOn: boolean;
+  isOff: boolean;
+  isChosen: boolean;
+  children: React.ReactNode;
+}) {
+  if (isOff) return <>{children}</>;
+  return (
+    <span
+      data-pick
+      className="group/pick relative grid shrink-0 place-items-center"
+    >
+      <span
+        className={cn(
+          "transition-opacity duration-(--duration-fast)",
+          isOn
+            ? "opacity-0"
+            : "[@media(hover:hover)]:group-hover/row:opacity-0",
+        )}
+      >
+        {children}
+      </span>
+      <Checkbox
+        tabIndex={-1}
+        readOnly
+        checked={isChosen}
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute transition-opacity",
+          isOn
+            ? "opacity-100"
+            : "opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100",
+        )}
+      />
+    </span>
+  );
+}
+
 export function ContactsTable({
   rows,
   channel,
   loading,
   busy,
   highlightId,
+  selection,
   onOpen,
   onDelete,
   onStage,
@@ -75,6 +122,8 @@ export function ContactsTable({
   loading: boolean;
   busy: boolean;
   highlightId?: string | null;
+  /** Left out for whoever may not change them. */
+  selection?: TSelection;
   onOpen: (contact: ContactRow) => void;
   onDelete: (contact: ContactRow) => void;
   onStage: (contact: ContactRow, stageId: string) => void;
@@ -83,7 +132,22 @@ export function ContactsTable({
     <Table flush aria-busy={busy}>
       <TableHeader className="max-md:hidden">
         <TableRow className="hover:bg-transparent">
-          <TableHead>{t("Name")}</TableHead>
+          <TableHead>
+            <span className="flex items-center gap-2.5">
+              {selection?.isOn ? (
+                <span className="grid w-6 place-items-center">
+                  <Checkbox
+                    checked={selection.hasAll}
+                    onChange={
+                      selection.hasAll ? selection.clear : selection.takeAll
+                    }
+                    aria-label={t("Select all on this page")}
+                  />
+                </span>
+              ) : null}
+              {t("Name")}
+            </span>
+          </TableHead>
           <TableHead>{t("Stage")}</TableHead>
           <TableHead className="max-sm:hidden">
             {channel === "INSTAGRAM" || channel === "DISCORD"
@@ -111,23 +175,37 @@ export function ContactsTable({
           rows.map((contact) => {
             const name = contact.name || t("Unnamed contact");
             const tags = contact.tags ?? [];
+            const isChosen = !!selection?.has(contact.id);
             return (
               <OpenRow
                 key={contact.id}
                 label={t("Open {name}", { name })}
-                onOpen={() => onOpen(contact)}
+                aria-selected={selection?.isOn ? isChosen : undefined}
+                onOpen={(event) =>
+                  selection && (selection.isOn || isPicking(event))
+                    ? selection.toggle(contact.id, event.shiftKey)
+                    : onOpen(contact)
+                }
                 className={cn(
+                  selection?.isOn && "select-none",
+                  isChosen && "bg-accent/60",
                   highlightId === contact.id && "bg-accent duration-700",
                 )}
               >
                 <TableCell className="max-w-72 max-md:w-full max-md:max-w-0 max-md:py-2.5">
                   <span className="flex items-center gap-2.5 max-md:gap-3">
-                    <ContactAvatar
-                      name={name}
-                      src={contact.avatarUrl}
-                      size={24}
-                      className="max-md:size-11! max-md:text-[0.9375rem]!"
-                    />
+                    <Pick
+                      isOn={!!selection?.isOn}
+                      isOff={!selection}
+                      isChosen={isChosen}
+                    >
+                      <ContactAvatar
+                        name={name}
+                        src={contact.avatarUrl}
+                        size={24}
+                        className="max-md:size-11! max-md:text-[0.9375rem]!"
+                      />
+                    </Pick>
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-medium max-md:text-base max-md:leading-6">
                         {name}

@@ -21,9 +21,10 @@ import {
   taskQuerySchema,
   timelineQuerySchema,
 } from "@palaloe/contracts";
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { z } from "zod";
 import { callerOf, refuseRole } from "$lib/access";
-import { bodyOf, idOf, send, withBody, withQuery } from "$lib/http";
+import { bodyOf, idOf, refuse, send, withBody, withQuery } from "$lib/http";
 import { ok } from "$lib/result";
 import * as Companies from "./companies.service";
 import * as ContactFill from "./contact-fill.service";
@@ -33,6 +34,7 @@ import * as Deals from "./deals.service";
 import * as Fields from "./fields.service";
 import * as Memory from "./memory.service";
 import * as Notes from "./notes.service";
+import * as Sight from "./sight";
 import * as Tasks from "./tasks.service";
 import * as Timeline from "./timeline.service";
 
@@ -40,6 +42,20 @@ import * as Timeline from "./timeline.service";
 
 const paths = apiPaths.crm;
 const router = new Hono();
+
+/** After `withBody`: who and what it names has to be there for them. */
+const inSight: MiddlewareHandler = async (c, next) => {
+  const { contactId, dealId } = bodyOf(
+    c,
+    z.object({
+      contactId: z.string().nullish(),
+      dealId: z.string().nullish(),
+    })
+  );
+  return (await Sight.reachesAll({ contact: contactId, deal: dealId }))
+    ? next()
+    : refuse(c, 422, "Something in it was deleted. Load it again.");
+};
 
 // --- Everything that happened, and notes -------------------------------------------
 
@@ -139,7 +155,7 @@ router.get(
     send(c, await Deals.list(query))
   )
 );
-router.post(paths.deals, withBody(addDealSchema), async (c) =>
+router.post(paths.deals, withBody(addDealSchema), inSight, async (c) =>
   send(c, await Deals.add(bodyOf(c, addDealSchema)), "Saved", 201)
 );
 // Before the one about a single deal, whose path this would match.
@@ -150,7 +166,7 @@ router.get(
   )
 );
 router.get(paths.dealById, async (c) => send(c, await Deals.getById(idOf(c))));
-router.put(paths.dealById, withBody(changeDealSchema), async (c) =>
+router.put(paths.dealById, withBody(changeDealSchema), inSight, async (c) =>
   send(c, await Deals.change(idOf(c), bodyOf(c, changeDealSchema)), "Saved")
 );
 router.delete(paths.dealById, async (c) =>
@@ -186,7 +202,7 @@ router.get(
     return send(c, ok(tasks.data.map((task) => ({ ...task, deal: null }))));
   })
 );
-router.post(paths.tasks, withBody(addTaskSchema), async (c) =>
+router.post(paths.tasks, withBody(addTaskSchema), inSight, async (c) =>
   send(c, await Tasks.add(bodyOf(c, addTaskSchema)), "Saved", 201)
 );
 router.get(
@@ -195,7 +211,7 @@ router.get(
     send(c, await Tasks.counts(callerOf(c).id, query))
   )
 );
-router.put(paths.taskById, withBody(changeTaskSchema), async (c) =>
+router.put(paths.taskById, withBody(changeTaskSchema), inSight, async (c) =>
   send(
     c,
     await Tasks.change(idOf(c), bodyOf(c, changeTaskSchema), callerOf(c).id),

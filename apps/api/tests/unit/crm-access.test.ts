@@ -8,6 +8,7 @@ import {
   OWNER,
 } from "@palaloe/contracts";
 import { needFor } from "$modules/crm/crm.access";
+import { thingAt } from "$modules/crm/sight";
 import { createApp } from "../../src/server";
 
 describe("what a path of the CRM needs", () => {
@@ -21,6 +22,16 @@ describe("what a path of the CRM needs", () => {
       .filter((path) => !needFor(path));
     expect(open.length).toBeGreaterThan(0);
     expect(open.filter((path) => !path.startsWith("/webhooks/"))).toEqual([]);
+  });
+
+  test("every id in a path is known to be of an account, or of the whole shop", () => {
+    const unknown = Object.values(apiPaths.crm).filter(
+      (path) =>
+        path.includes("/:") &&
+        !path.startsWith("/webhooks/") &&
+        thingAt(path) === undefined
+    );
+    expect(unknown).toEqual([]);
   });
 
   test("a path that is spelled out goes before one that takes anything", () => {

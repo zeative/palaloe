@@ -3,6 +3,7 @@ import {
   accessOf,
   can,
   isLanguage,
+  OWNER,
   type TAccess,
   type TUser,
 } from "@palaloe/contracts";
@@ -29,6 +30,8 @@ export type Caller = {
   roleName: string;
   access: TAccess;
   language: string | null;
+  /** The accounts they work in; null for all of them. */
+  channels: string[] | null;
   sessionId: string;
   sessionExpiresAt: Date;
   /** When they last showed who they are. */
@@ -36,10 +39,20 @@ export type Caller = {
   createdAt: Date;
 };
 
-type TSessionRow = Omit<Caller, "sessionExpiresAt"> & {
-  expiresAt: Date;
-  lastSeenAt: Date;
-};
+type TPlaces = { role: string; allChannels: boolean; channelIds: string[] };
+type TSessionRow = Omit<Caller, "sessionExpiresAt" | "channels"> &
+  TPlaces & {
+    expiresAt: Date;
+    lastSeenAt: Date;
+  };
+
+/** The accounts someone works in; the owner has them all, whatever was chosen. */
+export const channelsOf = ({
+  role,
+  allChannels,
+  channelIds,
+}: TPlaces): string[] | null =>
+  allChannels || role === OWNER ? null : channelIds;
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) =>
@@ -73,7 +86,7 @@ export async function find(token: string): Promise<Caller | null> {
   // starts here.
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
     SELECT u.id, u."fullName", u.email, u.role, u.language, u."createdAt",
-      r.name AS "roleName", r.access,
+      u."allChannels", u."channelIds", r.name AS "roleName", r.access,
       s.id AS "sessionId", s."expiresAt", s."lastSeenAt", s."provenAt"
     FROM "Session" s JOIN "User" u ON u.id = s."userId"
       JOIN "TeamRole" r ON r.id = u.role
@@ -103,6 +116,7 @@ export async function find(token: string): Promise<Caller | null> {
     roleName,
     language,
     access: accessOf(role, session.access),
+    channels: channelsOf(session),
     createdAt: session.createdAt,
     sessionId: session.sessionId,
     sessionExpiresAt: expiresAt,
@@ -133,19 +147,34 @@ export const endAll = (userId: string, keep?: string) =>
     where: { userId, ...(keep ? { id: { not: keep } } : {}) },
   });
 
+/** What of someone's a live inbox goes by. */
+export type TSight = { access: TAccess; channels: string[] | null };
+
 /**
  * The given sessions that are still live and may still see the inbox, for
- * sockets opened with them, and what their role opens now.
+ * sockets opened with them, and what they may see now.
  */
-export async function stillLive(ids: string[]): Promise<Map<string, TAccess>> {
+export async function stillLive(ids: string[]): Promise<Map<string, TSight>> {
   const rows = await prisma.session.findMany({
     where: { id: { in: ids }, expiresAt: { gt: new Date() } },
-    select: { id: true, user: { select: { teamRole: true } } },
+    select: {
+      id: true,
+      user: {
+        select: {
+          role: true,
+          allChannels: true,
+          channelIds: true,
+          teamRole: true,
+        },
+      },
+    },
   });
   return new Map(
-    rows.flatMap(({ id, user: { teamRole } }) => {
-      const access = accessOf(teamRole.id, teamRole.access);
-      return can(access, "inbox") ? [[id, access] as const] : [];
+    rows.flatMap(({ id, user }) => {
+      const access = accessOf(user.teamRole.id, user.teamRole.access);
+      return can(access, "inbox")
+        ? [[id, { access, channels: channelsOf(user) }] as const]
+        : [];
     })
   );
 }
@@ -161,6 +190,7 @@ export const userView = ({
   language,
   createdAt,
   teamRole,
+  ...places
 }: {
   id: string;
   fullName: string;
@@ -169,6 +199,8 @@ export const userView = ({
   language: string | null;
   createdAt: Date;
   teamRole: { name: string; access: unknown };
+  allChannels: boolean;
+  channelIds: string[];
 }): TUser => ({
   id,
   fullName,
@@ -176,6 +208,7 @@ export const userView = ({
   role,
   roleName: teamRole.name,
   access: accessOf(role, teamRole.access),
+  channels: channelsOf({ role, ...places }),
   createdAt: createdAt.toISOString(),
   language: isLanguage(language) ? language : null,
 });
@@ -184,5 +217,7 @@ export const userView = ({
 export const callerView = (caller: Caller): TUser =>
   userView({
     ...caller,
+    allChannels: caller.channels === null,
+    channelIds: caller.channels ?? [],
     teamRole: { name: caller.roleName, access: caller.access },
   });

@@ -14,6 +14,7 @@ const session = {
   sessionId: "01J00000000000000000000000",
   userId: "u1",
   access: FULL_ACCESS,
+  channels: null,
   sessionExpiresAt: NOW + 15 * 60 * 1000,
 };
 

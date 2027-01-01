@@ -1,4 +1,7 @@
-import type { TCrmCreateBroadcastRequest } from "@palaloe/contracts";
+import type {
+  TCrmCreateBroadcastRequest,
+  TCrmPreviewImportRequest,
+} from "@palaloe/contracts";
 import { keepPreviousData, useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/utils/api";
 
@@ -90,10 +93,8 @@ export const usePreviewContacts = (params?: Record<string, unknown>) => {
 
 export const usePreviewImportedContacts = () => {
   return useMutation({
-    mutationFn: async (contacts: { phone: string; name?: string }[]) => {
-      const { data } = await api.post("/crm/broadcasts/preview-import", {
-        contacts,
-      });
+    mutationFn: async (list: TCrmPreviewImportRequest) => {
+      const { data } = await api.post("/crm/broadcasts/preview-import", list);
       return data;
     },
   });

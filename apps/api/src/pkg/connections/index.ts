@@ -1,5 +1,6 @@
 import {
   connectionBehind,
+  isViaPhone,
   type TAccountConnection,
   type TConnection,
   type TMailService,
@@ -327,6 +328,21 @@ export function whyNot(channel: {
   const behind = connectionBehind(channel);
   const state = behind && stateOf(behind.id);
   return state?.stopped ? state.problem : null;
+}
+
+/**
+ * Why no campaign goes out from it. Stricter: a number linked by its QR code that
+ * WhatsApp has a complaint about can still answer, and writes to nobody else.
+ */
+export function whyNoCampaign(channel: {
+  name: string;
+  type: string;
+  externalChannelId: string;
+}): string | null {
+  const trouble = whyNot(channel);
+  if (trouble || !isViaPhone(channel)) return trouble;
+  const behind = connectionBehind(channel);
+  return (behind && stateOf(behind.id)?.problem) ?? null;
 }
 
 // --- What Meta's webhook is checked with ------------------------------------

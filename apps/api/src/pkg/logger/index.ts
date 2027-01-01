@@ -8,6 +8,8 @@ export type TRequestContext = {
   userAgent?: string | null;
   /** Who asks, once that is known (lib/access.ts). */
   who?: { id: string; name: string } | null;
+  /** The accounts they work in; null, or not there: all of them (crm/sight.ts). */
+  channels?: string[] | null;
   /** Or which of the company's own systems, by its key (modules/open). */
   via?: { id: string; name: string } | null;
   /** What the caller reads: chosen on their browser, and what that asks for. */

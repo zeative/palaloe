@@ -194,6 +194,7 @@ describe("CRM live inbox socket", () => {
     sessionId: "01J00000000000000000000000",
     userId: "u1",
     access: FULL_ACCESS,
+    channels: null,
     sessionExpiresAt: Date.now() + 60_000,
   };
 

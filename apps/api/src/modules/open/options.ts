@@ -9,6 +9,7 @@ import * as Stages from "$modules/crm/deal-stages.service";
 import * as Fields from "$modules/crm/fields.service";
 import * as Labels from "$modules/crm/labels.service";
 import { isSample } from "$modules/crm/sample-id";
+import { seesAccount } from "$modules/crm/sight";
 import { prisma } from "$pkg/prisma";
 
 /** The names everything else goes by. */
@@ -38,7 +39,7 @@ export async function options(): Promise<Result<TOpenOptions>> {
     currency: await Stages.currency(),
     team: team.map(({ fullName, email }) => ({ name: fullName, email })),
     accounts: accounts
-      .filter(({ id }) => !isSample(id))
+      .filter(({ id }) => !isSample(id) && seesAccount(id))
       .map(({ id, name, type }) => ({
         id,
         name,

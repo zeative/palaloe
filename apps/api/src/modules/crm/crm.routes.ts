@@ -28,7 +28,7 @@ router.route("/", marketplaceRoutes);
 
 /** Trades the caller's session for a single-use live-inbox ticket. */
 export function realtimeTicket(c: Context) {
-  const { id, sessionId, sessionExpiresAt, access } = callerOf(c);
+  const { id, sessionId, sessionExpiresAt, access, channels } = callerOf(c);
   c.header("Cache-Control", "no-store");
   return send(
     c,
@@ -37,6 +37,7 @@ export function realtimeTicket(c: Context) {
         sessionId,
         userId: id,
         access,
+        channels,
         sessionExpiresAt: sessionExpiresAt.getTime(),
       })
     )

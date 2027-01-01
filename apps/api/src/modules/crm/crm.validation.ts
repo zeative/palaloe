@@ -153,6 +153,10 @@ export const broadcastPreviewQuerySchema = z.object({
   channelId: z.string().trim().min(1).max(64),
   filterStages: csvList.pipe(z.array(z.string().max(64))),
   filterTags: csvList.pipe(z.array(z.string().max(40))),
+  onlyKnown: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 export type TBroadcastPreviewQuery = z.infer<
   typeof broadcastPreviewQuerySchema

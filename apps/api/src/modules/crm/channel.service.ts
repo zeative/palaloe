@@ -15,6 +15,7 @@ import * as Calls from "./calls.service";
 import * as ChannelRepository from "./channel.repository";
 import * as Discord from "./discord.service";
 import * as Email from "./email.service";
+import * as Sight from "./sight";
 
 /**
  * Mirrors the connected WhatsApp numbers, Instagram accounts and mailboxes into
@@ -81,7 +82,9 @@ function whatsappName(name?: string, number?: string) {
 }
 
 export async function list(): Promise<Result<unknown>> {
-  const channels = (await AiSettingsRepository.listChannels()).map(channelView);
+  const channels = (await AiSettingsRepository.listChannels())
+    .filter(({ id }) => Sight.seesAccount(id))
+    .map(channelView);
   return ok({
     entries: channels,
     totalData: channels.length,

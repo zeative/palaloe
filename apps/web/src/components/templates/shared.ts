@@ -1,3 +1,4 @@
+import { isReviewed } from "@palaloe/contracts";
 import type { TSendChannel } from "@/components/campaigns/shared";
 import type { TStatusShape, TStatusTone } from "@/components/status";
 import { inWords, t } from "@/i18n";
@@ -33,7 +34,12 @@ export type Template = {
   metaTemplateId?: string | null;
   metaRejectionReason?: string | null;
   channelId?: string | null;
-  channel?: { id: string; name: string; type: string } | null;
+  channel?: {
+    id: string;
+    name: string;
+    type: string;
+    externalChannelId: string;
+  } | null;
   createdBy?: { id: string; fullName: string } | null;
   createdAt?: string;
   updatedAt?: string;
@@ -45,7 +51,7 @@ export type ApiResult<T> = ({ content?: T } & Partial<T>) | undefined;
 export const unwrap = <T>(res: ApiResult<T>): Partial<T> | undefined =>
   res?.content ?? res;
 
-/** Meta's review. Instagram has none: its templates can be used at once. */
+/** Meta's review, for WhatsApp through Meta: any other can be used at once. */
 export const TEMPLATE_STATUS = inWords(
   (): Record<
     TemplateStatus,
@@ -127,13 +133,20 @@ export const isMedia = (type?: string | null) =>
 export const statusOf = (status?: string) =>
   TEMPLATE_STATUS()[status as TemplateStatus] ?? TEMPLATE_STATUS().DRAFT;
 
-/** On Instagram always; on WhatsApp only before Meta has it, or turned it down. */
-export const isEditable = (channel: TSendChannel, status?: string) =>
-  channel === "instagram" || status === "DRAFT" || status === "REJECTED";
-export const canSubmit = (channel: TSendChannel, status?: string) =>
-  channel === "whatsapp" && (status === "DRAFT" || status === "REJECTED");
-export const canSync = (channel: TSendChannel, status?: string) =>
-  channel === "whatsapp" && status === "PENDING";
+type Reviewed = Pick<Template, "status" | "channel">;
+/** Whether Meta has a say in it. */
+export const goesToMeta = ({ channel }: Pick<Template, "channel">) =>
+  !!channel && isReviewed(channel);
+const isOurs = ({ status }: Reviewed) =>
+  status === "DRAFT" || status === "REJECTED";
+/** Always, but for what Meta has and has not turned down. */
+export const isEditable = (one: Reviewed) => !goesToMeta(one) || isOurs(one);
+export const canSubmit = (one: Reviewed) => goesToMeta(one) && isOurs(one);
+export const canSync = (one: Reviewed) =>
+  goesToMeta(one) && one.status === "PENDING";
+/** Whether a campaign can go out with it. */
+export const isUsable = (one: Reviewed) =>
+  !goesToMeta(one) || one.status === "APPROVED";
 
 export function errorMessage(e: unknown, fallback: string) {
   const msg = getError(e).message;

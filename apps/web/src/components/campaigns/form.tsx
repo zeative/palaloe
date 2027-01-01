@@ -3,6 +3,7 @@
 import { inWords, t, tn } from "@/i18n";
 import { isOffered } from "@/services/channels";
 import {
+  CRM_PHONE_PACE,
   type TCrmCreateBroadcastRequest,
   isViaPhone,
 } from "@palaloe/contracts";
@@ -21,7 +22,11 @@ import { ConnectFirst } from "@/components/onboarding/connect-first";
 import { Notice, Page, Section } from "@/components/page";
 import { Status } from "@/components/status";
 import { MessagePreview } from "@/components/templates/preview";
-import { statusOf, type Template } from "@/components/templates/shared";
+import {
+  isUsable,
+  statusOf,
+  type Template,
+} from "@/components/templates/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -34,6 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   useCreateBroadcast,
   usePreviewContacts,
@@ -43,6 +49,7 @@ import { useGetTemplates } from "@/services/templates";
 import { getError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { nf } from "@/utils/format";
+import { AccountItem } from "./account-item";
 import { ImportContactsZone, type ImportedContact } from "./import-contacts";
 import { useNow } from "@/hooks/use-now";
 import { SENDING, type TSendChannel } from "./shared";
@@ -57,11 +64,18 @@ type Channel = {
 };
 type FilterPreview = {
   count: number;
+  /** A number linked by its QR code: how many never wrote to it. */
+  strangers?: number;
   /** Instagram: how many wrote in the last 24 hours. */
   inWindowCount?: number;
   audience?: { reachable: number };
 };
-type ImportPreview = { total: number; matched: number; newPhones: number };
+type ImportPreview = {
+  total: number;
+  matched: number;
+  newPhones: number;
+  strangers?: number;
+};
 
 const VARIABLE_SOURCES = inWords(() => [
   {
@@ -89,6 +103,19 @@ const isSource = (value: string) =>
 function unwrap<T>(data: unknown): T | undefined {
   if (!data || typeof data !== "object") return undefined;
   return ("content" in data ? (data as { content: T }).content : data) as T;
+}
+
+/** How long it takes, in words: one a second, or slower from a linked number. */
+function lasting(count: number, strangers?: number) {
+  const seconds =
+    strangers === undefined
+      ? count
+      : (count - strangers) * CRM_PHONE_PACE.known +
+        strangers * CRM_PHONE_PACE.stranger;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return minutes < 120
+    ? tn(minutes, "{n} minute", "{n} minutes")
+    : tn(Math.round(minutes / 60), "{n} hour", "{n} hours");
 }
 
 // The picker is labelled WIB, so read its value as +07:00 whatever the browser's timezone is.
@@ -159,24 +186,24 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     tags: [] as string[],
     variables: {} as Record<string, string>,
     scheduledAt: "",
+    onlyKnown: true,
   });
 
   const channelsQuery = useGetChannels({ rows: 100 });
   const channels = (
     unwrap<{ entries?: Channel[] }>(channelsQuery.data)?.entries ?? []
-  ).filter(
-    (c) => c.type === SENDING()[channel].type && isOffered(c) && !isViaPhone(c),
-  );
+  ).filter((c) => c.type === SENDING()[channel].type && isOffered(c));
   // With one account there is nothing to choose.
   const channelId =
     form.channelId || (channels.length === 1 ? channels[0].id : "");
-  const account = channels.find((c) => c.id === channelId)?.name;
+  const picked = channels.find((c) => c.id === channelId);
+  const account = picked?.name;
+  const viaPhone = !!picked && isViaPhone(picked);
 
   const templatesQuery = useGetTemplates();
-  const usable = (one: Template) => !onWhatsApp || one.status === "APPROVED";
   const templates = (unwrap<Template[]>(templatesQuery.data) ?? [])
     .filter((one) => !!channelId && one.channelId === channelId)
-    .sort((a, b) => Number(usable(b)) - Number(usable(a)));
+    .sort((a, b) => Number(isUsable(b)) - Number(isUsable(a)));
   const template = templates.find((one) => one.id === form.templateId);
   const variables = template?.bodyVariables ?? [];
   const unmapped = variables.filter((name) => !form.variables[name]?.trim());
@@ -187,6 +214,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
           channelId,
           filterStages: form.stages.join(",") || undefined,
           filterTags: form.tags.join(",") || undefined,
+          onlyKnown: viaPhone ? form.onlyKnown : undefined,
         }
       : undefined,
   );
@@ -198,6 +226,8 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     source === "filter"
       ? matching?.count
       : (importPreview?.total ?? (imported.length || undefined));
+  const strangers =
+    source === "filter" ? matching?.strangers : importPreview?.strangers;
   const counting =
     source === "filter" ? previewQuery.isFetching : previewImport.isPending;
 
@@ -216,12 +246,15 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
     !counting &&
     (when === "now" || (!!scheduledAt && !isPast));
 
-  const importContacts = (contacts: ImportedContact[]) => {
+  const importContacts = (contacts: ImportedContact[], from = channelId) => {
     setImported(contacts);
     setImportPreview(null);
     if (contacts.length > 0)
       previewImport.mutate(
-        contacts.map(({ phone, name }) => ({ phone, name })),
+        {
+          contacts: contacts.map(({ phone, name }) => ({ phone, name })),
+          channelId: from || undefined,
+        },
         {
           onSuccess: (res) =>
             setImportPreview(unwrap<ImportPreview>(res) ?? null),
@@ -238,6 +271,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
       variableMapping: form.variables,
       filterStages: source === "filter" ? form.stages : [],
       filterTags: source === "filter" ? form.tags : [],
+      onlyKnown: viaPhone && source === "filter" && form.onlyKnown,
       ...(source === "import"
         ? {
             importedContacts: imported.map(({ phone, name }) => ({
@@ -343,12 +377,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
               ) : null}
               {count ? (
                 <DetailRow label={t("Takes about")}>
-                  {/* One message a second. */}
-                  {tn(
-                    Math.max(1, Math.ceil(count / 60)),
-                    "{n} minute",
-                    "{n} minutes",
-                  )}
+                  {lasting(count, strangers)}
                 </DetailRow>
               ) : null}
             </DetailList>
@@ -371,18 +400,18 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
             <Field id="campaign-channel" label={t("Sent from")}>
               <Select
                 value={channelId}
-                onValueChange={(v) =>
-                  setForm((f) => ({ ...f, channelId: v, templateId: "" }))
-                }
+                onValueChange={(v) => {
+                  setForm((f) => ({ ...f, channelId: v, templateId: "" }));
+                  // Who wrote before is another question on each number.
+                  importContacts(imported, v);
+                }}
               >
                 <SelectTrigger id="campaign-channel">
                   <SelectValue placeholder={t("Pick an account")} />
                 </SelectTrigger>
                 <SelectContent>
                   {channels.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
+                    <AccountItem key={c.id} account={c} />
                   ))}
                 </SelectContent>
               </Select>
@@ -441,7 +470,7 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                 <TemplateOption
                   key={one.id}
                   template={one}
-                  usable={usable(one)}
+                  usable={isUsable(one)}
                   selected={one.id === form.templateId}
                 />
               ))}
@@ -518,6 +547,17 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
                 value={form.tags}
                 onChange={(tags) => setForm((f) => ({ ...f, tags }))}
               />
+              {viaPhone ? (
+                <label className="flex items-center justify-between gap-4 text-sm">
+                  {t("Only who wrote to this number before")}
+                  <Switch
+                    checked={form.onlyKnown}
+                    onCheckedChange={(onlyKnown) =>
+                      setForm((f) => ({ ...f, onlyKnown }))
+                    }
+                  />
+                </label>
+              ) : null}
               {previewQuery.isError && !matching ? (
                 <Button
                   type="button"
@@ -559,6 +599,16 @@ export function CampaignForm({ channel }: { channel: TSendChannel }) {
             </>
           )}
         </Section>
+
+        {strangers ? (
+          <Notice tone="danger" role="status">
+            {tn(
+              strangers,
+              "{n} never wrote to this number. WhatsApp can block it for writing to them.",
+              "{n} never wrote to this number. WhatsApp can block it for writing to them.",
+            )}
+          </Notice>
+        ) : null}
 
         <Section title={t("When")} bodyClassName="gap-3">
           <Segmented

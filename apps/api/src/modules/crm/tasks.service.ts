@@ -21,6 +21,7 @@ import * as Events from "./events.service";
 import { isObject } from "./read";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 
 /** What someone has to do, and reminding them of it. */
 
@@ -61,6 +62,7 @@ export async function list({
       contactId,
       dealId,
       doneAt: done ? { not: null } : null,
+      AND: Sight.tasks(),
     },
     include,
     orderBy: done

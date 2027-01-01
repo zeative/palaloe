@@ -306,12 +306,18 @@ export type TLink = {
 const VIA_PHONE = "web:";
 export const viaPhoneId = (phone: string) => `${VIA_PHONE}${phone}`;
 
-/**
- * Linked by its QR code rather than through Meta: no 24-hour window, and no
- * templates or campaigns.
- */
+/** Linked by its QR code rather than through Meta: no 24-hour window, no reviews. */
 export const isViaPhone = (channel: { externalChannelId: string }) =>
   channel.externalChannelId.startsWith(VIA_PHONE);
+
+/**
+ * Whether Meta has to approve a template before it goes out. Only on WhatsApp, and
+ * not from a number linked by its QR code: that one sends it as a plain message.
+ */
+export const isReviewed = (channel: {
+  type: string;
+  externalChannelId: string;
+}) => channel.type === "WHATSAPP" && !isViaPhone(channel);
 
 /** Where people write together: groups of WhatsApp, channels of a Discord server. */
 export const canHaveGroups = (channel: {

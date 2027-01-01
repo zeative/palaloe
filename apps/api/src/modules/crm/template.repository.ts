@@ -4,6 +4,7 @@ import type {
   Prisma,
 } from "$generated/prisma/client/client";
 import { prisma } from "$pkg/prisma";
+import * as Sight from "./sight";
 
 const TEMPLATE_INCLUDE = {
   channel: {
@@ -12,9 +13,10 @@ const TEMPLATE_INCLUDE = {
   _count: { select: { broadcasts: true } },
 } satisfies Prisma.CrmTemplateInclude;
 
-/** Every template, newest first: Palaloe lists and filters them itself. */
+/** Every template they may see, newest first: the web app filters them itself. */
 export async function listAll() {
   return prisma.crmTemplate.findMany({
+    where: Sight.ofAccounts(),
     include: TEMPLATE_INCLUDE,
     orderBy: { createdAt: "desc" },
     take: 1000,

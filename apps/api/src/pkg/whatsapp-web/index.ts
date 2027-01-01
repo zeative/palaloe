@@ -30,8 +30,16 @@ export class WhatsappWebError extends Error {
   }
 }
 
+/** WhatsApp lets this number answer, and start no new chats for a while. */
+export const NO_NEW_CHATS = "WA_REACHOUT_TIMELOCK";
+/** Nobody is on WhatsApp under that number. */
+export const NOT_THERE = "INVALID_JID";
+
 /** The engine's codes, in words for whoever is answering a customer. */
 const IN_WORDS: Record<string, string> = {
+  [NO_NEW_CHATS]:
+    "WhatsApp keeps this number from starting new chats for now. They have to write first.",
+  [NOT_THERE]: "This number is not on WhatsApp",
   DEVICE_NOT_READY: "This number is signed out. Link it again in Connections.",
   DEVICE_NOT_FOUND: "This number is signed out. Link it again in Connections.",
 };
@@ -404,6 +412,9 @@ export async function unlink(deviceId: string): Promise<void> {
     }
   }
 }
+
+/** Where someone is written to who has no chat with us yet. */
+export const addressOf = (phone: string) => `${phone}@s.whatsapp.net`;
 
 /** "6281234567890:12@s.whatsapp.net" is 6281234567890; a hidden number, null. */
 export function phoneOf(jid: string | null | undefined): string | null {

@@ -6,6 +6,7 @@ import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
 import * as Web from "$pkg/whatsapp-web";
 import * as Email from "./email.service";
+import { isMediaHeader } from "./template-message";
 
 /**
  * Sending on WhatsApp, Instagram and Discord: the one place that knows whether an
@@ -147,6 +148,40 @@ export async function sendMedia(
     await Meta.instagramSendText(from(thread), igsid(thread), caption);
   }
   return id;
+}
+
+/**
+ * A template from a number linked by its QR code, which takes none: the same thing as
+ * an ordinary message, its file under the name the team gave it.
+ */
+export function sendWritten(
+  channel: { externalChannelId: string },
+  to: string,
+  template: {
+    displayName: string;
+    headerType: string | null;
+    headerMediaUrl: string | null;
+  },
+  text: string
+): Promise<string | null> {
+  const { headerType, headerMediaUrl: url } = template;
+  if (!isMediaHeader(headerType) || !url) {
+    return Web.sendText(channel.externalChannelId, to, text);
+  }
+  const ending = /\.[a-z0-9]+$/.exec(url)?.[0] ?? "";
+  return Web.sendMedia(
+    channel.externalChannelId,
+    to,
+    {
+      type: (headerType as "IMAGE" | "VIDEO" | "DOCUMENT").toLowerCase() as
+        | "image"
+        | "video"
+        | "document",
+      url,
+      filename: `${template.displayName.replace(/[\\/:*?"<>|]+/g, " ").trim()}${ending}`,
+    },
+    { caption: text }
+  );
 }
 
 /** What a channel has of its own to send; the web app offers the same. */

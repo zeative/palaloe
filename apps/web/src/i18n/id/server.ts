@@ -575,8 +575,6 @@ export const server: Record<string, string> = {
     "Meta sudah mengenal template ini: nama, bahasa, dan channel-nya tetap",
   "A campaign is still sending with this template. Finish or cancel it first.":
     "Masih ada kampanye yang memakai template ini. Selesaikan atau batalkan dulu.",
-  "Instagram templates are not reviewed: use it in a campaign as it is":
-    "Template Instagram tidak diperiksa: langsung pakai di kampanye",
   "This template has already been submitted": "Template ini sudah diajukan",
   "Meta did not accept the template: {error}":
     "Meta menolak template-nya: {error}",
@@ -960,4 +958,25 @@ export const server: Record<string, string> = {
   "WhatsApp closed the connection. Link the number again.":
     "WhatsApp memutus koneksinya. Sambungkan lagi nomornya.",
   " until {when}": " sampai {when}",
+  "Several messages in a row did not go out. See why below.":
+    "Beberapa pesan berturut-turut tidak terkirim. Lihat alasannya di bawah.",
+  "Nobody has to review this template: use it in a campaign as it is":
+    "Template ini tidak perlu diperiksa: langsung pakai di kampanye",
+  "WhatsApp keeps this number from starting new chats for now. They have to write first.":
+    "WhatsApp sedang menahan nomor ini memulai chat baru. Mereka harus menulis dulu.",
+  "This number is not on WhatsApp": "Nomor ini tidak ada di WhatsApp",
+  "Choose at least one channel": "Pilih minimal satu channel",
+  "They work in channels that you do not":
+    "Mereka memegang channel yang tidak Anda pegang",
+  "You cannot change your own channels":
+    "Anda tidak bisa mengubah channel Anda sendiri",
+  "They do not work in this channel": "Dia tidak memegang channel ini",
+  "This is not here, or not yours to see":
+    "Ini tidak ada, atau bukan untuk Anda lihat",
+  "Every channel": "Semua channel",
+  "Works in: {channels}": "Memegang: {channels}",
+  "At most {CRM_BULK_MAX} at once. Narrow it down first.":
+    "Paling banyak {CRM_BULK_MAX} sekaligus. Saring dulu daftarnya.",
+  "There are more of them now. Look at the list again.":
+    "Sekarang jumlahnya bertambah. Lihat lagi daftarnya.",
 };

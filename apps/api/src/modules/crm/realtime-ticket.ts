@@ -28,6 +28,8 @@ export type TTicketSession = {
   userId: string;
   /** What their role opens, looked up again while the socket lives. */
   access: TAccess;
+  /** The accounts they work in, as well; null for all of them. */
+  channels: string[] | null;
 };
 
 const tickets = createTickets<TTicketSession>(TICKET_TTL_MS, MAX_OPEN_TICKETS);

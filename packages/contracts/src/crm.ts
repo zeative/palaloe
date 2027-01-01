@@ -325,6 +325,27 @@ export const crmUpdateContactSchema = z
   .partial();
 export type TCrmUpdateContactRequest = z.infer<typeof crmUpdateContactSchema>;
 
+/** As many as one change is made to at once. */
+export const CRM_BULK_MAX = 2000;
+/**
+ * One change to many contacts. Without `ids` it is everyone the query matches, the same
+ * as the list's: then `count` is how many whoever asks saw, and more than that is refused.
+ */
+export const crmBulkContactsSchema = z.strictObject({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(CRM_BULK_MAX).optional(),
+  count: z.number().int().min(1),
+  change: z.union([
+    z.strictObject({ stageId: z.string().min(1).max(64) }),
+    z.strictObject({ ownerId: z.string().min(1).max(64).nullable() }),
+    z.strictObject({ addTag: z.string().trim().min(1).max(40) }),
+    z.strictObject({ removeTag: z.string().trim().min(1).max(40) }),
+    z.strictObject({ isDeleted: z.literal(true) }),
+  ]),
+});
+export type TCrmBulkContactsRequest = z.input<typeof crmBulkContactsSchema>;
+/** How many it was done to. */
+export type TCrmBulkResult = { count: number };
+
 /** How many contacts one import request brings; a long file takes several. */
 export const CRM_IMPORT_ROWS = 1000;
 /** Rows are checked one by one, so a bad one does not hold up the rest. */
@@ -453,6 +474,13 @@ export const CRM_BROADCAST_STATUSES = [
   "CANCELED",
 ] as const;
 export type TCrmBroadcastStatus = (typeof CRM_BROADCAST_STATUSES)[number];
+
+/**
+ * Seconds between two messages of a campaign from a number linked by its QR code.
+ * WhatsApp blocks those for writing to many who never wrote to them, so these people
+ * get theirs a good deal slower.
+ */
+export const CRM_PHONE_PACE = { known: 6, stranger: 20 } as const;
 
 export const CRM_RECIPIENT_STATUSES = [
   "PENDING",
@@ -757,6 +785,8 @@ const crmImportedContactSchema = z.object({
 
 export const crmPreviewImportSchema = z.strictObject({
   contacts: z.array(crmImportedContactSchema).min(1).max(10_000),
+  /** Where it goes out from: a number linked by its QR code is told of strangers. */
+  channelId: z.string().trim().min(1).max(64).optional(),
 });
 export type TCrmPreviewImportRequest = z.input<typeof crmPreviewImportSchema>;
 
@@ -767,6 +797,8 @@ export const crmCreateBroadcastSchema = z.object({
   filterStages: z.array(z.string().max(64)).max(20).default([]),
   filterTags: crmTagsSchema.default([]),
   importedContacts: z.array(crmImportedContactSchema).max(10_000).optional(),
+  /** From a number linked by its QR code: only whoever wrote to it before. */
+  onlyKnown: z.boolean().default(false),
   /** { variable: "{{contact.name}}" | literal text } */
   variableMapping: z
     .record(

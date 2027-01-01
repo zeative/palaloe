@@ -17,6 +17,7 @@ import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import { createTickets } from "$lib/tickets";
 import * as Activity from "$modules/activity/service";
+import { channelsOf } from "$modules/auth/sessions";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Clients from "./clients";
@@ -302,6 +303,8 @@ export type TGuest = {
   /** As whom it works; null for a key, which is nobody. */
   user: { id: string; name: string; email: string } | null;
   access: TMcpAccess;
+  /** The accounts they work in; null for all of them. */
+  channels: string[] | null;
 };
 
 const NOTE_EVERY_MS = 60_000;
@@ -330,5 +333,6 @@ export async function find(token: string): Promise<TGuest | null> {
       accessOf(user.teamRole.id, user.teamRole.access),
       app.level === "edit" ? "edit" : "view"
     ),
+    channels: channelsOf(user),
   };
 }

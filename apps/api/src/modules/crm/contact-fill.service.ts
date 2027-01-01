@@ -18,6 +18,7 @@ import * as ConversationRepository from "./conversation.repository";
 import * as Stages from "./deal-stages.service";
 import * as Deals from "./deals.service";
 import * as Fields from "./fields.service";
+import * as Sight from "./sight";
 import * as Tasks from "./tasks.service";
 import * as VoiceNotes from "./voice-notes.service";
 
@@ -151,7 +152,10 @@ export async function read(
   if (!contact) return fail("Contact not found", 404);
   const model = await Providers.resolve(null);
   if (!model) return fail(Providers.NOT_READY, 422);
-  const chat = await ConversationRepository.latestOf(contactId);
+  const chat = await ConversationRepository.latestOf(
+    contactId,
+    Sight.ofAccounts()
+  );
   const history = (
     chat ? await ConversationRepository.recentMessages(chat.id, MESSAGES) : []
   ).filter(({ email }) => !(email as TCrmEmail | null)?.isForged);

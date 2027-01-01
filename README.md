@@ -210,7 +210,8 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
   server of your own.
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
-- **Roles** for the team: seven to begin with, and your own, down to each part of the app.
+- **Roles** for the team: seven to begin with, and your own, down to each part of the app. And
+  channels: someone can work in one WhatsApp number, and see nothing of the others.
 - **English and Bahasa Indonesia,** each person in their own. [Another language](CONTRIBUTING.md#words)
   is a folder of words.
 - **Your brand:** name, logo, icon, colours, light and dark, the sign-in page, and what a shared link shows.
@@ -219,7 +220,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 
 | | Chats | AI answers | Also |
 |---|:---:|:---:|---|
-| **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, calls (experimental). Not Meta's official way |
+| **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, campaigns, calls (experimental). Not Meta's official way |
 | **WhatsApp**, through Meta | ✓ | ✓ | Campaigns, templates, reply buttons, calls |
 | **Instagram** | ✓ | ✓ | Comments answered by DM, campaigns |
 | **TikTok** | ✓ | ✓ | Comments answered, by DM where TikTok allows it |

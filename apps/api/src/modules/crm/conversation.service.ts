@@ -36,6 +36,7 @@ import * as Pictures from "./pictures.service";
 import { reactionOf, withReaction } from "./reaction";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
+import { worksIn } from "./sight";
 import { textOf } from "./text-of";
 import * as TiktokService from "./tiktok.service";
 
@@ -533,6 +534,16 @@ export async function updateStatus(
           : Providers.NOT_READY,
       422
     );
+  }
+
+  // With someone who cannot open it, it would be with nobody.
+  if (
+    data.assignedTo &&
+    !(await worksIn(data.assignedTo, conversation.channelId))
+  ) {
+    return fail("They do not work in this channel", 422, [
+      { field: "assignedTo", message: "They do not work in this channel" },
+    ]);
   }
 
   const updated = await ConversationRepository.update(id, {

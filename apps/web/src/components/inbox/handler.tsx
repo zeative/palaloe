@@ -46,6 +46,10 @@ export function handlerOf(
 export const useTeam = () =>
   useQuery({ queryKey: TEAM_KEY, queryFn: listTeam }).data ?? [];
 
+/** Those a chat can be given to: who works in the channel it is from. */
+export const useTeamAt = (channelId: string) =>
+  useTeam().filter(({ channels }) => channels?.includes(channelId) ?? true);
+
 export function useHandler(
   chat: Pick<TChat, "status" | "assignedTo">,
 ): THandler {

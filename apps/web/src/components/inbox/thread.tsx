@@ -77,7 +77,7 @@ import { EditMessageDialog } from "./edit-message-dialog";
 import { SubjectMark, envelopeOf, subjectsOf } from "./email";
 import { nativesOf } from "./send-native";
 import { formatDay, formatTime } from "./format";
-import { HandlerBadge, useAgentName, useHandler, useTeam } from "./handler";
+import { HandlerBadge, useAgentName, useHandler, useTeamAt } from "./handler";
 import {
   Message,
   TypingRow,
@@ -200,7 +200,7 @@ export function Thread({
   const { user } = useAuth();
   const may = useMay();
   const canReply = may("inbox", "edit");
-  const team = useTeam();
+  const team = useTeamAt(chat.channelId);
   const sortContact = useSortContact();
   const agentName = useAgentName();
   const aiName = useAiName();

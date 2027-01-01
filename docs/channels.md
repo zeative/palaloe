@@ -13,9 +13,9 @@ WhatsApp can be connected in two ways:
 | Chats, files, reactions, the AI | yes | yes |
 | Contacts, places, voice messages | yes | yes |
 | [Calls](#calls), by you or the AI | yes, experimental | yes |
-| Also | groups, polls, editing and deleting what you sent | reply buttons, campaigns |
+| Also | groups, polls, editing and deleting what you sent | reply buttons |
 | Answering | any time | within 24 hours of the customer's last message |
-| Campaigns and templates | no | yes |
+| [Campaigns and templates](#campaigns-from-a-number-by-qr-code) | yes, slowly, and at your own risk | yes, once Meta approved the template |
 | Official | no: WhatsApp can block the number | yes |
 
 The other channels, and WhatsApp through Meta, ask for the keys of an app of your own
@@ -56,8 +56,7 @@ between. "Take over" keeps it out of that one group, and the switch in the chat 
 back in.
 
 - **It is not Meta's official way.** WhatsApp blocks numbers that write to many people
-  who never wrote to them. Answering customers is what it is for; Palaloe sends no
-  campaigns through it.
+  who never wrote to them. Answering customers is what it is for.
 - **Open WhatsApp on the phone** at least every two weeks, or WhatsApp signs the linked
   devices out. Connections then says so: scan again, and the chats go on.
 - **It needs no public address,** so it works on your own computer as it is.
@@ -69,6 +68,23 @@ can read that can use the number, so look after your backups. The Docker image b
 from source, with [calls in it](../apps/api/engine/README.md). Without Docker,
 `bun run whatsapp:install` once (or `bun run whatsapp:build`, for calls), and ffmpeg for
 sending videos.
+
+### Campaigns from a number by QR code
+
+A template for such a number is ready as soon as it is saved: nobody reviews it. It goes out as an
+ordinary message, with the title in bold, the footer in italics and the picture, video or document
+above it. There are no buttons.
+
+WhatsApp can block a number for this, so Palaloe is careful with it:
+
+- **Only people who wrote to that number before,** unless you switch that off. The page then says how
+  many never did.
+- **Slowly:** one every 6 seconds to people who wrote before, every 20 to others. 500 people take
+  about 50 minutes, or about 3 hours.
+- **It pauses by itself** when WhatsApp complains about the number, keeps it from starting new chats,
+  or five messages in a row do not go out. The campaign says why.
+
+Sending to thousands of people who do not know you is what the way through Meta is for.
 
 ## WhatsApp through Meta
 

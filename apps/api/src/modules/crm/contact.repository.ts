@@ -11,6 +11,7 @@ import { firstStage } from "./labels.service";
 import type { TMarketplace } from "./marketplace.repository";
 import { personOf } from "./person";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 
 /** What a contact row exposes; the platform IDs stay on the server. */
 export const CONTACT_SELECT = {
@@ -49,13 +50,15 @@ const withChats = <T extends { conversations: { channelId: string }[] }>({
   ...contact
 }: T) => ({
   ...contact,
-  channelIds: conversations.map(({ channelId }) => channelId),
+  channelIds: conversations
+    .map(({ channelId }) => channelId)
+    .filter(Sight.seesAccount),
 });
 
 /** The people. A group is a chat, not someone to keep a card of. */
 function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
   const where: Prisma.CrmContactWhereInput = { isGroup: false };
-  const and: Prisma.CrmContactWhereInput[] = [];
+  const and: Prisma.CrmContactWhereInput[] = [Sight.people()];
   if (query.category) and.push({ category: query.category });
   if (query.stage) and.push({ stageId: query.stage });
   if (query.company) and.push({ companyId: query.company });
@@ -77,7 +80,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
       ],
     });
   }
-  if (and.length > 0) where.AND = and;
+  where.AND = and;
   return where;
 }
 
@@ -98,6 +101,26 @@ export async function exportPage(
 
 export const exportSize = (query: TContactListQuery) =>
   prisma.crmContact.count({ where: peopleWhere(query) });
+
+/** Those of them, or everyone who matches; one more than `most` says it is too many. */
+export const matching = <S extends Prisma.CrmContactSelect>(
+  query: TContactListQuery,
+  ids: string[] | undefined,
+  select: S,
+  most: number
+) =>
+  prisma.crmContact.findMany({
+    where: {
+      AND: [
+        ids
+          ? { AND: [{ id: { in: ids }, isGroup: false }, Sight.people()] }
+          : peopleWhere(query),
+      ],
+    },
+    select,
+    orderBy: { id: "asc" },
+    take: most + 1,
+  });
 
 export async function list(query: TContactListQuery) {
   const where = peopleWhere(query);

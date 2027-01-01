@@ -142,6 +142,8 @@ export const apiPaths = {
     /** Everyone the list's filters match, as a CSV file. */
     contactsExport: "/contacts/export",
     contactsImport: "/contacts/import",
+    /** One change to many: to those named, or to everyone the list's filters match. */
+    contactsBulk: "/contacts/bulk",
     /** The address book of a phone linked by its QR code. */
     contactsOnPhone: "/contacts/on-phone",
     /** The chat with a contact, opened now where that is allowed. */
@@ -438,6 +440,7 @@ export const apiUrl = {
     contactById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.contacts}/${id}`,
     contactsExport: `${apiPaths.crm.base}${apiPaths.crm.contactsExport}`,
+    contactsBulk: join(apiPaths.crm.base, apiPaths.crm.contactsBulk),
     contactsImport: join(apiPaths.crm.base, apiPaths.crm.contactsImport),
     contactsOnPhone: join(apiPaths.crm.base, apiPaths.crm.contactsOnPhone),
     contactChat: (id: string) =>

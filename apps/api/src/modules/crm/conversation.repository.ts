@@ -18,6 +18,7 @@ import { CONTACT_SELECT } from "./contact.repository";
 import type { TConversationListQuery } from "./crm.validation";
 import * as Events from "./events.service";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 
 /** Messages the conversation view opens with, oldest first. */
 export const CONVERSATION_HISTORY_LIMIT = 100;
@@ -69,8 +70,12 @@ const queueFilters = (callerId: string) =>
   }) satisfies Record<TCrmConversationQueue, Prisma.CrmConversationWhereInput>;
 
 export async function list(query: TConversationListQuery, callerId: string) {
-  const where: Prisma.CrmConversationWhereInput = {};
-  if (query.queue) where.AND = queueFilters(callerId)[query.queue];
+  const where: Prisma.CrmConversationWhereInput = {
+    AND: [
+      Sight.ofAccounts(),
+      query.queue ? queueFilters(callerId)[query.queue] : {},
+    ],
+  };
   if (query.unread) where.unreadCount = { gt: 0 };
   if (query.channelId) where.channelId = query.channelId;
   if (query.status) where.status = query.status;
@@ -137,11 +142,13 @@ export async function counts(
 ): Promise<TCrmConversationCounts> {
   const filters = queueFilters(callerId);
   const inQueue = (queue: TCrmConversationQueue) =>
-    prisma.crmConversation.count({ where: { AND: [filters[queue], only] } });
+    prisma.crmConversation.count({
+      where: { AND: [Sight.ofAccounts(), filters[queue], only] },
+    });
   const perAccount = (where: Prisma.CrmConversationWhereInput) =>
     prisma.crmConversation.groupBy({
       by: ["platform", "channelId"],
-      where,
+      where: { ...where, ...Sight.ofAccounts() },
       _count: { _all: true },
     });
   const [mine, unassigned, ai, unread, escalated] = await Promise.all([
@@ -225,10 +232,13 @@ export async function findByChannelAndContact(
   });
 }
 
-/** The chat a contact was last in, on whatever account. */
-export const latestOf = (contactId: string) =>
+/** The chat a contact was last in, on whatever account; `among` leaves some out. */
+export const latestOf = (
+  contactId: string,
+  among: Prisma.CrmConversationWhereInput = {}
+) =>
   prisma.crmConversation.findFirst({
-    where: { contactId },
+    where: { ...among, contactId },
     orderBy: { lastMessageAt: "desc" },
     select: { id: true, channelId: true },
   });
@@ -487,7 +497,7 @@ export async function updateMessage(
 export async function countMessagesBySender(since: Date) {
   const rows = await prisma.crmMessage.groupBy({
     by: ["sender"],
-    where: { createdAt: { gte: since } },
+    where: { createdAt: { gte: since }, conversation: Sight.ofAccounts() },
     _count: { _all: true },
   });
   return Object.fromEntries(
@@ -497,21 +507,30 @@ export async function countMessagesBySender(since: Date) {
 
 export async function countActiveConversations(since: Date) {
   return prisma.crmConversation.count({
-    where: { lastMessageAt: { gte: since } },
+    where: { lastMessageAt: { gte: since }, ...Sight.ofAccounts() },
   });
 }
 
 export async function countByStatus(status: CrmConversationStatus) {
-  return prisma.crmConversation.count({ where: { status } });
+  return prisma.crmConversation.count({
+    where: { status, ...Sight.ofAccounts() },
+  });
 }
 
 export async function countActiveByPlatform(since: Date) {
   return prisma.crmConversation.groupBy({
     by: ["platform"],
-    where: { lastMessageAt: { gte: since } },
+    where: { lastMessageAt: { gte: since }, ...Sight.ofAccounts() },
     _count: { _all: true },
   });
 }
+
+/** Messages (`m`) of the accounts whoever asks works in; nothing to add for all. */
+const ofSeen = () =>
+  Sight.accounts()
+    ? Prisma.sql`JOIN "CrmConversation" chat
+        ON chat."id" = m."conversationId" ${Sight.andOfAccounts("chat")}`
+    : Prisma.empty;
 
 /**
  * Messages per sender in steps of `seconds` from `since`: each row's `step` is
@@ -519,11 +538,11 @@ export async function countActiveByPlatform(since: Date) {
  */
 export async function messageCountsByStep(since: Date, seconds: number) {
   return prisma.$queryRaw<{ step: number; sender: string; count: bigint }[]>`
-		SELECT FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${since}::timestamp)) / ${seconds}::int)::int AS step,
-		       "sender"::text AS sender,
+		SELECT FLOOR(EXTRACT(EPOCH FROM (m."createdAt" - ${since}::timestamp)) / ${seconds}::int)::int AS step,
+		       m."sender"::text AS sender,
 		       COUNT(*) AS count
-		FROM "CrmMessage"
-		WHERE "createdAt" >= ${since}
+		FROM "CrmMessage" m ${ofSeen()}
+		WHERE m."createdAt" >= ${since}
 		GROUP BY 1, 2`;
 }
 
@@ -534,21 +553,28 @@ export async function incomingByHour(since: Date) {
 		       EXTRACT(HOUR FROM t)::int AS hour,
 		       COUNT(*) AS count
 		FROM (
-		  SELECT ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta' AS t
-		  FROM "CrmMessage"
-		  WHERE "createdAt" >= ${since} AND "sender" = 'USER'
+		  SELECT (m."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta' AS t
+		  FROM "CrmMessage" m ${ofSeen()}
+		  WHERE m."createdAt" >= ${since} AND m."sender" = 'USER'
 		) AS incoming
 		GROUP BY 1, 2`;
 }
 
 export async function countIncoming(from: Date, to: Date) {
   return prisma.crmMessage.count({
-    where: { sender: "USER", createdAt: { gte: from, lt: to } },
+    where: {
+      sender: "USER",
+      createdAt: { gte: from, lt: to },
+      conversation: Sight.ofAccounts(),
+    },
   });
 }
 
 export async function any() {
-  const one = await prisma.crmConversation.findFirst({ select: { id: true } });
+  const one = await prisma.crmConversation.findFirst({
+    where: Sight.ofAccounts(),
+    select: { id: true },
+  });
   return one !== null;
 }
 
@@ -557,7 +583,7 @@ export async function listByStatus(
   take: number
 ) {
   return prisma.crmConversation.findMany({
-    where: { status },
+    where: { status, ...Sight.ofAccounts() },
     include: { contact: { select: CONTACT_SELECT } },
     orderBy: { lastMessageAt: "desc" },
     take,

@@ -27,6 +27,7 @@ import {
   canSubmit,
   canSync,
   fillSamples,
+  goesToMeta,
   instagramNotes,
   isEditable,
   statusOf,
@@ -124,11 +125,12 @@ export function TemplateDetail({
   });
   if (instead || !template) return instead;
 
-  const reviewed = channel === "whatsapp";
+  const reviewed = goesToMeta(template);
   const { label, ...look } = statusOf(template.status);
   const variables = template.bodyVariables ?? [];
   const samples = template.bodySample ?? {};
-  const notes = reviewed ? [] : instagramNotes(template.bodyText);
+  const notes =
+    channel === "instagram" ? instagramNotes(template.bodyText) : [];
 
   return (
     <Page
@@ -157,16 +159,16 @@ export function TemplateDetail({
               {t("Delete")}
             </DropdownMenuItem>
           </RowMenu>
-          {isEditable(channel, template.status) ? (
+          {isEditable(template) ? (
             <Button asChild variant="outline" size="sm">
               <Link href={`${back.href}/${template.id}/edit`}>{t("Edit")}</Link>
             </Button>
           ) : null}
-          {canSubmit(channel, template.status) ? (
+          {canSubmit(template) ? (
             <Button size="sm" onClick={() => actions.askSubmit(template)}>
               {template.status === "REJECTED" ? t("Submit again") : t("Submit")}
             </Button>
-          ) : canSync(channel, template.status) ? (
+          ) : canSync(template) ? (
             <Button
               size="sm"
               onClick={() => actions.runSync(template.id)}
@@ -258,7 +260,7 @@ export function TemplateDetail({
   );
 }
 
-/** The form for one that is there; on WhatsApp only while Meta lets it change. */
+/** The form for one that is there; through Meta only while that lets it change. */
 export function EditTemplate({
   id,
   channel,
@@ -268,7 +270,7 @@ export function EditTemplate({
 }) {
   const { template, instead, back } = useTemplatePage(id, channel);
   if (instead || !template) return instead;
-  if (!isEditable(channel, template.status))
+  if (!isEditable(template))
     return (
       <Page back={back} title={template.displayName || template.name}>
         <EmptyState

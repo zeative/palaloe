@@ -1,6 +1,8 @@
 import { apiPaths, type TFeature } from "@palaloe/contracts";
 import type { MiddlewareHandler } from "hono";
 import { allows, callerOf, levelOf, refuseRole } from "$lib/access";
+import { refuse } from "$lib/http";
+import * as Sight from "./sight";
 
 /**
  * What a role needs for each path of the CRM. Every path is in here, or it does
@@ -52,6 +54,7 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   // Everyone's number in one file.
   contactsExport: guarded("contacts"),
   contactsImport: of("contacts"),
+  contactsBulk: of("contacts"),
   contactsOnPhone: guarded("connections"),
   contactChat: of("inbox"),
   contactPicture: anyoneSees("contacts"),
@@ -206,32 +209,50 @@ const RULES = Object.entries(NEEDS)
   .flatMap(([name, need]) =>
     need === "public"
       ? []
-      : [{ parts: apiPaths.crm[name as keyof TPaths].split("/"), need }]
+      : [
+          {
+            parts: apiPaths.crm[name as keyof TPaths].split("/"),
+            thing: Sight.thingAt(apiPaths.crm[name as keyof TPaths]),
+            need,
+          },
+        ]
   )
   .toSorted(
     (a, b) => a.parts.filter(isOpen).length - b.parts.filter(isOpen).length
   );
 
-export function needFor(path: string): TNeed | null {
+function ruleFor(path: string) {
   const parts = path.split("/");
   const rule = RULES.find(
     (one) =>
       one.parts.length === parts.length &&
       one.parts.every((part, i) => isOpen(part) || part === parts[i])
   );
-  return rule?.need ?? null;
+  if (!rule) return null;
+  const named = parts[rule.parts.findIndex(isOpen)];
+  return { ...rule, id: named && decodeURIComponent(named) };
 }
+export const needFor = (path: string): TNeed | null =>
+  ruleFor(path)?.need ?? null;
 
-/** After `signedIn`: lets through whose role has what the path needs. */
+/**
+ * After `signedIn`: lets through whose role has what the path needs, to what is in an
+ * account they work in. The rest is not there.
+ */
 export const guard: MiddlewareHandler = async (c, next) => {
-  const need = needFor(c.req.path.slice(apiPaths.crm.base.length));
+  const rule = ruleFor(c.req.path.slice(apiPaths.crm.base.length));
   // Not one of ours: the router says so.
-  if (!need) return next();
+  if (!rule) return next();
+  const { need, thing, id } = rule;
   const asked = levelOf(c.req.method);
   const isRead = asked === "view";
   const features = isRead ? need.see : need.change;
-  if (features === "anyone") return next();
   const level = need.isGuarded ? "edit" : need.isQuestion ? "view" : asked;
-  if (!allows(callerOf(c).access, features, level)) return refuseRole(c);
+  if (features !== "anyone" && !allows(callerOf(c).access, features, level)) {
+    return refuseRole(c);
+  }
+  if (thing && id && !(await Sight.reaches(thing, id))) {
+    return refuse(c, 404, "This is not here, or not yours to see");
+  }
   await next();
 };

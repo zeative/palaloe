@@ -44,6 +44,7 @@ import * as OwnTools from "./own-tools.service";
 import { personOf } from "./person";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 import { textOf } from "./text-of";
 import { announceMessage, touchConversation } from "./webhook.service";
 
@@ -790,8 +791,14 @@ export async function stopAll(): Promise<void> {
 
 const NO_CALL = () => fail("This call is over", 404);
 
+Sight.whenAskedOfCalls((id) => live.get(id)?.call.channelId ?? null);
+
 export const now = (): Result<TCall[]> =>
-  ok([...live.values()].filter((one) => !one.isQuiet).map(({ call }) => call));
+  ok(
+    [...live.values()]
+      .filter((one) => !one.isQuiet && Sight.seesAccount(one.call.channelId))
+      .map(({ call }) => call)
+  );
 
 export async function answer(
   id: string,
@@ -1017,9 +1024,10 @@ export async function history(
 ) {
   const where = {
     native: { path: ["type"], equals: "call" },
-    ...(channelType
-      ? { conversation: { platform: channelType as CrmPlatform } }
-      : {}),
+    conversation: {
+      ...Sight.ofAccounts(),
+      ...(channelType ? { platform: channelType as CrmPlatform } : {}),
+    },
   };
   const [entries, totalData] = await Promise.all([
     prisma.crmMessage.findMany({

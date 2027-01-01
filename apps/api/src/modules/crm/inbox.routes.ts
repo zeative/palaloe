@@ -3,6 +3,7 @@ import {
   can,
   changeChecksSchema,
   changeDetectorSchema,
+  crmBulkContactsSchema,
   crmChannelTagSchema,
   crmChannelTakesSchema,
   crmContactChatSchema,
@@ -31,6 +32,7 @@ import * as AiDraft from "./ai-draft.service";
 import * as Analytics from "./analytics.service";
 import * as Channels from "./channel.service";
 import * as Contacts from "./contact.service";
+import * as ContactBulk from "./contact-bulk.service";
 import * as ContactImport from "./contact-import.service";
 import * as Conversations from "./conversation.service";
 import {
@@ -128,6 +130,13 @@ router.post(
       ),
       "Contacts imported"
     )
+);
+router.post(
+  paths.contactsBulk,
+  withBody(crmBulkContactsSchema),
+  withQuery(contactListQuerySchema, async (c, query) =>
+    send(c, await ContactBulk.change(query, bodyOf(c, crmBulkContactsSchema)))
+  )
 );
 // The phone is the owner's, and so are the people in it.
 router.get(paths.contactsOnPhone, async (c) =>

@@ -1,14 +1,21 @@
 import { hostname } from "node:os";
-import { CRM_REPLY_WINDOW_MS } from "@palaloe/contracts";
+import {
+  CRM_PHONE_PACE,
+  CRM_REPLY_WINDOW_MS,
+  isReviewed,
+  isViaPhone,
+} from "@palaloe/contracts";
 import { ulid } from "ulid";
-import { isLive } from "$pkg/connections";
+import { whyNoCampaign } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import * as Storage from "$pkg/storage";
+import * as Web from "$pkg/whatsapp-web";
 import type { TClaimedRecipient } from "./broadcast.repository";
 import * as BroadcastRepository from "./broadcast.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor } from "./conversation.service";
+import * as Outbound from "./outbound";
 import * as Realtime from "./realtime";
 import * as TemplateRepository from "./template.repository";
 import {
@@ -16,6 +23,9 @@ import {
   inboxText,
   instagramText,
   isMediaHeader,
+  missingValue,
+  phoneInboxText,
+  phoneText,
   sendComponents,
 } from "./template-message";
 
@@ -26,6 +36,9 @@ import {
  * renewed as it goes, and claims each batch of recipients before sending, so
  * a second instance (or a restart mid-batch) never sends a row twice. A lease
  * or claim left behind by a crash expires and is taken over.
+ *
+ * An account sends its campaigns one after another, next to those of the others: a
+ * number linked by its QR code takes hours over what Meta does in minutes.
  */
 
 const TICK_MS = 30_000;
@@ -34,6 +47,10 @@ const CLAIM_TTL_MS = 30 * 60_000;
 const BATCH_SIZE = 150;
 /** Renew the lease and re-read the campaign's status this often. */
 const CHECK_EVERY = 10;
+/** A linked number is slow: few at a time, and it looks before each of them. */
+const PHONE_BATCH_SIZE = 10;
+/** So many in a row that did not go out from a linked number say something is wrong. */
+const MOST_FAILURES = 5;
 
 /**
  * Pause between WhatsApp messages by the number's quality rating: a number
@@ -47,6 +64,8 @@ const WHATSAPP_PACE_MS: Record<Meta.TWhatsappQualityRating, number> = {
   UNKNOWN: 1000,
 };
 const INSTAGRAM_PACE_MS = 1000;
+/** A test does not wait for it. */
+export const phonePace = { scale: 1_000 };
 
 /** Meta errors that stop the run instead of failing one recipient. */
 const RATE_LIMITED = new Set([130429]);
@@ -55,7 +74,9 @@ const ACCOUNT_OR_TEMPLATE = new Set([190, 132001, 132015, 132016]);
 
 const owner = `${hostname()}:${process.pid}:${ulid()}`;
 
-let running: Promise<void> | null = null;
+/** What each account is sending, by its channel. */
+const lanes = new Map<string, Promise<void>>();
+let looking: Promise<void> | null = null;
 let stopping = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -65,10 +86,20 @@ type TBroadcast = NonNullable<
 type TTemplate = NonNullable<
   Awaited<ReturnType<typeof TemplateRepository.findById>>
 >;
-type TOutcome = "next" | "stop";
+/** How long to wait before the next one, or that there is none for now. */
+type TOutcome = number | "stop";
 
+const asleep = new Set<() => void>();
 const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+  new Promise<void>((resolve) => {
+    const wake = () => {
+      clearTimeout(alarm);
+      asleep.delete(wake);
+      resolve();
+    };
+    const alarm = setTimeout(wake, ms);
+    asleep.add(wake);
+  });
 
 function asValues(value: unknown): Record<string, string> {
   if (typeof value !== "object" || value === null) return {};
@@ -85,12 +116,12 @@ function metaDetail(error: unknown) {
     : {};
 }
 
-/** Pauses a sending campaign; the reason goes to the log for whoever looks. */
+/** Pauses a sending campaign, and keeps why for whoever opens it. */
 async function pause(broadcastId: string, reason: string) {
   const paused = await BroadcastRepository.transition(
     broadcastId,
     ["QUEUED", "RUNNING"],
-    { status: "PAUSED" }
+    { status: "PAUSED", problem: reason.slice(0, 500) }
   );
   if (paused) log.warn("Campaign paused", { broadcastId, reason });
 }
@@ -99,6 +130,7 @@ async function fail(broadcastId: string, reason: string) {
   await BroadcastRepository.recount(broadcastId);
   await BroadcastRepository.transition(broadcastId, ["QUEUED", "RUNNING"], {
     status: "FAILED",
+    problem: reason,
     completedAt: new Date(),
   });
   log.error("Campaign failed", { broadcastId, reason });
@@ -126,6 +158,8 @@ async function recordInInbox(
   broadcast: TBroadcast,
   template: TTemplate,
   recipient: TClaimedRecipient,
+  /** Their address on the channel. */
+  address: string,
   content: string,
   externalMessageId: string | null
 ) {
@@ -141,14 +175,11 @@ async function recordInInbox(
       try {
         conversation = await ConversationRepository.create({
           platform,
-          externalId:
-            platform === "WHATSAPP"
-              ? ((contact.waUserId ?? contact.noWhatsapp) as string)
-              : (contact.instagramId as string),
+          externalId: address,
           contactId: contact.id,
           channelId: broadcast.channelId,
           // A reply to the campaign goes to whoever answers new threads.
-          status: await openStatusFor(broadcast.channelId),
+          status: await openStatusFor(broadcast.channelId, contact.id),
           lastMessageAt: now,
           lastInboundAt: null,
         });
@@ -196,12 +227,47 @@ async function recordInInbox(
 /** Meta fetches the header itself. */
 const fetchable = (url: string | null) => (url ? Storage.linkFor(url) : null);
 
-/** The outcome of one Meta call: its message ID, or what to do instead. */
+/** Sent: what it is called from now on, and its copy in the inbox. */
+async function succeed(
+  broadcast: TBroadcast,
+  template: TTemplate,
+  recipient: TClaimedRecipient,
+  sent: { address: string; content: string; id: string | null }
+) {
+  await BroadcastRepository.moveRecipient(
+    { id: recipient.id, broadcastId: broadcast.id },
+    ["PENDING"],
+    "SENT",
+    { externalMessageId: sent.id, sentAt: new Date(), errorMessage: null }
+  );
+  await recordInInbox(
+    broadcast,
+    template,
+    recipient,
+    sent.address,
+    sent.content,
+    sent.id
+  );
+}
+
+const refuse = (
+  broadcastId: string,
+  recipient: TClaimedRecipient,
+  reason: string
+) =>
+  BroadcastRepository.moveRecipient(
+    { id: recipient.id, broadcastId },
+    ["PENDING"],
+    "FAILED",
+    { errorMessage: reason.slice(0, 500) }
+  );
+
+/** The outcome of one Meta call: its message ID, or whether others follow. */
 async function attempt(
   broadcastId: string,
   recipient: TClaimedRecipient,
   send: () => Promise<string | null>
-): Promise<{ id: string | null } | { outcome: TOutcome }> {
+): Promise<{ id: string | null } | { outcome: "next" | "stop" }> {
   try {
     return { id: await send() };
   } catch (error) {
@@ -239,25 +305,110 @@ async function attempt(
       broadcastId,
       ...metaDetail(error),
     });
-    await BroadcastRepository.moveRecipient(
-      { id: recipient.id, broadcastId },
-      ["PENDING"],
-      "FAILED",
-      { errorMessage: error.message.slice(0, 500) }
-    );
+    await refuse(broadcastId, recipient, error.message);
     return { outcome: "next" };
   }
+}
+
+/**
+ * What to make of a message a linked number did not send. Whatever is wrong with the
+ * number or the file is no fault of this recipient, who is still to go.
+ */
+async function phoneFailure(
+  broadcastId: string,
+  recipient: TClaimedRecipient,
+  error: unknown
+): Promise<"next" | "stop"> {
+  const known = error instanceof Web.WhatsappWebError ? error : null;
+  log.warn("Campaign message not sent", {
+    broadcastId,
+    ...Outbound.failureFields(error),
+  });
+  // A file that cannot be read, or a video without ffmpeg: so it is for everyone.
+  const isOurs = known?.status === 422 && !known.code;
+  if (known && (known.code === Web.NO_NEW_CHATS || isOurs)) {
+    await BroadcastRepository.unclaim([recipient.id]);
+    await pause(broadcastId, known.message);
+    return "stop";
+  }
+  // Starting, or without its connection for a moment: again on a later run.
+  if (!known || [404, 409, 503].includes(known.status)) {
+    await BroadcastRepository.unclaim([recipient.id]);
+    return "stop";
+  }
+  // One that timed out may have arrived: nobody gets it twice.
+  await refuse(broadcastId, recipient, known.message);
+  return "next";
+}
+
+/** A number linked by its QR code sends it as a message of its own. */
+async function sendFromPhone(
+  broadcast: TBroadcast,
+  template: TTemplate,
+  recipient: TClaimedRecipient,
+  run: { failures: number }
+): Promise<TOutcome> {
+  const { contact } = recipient;
+  const chat = await ConversationRepository.findByChannelAndContact(
+    broadcast.channelId,
+    contact.id
+  );
+  const address =
+    chat?.externalId ??
+    (contact.noWhatsapp && Web.addressOf(contact.noWhatsapp));
+  if (!address) {
+    await skip(recipient, broadcast.id, "The contact has no WhatsApp number");
+    return 0;
+  }
+  const values = asValues(recipient.variables);
+  const missing = missingValue(template, values);
+  if (missing !== null) {
+    await skip(recipient, broadcast.id, `No value for {{${missing}}}`);
+    return 0;
+  }
+
+  const pace =
+    phonePace.scale *
+    CRM_PHONE_PACE[chat?.lastInboundAt ? "known" : "stranger"];
+  const text = phoneText(template, values);
+  let id: string | null;
+  try {
+    id = await Outbound.sendWritten(broadcast.channel, address, template, text);
+  } catch (error) {
+    const next = await phoneFailure(broadcast.id, recipient, error);
+    if (next === "stop") return next;
+    const isGone =
+      error instanceof Web.WhatsappWebError && error.code === Web.NOT_THERE;
+    // A number nobody has is no sign of trouble with ours.
+    if (!isGone && ++run.failures >= MOST_FAILURES) {
+      await pause(
+        broadcast.id,
+        "Several messages in a row did not go out. See why below."
+      );
+      return "stop";
+    }
+    return pace;
+  }
+  run.failures = 0;
+  await succeed(broadcast, template, recipient, {
+    address,
+    content: phoneInboxText(template, text, broadcast.name),
+    id,
+  });
+  return pace;
 }
 
 async function sendWhatsapp(
   broadcast: TBroadcast,
   template: TTemplate,
-  recipient: TClaimedRecipient
+  recipient: TClaimedRecipient,
+  pace: number
 ): Promise<TOutcome> {
   const { contact } = recipient;
-  if (!contact.noWhatsapp && !contact.waUserId) {
+  const address = contact.waUserId ?? contact.noWhatsapp;
+  if (!address) {
     await skip(recipient, broadcast.id, "The contact has no WhatsApp number");
-    return "next";
+    return 0;
   }
   const values = asValues(recipient.variables);
   const built = sendComponents(
@@ -266,7 +417,7 @@ async function sendWhatsapp(
   );
   if (built.missing !== null) {
     await skip(recipient, broadcast.id, `No value for {{${built.missing}}}`);
-    return "next";
+    return 0;
   }
 
   const result = await attempt(broadcast.id, recipient, () =>
@@ -280,22 +431,13 @@ async function sendWhatsapp(
       }
     )
   );
-  if ("outcome" in result) return result.outcome;
-
-  await BroadcastRepository.moveRecipient(
-    { id: recipient.id, broadcastId: broadcast.id },
-    ["PENDING"],
-    "SENT",
-    { externalMessageId: result.id, sentAt: new Date(), errorMessage: null }
-  );
-  await recordInInbox(
-    broadcast,
-    template,
-    recipient,
-    inboxText(template, values, broadcast.name),
-    result.id
-  );
-  return "next";
+  if ("outcome" in result) return result.outcome === "stop" ? "stop" : pace;
+  await succeed(broadcast, template, recipient, {
+    address,
+    content: inboxText(template, values, broadcast.name),
+    id: result.id,
+  });
+  return pace;
 }
 
 async function sendInstagram(
@@ -322,7 +464,7 @@ async function sendInstagram(
       broadcast.id,
       "Outside Instagram's 24-hour messaging window"
     );
-    return "next";
+    return 0;
   }
 
   const values = asValues(recipient.variables);
@@ -341,22 +483,23 @@ async function sendInstagram(
         Storage.linkFor(template.headerMediaUrl as string)
       )
     );
-    if ("outcome" in media) return media.outcome;
+    if ("outcome" in media) {
+      return media.outcome === "stop" ? "stop" : INSTAGRAM_PACE_MS;
+    }
   }
   const text = instagramText(template, values);
   const result = await attempt(broadcast.id, recipient, () =>
     Meta.instagramSendText(broadcast.channel.externalChannelId, igsid, text)
   );
-  if ("outcome" in result) return result.outcome;
-
-  await BroadcastRepository.moveRecipient(
-    { id: recipient.id, broadcastId: broadcast.id },
-    ["PENDING"],
-    "SENT",
-    { externalMessageId: result.id, sentAt: new Date(), errorMessage: null }
-  );
-  await recordInInbox(broadcast, template, recipient, text, result.id);
-  return "next";
+  if ("outcome" in result) {
+    return result.outcome === "stop" ? "stop" : INSTAGRAM_PACE_MS;
+  }
+  await succeed(broadcast, template, recipient, {
+    address: igsid,
+    content: text,
+    id: result.id,
+  });
+  return INSTAGRAM_PACE_MS;
 }
 
 /** Marks a campaign done once nothing is left to send. */
@@ -401,20 +544,22 @@ async function runBroadcast(broadcastId: string) {
         "Campaigns only go out on WhatsApp or Instagram"
       );
     }
-    const whatsapp = broadcast.channel.type === "WHATSAPP";
-    if (whatsapp && template.status !== "APPROVED") {
+    const { channel } = broadcast;
+    const reviewed = isReviewed(channel);
+    const viaPhone = isViaPhone(channel);
+    if (reviewed && template.status !== "APPROVED") {
       return pause(
         broadcastId,
         `The template is ${template.status.toLowerCase()} on Meta`
       );
     }
-    if (!isLive(broadcast.channel)) {
-      return pause(broadcastId, "The channel is not connected");
-    }
-
+    const run = { failures: 0 };
+    const checkEvery = viaPhone ? 1 : CHECK_EVERY;
     while (!stopping) {
-      let pace = INSTAGRAM_PACE_MS;
-      if (whatsapp) {
+      let pace = 0;
+      const trouble = whyNoCampaign(channel);
+      if (trouble) return pause(broadcastId, trouble);
+      if (reviewed) {
         const rating = await Meta.whatsappQualityRating(
           broadcast.channel.externalChannelId
         );
@@ -432,12 +577,12 @@ async function runBroadcast(broadcastId: string) {
         broadcastId,
         token,
         new Date(Date.now() - CLAIM_TTL_MS),
-        BATCH_SIZE
+        viaPhone ? PHONE_BATCH_SIZE : BATCH_SIZE
       );
       if (batch.length === 0) return finishIfDone(broadcastId);
 
       for (let i = 0; i < batch.length; i++) {
-        if (i % CHECK_EVERY === 0 || stopping) {
+        if (i % checkEvery === 0 || stopping) {
           const leased = await BroadcastRepository.renewLease(
             broadcastId,
             owner
@@ -447,17 +592,24 @@ async function runBroadcast(broadcastId: string) {
             await BroadcastRepository.unclaim(batch.slice(i).map((r) => r.id));
             return;
           }
+          const complaint = whyNoCampaign(channel);
+          if (complaint) {
+            await BroadcastRepository.unclaim(batch.slice(i).map((r) => r.id));
+            return pause(broadcastId, complaint);
+          }
         }
-        const outcome = whatsapp
-          ? await sendWhatsapp(broadcast, template, batch[i])
-          : await sendInstagram(broadcast, template, batch[i]);
+        const outcome = viaPhone
+          ? await sendFromPhone(broadcast, template, batch[i], run)
+          : reviewed
+            ? await sendWhatsapp(broadcast, template, batch[i], pace)
+            : await sendInstagram(broadcast, template, batch[i]);
         if (outcome === "stop") {
           await BroadcastRepository.unclaim(
             batch.slice(i + 1).map((r) => r.id)
           );
           return;
         }
-        if (pace > 0) await sleep(pace);
+        if (outcome > 0 && !stopping) await sleep(outcome);
       }
     }
   } finally {
@@ -467,23 +619,40 @@ async function runBroadcast(broadcastId: string) {
   }
 }
 
-async function runDue() {
-  try {
-    for (const { id } of await BroadcastRepository.listDue(new Date())) {
-      if (stopping) break;
+async function runLane(ids: string[]) {
+  for (const id of ids) {
+    if (stopping) return;
+    try {
       await runBroadcast(id);
+    } catch (error) {
+      log.error("Campaign queue failed", { error });
     }
-  } catch (error) {
-    log.error("Campaign queue failed", { error });
   }
 }
 
-/** Runs the queue now unless it is already running. */
+/** Everything that is due, on every account that is not sending already. */
+async function openLanes() {
+  const due = new Map<string, string[]>();
+  for (const one of await BroadcastRepository.listDue(new Date())) {
+    due.set(one.channelId, [...(due.get(one.channelId) ?? []), one.id]);
+  }
+  for (const [channelId, ids] of due) {
+    if (stopping || lanes.has(channelId)) continue;
+    lanes.set(
+      channelId,
+      runLane(ids).finally(() => lanes.delete(channelId))
+    );
+  }
+}
+
+/** Looks for something to send now, unless it is looking already. */
 export function kick() {
-  if (running || stopping) return;
-  running = runDue().finally(() => {
-    running = null;
-  });
+  if (looking || stopping) return;
+  looking = openLanes()
+    .catch((error) => log.error("Campaign queue failed", { error }))
+    .finally(() => {
+      looking = null;
+    });
 }
 
 /** Template status every few minutes, the campaign queue every 30 seconds. */
@@ -502,5 +671,7 @@ export function scheduleCampaigns(syncTemplates: () => Promise<unknown>) {
 export async function stopCampaigns() {
   stopping = true;
   if (timer) clearInterval(timer);
-  await running;
+  for (const wake of [...asleep]) wake();
+  await looking;
+  await Promise.all(lanes.values());
 }
