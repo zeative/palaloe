@@ -798,6 +798,14 @@ model CrmSnippet {
   updatedAt   DateTime          @updatedAt
 }
 
+/// What "{rekening}" stands for in a snippet or an automation (contracts, variables.ts).
+model CrmVariable {
+  /// As the shop writes it; told apart by variableKey().
+  name     String @id
+  text     String
+  position Int
+}
+
 /// A message saved for campaigns. On WhatsApp it is a Meta template, sent only
 /// once Meta approves it; on Instagram it is plain text with optional media.
 model CrmTemplate {

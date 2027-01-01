@@ -134,6 +134,11 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   snippets: { see: ["snippets", "inbox"], change: ["snippets"] },
   snippetById: { see: ["snippets", "inbox"], change: ["snippets"] },
 
+  variables: {
+    see: ["snippets", "inbox", "automations"],
+    change: ["snippets"],
+  },
+
   analyticsOverview: of("dashboard"),
 
   // Once the free window is over, a template is all an agent can send.

@@ -366,6 +366,9 @@ page as well.
 | The first message, any message | words, account, time, stage, tag | send a message, move, tag, assign, hand over to the team or the AI |
 | A missed call | account, time, stage, tag | the same |
 | Someone on the team moves a contact, or gives them a tag | stage, tag, account | the same |
+| A deal comes to a stage, is won or is lost | deal stage, stage, tag, account | the same |
+
+Each of them can also [tell someone else](#telling-someone-else).
 
 - **Several can fit.** All of them do their part, but only one writes: the one that says most
   about what happened. Where two disagree about a stage, that one wins.
@@ -373,12 +376,38 @@ page as well.
   in twelve hours. One that waits for certain words answers each time.
 - **The AI stays out** of a message that was answered this way, and takes the next one.
 - **They set off nothing else.** A stage an automation gives does not start another one.
-- **`{name}`** in a message is their first name.
+- **`{name}`** in a message is their first name. There are [more](#variables).
 
 ### Comments
 
 Someone writes "price?" under a post, and gets a message with the answer. It turns up in the
 inbox over the comment it answers, and the team or the AI goes on from there.
+
+### Telling someone else
+
+"Tell someone" sends a message to a contact you choose, on a channel you choose: the owner when a
+deal is won, the warehouse when a tag is given. What is filled in is of the customer or the deal it
+is about, not of who gets it. They have to be a contact with a chat, or reachable first: on a number
+linked by its QR code, or by email. Through Meta and on Instagram it only arrives within 24 hours of
+their last message, so the QR code or email is the better way here.
+
+### Variables
+
+In snippets and in what automations send. Press "Variable" under the message:
+
+| | |
+|---|---|
+| The customer | `{name}` (the first), `{full_name}`, `{phone}`, `{email}`, `{username}`, `{company}`, `{stage}`, `{owner}` |
+| The deal | `{deal}`, `{deal_amount}`, `{deal_stage}` |
+| Right now | `{greeting}`, `{date}`, `{day}`, `{time}` |
+| Us | `{me}`, `{shop}`, `{account}` |
+| Your own | Your fields of contacts and deals by their name, and words of your own: Snippets, Variables |
+
+- `{name|there}` says "there" when nobody knows the name. Without it, the gap closes by itself.
+- In Indonesian they are `{nama}`, `{nama lengkap}`, `{salam}`, `{tanggal}` and so on. Both work.
+- Anything else in braces, like `{total}`, is for whoever uses the snippet to fill in: it is marked
+  right away, and Tab goes to the next.
+- Under a comment, for everyone to read, nothing of a customer is filled in but their name.
 
 ## Stages and tags
 

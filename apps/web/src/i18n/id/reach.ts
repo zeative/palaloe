@@ -30,7 +30,6 @@ export const reach: TWords = {
   Days: "Hari",
   "Hi {name}! It's Rp 150.000 for 250 g.":
     "Hai {name}! Harganya Rp 150.000 untuk 250 g.",
-  "Their name": "Nama mereka",
   "TikTok only delivers it to comments it finds eager to buy.":
     "TikTok hanya mengirimnya ke komentar yang dinilai berminat membeli.",
   "Call {name} back": "Telepon balik {name}",
@@ -276,4 +275,9 @@ export const reach: TWords = {
     "Hanya yang pernah menulis ke nomor ini",
   "{n} never wrote to this number. WhatsApp can block it for writing to them.":
     "{n} orang belum pernah menulis ke nomor ini. WhatsApp bisa memblokir nomor karena menulis ke mereka.",
+  "Tell someone": "Kabari seseorang",
+  "{who} is a deal now: {deal}, {amount}": "{who} jadi deal: {deal}, {amount}",
+  "They have to write to you first.": "Dia harus chat Anda dulu.",
+  "Only within 24 hours after they last wrote":
+    "Hanya dalam 24 jam setelah dia terakhir menulis",
 };

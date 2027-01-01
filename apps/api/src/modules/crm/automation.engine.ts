@@ -1,15 +1,18 @@
-import type {
-  TActionType,
-  TAutomationAction,
-  TAutomationTrigger,
+import {
+  COMMENT_REPLY_MAX,
+  type TActionType,
+  TASK_TITLE_MAX,
+  type TAutomationAction,
+  type TAutomationTrigger,
 } from "@palaloe/contracts";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import { prisma } from "$pkg/prisma";
 import * as AiReply from "./ai-reply";
-import { addressed, chosen, type TOccasion, writer } from "./automation.match";
+import { chosen, type TOccasion, writer } from "./automation.match";
 import * as AutomationRepository from "./automation.repository";
 import * as ContactRepository from "./contact.repository";
+import * as Contacts from "./contact.service";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor, replyBlocker } from "./conversation.service";
 import * as Deals from "./deals.service";
@@ -18,6 +21,7 @@ import * as Realtime from "./realtime";
 import * as Reply from "./reply";
 import { worksIn } from "./sight";
 import * as Tasks from "./tasks.service";
+import * as Variables from "./variables.service";
 
 /**
  * Runs what happens by itself. Something happened (`TOccasion`), the automations
@@ -94,6 +98,12 @@ export async function run(
     return contact;
   };
   let wrote = false;
+  const aboutThem = (): Variables.TAboutWhom => ({
+    contactId: contact?.id,
+    name: contact?.name,
+    dealId: deal?.id,
+    channelId: what.channelId,
+  });
 
   const act = async (
     one: (typeof picked)[number],
@@ -112,14 +122,27 @@ export async function run(
             return false;
           }
         }
-        await message(addressed(action.text, contact?.name ?? null));
+        await message(await Variables.fillFor(action.text, aboutThem()));
         wrote = true;
         return true;
       }
       case "comment":
         if (!comment || writer(picked, "comment") !== one) return false;
-        await comment(addressed(action.text, contact?.name ?? null));
+        // For everyone to read: nothing of theirs but their name.
+        await comment(
+          (
+            await Variables.fillFor(action.text, {
+              name: contact?.name,
+              channelId: what.channelId,
+            })
+          ).slice(0, COMMENT_REPLY_MAX)
+        );
         return true;
+      case "notify": {
+        const text = await Variables.fillFor(action.text, aboutThem());
+        for (const one of action.to) await tell(one, text);
+        return true;
+      }
       case "stage":
         return sort(await whoever(), { stageId: action.stageId });
       case "tag": {
@@ -153,7 +176,9 @@ export async function run(
       }
       case "task": {
         const who = await whoever();
-        const title = addressed(action.title, who.name);
+        const title = (
+          await Variables.fillFor(action.title, aboutThem())
+        ).slice(0, TASK_TITLE_MAX);
         if (await Tasks.isWaiting(who.id, title)) return false;
         const made = await Tasks.add(
           {
@@ -301,6 +326,18 @@ async function handOver(
   return true;
 }
 
+/** Someone who wants to know, in their own chat with us. */
+async function tell(
+  { contactId, channelId }: { contactId: string; channelId: string },
+  text: string
+) {
+  const chat = await Contacts.openChat(contactId, channelId, {
+    byItself: true,
+  });
+  if (!chat.ok) throw new Error(chat.message);
+  await writeIn(chat.data.id)(text);
+}
+
 /** Writes in a chat, as far as the platform lets us now. */
 const writeIn = (conversationId: string) => async (text: string) => {
   const chat = await ConversationRepository.findForSending(conversationId);
@@ -389,16 +426,18 @@ export async function onSorted(
 /** A deal came to a stage, or is over. */
 Deals.whenTurned(async (deal, trigger) => {
   const contact = deal.contact ? await contactAt(deal.contact.id) : null;
-  // Everything there is to do is for someone.
-  if (!contact) return;
-  const chat = await ConversationRepository.latestOf(contact.id);
-  await run({
-    trigger,
-    channelId: chat?.channelId ?? null,
-    conversationId: chat?.id,
-    contact,
-    deal,
-    dealStageId: deal.stageId,
-    ...(chat ? { message: writeIn(chat.id) } : {}),
-  });
+  const chat = contact && (await ConversationRepository.latestOf(contact.id));
+  await run(
+    {
+      trigger,
+      channelId: chat?.channelId ?? null,
+      conversationId: chat?.id,
+      contact,
+      deal,
+      dealStageId: deal.stageId,
+      ...(chat ? { message: writeIn(chat.id) } : {}),
+    },
+    // The rest is for someone, and this deal is with nobody.
+    contact ? undefined : (type) => type === "notify"
+  );
 });

@@ -6,14 +6,18 @@ import {
   COMMENT_REPLY_MAX,
   CRM_TEXT_MAX,
   FOLLOWS,
-  NAME_SLOT,
+  NOTIFY_MAX,
   TASK_TITLE_MAX,
   TRIGGER_TAKES,
   type TActionType,
   type TAutomationAction,
   type TAutomationCondition,
   type TConditionField,
+  type TContactRef,
   type TPost,
+  type TVariable,
+  isViaPhone,
+  variableName,
 } from "@palaloe/contracts";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icon";
@@ -38,12 +42,17 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { ContactPicker } from "@/components/records/record-picker";
+import { VariableMenu } from "@/components/variables";
 import { logoOf } from "@/constants/platforms";
-import { t } from "@/i18n";
+import { language, t } from "@/i18n";
 import { useAutomationActions, usePosts } from "@/services/automations";
 import { isOffered, useAddedChannels, useChannels } from "@/services/channels";
 import { useDealStages } from "@/services/deals";
+import { useContact } from "@/services/contacts";
 import { useStages } from "@/services/labels";
+import { useWays } from "@/services/ways";
+import { besideLogo } from "@/utils/account-tags";
 import { cn } from "@/utils/classname";
 import {
   ACTIONS,
@@ -55,6 +64,7 @@ import {
   PostPicture,
   type TDraft,
   TRIGGERS,
+  Told,
   inDays,
   zoneHere,
 } from "./parts";
@@ -69,12 +79,15 @@ export function AutomationEditor({
   id,
   draft: initial,
   posts: kept,
+  people: told,
   onClose,
 }: {
   id?: string;
   draft: TDraft;
   /** The ones it names now, which may be older than the latest. */
   posts: TPost[];
+  /** Whoever it tells now. */
+  people: TContactRef[];
   onClose: () => void;
 }) {
   const [{ trigger, conditions, actions }, setDraft] = useState<TDraft>(() => ({
@@ -83,6 +96,7 @@ export function AutomationEditor({
     actions: initial.actions,
   }));
   const [seen, setSeen] = useState(kept);
+  const [people, setPeople] = useState(told);
   const { save } = useAutomationActions();
   const stages = useStages();
   const dealStages = useDealStages();
@@ -120,17 +134,19 @@ export function AutomationEditor({
   const newAction = (type: TActionType): TAutomationAction =>
     type === "message" || type === "comment"
       ? { type, text: "" }
-      : type === "stage"
-        ? { type, stageId: stages[0]?.id ?? "" }
-        : type === "deal"
-          ? { type, stageId: dealStages[0]?.id ?? "" }
-          : type === "task"
-            ? { type, title: "", days: 1, userId: null }
-            : type === "assign"
-              ? { type, userId: team[0]?.id ?? "" }
-              : type === "hand"
-                ? { type, to: "TEAM" }
-                : { type, tags: [] };
+      : type === "notify"
+        ? { type, to: [], text: "" }
+        : type === "stage"
+          ? { type, stageId: stages[0]?.id ?? "" }
+          : type === "deal"
+            ? { type, stageId: dealStages[0]?.id ?? "" }
+            : type === "task"
+              ? { type, title: "", days: 1, userId: null }
+              : type === "assign"
+                ? { type, userId: team[0]?.id ?? "" }
+                : type === "hand"
+                  ? { type, to: "TEAM" }
+                  : { type, tags: [] };
 
   const isWhole =
     actions.length > 0 &&
@@ -138,13 +154,15 @@ export function AutomationEditor({
       one.field === "hours" ? one.days.length > 0 : one.values.length > 0,
     ) &&
     actions.every((one) =>
-      "text" in one
-        ? one.text.trim() !== ""
-        : "title" in one
-          ? one.title.trim() !== ""
-          : "tags" in one
-            ? one.tags.length > 0
-            : true,
+      one.type === "notify"
+        ? one.to.length > 0 && one.text.trim() !== ""
+        : "text" in one
+          ? one.text.trim() !== ""
+          : "title" in one
+            ? one.title.trim() !== ""
+            : "tags" in one
+              ? one.tags.length > 0
+              : true,
     );
   const isChanged =
     JSON.stringify({ trigger, conditions, actions }) !==
@@ -328,6 +346,15 @@ export function AutomationEditor({
                         }
                         onChange={(text) => change({ ...one, text })}
                         toCommenters={trigger === "comment"}
+                      />
+                    ) : one.type === "notify" ? (
+                      <Notify
+                        value={one}
+                        people={people}
+                        onPerson={(person) =>
+                          setPeople((now) => [...now, person])
+                        }
+                        onChange={change}
                       />
                     ) : one.type === "comment" ? (
                       <Input
@@ -774,12 +801,16 @@ function Message({
   value,
   max,
   onChange,
-  toCommenters,
+  toCommenters = false,
+  placeholder = t("Hi {name}! It's Rp 150.000 for 250 g.", {
+    name: slot("name"),
+  }),
 }: {
   value: string;
   max: number;
   onChange: (text: string) => void;
-  toCommenters: boolean;
+  toCommenters?: boolean;
+  placeholder?: string;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const hasTiktok = useCommentAccounts().some(({ type }) => type === "TIKTOK");
@@ -791,28 +822,145 @@ function Message({
         aria-label={t("Message")}
         value={value}
         maxLength={max}
-        placeholder={t("Hi {name}! It's Rp 150.000 for 250 g.")}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
       />
       <div className="flex items-start gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={() => {
-            const at = field.current?.selectionStart ?? value.length;
-            onChange(value.slice(0, at) + NAME_SLOT + value.slice(at));
-            field.current?.focus();
-          }}
-        >
-          {t("Their name")}
-        </Button>
+        <VariableMenu field={field} value={value} onChange={onChange} />
         {toCommenters && hasTiktok ? (
           <p className="text-subtle-foreground flex-1 pt-0.5 text-xs text-pretty">
             {t("TikTok only delivers it to comments it finds eager to buy.")}
           </p>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+const slot = (one: TVariable) => `{${variableName(one, language())}}`;
+
+type TNotify = Extract<TAutomationAction, { type: "notify" }>;
+
+/** Who is told, in which chat with them, and what. */
+function Notify({
+  value,
+  people,
+  onPerson,
+  onChange,
+}: {
+  value: TNotify;
+  people: TContactRef[];
+  onPerson: (person: TContactRef) => void;
+  onChange: (notify: TNotify) => void;
+}) {
+  const [adding, setAdding] = useState<TContactRef | null>(null);
+  const add = (person: TContactRef, channelId: string) => {
+    setAdding(null);
+    if (
+      value.to.some(
+        (one) => one.contactId === person.id && one.channelId === channelId,
+      )
+    )
+      return;
+    onPerson(person);
+    onChange({
+      ...value,
+      to: [...value.to, { contactId: person.id, channelId }],
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2.5">
+      {value.to.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.to.map((one, i) => (
+            <li
+              key={`${one.contactId}-${one.channelId}`}
+              className="bg-muted touch:h-10 flex h-8 max-w-full items-center rounded-lg pl-2"
+            >
+              <Told
+                person={people.find(({ id }) => id === one.contactId)}
+                channelId={one.channelId}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("Remove {name}", {
+                  name:
+                    people.find(({ id }) => id === one.contactId)?.name ?? "",
+                })}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    to: value.to.filter((_, at) => at !== i),
+                  })
+                }
+                className="text-subtle-foreground"
+              >
+                <Icon icon="solar:close-linear" className="size-3" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {value.to.length < NOTIFY_MAX ? (
+        <ContactPicker boxed value={adding} onChange={setAdding} />
+      ) : null}
+      {adding ? <Where person={adding} onPick={add} /> : null}
+      <Message
+        value={value.text}
+        max={CRM_TEXT_MAX}
+        placeholder={t("{who} is a deal now: {deal}, {amount}", {
+          who: slot("full_name"),
+          deal: slot("deal"),
+          amount: slot("deal_amount"),
+        })}
+        onChange={(text) => onChange({ ...value, text })}
+      />
+    </div>
+  );
+}
+
+/** In which of the chats with them, asked where there are several. */
+function Where({
+  person,
+  onPick,
+}: {
+  person: TContactRef;
+  onPick: (person: TContactRef, channelId: string) => void;
+}) {
+  const { data: contact } = useContact(person.id);
+  const ways = useWays(contact).filter(({ sample }) => !sample);
+  if (!contact) return <Skeleton className="h-8 w-40 rounded-lg" />;
+  if (ways.length === 0)
+    return (
+      <p className="text-destructive text-xs">
+        {t("They have to write to you first.")}
+      </p>
+    );
+  return (
+    <div
+      role="group"
+      aria-label={t("Where?")}
+      className="flex flex-wrap gap-1.5"
+    >
+      {ways.map((way) => (
+        <Button
+          key={way.id}
+          type="button"
+          variant="outline"
+          size="sm"
+          title={
+            isViaPhone(way) || way.type === "EMAIL"
+              ? undefined
+              : t("Only within 24 hours after they last wrote")
+          }
+          onClick={() => onPick(person, way.id)}
+        >
+          <Icon icon={logoOf(way)} className="size-4" aria-hidden />
+          <span className="max-w-40 truncate">{besideLogo(way.name)}</span>
+        </Button>
+      ))}
     </div>
   );
 }

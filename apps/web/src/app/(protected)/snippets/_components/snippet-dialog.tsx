@@ -1,8 +1,9 @@
 "use client";
 
+import { variableName } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -30,7 +31,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
-import { t } from "@/i18n";
+import { VariableMenu } from "@/components/variables";
+import { language, t } from "@/i18n";
 import { useMetaChoice } from "@/services/channels";
 import { createSnippet, updateSnippet } from "@/services/snippet";
 import type { TSnippet, TSnippetAttachment } from "@/services/snippet/types";
@@ -93,6 +95,7 @@ export function SnippetDialog({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const busy = saving || uploading;
+  const message = useRef<HTMLTextAreaElement | null>(null);
 
   const form = useForm<FormInput, unknown, Values>({
     resolver: zodResolver(schema),
@@ -252,12 +255,24 @@ export function SnippetDialog({
                   <FormLabel>{t("Message")}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder={t("Hi! How can we help?")}
+                      placeholder={t("Hi {name}! How can we help?", {
+                        name: `{${variableName("name", language())}}`,
+                      })}
                       className="max-h-[40vh] min-h-28"
                       disabled={saving}
                       {...field}
+                      ref={(el) => {
+                        field.ref(el);
+                        message.current = el;
+                      }}
                     />
                   </FormControl>
+                  <VariableMenu
+                    field={message}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={saving}
+                  />
                   <FormMessage />
                 </FormItem>
               )}

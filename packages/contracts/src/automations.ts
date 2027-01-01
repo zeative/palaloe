@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CRM_TEXT_MAX } from "./crm";
+import type { TContactRef } from "./deals";
 import { tagNameSchema } from "./labels";
 import { TASK_TITLE_MAX } from "./tasks";
 
@@ -25,8 +26,8 @@ export type TAutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 export const COMMENT_REPLY_MAX = 150;
 /** The message to whoever commented. */
 export const COMMENT_MESSAGE_MAX = 1000;
-/** In a message: the first name of whoever gets it, or nothing. */
-export const NAME_SLOT = "{name}";
+/** So many people can be told of one thing. */
+export const NOTIFY_MAX = 5;
 
 /** The customer follows us, we follow them, or both. */
 export const FOLLOWS = ["us", "them", "both"] as const;
@@ -98,6 +99,15 @@ export const automationActionSchema = z.discriminatedUnion("type", [
     type: z.literal("comment"),
     text: z.string().trim().min(1, "Write a reply").max(COMMENT_REPLY_MAX),
   }),
+  /** To someone else, who wants to know: the owner, the warehouse. */
+  z.strictObject({
+    type: z.literal("notify"),
+    to: z
+      .array(z.strictObject({ contactId: id, channelId: id }))
+      .min(1, "Pick someone")
+      .max(NOTIFY_MAX),
+    text: z.string().trim().min(1, "Write a message").max(CRM_TEXT_MAX),
+  }),
   z.strictObject({ type: z.literal("stage"), stageId: id }),
   z.strictObject({ type: z.literal("tag"), tags: some(tagNameSchema) }),
   z.strictObject({ type: z.literal("untag"), tags: some(tagNameSchema) }),
@@ -129,18 +139,37 @@ const CHAT = {
     "untag",
     "assign",
     "hand",
+    "notify",
   ],
 } satisfies TTakes;
 const DEAL = {
   conditions: ["stage", "tag", "account"],
-  actions: ["message", "task", "stage", "tag", "untag", "assign", "hand"],
+  actions: [
+    "message",
+    "notify",
+    "task",
+    "stage",
+    "tag",
+    "untag",
+    "assign",
+    "hand",
+  ],
 } satisfies TTakes;
 type TTakes = { conditions: TConditionField[]; actions: TActionType[] };
 /** What goes with each trigger, in the order it is offered. */
 export const TRIGGER_TAKES: Record<TAutomationTrigger, TTakes> = {
   comment: {
     conditions: ["words", "post", "account", "hours", "stage", "tag"],
-    actions: ["message", "comment", "deal", "task", "stage", "tag", "untag"],
+    actions: [
+      "message",
+      "comment",
+      "deal",
+      "task",
+      "stage",
+      "tag",
+      "untag",
+      "notify",
+    ],
   },
   "first-message": {
     ...CHAT,
@@ -213,6 +242,8 @@ export type TAutomation = {
   actions: TAutomationAction[];
   /** The posts its conditions name, to be recognised by. */
   posts: TPost[];
+  /** Whoever it tells of it, to be recognised by. */
+  people: TContactRef[];
   isActive: boolean;
   /** How often it did something. */
   runs: number;

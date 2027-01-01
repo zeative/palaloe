@@ -59,6 +59,7 @@ import { useChannels } from "@/services/channels";
 import { useSortContact } from "@/services/labels";
 import { useAiTyping } from "@/services/inbox/live";
 import { useNow } from "@/hooks/use-now";
+import { useFill } from "@/services/variables";
 import { useAuth, useMay } from "@/stores/auth";
 import { cn } from "@/utils/classname";
 import { money } from "@/utils/format";
@@ -202,6 +203,7 @@ export function Thread({
   const canReply = may("inbox", "edit");
   const team = useTeamAt(chat.channelId);
   const sortContact = useSortContact();
+  const fill = useFill(chat);
   const agentName = useAgentName();
   const aiName = useAiName();
 
@@ -809,6 +811,7 @@ export function Thread({
                   platform === "EMAIL" ? envelopeOf(messages) : undefined
                 }
                 onTyping={typing}
+                fill={fill}
                 aiReplying={chat.status === "AI_HANDLED"}
                 hasAi={!isWithoutAi}
                 aiOffReason={aiOff(chat)}

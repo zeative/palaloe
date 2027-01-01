@@ -1,7 +1,9 @@
 import type {
   automationSchema,
   TAutomation,
+  TAutomationAction,
   TAutomationCondition,
+  TContactRef,
   TPost,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -10,24 +12,47 @@ import { accountOf } from "$pkg/connections";
 import { prisma } from "$pkg/prisma";
 import * as AutomationRepository from "./automation.repository";
 import * as Comments from "./comments.service";
+import { PERSON } from "./deals.service";
 
 /** What happens by itself, as the team sets it up. */
 
 const NOT_FOUND = () => fail("This is gone already", 404);
 
-const view = (row: AutomationRepository.TStored): TAutomation => ({
+/** Whoever one of them tells, by their faces. */
+async function peopleOf(
+  rows: AutomationRepository.TStored[]
+): Promise<Map<string, TContactRef>> {
+  const ids = rows.flatMap(({ actions }) => toldBy(actions));
+  const people = await prisma.crmContact.findMany({
+    where: { id: { in: ids.map(({ contactId }) => contactId) } },
+    select: PERSON,
+  });
+  return new Map(people.map((one) => [one.id, one]));
+}
+const toldBy = (actions: TAutomationAction[]) =>
+  actions.flatMap((one) => (one.type === "notify" ? one.to : []));
+
+const view = (
+  row: AutomationRepository.TStored,
+  people: Map<string, TContactRef>
+): TAutomation => ({
   id: row.id,
   trigger: row.trigger,
   conditions: row.conditions,
   actions: row.actions,
   posts: row.posts,
+  people: toldBy(row.actions).flatMap(
+    ({ contactId }) => people.get(contactId) ?? []
+  ),
   isActive: row.isActive,
   runs: row.runs,
   problem: row.problem,
 });
 
 export async function list(): Promise<Result<TAutomation[]>> {
-  return ok((await AutomationRepository.list()).map(view));
+  const rows = await AutomationRepository.list();
+  const people = await peopleOf(rows);
+  return ok(rows.map((row) => view(row, people)));
 }
 
 export async function save(
@@ -45,7 +70,8 @@ export async function save(
     if (!prepared.ok) return prepared;
     posts = prepared.data;
   }
-  return ok(view(await AutomationRepository.save({ ...data, posts }, id)));
+  const row = await AutomationRepository.save({ ...data, posts }, id);
+  return ok(view(row, await peopleOf([row])));
 }
 
 /** What it names and someone threw away meanwhile. */
@@ -75,8 +101,18 @@ async function missing({
     one.type === "assign" || one.type === "task" ? (one.userId ?? []) : []
   );
   const here = await prisma.user.count({ where: { id: { in: people } } });
-  return here < new Set(people).size
-    ? "Pick someone else: they left the team"
+  if (here < new Set(people).size) {
+    return "Pick someone else: they left the team";
+  }
+  const told = toldBy(actions);
+  const contacts = new Set(told.map(({ contactId }) => contactId));
+  const channels = new Set(told.map(({ channelId }) => channelId));
+  const [reached, from] = await Promise.all([
+    prisma.crmContact.count({ where: { id: { in: [...contacts] } } }),
+    prisma.crmChannel.count({ where: { id: { in: [...channels] } } }),
+  ]);
+  return reached < contacts.size || from < channels.size
+    ? "Pick someone else to tell: they are gone"
     : null;
 }
 

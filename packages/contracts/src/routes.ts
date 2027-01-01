@@ -251,6 +251,8 @@ export const apiPaths = {
     fileLink: "/webhooks/files/:folder/:name",
     snippets: "/snippets",
     snippetById: "/snippets/:id",
+    /** The shop's own words for a message. PUT takes all of them. */
+    variables: "/variables",
     analyticsOverview: "/analytics/overview",
     metaWebhook: "/webhooks/meta",
     /** Where the engine behind QR-linked numbers reports, on this machine. */
@@ -545,6 +547,7 @@ export const apiUrl = {
     file: (key: string) => `${apiPaths.crm.base}/files/${key}`,
     fileLink: (key: string) => `${apiPaths.crm.base}/webhooks/files/${key}`,
     snippets: join(apiPaths.crm.base, apiPaths.crm.snippets),
+    variables: join(apiPaths.crm.base, apiPaths.crm.variables),
     snippetById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.snippets}/${id}`,
     analyticsOverview: join(apiPaths.crm.base, apiPaths.crm.analyticsOverview),

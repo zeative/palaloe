@@ -156,7 +156,8 @@ variants do. Colour never carries meaning alone; the words say it too.
 | ------------- | --------- | --------- | ---------------------------- |
 | `success`     | `#187A47` | `#3DBF7A` | Delivered, connected, done   |
 | `warning`     | `#9A5B00` | `#F0A830` | Expiring, needs a look       |
-| `info`        | `#3451B2` | `#7C9CFF` | Read receipts, neutral notes |
+| `info`        | `#3451B2` | `#7C9CFF` | Neutral notes                |
+| `read`        | `#0A8FE8` | `#53BDEB` | The ticks of what was read: never text |
 | `destructive` | `#C42F33` | `#EF5B60` | Failed, delete, escalated    |
 
 On a solid status fill, text is the matching `*-foreground` (white in light;

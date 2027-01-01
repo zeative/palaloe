@@ -4,6 +4,7 @@ import {
   type TCrmMessageSource,
   type TNative,
   type TNativeType,
+  nextSlot,
   textMaxOf,
 } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
@@ -176,6 +177,7 @@ export function Composer({
   envelope,
   onSend,
   onTyping,
+  fill,
   textareaRef,
 }: {
   conversationId: string;
@@ -205,6 +207,8 @@ export function Composer({
   ) => void;
   /** While something is being typed. */
   onTyping?: () => void;
+  /** Puts what is known of this chat in a snippet. */
+  fill: (text: string) => Promise<string>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const options = BEHAVIOUR[platform];
@@ -243,7 +247,19 @@ export function Composer({
     // Snippet files are already uploaded; they ride along with the next send.
     onPick: (snippet) =>
       setAttachments((prev) => [...prev, ...snippet.attachments]),
+    fill,
   });
+  /** To what is still to be filled in, from there on or from the start. */
+  const goToSlot = (from = 0) => {
+    const slot = nextSlot(text, from) ?? nextSlot(text);
+    const el = textareaRef.current;
+    if (!slot || !el) return false;
+    el.focus();
+    el.setSelectionRange(slot.start, slot.end);
+    return true;
+  };
+  /** Sent the way it is when asked twice: braces can be meant. */
+  const asked = useRef("");
 
   // Grow with the text, up to the textarea's max height.
   useEffect(() => {
@@ -306,6 +322,11 @@ export function Composer({
 
   const send = async () => {
     if (isEmpty || busy || !isAddressed || tooMany > 0) return;
+    if (asked.current !== text && goToSlot()) {
+      asked.current = text;
+      toast(t("Something is still to be filled in"));
+      return;
+    }
     const uploaded = file ? await upload(file) : null;
     if (file && !uploaded) return;
 
@@ -455,6 +476,14 @@ export function Composer({
           }}
           onKeyDown={(e) => {
             if (snippets.onKeyDown(e)) return;
+            if (
+              e.key === "Tab" &&
+              !e.shiftKey &&
+              goToSlot(e.currentTarget.selectionEnd)
+            ) {
+              e.preventDefault();
+              return;
+            }
             // Enter also commits an IME candidate; only a plain Enter sends. In
             // an email it starts a new line, and takes Ctrl to send.
             const sends = written ? e.ctrlKey || e.metaKey : !e.shiftKey;

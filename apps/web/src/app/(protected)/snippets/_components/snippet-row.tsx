@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { WithVariables } from "@/components/variables";
 import { t, tn } from "@/i18n";
 import type { TSnippet } from "@/services/snippet/types";
 
@@ -47,7 +48,7 @@ export function SnippetRow({
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         {snippet.content ? (
           <p className="bg-muted line-clamp-4 max-w-full rounded-2xl rounded-tl-md px-3.5 py-2 text-sm wrap-break-word whitespace-pre-line">
-            {snippet.content}
+            <WithVariables text={snippet.content} />
           </p>
         ) : null}
         {files > 0 ? (
