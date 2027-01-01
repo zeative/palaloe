@@ -22,7 +22,7 @@ COPY packages/contracts/package.json packages/contracts/
 # WhatsApp shows a picture before a video plays, which takes ffmpeg. All of it is
 # 150 MB; what draws one frame of an MP4, and the wave of a voice message, is 6.
 # LGPL, built from its own source: ffmpeg.org.
-FROM alpine:3.23 AS ffmpeg
+FROM alpine:3.25 AS ffmpeg
 RUN apk add --no-cache build-base nasm xz zlib-dev zlib-static
 ARG FFMPEG_VERSION=8.1.4
 ARG FFMPEG_SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
