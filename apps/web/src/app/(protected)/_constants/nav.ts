@@ -67,7 +67,9 @@ function channelArea(channel: TChannel): TNavArea {
               iconOn: "solar:users-group-rounded-bold",
             },
           ]),
-      ...(channel === "instagram" || channel === "tiktok"
+      ...(channel === "instagram" ||
+      channel === "facebook" ||
+      channel === "tiktok"
         ? [
             {
               title: t("Comments"),

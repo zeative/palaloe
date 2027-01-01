@@ -27,6 +27,7 @@ import {
 import * as Realtime from "$modules/crm/realtime";
 import { scheduleReminders, stopReminders } from "$modules/crm/tasks.service";
 import { syncAll as syncTemplates } from "$modules/crm/template.service";
+import * as Threads from "$modules/crm/threads.service";
 import * as Webhooks from "$modules/developers/webhooks.service";
 import * as Domain from "$modules/domain/service";
 import * as Once from "$modules/open/once";
@@ -87,6 +88,7 @@ void syncChannels().then(() => {
 });
 onShutdown("mailboxes", Mailbox.stopWatching);
 onShutdown("Discord", Discord.stopWatching);
+onShutdown("Threads", Threads.stopWatching);
 
 scheduleCampaigns(syncTemplates);
 onShutdown("campaigns", stopCampaigns);

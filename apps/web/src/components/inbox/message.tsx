@@ -647,6 +647,7 @@ export function Message({
       menu.canReact ||
       !!menu.copyText ||
       !!menu.onCorrect ||
+      !!menu.link ||
       !!menu.onDelete);
   const swipe = useSwipe<HTMLDivElement>(
     menu?.canReply ? menu.onReply : undefined,

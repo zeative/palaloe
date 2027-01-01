@@ -221,6 +221,7 @@ async function listChats(
               { instagramUsername: like },
               { tiktokUsername: like },
               { discordUsername: like },
+              { threadsUsername: like },
               { marketplaceUsername: like },
               { email: like },
               ...(digits ? [{ noWhatsapp: { contains: digits } }] : []),
@@ -315,7 +316,9 @@ async function send(
   if (input.to) {
     const who = await Who.contactOf(input.to, "to");
     if (!who.ok) return who;
-    const chat = await Contacts.openChat(who.data.id);
+    const chat = await Contacts.openChat(who.data.id, undefined, {
+      inPrivate: true,
+    });
     if (!chat.ok) return chat;
     chatId = chat.data.id;
   }

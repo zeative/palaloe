@@ -24,6 +24,7 @@ export const CONTACT_SELECT = {
   instagramUsername: true,
   tiktokUsername: true,
   discordUsername: true,
+  threadsUsername: true,
   marketplaceUsername: true,
   email: true,
   tags: true,
@@ -72,6 +73,7 @@ function peopleWhere(query: TContactListQuery): Prisma.CrmContactWhereInput {
         { noWhatsapp: { contains: term.replace(/\D/g, "") || term } },
         { instagramUsername: { contains: term, mode: "insensitive" } },
         { discordUsername: { contains: term, mode: "insensitive" } },
+        { threadsUsername: { contains: term, mode: "insensitive" } },
         { tiktokUsername: { contains: term, mode: "insensitive" } },
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
@@ -169,6 +171,11 @@ export async function findByDiscordId(discordId: string) {
   return prisma.crmContact.findUnique({ where: { discordId } });
 }
 
+export const findByFacebookId = (facebookId: string) =>
+  prisma.crmContact.findUnique({ where: { facebookId } });
+export const findByThreadsUsername = (threadsUsername: string) =>
+  prisma.crmContact.findUnique({ where: { threadsUsername } });
+
 export async function findByInstagramId(instagramId: string) {
   return prisma.crmContact.findUnique({ where: { instagramId } });
 }
@@ -226,6 +233,8 @@ export async function create(data: {
   tiktokUsername?: string | null;
   discordId?: string | null;
   discordUsername?: string | null;
+  facebookId?: string | null;
+  threadsUsername?: string | null;
   marketplaceUsername?: string | null;
   avatarUrl?: string | null;
   email?: string | null;

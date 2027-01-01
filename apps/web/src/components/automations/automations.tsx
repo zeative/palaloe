@@ -43,7 +43,11 @@ const fresh = (channel?: TChannel): TDraft => ({
  * Each one as what happens: this, then that. With a channel, only what answers
  * the comments there.
  */
-export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
+export function Automations({
+  channel,
+}: {
+  channel?: "instagram" | "facebook" | "tiktok";
+}) {
   const { data, isError, refetch } = useAutomations();
   const { data: accounts = [] } = useChannels();
   const hasAccount = useHasAccount(channel ?? "whatsapp");

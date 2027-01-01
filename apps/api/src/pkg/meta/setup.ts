@@ -142,6 +142,19 @@ export const EVENTS = {
     fields: ["messages", "message_reactions", "comments"],
     least: ["messages", "message_reactions"],
   },
+  facebook: {
+    object: "page",
+    fields: [
+      "messages",
+      "message_echoes",
+      "message_reactions",
+      "message_edits",
+      "message_reads",
+      "messaging_postbacks",
+      "feed",
+    ],
+    least: ["messages", "message_echoes", "message_reactions"],
+  },
 } as const;
 export type TDelivered = keyof typeof EVENTS;
 
@@ -242,6 +255,76 @@ export async function instagramAccount(
     throw new MetaApiError("Instagram did not say whose token this is", 502);
   }
   return { id: String(row.user_id), username: text(row.username) };
+}
+
+export type TPage = { id: string; name: string | null; token: string };
+
+/** The Pages a token opens, each with a token of its own; or the one it is of. */
+export async function pages(token: string): Promise<TPage[]> {
+  const asRows = (json: Record<string, unknown>) =>
+    (Array.isArray(json.data) ? json.data : []) as Record<string, unknown>[];
+  try {
+    const query = new URLSearchParams({
+      fields: "id,name,access_token",
+      limit: "100",
+    });
+    const json = await graphRequest(graphUrl(`me/accounts?${query}`), token, {
+      method: "GET",
+    });
+    return asRows(json).flatMap((row) => {
+      const own = text(row.access_token);
+      return row.id && own
+        ? [{ id: String(row.id), name: text(row.name), token: own }]
+        : [];
+    });
+  } catch (error) {
+    // A Page has no Pages: asked with its own token, "me" is the Page itself.
+    if (!(error instanceof MetaApiError) || error.code !== 100) throw error;
+    const me = await graphRequest(graphUrl("me?fields=id,name"), token, {
+      method: "GET",
+    });
+    return me.id ? [{ id: String(me.id), name: text(me.name), token }] : [];
+  }
+}
+
+/** One that lasts, for one that does not: of a Page it then has no end. */
+export async function lasting(
+  appId: string,
+  appSecret: string,
+  token: string
+): Promise<string> {
+  const query = new URLSearchParams({
+    grant_type: "fb_exchange_token",
+    client_id: appId,
+    client_secret: appSecret,
+    fb_exchange_token: token,
+  });
+  const json = await graphRequest(
+    `${graphUrl("oauth/access_token")}?${query}`,
+    token,
+    { method: "GET" }
+  );
+  return text(json.access_token) ?? token;
+}
+
+/** With its comments as well, for a token that may hear of those. */
+export async function listenToPage(pageId: string, token: string) {
+  const { fields, least } = EVENTS.facebook;
+  const subscribe = (names: readonly string[]) =>
+    graphRequest(
+      graphUrl(
+        `${ids(pageId)}/subscribed_apps?${new URLSearchParams({ subscribed_fields: names.join(",") })}`
+      ),
+      token,
+      { method: "POST" }
+    );
+  await subscribe(fields).catch(() => subscribe(least));
+}
+
+export async function stopListeningToPage(pageId: string, token: string) {
+  await graphRequest(graphUrl(`${ids(pageId)}/subscribed_apps`), token, {
+    method: "DELETE",
+  });
 }
 
 /** With its comments as well, for a token that may read those. */

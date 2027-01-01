@@ -5,7 +5,7 @@ import {
   isViaPhone,
 } from "@palaloe/contracts";
 import Link from "next/link";
-import type { TPlatform } from "@/constants/platforms";
+import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import { t, tx } from "@/i18n";
 import type { TChat } from "@/services/inbox";
 import type { TSnippetChannel } from "@/services/snippet/types";
@@ -57,6 +57,26 @@ export const BEHAVIOUR: Record<TPlatform, TBehaviour> = {
     accept: UPLOAD_TYPES.join(","),
     replyWindow: true,
   },
+  FACEBOOK: {
+    markup: "basic",
+    formatting: false,
+    quotes: true,
+    reactions: true,
+    snippets: "ALL",
+    accept: UPLOAD_TYPES.join(","),
+    replyWindow: true,
+  },
+  THREADS: {
+    markup: "basic",
+    formatting: false,
+    quotes: true,
+    reactions: false,
+    snippets: "ALL",
+    accept: UPLOAD_TYPES.filter((type) => /^(image|video)\//.test(type)).join(
+      ",",
+    ),
+    replyWindow: false,
+  },
   TIKTOK: MARKETPLACE,
   SHOPEE: MARKETPLACE,
   TIKTOK_SHOP: MARKETPLACE,
@@ -93,6 +113,9 @@ export function addressOf({ platform, contact }: TChat): string | undefined {
     return contact?.tiktokUsername ? `@${contact.tiktokUsername}` : undefined;
   if (platform === "DISCORD")
     return contact?.discordUsername ? `@${contact.discordUsername}` : undefined;
+  if (platform === "THREADS")
+    return contact?.threadsUsername ? `@${contact.threadsUsername}` : undefined;
+  if (platform === "FACEBOOK") return undefined;
   if (platform === "INSTAGRAM") {
     const handle = displayIgHandle(contact?.instagramUsername);
     return handle ? `@${handle}` : undefined;
@@ -140,7 +163,10 @@ export function replyLock(
       })}
     </>
   ) : (
-    t("{reason} Instagram opens replies once they write.", { reason })
+    t("{reason} {channel} opens replies once they write.", {
+      reason,
+      channel: PLATFORM_META[platform].label,
+    })
   );
 }
 

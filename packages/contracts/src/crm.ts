@@ -31,6 +31,8 @@ export const CRM_PLATFORMS = [
   "EMAIL",
   "TIKTOK",
   "DISCORD",
+  "FACEBOOK",
+  "THREADS",
 ] as const;
 export type TCrmPlatform = (typeof CRM_PLATFORMS)[number];
 
@@ -61,7 +63,12 @@ export const CRM_PLATFORM_LABELS: Record<TCrmPlatform, string> = {
   EMAIL: "Email",
   TIKTOK: "TikTok",
   DISCORD: "Discord",
+  FACEBOOK: "Facebook",
+  THREADS: "Threads",
 };
+
+/** What is written there is for everyone to read, the answers as well. */
+export const isPublicPlatform = (platform: string) => platform === "THREADS";
 
 export const CRM_MARKETPLACE_SHOP_STATUSES = [
   "ACTIVE",
@@ -133,12 +140,14 @@ const fileUrlSchema = z.union(
 /** The longest text of a chat message, and of an email. */
 export const CRM_TEXT_MAX = 4096;
 export const CRM_EMAIL_TEXT_MAX = 20_000;
+const TEXT_MAX: Partial<Record<TCrmPlatform, number>> = {
+  EMAIL: CRM_EMAIL_TEXT_MAX,
+  DISCORD: 2000,
+  FACEBOOK: 2000,
+  THREADS: 500,
+};
 export const textMaxOf = (platform: TCrmPlatform) =>
-  platform === "EMAIL"
-    ? CRM_EMAIL_TEXT_MAX
-    : platform === "DISCORD"
-      ? 2000
-      : CRM_TEXT_MAX;
+  TEXT_MAX[platform] ?? CRM_TEXT_MAX;
 
 export const crmSendMessageSchema = z
   .strictObject({
@@ -1343,6 +1352,7 @@ export type TCrmContact = {
   instagramUsername: string | null;
   tiktokUsername: string | null;
   discordUsername: string | null;
+  threadsUsername: string | null;
   /** The buyer's name on Shopee or TikTok Shop. */
   marketplaceUsername: string | null;
   email: string | null;
@@ -1430,6 +1440,8 @@ export type TCrmMessage = {
   email: TCrmEmail | null;
   /** What only Discord has; null on every other message. */
   discord: TCrmDiscord | null;
+  /** Where everyone can read it, on a platform where they can. */
+  link: string | null;
   externalMessageId: string | null;
   reactions: TCrmMessageReaction[] | null;
   quotedMessageId: string | null;

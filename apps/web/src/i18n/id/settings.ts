@@ -608,4 +608,30 @@ export const settings: TWords = {
   "All|channels someone works in": "Semua",
   "No channel": "Tanpa channel",
   "deleted {n} contacts": "menghapus {n} kontak",
+  "Reply to a post of {name} from another profile":
+    "Balas post {name} dari profil lain",
+  "New replies stop coming in. The old ones stay.":
+    "Balasan baru berhenti masuk. Yang lama tetap ada.",
+  "Use cases, Messenger, API Setup, Configure webhooks":
+    "Use cases, Messenger, API Setup, Configure webhooks",
+  "<app>Create an app</app> and choose <b>Engage with customers on Messenger from Meta</b>. Open <b>API Setup</b> and connect your Page.":
+    "<app>Buat aplikasi</app> dan pilih <b>Engage with customers on Messenger from Meta</b>. Buka <b>API Setup</b>, lalu hubungkan Halaman Anda.",
+  "Until Meta has reviewed <b>pages_messaging</b>, only people with a role in your app get through.":
+    "Sebelum Meta meninjau <b>pages_messaging</b>, hanya pesan dari orang yang punya peran di aplikasi Anda yang masuk.",
+  "<app>Create an app</app> and choose <b>Access the Threads API</b>. Add your profile under <b>App roles</b> as a <b>Threads Tester</b>, and say yes in Threads under <b>Website permissions</b>.":
+    "<app>Buat aplikasi</app> dan pilih <b>Access the Threads API</b>. Tambahkan profil Anda di <b>App roles</b> sebagai <b>Threads Tester</b>, lalu setujui di Threads pada <b>Website permissions</b>.",
+  "Paste its token": "Tempel token-nya",
+  "Reply to a post of yours": "Balas salah satu post Anda",
+  "From another profile. It is here within a minute.":
+    "Dari profil lain. Masuk ke sini dalam satu menit.",
+  "Messenger, and comments on your Page":
+    "Messenger, dan komentar di Halaman Anda",
+  "Use cases, Messenger, API Setup": "Use cases, Messenger, API Setup",
+  "Connect your Page there, then Generate.":
+    "Hubungkan Halaman Anda di sana, lalu Generate.",
+  "Which Page?": "Halaman yang mana?",
+  "Replies to your posts, and mentions": "Balasan di post Anda, dan sebutan",
+  "Use cases, Threads, Settings": "Use cases, Threads, Settings",
+  "At User token generator, once your profile is a tester.":
+    "Di User token generator, setelah profil Anda menjadi tester.",
 };

@@ -55,6 +55,19 @@ export type TConnectionKeys = {
     /** Instagram Login's: what it may sign its webhooks with. */
     instagramAppSecret?: string;
   };
+  facebook: {
+    pageId: string;
+    /** The Page's own, which runs out as little as what it was made from. */
+    accessToken: string;
+    pageName?: string;
+    appId?: string;
+    appSecret?: string;
+  };
+  threads: {
+    profileId: string;
+    accessToken: string;
+    username: string;
+  };
   discord: {
     token: string;
     /** Its user ID, which its messages and mentions go by. */
@@ -135,6 +148,8 @@ const ACCOUNT_OF: {
   whatsapp: (keys) => keys.phoneNumberId,
   "whatsapp-web": (keys) => keys.phone,
   instagram: (keys) => keys.accountId,
+  facebook: (keys) => keys.pageId,
+  threads: (keys) => keys.profileId,
   discord: (keys) => keys.botId,
   mailbox: (keys) => keys.address,
 };
@@ -217,6 +232,8 @@ const fromEnvironment: {
   "whatsapp-web": () => null,
   mailbox: () => null,
   discord: () => null,
+  facebook: () => null,
+  threads: () => null,
   store: () =>
     env.STORE_API_URL && env.STORE_API_KEY
       ? { url: env.STORE_API_URL, key: env.STORE_API_KEY }
@@ -348,7 +365,7 @@ export function whyNoCampaign(channel: {
 // --- What Meta's webhook is checked with ------------------------------------
 
 /**
- * Every secret Meta may sign with. WhatsApp and the Unified login sign with the
+ * Every secret Meta may sign with. WhatsApp, Facebook and the Unified login sign with the
  * app's secret, an Instagram Login app with that or with its own Instagram app
  * secret, and every account can be on another app.
  */
@@ -361,6 +378,7 @@ export function metaSecrets(): string[] {
           keys.appSecret,
           keys.instagramAppSecret,
         ]),
+        ...accountsOf("facebook").map(({ keys }) => keys.appSecret),
         env.META_APP_SECRET,
         env.INSTAGRAM_APP_SECRET,
       ].filter((secret): secret is string => Boolean(secret))

@@ -157,8 +157,9 @@ export default function Container({
   const openImport = () => dialogRef.current?.openDialogImport();
   const exportHref = `${PROXY_PREFIX}${apiUrl.crm.contactsExport}?${getParams(effectiveParams)}`;
   const isEmpty = !isLoading && rows.length === 0;
-  // Someone on Discord has to write first, and is here then.
-  const isByHand = channel !== "DISCORD";
+  // Someone there has to write first, and is here then.
+  const isByHand =
+    channel !== "DISCORD" && channel !== "FACEBOOK" && channel !== "THREADS";
 
   return (
     <Page

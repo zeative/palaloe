@@ -2,6 +2,35 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.19.0 - 2027-01-01
+
+**Two more channels: Facebook and Threads.**
+
+### New
+
+- **Facebook.** What people write to your Page in Messenger is in the inbox, with pictures, reactions,
+  quotes and what they change afterwards. What you answer in Messenger itself is there as well.
+- **Comments on your Page** set off automations, like those on Instagram: answer with a message, or under
+  the comment.
+- **Threads.** Replies to your posts and posts that mention you, one chat for each person, over what they
+  answer. Your answer goes out as a reply, for everyone to read. "Open in Threads" leads to it.
+- **The AI on Threads** knows that everyone reads along: it asks for nothing personal there, and looks up
+  no orders.
+
+### Better
+
+- **Categories of a Discord server** are small labels with a line now. They looked just like the channels
+  under them.
+
+### Good to know
+
+- Meta lets customers through to a new app on Facebook only after a review. Until then you can try it with
+  people who have a role in the app. [How to connect them](docs/channels.md#facebook).
+
+### Fixed
+
+- `{name}` in the answer to a comment was empty when nobody had met them before.
+
 ## 0.18.1 - 2027-01-01
 
 ### Better

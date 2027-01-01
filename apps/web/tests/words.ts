@@ -22,7 +22,7 @@ export type TFound = {
 
 /** Not translated: names, and what is typed or shown as it is. */
 const NAMES = new Set(
-  `Palaloe WhatsApp Instagram TikTok Shopee Tokopedia Discord Meta GitHub Google Claude ChatGPT
+  `Palaloe WhatsApp Instagram TikTok Facebook Threads Shopee Tokopedia Discord Meta GitHub Google Claude ChatGPT
    Cursor Gmail Resend Mailtrap Brevo Cloudflare AWS OpenAI Ollama Email SETUP_CODE proxy https
    docker compose logs api px WIB AI API MCP QR ID URL PDF CSV SPF DKIM DMARC MX CORS CNAME Ctrl BOT
    Enter Esc OK Shop Code R2 S3 Connectors Plugins mcp Seller Centre for Business Open Platform Partner Center`.split(

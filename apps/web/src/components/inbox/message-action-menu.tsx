@@ -26,6 +26,8 @@ export type MessageMenuActions = {
   canReact: boolean;
   activeEmoji?: string;
   copyText?: string;
+  /** Where it stands on the platform, for everyone to read. */
+  link?: { href: string; channel: string };
   onReply: () => void;
   onReact: (emoji: string) => void;
   /** For the AI's replies: opens the form to write a better answer. */
@@ -108,6 +110,18 @@ function MenuBody({
         <Item onSelect={handleCopy}>
           <Icon icon="solar:copy-linear" className="size-4" aria-hidden />
           {t("Copy")}
+        </Item>
+      )}
+      {actions.link && (
+        <Item asChild>
+          <a href={actions.link.href} target="_blank" rel="noreferrer">
+            <Icon
+              icon="solar:square-top-down-linear"
+              className="size-4"
+              aria-hidden
+            />
+            {t("Open in {channel}", { channel: actions.link.channel })}
+          </a>
         </Item>
       )}
       {actions.onEdit && (

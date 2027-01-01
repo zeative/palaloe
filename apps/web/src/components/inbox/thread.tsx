@@ -4,6 +4,7 @@ import {
   CRM_DELETE_WINDOW_MS,
   CRM_EDIT_WINDOW_MS,
   CRM_TEAM_REACTION_SENDER,
+  isPublicPlatform,
   isViaPhone,
   textMaxOf,
   type TDiscordTaggable,
@@ -355,6 +356,11 @@ export function Thread({
     ...(canThread && msg.externalMessageId && !msg.isDeleted
       ? { onThread: () => setThreading(msg) }
       : {}),
+    ...(msg.link
+      ? {
+          link: { href: msg.link, channel: PLATFORM_META[platform].label },
+        }
+      : {}),
     ...changesTo(msg),
   });
   const canThread =
@@ -384,14 +390,19 @@ export function Thread({
       recent: [...recent.values()],
     };
   }, [spot, messages, chat.channelId]);
-  /** What its platform still lets us do about one we sent: Discord, for ever. */
+  /** What its platform still lets us do about one we sent: Discord and Threads, for ever. */
   function changesTo(msg: TChatMessage) {
     const isOurs = msg.sender !== "USER" && !msg.isOptimistic && !msg.isDeleted;
-    const isDiscord = platform === "DISCORD";
-    const canChange = isDiscord || (chat.channel && isViaPhone(chat.channel));
+    const isAnyTime = platform === "DISCORD" || platform === "THREADS";
+    const canChange = isAnyTime || (chat.channel && isViaPhone(chat.channel));
     if (!isOurs || locked || !canChange) return {};
-    const age = isDiscord ? 0 : now - Date.parse(msg.createdAt);
-    const isText = !msg.mediaUrl && !msg.native && !!msg.externalMessageId;
+    const age = isAnyTime ? 0 : now - Date.parse(msg.createdAt);
+    const isText =
+      // Threads takes back what was said, and changes nothing of it.
+      platform !== "THREADS" &&
+      !msg.mediaUrl &&
+      !msg.native &&
+      !!msg.externalMessageId;
     return {
       ...(isText && age < CRM_EDIT_WINDOW_MS
         ? { onEdit: () => setEditing(msg) }
@@ -887,7 +898,9 @@ export function Thread({
                                 ? `#${title}`
                                 : title,
                           })
-                        : t("Write a reply…")
+                        : isPublicPlatform(platform)
+                          ? t("Reply for everyone to read…")
+                          : t("Write a reply…")
                 }
                 locked={locked}
                 natives={nativesOf(chat)}

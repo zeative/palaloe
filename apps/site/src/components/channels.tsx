@@ -47,6 +47,22 @@ const CHANNELS: {
     works: [SOON, true, false, true, true],
   },
   {
+    channel: "facebook",
+    name: "Facebook",
+    works: [SOON, true, false, true, false],
+  },
+  {
+    channel: "threads",
+    name: "Threads",
+    works: [
+      ["In public", "You reply in public"],
+      ["In public", "AI replies in public"],
+      false,
+      false,
+      false,
+    ],
+  },
+  {
     channel: "tiktok",
     name: "TikTok",
     works: [

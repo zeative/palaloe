@@ -79,11 +79,10 @@ export function MessageStep({ data }: { data: TOnboarding }) {
     (account) =>
       connectionBehind(account) &&
       !isViaPhone(account) &&
-      account.type !== "DISCORD",
+      !REACHES_OUT.includes(account.type),
   );
-  // A number linked by its QR code reaches out itself, and so does Discord.
   const isWaitingForMeta = connected.some(
-    (account) => !isViaPhone(account) && account.type !== "DISCORD",
+    (account) => !isViaPhone(account) && !REACHES_OUT.includes(account.type),
   );
   return (
     <div className="flex flex-col gap-4">
@@ -117,6 +116,9 @@ export function MessageStep({ data }: { data: TOnboarding }) {
   );
 }
 
+/** Like a number linked by its QR code, these ask for what is new themselves. */
+const REACHES_OUT: readonly string[] = ["DISCORD", "THREADS", "EMAIL"];
+
 /** Your own address, opened in the app a customer would use. */
 function WriteTo({ account }: { account: TCrmChannel }) {
   const address = ownAddress(account);
@@ -135,7 +137,17 @@ function WriteTo({ account }: { account: TCrmChannel }) {
               ),
             })}
           </>
-        ) : account.type === "INSTAGRAM" ? (
+        ) : account.type === "THREADS" ? (
+          <>
+            {tx("Reply to a post of {name} from another profile", {
+              name: (
+                <span className="text-foreground font-medium">
+                  {account.name}
+                </span>
+              ),
+            })}
+          </>
+        ) : account.type === "INSTAGRAM" || account.type === "FACEBOOK" ? (
           <>
             {tx("Send a DM to {name}", {
               name: (

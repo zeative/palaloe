@@ -72,7 +72,10 @@ function Row({
           ? "bg-background text-foreground shadow-lift dark:bg-sidebar-accent font-medium"
           : cn(
               "hover:bg-sidebar-accent/60 hover:text-foreground",
-              isNew ? "text-foreground font-semibold" : "text-muted-foreground",
+              isNew
+                ? "text-foreground font-semibold"
+                : // What is in a category stands out from its name.
+                  "text-foreground/80",
             ),
       )}
     >
@@ -254,13 +257,16 @@ export function DiscordTree({
                 type="button"
                 aria-expanded={!isShut}
                 onClick={() => turn(id)}
-                className="group/category text-subtle-foreground hover:text-foreground focus-visible:ring-sidebar-ring/50 mt-2 flex h-7 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:h-9 max-md:text-sm"
+                className="group/category text-subtle-foreground hover:text-foreground focus-visible:ring-sidebar-ring/50 text-2xs mt-4 mb-0.5 flex h-6 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:mt-5 max-md:h-8 max-md:text-xs"
               >
-                <span className="min-w-0 truncate">{name}</span>
+                <span className="max-w-[80%] min-w-0 truncate">{name}</span>
+                {/* A label over what follows, and no line among the others. */}
+                <span
+                  className="bg-foreground/10 h-px min-w-3 flex-1"
+                  aria-hidden
+                />
+                {isShut ? <UnreadCount count={unreadIn(channels)} /> : null}
                 <Chevron isFolded={isShut} />
-                {isShut ? (
-                  <UnreadCount count={unreadIn(channels)} className="ml-auto" />
-                ) : null}
               </button>
             ) : null}
             {isShut ? null : (

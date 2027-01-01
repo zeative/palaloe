@@ -4,12 +4,14 @@ import { fail, ok, type Result } from "$lib/result";
 import { accountOf, isLive } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
-import { listenToInstagram } from "$pkg/meta/setup";
+import * as Page from "$pkg/meta/facebook";
+import { listenToInstagram, listenToPage } from "$pkg/meta/setup";
 import { isUniqueViolation, prisma } from "$pkg/prisma";
 import * as Tiktok from "$pkg/tiktok";
 import { run, type THappening } from "./automation.engine";
 import * as AutomationRepository from "./automation.repository";
 import * as ChannelRepository from "./channel.repository";
+import * as Facebook from "./facebook.service";
 import * as Marketplace from "./marketplace.service";
 import * as Outbound from "./outbound";
 import { small } from "./pictures.service";
@@ -73,6 +75,54 @@ export async function fromInstagram(
       }),
     comment: (body) =>
       saying(() => Meta.instagramReplyToComment(accountId, id, body)),
+  });
+}
+
+// --- Facebook ---------------------------------------------------------------------
+
+/** What happened under the posts of a Page. Only a new comment is one. */
+export async function fromFacebook(
+  channel: CrmChannel,
+  value: Record<string, unknown>
+): Promise<void> {
+  if (value.item !== "comment" || value.verb !== "add") return;
+  const pageId = channel.externalChannelId;
+  const id = asString(value.comment_id);
+  const from = isObject(value.from) ? value.from : {};
+  const author = asString(from.id);
+  // Our own replies under a post are comments too.
+  if (!id || !author || author === pageId) return;
+  const text = asString(value.message) ?? "";
+  const postId = asString(value.post_id);
+  if (!(await isNew({ id, postId, text }))) return;
+
+  const name = asString(from.name);
+  const meet = () => Facebook.upsertContact(pageId, author, name);
+  await run({
+    trigger: "comment",
+    channelId: channel.id,
+    text,
+    postId,
+    contact: (await prisma.crmContact.findUnique({
+      where: { facebookId: author },
+      select: SORTED,
+    })) as TCommenter,
+    name,
+    meet,
+    message: (body) =>
+      saying(async () => {
+        const sent = await Page.answerComment(pageId, id, body);
+        const who = sent.psid ?? author;
+        await keep({
+          channel,
+          contactId: await Facebook.upsertContact(pageId, who, name),
+          externalId: who,
+          messageId: sent.messageId,
+          message: body,
+          comment: text,
+        });
+      }),
+    comment: (body) => saying(() => Page.replyToComment(pageId, id, body)),
   });
 }
 
@@ -249,6 +299,7 @@ async function answer(
       text,
       postId,
       contact,
+      name: comment.name,
       meet,
       message: (body) =>
         saying(async () => {
@@ -286,7 +337,11 @@ async function answer(
 // --- For automations ----------------------------------------------------------------
 
 const NOT_CONNECTED = () => fail("This account is not connected", 422);
-const PLATFORM = { INSTAGRAM: "Instagram", TIKTOK: "TikTok" } as const;
+const PLATFORM = {
+  INSTAGRAM: "Instagram",
+  FACEBOOK: "Facebook",
+  TIKTOK: "TikTok",
+} as const;
 type TPlatform = keyof typeof PLATFORM;
 
 /** The accounts whose comments can be read now. */
@@ -294,7 +349,7 @@ export async function accounts(): Promise<
   (CrmChannel & { type: TPlatform })[]
 > {
   const rows = await prisma.crmChannel.findMany({
-    where: { type: { in: ["INSTAGRAM", "TIKTOK"] } },
+    where: { type: { in: ["INSTAGRAM", "FACEBOOK", "TIKTOK"] } },
     include: { marketplaceShop: { select: { status: true } } },
   });
   return rows.filter((row) =>
@@ -307,7 +362,9 @@ export async function accounts(): Promise<
 const read = (channel: CrmChannel, id?: string) =>
   channel.type === "TIKTOK"
     ? Marketplace.withTiktok(channel.id, (account) => Tiktok.posts(account, id))
-    : Meta.instagramPosts(channel.externalChannelId, id);
+    : channel.type === "FACEBOOK"
+      ? Page.posts(channel.externalChannelId, id)
+      : Meta.instagramPosts(channel.externalChannelId, id);
 
 export async function posts(channelId: string): Promise<Result<TPost[]>> {
   const channel = (await accounts()).find(({ id }) => id === channelId);
@@ -348,6 +405,11 @@ export async function listen(
     await Marketplace.hearTiktok();
     if (messages) await Marketplace.withTiktok(id, Tiktok.allowCommentMessages);
     return;
+  }
+  if (type === "FACEBOOK") {
+    const keys = accountOf("facebook", externalChannelId);
+    if (!keys) throw new Error("This Facebook Page is not connected");
+    return listenToPage(keys.pageId, keys.accessToken);
   }
   const keys = accountOf("instagram", externalChannelId);
   if (!keys) throw new Error("This Instagram account is not connected");

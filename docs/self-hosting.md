@@ -199,7 +199,7 @@ works without a restart:
 
 | To have | In the app |
 |---|---|
-| WhatsApp, Instagram, Discord, Shopee, TikTok Shop | "Add a channel": see [Connecting channels](channels.md) |
+| WhatsApp, Instagram, Facebook, Threads, Discord, Shopee, TikTok Shop | "Add a channel": see [Connecting channels](channels.md) |
 | AI answers, drafts, knowledge base | AI, "Models": see [The AI](#the-ai) |
 | Another address | Settings, Domain: see [The address](#the-address) |
 | Attachments in a bucket instead of on the server | Settings, Connections, "Photos and files": see [Attachments](#attachments) |

@@ -3,7 +3,11 @@ import type {
   TCrmUpdateContactRequest,
   TFieldValues,
 } from "@palaloe/contracts";
-import { isViaPhone } from "@palaloe/contracts";
+import {
+  CRM_PLATFORMS,
+  isPublicPlatform,
+  isViaPhone,
+} from "@palaloe/contracts";
 import { type Failure, fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
 import { whyNot } from "$pkg/connections";
@@ -189,6 +193,8 @@ export async function update(
   return ok(updated);
 }
 
+const PUBLIC = CRM_PLATFORMS.filter(isPublicPlatform);
+
 /**
  * Their chat, to write to them: on that account, or the one they were in last. A
  * number linked by its QR code can write first, and so can a mailbox; everyone
@@ -197,8 +203,15 @@ export async function update(
 export async function openChat(
   id: string,
   channelId?: string,
-  /** An automation: what whoever set it off may see has nothing to do with it. */
-  { byItself = false } = {}
+  {
+    byItself = false,
+    inPrivate = false,
+  }: {
+    /** An automation: what whoever set it off may see has nothing to do with it. */
+    byItself?: boolean;
+    /** Nobody looks at the chat before they write: not where everyone can read it. */
+    inPrivate?: boolean;
+  } = {}
 ): Promise<Result<{ id: string }>> {
   const sees = (account: string) => byItself || Sight.seesAccount(account);
   const contact = await ContactRepository.findRowById(id);
@@ -208,10 +221,13 @@ export async function openChat(
   }
   const there = channelId
     ? await ConversationRepository.findByChannelAndContact(channelId, id)
-    : await ConversationRepository.latestOf(
-        id,
-        byItself ? {} : Sight.ofAccounts()
-      );
+    : await ConversationRepository.latestOf(id, {
+        ...(byItself ? {} : Sight.ofAccounts()),
+        ...(inPrivate ? { platform: { notIn: PUBLIC } } : {}),
+      });
+  if (there && inPrivate && isPublicPlatform(there.platform)) {
+    return fail("Everyone would read that on Threads. Pick another way.", 422);
+  }
   if (there) return ok({ id: there.id });
   const channels = (await AiSettingsRepository.listChannels()).filter(
     (one) =>

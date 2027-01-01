@@ -22,6 +22,7 @@ import * as Comments from "./comments.service";
 import * as ContactRepository from "./contact.repository";
 import * as ConversationRepository from "./conversation.repository";
 import { openStatusFor } from "./conversation.service";
+import * as Facebook from "./facebook.service";
 import * as Files from "./files.service";
 import * as Native from "./native";
 import { withReaction } from "./reaction";
@@ -58,8 +59,8 @@ export function fromUnixSeconds(value: unknown): Date {
   return new Date(Math.max(start, Math.min(now, start + 999)));
 }
 
-/** Unix milliseconds, as Instagram sends them. */
-function fromUnixMillis(value: unknown): Date {
+/** Unix milliseconds, as Instagram and Facebook send them. */
+export function fromUnixMillis(value: unknown): Date {
   const millis = Number(value);
   if (!Number.isFinite(millis) || millis <= 0) return new Date();
   return millis > Date.now() + 60_000 ? new Date() : new Date(millis);
@@ -92,6 +93,10 @@ export async function handle(payload: unknown): Promise<void> {
           await Comments.fromInstagram(accountId, change.value);
         }
       }
+    }
+  } else if (payload.object === "page") {
+    for (const entry of asArray(payload.entry)) {
+      if (isObject(entry)) await Facebook.handle(entry);
     }
   }
 }

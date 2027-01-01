@@ -36,6 +36,7 @@ const ON_REQUEST = [
   "phoneNumberId",
   "pin",
   "instagramId",
+  "pageId",
   "instagramAppSecret",
 ];
 /** Where a mailbox is, which its address mostly tells. */
@@ -419,6 +420,8 @@ const NAMED = inWords((): Record<TConnection, string> => ({
   whatsapp: "WhatsApp",
   "whatsapp-web": "WhatsApp",
   instagram: "Instagram",
+  facebook: "Facebook",
+  threads: "Threads",
   discord: "Discord",
   tiktok: "TikTok",
   shopee: "Shopee",
@@ -433,6 +436,8 @@ const WHAT_ENDS = inWords((): Record<TConnection, string> => ({
   whatsapp: t("New messages stop coming in. The old ones stay."),
   "whatsapp-web": t("New messages stop coming in. The old ones stay."),
   instagram: t("New messages stop coming in. The old ones stay."),
+  facebook: t("New messages and comments stop coming in. The old ones stay."),
+  threads: t("New replies stop coming in. The old ones stay."),
   discord: t("New messages stop coming in. The old ones stay."),
   tiktok: t("New messages and comments stop coming in. The old ones stay."),
   shopee: t("Its shops stop getting new chats."),

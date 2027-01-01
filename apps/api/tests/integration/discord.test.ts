@@ -413,6 +413,7 @@ describe("what people write", () => {
     expect(() =>
       Outbound.typing(
         {
+          id: "nowhere",
           platform: "DISCORD",
           externalId: "601",
           channel: { type: "DISCORD", externalChannelId: "nobody" },

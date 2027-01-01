@@ -51,7 +51,7 @@ class Refusal extends Error {
 
 const instructions = (name: string, { user }: TGuest) =>
   [
-    `This is ${name}: a shop's inbox and CRM${name === "Palaloe" ? "" : ", run on Palaloe"}. Its customers and their chats on WhatsApp, Instagram, TikTok, Discord, email and marketplaces, its deals and tasks, and the knowledge its own AI answers them from.`,
+    `This is ${name}: a shop's inbox and CRM${name === "Palaloe" ? "" : ", run on Palaloe"}. Its customers and their chats on WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email and marketplaces, its deals and tasks, and the knowledge its own AI answers them from.`,
     user
       ? `You work here as ${user.name}, and everyone on the team sees what you do as theirs.`
       : "",

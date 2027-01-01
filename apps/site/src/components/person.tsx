@@ -5,6 +5,8 @@ export type TChannel =
   | "whatsapp"
   | "whatsapp-qr"
   | "instagram"
+  | "facebook"
+  | "threads"
   | "tiktok"
   | "discord"
   | "email"
@@ -15,6 +17,8 @@ export const LOGO: Record<TChannel, string> = {
   whatsapp: "brand:whatsapp-meta",
   "whatsapp-qr": "logos:whatsapp-icon",
   instagram: "brand:instagram",
+  facebook: "logos:facebook",
+  threads: "brand:threads",
   tiktok: "brand:tiktok",
   discord: "logos:discord-icon",
   email: "solar:letter-bold",

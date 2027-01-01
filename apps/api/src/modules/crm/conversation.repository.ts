@@ -38,6 +38,7 @@ export const MESSAGE_SELECT = {
   native: true,
   email: true,
   discord: true,
+  link: true,
   externalMessageId: true,
   reactions: true,
   quotedMessageId: true,
@@ -92,6 +93,7 @@ export async function list(query: TConversationListQuery, callerId: string) {
         { instagramUsername: { contains: term, mode: "insensitive" } },
         { tiktokUsername: { contains: term, mode: "insensitive" } },
         { discordUsername: { contains: term, mode: "insensitive" } },
+        { threadsUsername: { contains: term, mode: "insensitive" } },
         { marketplaceUsername: { contains: term, mode: "insensitive" } },
         { email: { contains: term, mode: "insensitive" } },
         ...(digits ? [{ noWhatsapp: { contains: digits } }] : []),
@@ -247,7 +249,7 @@ export const latestOf = (
   prisma.crmConversation.findFirst({
     where: { ...among, contactId },
     orderBy: { lastMessageAt: "desc" },
-    select: { id: true, channelId: true },
+    select: { id: true, channelId: true, platform: true },
   });
 
 export async function statusOf(id: string) {

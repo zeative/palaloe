@@ -6,7 +6,8 @@ import { PLATFORM_META, type TPlatform } from "@/constants/platforms";
 import { t } from "@/i18n";
 import { cn } from "@/utils/classname";
 
-export type ContactChannel = "WHATSAPP" | "INSTAGRAM" | "DISCORD" | "EMAIL";
+export type ContactChannel =
+  "WHATSAPP" | "INSTAGRAM" | "FACEBOOK" | "THREADS" | "DISCORD" | "EMAIL";
 export type ContactCategoryFilter = "all" | ContactChannel;
 
 /** The channel's own logo; one this build does not know gets a globe and its name. */

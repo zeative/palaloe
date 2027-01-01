@@ -8,7 +8,6 @@ const COMING = [
   ["brand:lazada", "Lazada"],
   ["simple-icons:blibli", "Blibli"],
   ["simple-icons:telegram", "Telegram"],
-  ["simple-icons:messenger", "Messenger"],
   ["simple-icons:line", "LINE"],
   ["simple-icons:wechat", "WeChat"],
   ["simple-icons:zalo", "Zalo"],
@@ -45,7 +44,7 @@ export function Coming() {
         {COMING.map(([logo, name]) => (
           <li
             key={name}
-            className="hover:text-brand flex flex-col items-center gap-3 bg-[#0b0b0d] px-1 py-6 text-white/55 transition-colors duration-300 last:col-span-2 md:gap-4 md:py-9"
+            className="hover:text-brand flex flex-col items-center gap-3 bg-[#0b0b0d] px-1 py-6 text-white/55 transition-colors duration-300 last:col-span-3 md:gap-4 md:py-9"
           >
             <Icon name={logo} className="size-7 md:size-9" />
             <span className="text-center text-[0.6875rem] font-medium md:text-sm">

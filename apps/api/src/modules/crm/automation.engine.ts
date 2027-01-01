@@ -1,5 +1,6 @@
 import {
   COMMENT_REPLY_MAX,
+  isPublicPlatform,
   type TActionType,
   TASK_TITLE_MAX,
   type TAutomationAction,
@@ -41,6 +42,8 @@ const contactAt = (id: string) =>
 
 export type THappening = Omit<TOccasion, "stageId" | "tags" | "at"> & {
   contact: TContact | null;
+  /** What they are called there, as long as they are no contact. */
+  name?: string | null;
   /** Someone who is no contact yet becomes one, as soon as there is a reason. */
   meet?: () => Promise<string>;
   /** Writes to them; left out where that is not possible. Throws why it failed. */
@@ -65,6 +68,7 @@ const isAnyMessage = (trigger: TAutomationTrigger) =>
 export async function run(
   {
     contact: known,
+    name: said = null,
     meet,
     message,
     comment,
@@ -100,7 +104,7 @@ export async function run(
   let wrote = false;
   const aboutThem = (): Variables.TAboutWhom => ({
     contactId: contact?.id,
-    name: contact?.name,
+    name: contact?.name ?? said,
     dealId: deal?.id,
     channelId: what.channelId,
   });
@@ -132,7 +136,7 @@ export async function run(
         await comment(
           (
             await Variables.fillFor(action.text, {
-              name: contact?.name,
+              name: contact?.name ?? said,
               channelId: what.channelId,
             })
           ).slice(0, COMMENT_REPLY_MAX)
@@ -333,10 +337,18 @@ async function tell(
 ) {
   const chat = await Contacts.openChat(contactId, channelId, {
     byItself: true,
+    inPrivate: true,
   });
   if (!chat.ok) throw new Error(chat.message);
   await writeIn(chat.data.id)(text);
 }
+
+/**
+ * For what nobody asked there: a stage that changed, a deal that was won. In a place
+ * everyone reads that is nobody's business, so nothing is written.
+ */
+const unasked = (chat: { id: string; platform: string } | null | undefined) =>
+  chat && !isPublicPlatform(chat.platform) ? { message: writeIn(chat.id) } : {};
 
 /** Writes in a chat, as far as the platform lets us now. */
 const writeIn = (conversationId: string) => async (text: string) => {
@@ -415,7 +427,7 @@ export async function onSorted(
   const base = {
     channelId: chat?.channelId ?? null,
     conversationId: chat?.id,
-    ...(chat ? { message: writeIn(chat.id) } : {}),
+    ...unasked(chat),
   };
   if (isMoved) await run({ ...base, trigger: "stage", contact });
   if (newTags.length > 0) {
@@ -435,7 +447,7 @@ Deals.whenTurned(async (deal, trigger) => {
       contact,
       deal,
       dealStageId: deal.stageId,
-      ...(chat ? { message: writeIn(chat.id) } : {}),
+      ...unasked(chat),
     },
     // The rest is for someone, and this deal is with nobody.
     contact ? undefined : (type) => type === "notify"

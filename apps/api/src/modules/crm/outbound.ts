@@ -8,19 +8,24 @@ import type { CrmPlatform } from "$generated/prisma/client/client";
 import * as Discord from "$pkg/discord";
 import { MailboxError, MailboxRefused } from "$pkg/mailbox";
 import * as Meta from "$pkg/meta";
+import * as Facebook from "$pkg/meta/facebook";
 import * as Storage from "$pkg/storage";
+import * as Threads from "$pkg/threads";
 import * as Web from "$pkg/whatsapp-web";
+import * as ConversationRepository from "./conversation.repository";
 import * as Email from "./email.service";
 import { isMediaHeader } from "./template-message";
+import { keyOf, postOf } from "./threads-id";
 
 /**
- * Sending on WhatsApp, Instagram and Discord: the one place that knows whether an
- * account goes through Meta or is linked by its QR code. Marketplaces and email
- * have their own (marketplace.service, email.service).
+ * Sending on WhatsApp, Instagram, Facebook, Threads and Discord: the one place that
+ * knows whether an account goes through Meta or is linked by its QR code. Marketplaces
+ * and email have their own (marketplace.service, email.service).
  */
 
 /** What is needed of a conversation to answer in it. */
 export type TThread = {
+  id: string;
   platform: CrmPlatform;
   /** The customer's address there; for a linked number, their JID. */
   externalId: string;
@@ -32,7 +37,7 @@ export type TThread = {
   };
 };
 
-const INSTAGRAM_ATTACHMENT: Record<string, Meta.TInstagramAttachmentType> = {
+const ATTACHMENT: Record<string, Meta.TInstagramAttachmentType> = {
   image: "image",
   video: "video",
   audio: "audio",
@@ -53,6 +58,42 @@ const recipient = ({
   userId: /^\d+$/.test(externalId) ? contact.waUserId : externalId,
 });
 
+/** Whose profile it is; the channel says as well that it is on Threads. */
+const profile = (thread: TThread) => postOf(from(thread));
+
+/**
+ * Nothing is said on Threads but under something: what was picked to answer, or what
+ * they wrote last.
+ */
+async function replyOnThreads(
+  thread: TThread,
+  text: string,
+  quotedExternalId?: string | null,
+  media?: TOutgoingMedia
+): Promise<string | null> {
+  const to =
+    quotedExternalId ??
+    (await ConversationRepository.latestInboundExternalId(thread.id));
+  if (!to) throw new Meta.MetaApiError("There is nothing to reply to", 422);
+  if (media && media.type !== "image" && media.type !== "video") {
+    throw new Meta.MetaApiError("It takes pictures and videos only", 422);
+  }
+  const id = await Threads.reply(
+    profile(thread),
+    postOf(to),
+    text,
+    media && {
+      type: media.type as "image" | "video",
+      url: Storage.linkFor(media.url),
+    }
+  );
+  return id && keyOf(id);
+}
+
+/** Takes back what we said there. */
+export const removeOnThreads = (thread: TThread, key: string) =>
+  Threads.remove(profile(thread), postOf(key));
+
 /** Resolves to the platform's ID of the message. */
 export async function sendText(
   thread: TThread,
@@ -68,6 +109,17 @@ export async function sendText(
       text,
       quotedExternalId,
       mentions
+    );
+  }
+  if (thread.platform === "THREADS") {
+    return replyOnThreads(thread, text, quotedExternalId);
+  }
+  if (thread.platform === "FACEBOOK") {
+    return Facebook.sendText(
+      from(thread),
+      thread.externalId,
+      text,
+      quotedExternalId
     );
   }
   if (isViaPhone(thread.channel)) {
@@ -116,6 +168,23 @@ export async function sendMedia(
       mentions
     );
   }
+  if (thread.platform === "THREADS") {
+    return replyOnThreads(thread, caption, quotedExternalId, media);
+  }
+  if (thread.platform === "FACEBOOK") {
+    const sent = await Facebook.sendAttachment(
+      from(thread),
+      thread.externalId,
+      ATTACHMENT[media.type] ?? "file",
+      Storage.linkFor(media.url),
+      quotedExternalId
+    );
+    // A file carries no text there either.
+    if (caption) {
+      await Facebook.sendText(from(thread), thread.externalId, caption);
+    }
+    return sent;
+  }
   if (isViaPhone(thread.channel)) {
     return Web.sendMedia(from(thread), thread.externalId, media, {
       caption,
@@ -150,7 +219,7 @@ export async function sendMedia(
   const id = await Meta.instagramSendAttachment(
     from(thread),
     igsid(thread),
-    INSTAGRAM_ATTACHMENT[media.type] ?? "file",
+    ATTACHMENT[media.type] ?? "file",
     Storage.linkFor(media.url)
   );
   // Instagram attachments carry no caption: the text follows on its own.
@@ -228,6 +297,8 @@ export function typing(thread: TThread, lastInbound: string | null): void {
     sent = Discord.typing(from(thread), thread.externalId);
   } else if (thread.platform === "INSTAGRAM") {
     sent = Meta.instagramTyping(from(thread), igsid(thread));
+  } else if (thread.platform === "FACEBOOK") {
+    sent = Facebook.typing(from(thread), thread.externalId);
   } else if (thread.platform !== "WHATSAPP") {
     return;
   } else if (isViaPhone(thread.channel)) {
@@ -253,6 +324,14 @@ export async function react(
       externalMessageId,
       emoji,
       before
+    );
+  }
+  if (thread.platform === "FACEBOOK") {
+    return Facebook.react(
+      from(thread),
+      thread.externalId,
+      externalMessageId,
+      emoji
     );
   }
   if (isViaPhone(thread.channel)) {

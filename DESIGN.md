@@ -6,30 +6,30 @@ code, in both themes. Who the product is for is in [PRODUCT.md](PRODUCT.md).
 
 Where things live, under `apps/web/`:
 
-| What                                          | Where                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Tokens (colour, type, radius, shadow, motion) | `src/styles/globals.css`, the only source of their values                                                           |
-| Components                                    | `src/components/ui` (shadcn/ui, restyled)                                                                           |
-| The frame of a page                           | `src/components/page.tsx`: `Page`, `Section`, `Notice`                                                              |
-| Shared pieces of pages                        | `src/components/list.tsx`, `filters.tsx`, `status.tsx`, `time.tsx`                                                  |
-| An agent's face                               | `src/components/agent-face.tsx`                                                                                     |
-| Choosing a model, provider marks              | `src/components/model-picker.tsx`, `provider-logo.tsx`                                                              |
-| Inbox                                         | `src/components/inbox`, one set for every channel                                                                   |
-| Adding a channel                              | `src/components/onboarding/add-channel.tsx`: the choice and its steps, open from anywhere                           |
-| Keys of outside services                      | `src/components/connections`, and where each value is found in `src/constants/connections.ts`                       |
-| Automations                                   | `src/components/automations`: how each part looks is in `parts.tsx`, one editor for all of them                     |
-| Stages and tags, shown and picked             | `src/components/labels.tsx`; their colours, and those of accounts, in `src/utils/colours.ts`                        |
-| Contacts, companies, deals, tasks             | `src/components/records`: their page, the line of time, what is edited where it stands                              |
-| A company's own service                       | `src/components/service.tsx`: its address and key, and what came back when it was tried                              |
-| Lists of the shop's own words                 | `src/components/word-list.tsx`: stages, tags, fields, changed and ordered where they stand                          |
-| Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                              |
-| Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`   |
-| What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, `src/utils/picture-file.ts`, the Appearance page                     |
-| Logo files                                    | `public/brand/`                                                                                                     |
+| What                                          | Where                                                                                                                            |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Tokens (colour, type, radius, shadow, motion) | `src/styles/globals.css`, the only source of their values                                                                        |
+| Components                                    | `src/components/ui` (shadcn/ui, restyled)                                                                                        |
+| The frame of a page                           | `src/components/page.tsx`: `Page`, `Section`, `Notice`                                                                           |
+| Shared pieces of pages                        | `src/components/list.tsx`, `filters.tsx`, `status.tsx`, `time.tsx`                                                               |
+| An agent's face                               | `src/components/agent-face.tsx`                                                                                                  |
+| Choosing a model, provider marks              | `src/components/model-picker.tsx`, `provider-logo.tsx`                                                                           |
+| Inbox                                         | `src/components/inbox`, one set for every channel                                                                                |
+| Adding a channel                              | `src/components/onboarding/add-channel.tsx`: the choice and its steps, open from anywhere                                        |
+| Keys of outside services                      | `src/components/connections`, and where each value is found in `src/constants/connections.ts`                                    |
+| Automations                                   | `src/components/automations`: how each part looks is in `parts.tsx`, one editor for all of them                                  |
+| Stages and tags, shown and picked             | `src/components/labels.tsx`; their colours, and those of accounts, in `src/utils/colours.ts`                                     |
+| Contacts, companies, deals, tasks             | `src/components/records`: their page, the line of time, what is edited where it stands                                           |
+| A company's own service                       | `src/components/service.tsx`: its address and key, and what came back when it was tried                                          |
+| Lists of the shop's own words                 | `src/components/word-list.tsx`: stages, tags, fields, changed and ordered where they stand                                       |
+| Rail, side panel, app shell                   | `src/app/(protected)/_components`, pages listed in `_constants/nav.ts`                                                           |
+| Logo in the app                               | `src/components/app-mark.tsx` (`AppMark`: the install's own, or ours), `brand.tsx`: `Logo`, `BrandMark`, `AppIcon`               |
+| What an owner can change                      | `src/utils/palette.ts`, `src/stores/site.tsx`, `src/utils/picture-file.ts`, the Appearance page                                  |
+| Logo files                                    | `public/brand/`                                                                                                                  |
 | Favicons, app icons, manifest                 | `public/favicon.ico`, `public/brand/` (`icon.svg`, `apple-icon.png`, `icon-*.png`), named in `src/app/layout.tsx`, `manifest.ts` |
-| Link previews                                 | `src/components/link-card.tsx` (theirs, drawn by `src/server/link-card.ts`), `public/brand/link-preview.png` (ours) |
-| Their sources and generator                   | `design/brand/`                                                                                                     |
-| Light and dark                                | `src/components/theme.tsx`                                                                                          |
+| Link previews                                 | `src/components/link-card.tsx` (theirs, drawn by `src/server/link-card.ts`), `public/brand/link-preview.png` (ours)              |
+| Their sources and generator                   | `design/brand/`                                                                                                                  |
+| Light and dark                                | `src/components/theme.tsx`                                                                                                       |
 
 ## Principles
 
@@ -120,28 +120,28 @@ step lighter than its ground. Every value is a CSS variable in
 
 ### Surfaces and text
 
-| Token               | Light     | Dark      | Use                              |
-| ------------------- | --------- | --------- | -------------------------------- |
+| Token               | Light     | Dark      | Use                                             |
+| ------------------- | --------- | --------- | ----------------------------------------------- |
 | `rail`, `sidebar`   | `#F7F7F5` | `#101012` | The ground: rail, side panel, conversation list |
-| `background`        | `#FFFFFF` | `#18181B` | The page, a sheet on it          |
-| `card`              | `#FFFFFF` | `#1D1D20` | The composer                     |
-| `muted`             | `#F3F3F1` | `#232327` | Segmented controls, bars         |
-| `accent`            | `#F3F3F1` | `#232327` | Hover                            |
-| `sidebar-accent`    | `#EBEBE8` | `#212125` | Hover on the ground              |
-| `border`            | `#EDEDEA` | `#27272B` | Dividers                         |
-| `input`             | `#DEDEDA` | `#35353B` | Field borders                    |
-| `foreground`        | `#1A1A19` | `#EDEDEF` | Text, primary buttons, focus     |
-| `muted-foreground`  | `#5F5F5A` | `#A1A1A9` | Secondary text                   |
-| `subtle-foreground` | `#71716B` | `#8A8A93` | Placeholders, timestamps, labels |
+| `background`        | `#FFFFFF` | `#18181B` | The page, a sheet on it                         |
+| `card`              | `#FFFFFF` | `#1D1D20` | The composer                                    |
+| `muted`             | `#F3F3F1` | `#232327` | Segmented controls, bars                        |
+| `accent`            | `#F3F3F1` | `#232327` | Hover                                           |
+| `sidebar-accent`    | `#EBEBE8` | `#212125` | Hover on the ground                             |
+| `border`            | `#EDEDEA` | `#27272B` | Dividers                                        |
+| `input`             | `#DEDEDA` | `#35353B` | Field borders                                   |
+| `foreground`        | `#1A1A19` | `#EDEDEF` | Text, primary buttons, focus                    |
+| `muted-foreground`  | `#5F5F5A` | `#A1A1A9` | Secondary text                                  |
+| `subtle-foreground` | `#71716B` | `#8A8A93` | Placeholders, timestamps, labels                |
 
 ### Brand
 
-| Token              | Light     | Dark           | Use                                     |
-| ------------------ | --------- | -------------- | --------------------------------------- |
-| `brand`            | `#F5BE2E` | `#F5BE2E`      | Unread counts, AI switch, app icon tile |
-| `brand-foreground` | `#2A1F00` | `#221A00`      | Text on `brand`                         |
+| Token              | Light     | Dark           | Use                                       |
+| ------------------ | --------- | -------------- | ----------------------------------------- |
+| `brand`            | `#F5BE2E` | `#F5BE2E`      | Unread counts, AI switch, app icon tile   |
+| `brand-foreground` | `#2A1F00` | `#221A00`      | Text on `brand`                           |
 | `brand-soft`       | `#FDF3D4` | saffron at 13% | AI tint, "Draft with AI", our own bubbles |
-| `brand-text`       | `#8A6200` | `#F3C85E`      | AI labels, how long a chat has waited   |
+| `brand-text`       | `#8A6200` | `#F3C85E`      | AI labels, how long a chat has waited     |
 
 Saffron is not a button colour, a link colour, or a decoration. If a screen
 needs a second accent, it does not.
@@ -152,13 +152,13 @@ Each status has a solid value (for text and icons) and a soft one (for the
 fill behind it). Pair them: `bg-success-soft text-success`, as the `Badge`
 variants do. Colour never carries meaning alone; the words say it too.
 
-| Status        | Light     | Dark      | Meaning                      |
-| ------------- | --------- | --------- | ---------------------------- |
-| `success`     | `#187A47` | `#3DBF7A` | Delivered, connected, done   |
-| `warning`     | `#9A5B00` | `#F0A830` | Expiring, needs a look       |
-| `info`        | `#3451B2` | `#7C9CFF` | Neutral notes                |
+| Status        | Light     | Dark      | Meaning                                |
+| ------------- | --------- | --------- | -------------------------------------- |
+| `success`     | `#187A47` | `#3DBF7A` | Delivered, connected, done             |
+| `warning`     | `#9A5B00` | `#F0A830` | Expiring, needs a look                 |
+| `info`        | `#3451B2` | `#7C9CFF` | Neutral notes                          |
 | `read`        | `#0A8FE8` | `#53BDEB` | The ticks of what was read: never text |
-| `destructive` | `#C42F33` | `#EF5B60` | Failed, delete, escalated    |
+| `destructive` | `#C42F33` | `#EF5B60` | Failed, delete, escalated              |
 
 On a solid status fill, text is the matching `*-foreground` (white in light;
 near-black in dark, where the solid colours are light).
@@ -248,26 +248,27 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
   it belongs to: "Campaigns / December sale".
 - **A page of several things** shows them as what they are:
 
-  | Things | Drawn as |
-  |---|---|
-  | Agents | faces, with how they say hello (`AgentFace`) |
-  | Documents | sheets of paper with their own words on them |
-  | FAQs | a chat: the question comes in, the answer goes out |
-  | Snippets | what you type, and what comes out of it |
-  | Templates | messages on a drafting board, variables marked |
-  | Campaigns | one dot for every person (`PeopleDots`), as dark as the message got far |
-  | Connections, team | a logo or a face, a name, where it stands |
-  | Activity | a sentence each, "Budi downloaded 1,204 contacts", under its day |
-  | Automations | what happens: this on the left, an arrow, that on the right |
-  | Stages, tags and fields | their name and colour, changed where they stand |
-  | Deals | slips on a board, stage by stage |
-  | Tasks | what to do with a ring to tick, under the day it is due |
-  | Contacts, recipients | rows: there are hundreds, and people compare them |
+  | Things                  | Drawn as                                                                |
+  | ----------------------- | ----------------------------------------------------------------------- |
+  | Agents                  | faces, with how they say hello (`AgentFace`)                            |
+  | Documents               | sheets of paper with their own words on them                            |
+  | FAQs                    | a chat: the question comes in, the answer goes out                      |
+  | Snippets                | what you type, and what comes out of it                                 |
+  | Templates               | messages on a drafting board, variables marked                          |
+  | Campaigns               | one dot for every person (`PeopleDots`), as dark as the message got far |
+  | Connections, team       | a logo or a face, a name, where it stands                               |
+  | Activity                | a sentence each, "Budi downloaded 1,204 contacts", under its day        |
+  | Automations             | what happens: this on the left, an arrow, that on the right             |
+  | Stages, tags and fields | their name and colour, changed where they stand                         |
+  | Deals                   | slips on a board, stage by stage                                        |
+  | Tasks                   | what to do with a ring to tick, under the day it is due                 |
+  | Contacts, recipients    | rows: there are hundreds, and people compare them                       |
 
   A thing is opened by any part of it; what else can be done shows in its corner
   under the mouse (`RowMenu`), and the same menu opens under a right click anywhere on
   it (`group/row`). A chat in the list has one too (`ChatMenu`), held on a phone, and an
   icon on the rail lists its pages. Nothing is only in a right click. What is switched off is paler, never hidden.
+
 - **A page about one thing** is a page to read and write on, not a form in a
   drawer: its name large, its text without a box until you are in it, and the
   facts about it in an aside without a line between. New ones are made on the
@@ -283,7 +284,7 @@ Every page outside the inbox is a `Page`: one bar, then the thing itself.
 
 ### Automations
 
-One sentence in three parts, *when, if, then*, and the same three wherever it is seen.
+One sentence in three parts, _when, if, then_, and the same three wherever it is seen.
 
 - **On the page** the left side is the trigger with its conditions, the right what
   follows, in order. Each is drawn as itself: a word as the bubble it comes in, a post
@@ -396,23 +397,23 @@ The primitives are shadcn/ui, restyled to the tokens. Rules for using them:
 
 ## Sound
 
-One phrase of three notes says the name: *pa*, *la*, *loe*. High, low, and up past where
+One phrase of three notes says the name: _pa_, _la_, _loe_. High, low, and up past where
 it began (E, B, F sharp). It is played on an instrument of its own: a soft mallet on a
 small wooden bar over a bronze kettle, every note a pair a few hertz apart that drift in
 and out of each other, as in a gamelan, and the last note comes up from below like a
 bubble. Every sound is a part of that phrase, so the app is known by ear.
 
-| Sound | What is played | When |
-|---|---|---|
-| `handover` | the whole name | The AI gives a chat to a person |
-| `message` | *la-loe* | Someone wrote, for whoever wants to hear of it |
-| `ring` | a tune of four bars, opened by the name | A customer calls |
-| `ringback` | two low notes, every four seconds | Their phone rings |
-| `connected` | three notes up | They pick up, or an account is linked |
-| `ended` | two notes down | The call is over |
-| `sent` | the bubble alone | Your message is on its way |
-| `delivered` | two taps on the wood | It is on their phone |
-| `trouble` | two dull knocks | It did not go out |
+| Sound       | What is played                          | When                                           |
+| ----------- | --------------------------------------- | ---------------------------------------------- |
+| `handover`  | the whole name                          | The AI gives a chat to a person                |
+| `message`   | _la-loe_                                | Someone wrote, for whoever wants to hear of it |
+| `ring`      | a tune of four bars, opened by the name | A customer calls                               |
+| `ringback`  | two low notes, every four seconds       | Their phone rings                              |
+| `connected` | three notes up                          | They pick up, or an account is linked          |
+| `ended`     | two notes down                          | The call is over                               |
+| `sent`      | the bubble alone                        | Your message is on its way                     |
+| `delivered` | two taps on the wood                    | It is on their phone                           |
+| `trouble`   | two dull knocks                         | It did not go out                              |
 
 - **What comes often is quiet.** `delivered` is some 18 dB under `handover`.
 - **Never for what is on the screen.** A message in the chat you have open is silent, and
@@ -537,11 +538,14 @@ Check a new screen at 360px and at 390px, with a finger.
 - **Two WhatsApps, two logos** (`logoOf`). With Meta's blue mark it goes through Meta; without
   it is linked by its QR code, and can do less.
 - **Discord looks like Discord** (`inbox/discord`). Its list is one server at a time: its name on top is
-  the switch to the others (`ServerSwitch`), with what is unread in them. Under it the categories, each
-  channel with the sign Discord has for it, its threads on a line under it; private chats are a tab
+  the switch to the others (`ServerSwitch`), with what is unread in them. Under it the categories, each a small
+  label with a hairline and room above it, so that it is never taken for a channel; each channel in
+  darker letters with the sign Discord has for it, its threads on a line under it; private chats are a tab
   beside it. A search, and "Only unread", look in every server. New things make a name bold, with the count at the end. A forum opens as a list of its
   posts where a chat would be. A channel is everyone's, so nobody takes it or ends it. A program's
   card keeps the line in its own colour: the one colour in a bubble that is not ours.
+- **Where everyone reads along, the reply box says so** ("Reply for everyone to read…", Threads), and a
+  message leads to where it stands ("Open in Threads").
 - **The sample shop's do not count.** Its chats are in the inbox; nobody added
   its accounts.
 
@@ -672,13 +676,13 @@ Someone who just installed Palaloe has no account, no channel and no chats.
 the title is for what the title and the button leave open; most need none. First
 find out which kind of empty it is:
 
-| Empty because                     | Say                                       | Offer                                            |
-| --------------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| Nothing can arrive yet            | That no channel is added                  | "Add a channel", or the setup of that one (`ConnectFirst`) |
-| Nothing has arrived yet           | Where it will come from                   | A way to try it, such as writing to yourself     |
-| Nobody has made one yet           | What it is good for                       | "New …", and examples to start from (`Starters`) |
-| The search or filter fits nothing | That it is the filter                     | "Clear filters"                                  |
-| The work is done                  | "All caught up"                           | Nothing                                          |
+| Empty because                     | Say                      | Offer                                                      |
+| --------------------------------- | ------------------------ | ---------------------------------------------------------- |
+| Nothing can arrive yet            | That no channel is added | "Add a channel", or the setup of that one (`ConnectFirst`) |
+| Nothing has arrived yet           | Where it will come from  | A way to try it, such as writing to yourself               |
+| Nobody has made one yet           | What it is good for      | "New …", and examples to start from (`Starters`)           |
+| The search or filter fits nothing | That it is the filter    | "Clear filters"                                            |
+| The work is done                  | "All caught up"          | Nothing                                                    |
 
 - **Never offer a dead end.** A button that leads to a form that cannot be
   finished is replaced by what is missing, in the page's header too.

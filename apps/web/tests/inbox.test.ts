@@ -38,6 +38,7 @@ const message = (
   native: null,
   email: null,
   discord: null,
+  link: null,
   externalMessageId: null,
   reactions: null,
   quotedMessageId: null,

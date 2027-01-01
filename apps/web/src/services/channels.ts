@@ -50,11 +50,25 @@ export function useMetaChoice(): ("WHATSAPP" | "INSTAGRAM")[] {
 
 /** What contacts can be narrowed to. Empty with one: there is nothing to choose. */
 export function useContactChoice(): (
-  "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "DISCORD" | "EMAIL"
+  | "WHATSAPP"
+  | "INSTAGRAM"
+  | "FACEBOOK"
+  | "THREADS"
+  | "TIKTOK"
+  | "DISCORD"
+  | "EMAIL"
 )[] {
   const added = useAddedChannels();
   const choice = (
-    ["WHATSAPP", "INSTAGRAM", "TIKTOK", "DISCORD", "EMAIL"] as const
+    [
+      "WHATSAPP",
+      "INSTAGRAM",
+      "FACEBOOK",
+      "THREADS",
+      "TIKTOK",
+      "DISCORD",
+      "EMAIL",
+    ] as const
   ).filter((platform) =>
     added.some((channel) => CHANNEL_PLATFORM[channel] === platform),
   );

@@ -143,7 +143,7 @@ async function prepare(
     return fail(
       named
         ? "This account is not connected"
-        : "Connect Instagram or TikTok first",
+        : "Connect Instagram, Facebook or TikTok first",
       422
     );
   }
@@ -170,7 +170,9 @@ async function prepare(
       const hint =
         channel.type === "INSTAGRAM"
           ? ` Its token needs ${isUnified ? "instagram_manage_comments" : "instagram_business_manage_comments"}.`
-          : "";
+          : channel.type === "FACEBOOK"
+            ? " Its token needs pages_read_engagement and pages_manage_engagement."
+            : "";
       return fail(`${Comments.refusal(channel, error)}.${hint}`, 422);
     }
   }

@@ -146,7 +146,14 @@ export function replyBlocker(
     if (!contact.instagramId) {
       return "This contact has not messaged the Instagram account yet";
     }
-  } else if (platform === "EMAIL" || platform === "DISCORD") {
+  } else if (platform === "FACEBOOK") {
+    const trouble = whyNot(conversation.channel);
+    if (trouble) return trouble;
+  } else if (
+    platform === "EMAIL" ||
+    platform === "DISCORD" ||
+    platform === "THREADS"
+  ) {
     return whyNot(conversation.channel);
   } else {
     return "Replies on this channel are not supported";
@@ -376,7 +383,9 @@ const EDIT_TROUBLE =
 async function changeable(
   conversationId: string,
   messageId: string,
-  windowMs: number
+  windowMs: number,
+  /** Where it can be changed in no other way than taking it back. */
+  isRemoval = false
 ) {
   const [conversation, message] = await Promise.all([
     ConversationRepository.findForSending(conversationId),
@@ -385,14 +394,16 @@ async function changeable(
   if (!conversation || message?.conversationId !== conversationId) {
     return fail("Message not found", 404);
   }
-  const isDiscord = conversation.platform === "DISCORD";
+  const isAnyTime =
+    conversation.platform === "DISCORD" ||
+    (isRemoval && conversation.platform === "THREADS");
   if (
     message.sender === "USER" ||
-    !(isDiscord || isViaPhone(conversation.channel))
+    !(isAnyTime || isViaPhone(conversation.channel))
   ) {
     return fail(EDIT_TROUBLE, 422);
   }
-  if (!isDiscord && Date.now() - message.createdAt.getTime() > windowMs) {
+  if (!isAnyTime && Date.now() - message.createdAt.getTime() > windowMs) {
     return fail("It is too long ago for WhatsApp to change this", 422);
   }
   const trouble = whyNot(conversation.channel);
@@ -462,20 +473,25 @@ export async function deleteMessage(
   const found = await changeable(
     conversationId,
     messageId,
-    CRM_DELETE_WINDOW_MS
+    CRM_DELETE_WINDOW_MS,
+    true
   );
   if (!found.ok) return found;
   const { conversation, key } = found.data;
   // One that never went out only has to go here.
   if (key) {
     try {
-      const takeBack =
-        conversation.platform === "DISCORD" ? Discord.takeBack : Web.takeBack;
-      await takeBack(
-        conversation.channel.externalChannelId,
-        conversation.externalId,
-        key
-      );
+      if (conversation.platform === "THREADS") {
+        await Outbound.removeOnThreads(conversation, key);
+      } else {
+        const takeBack =
+          conversation.platform === "DISCORD" ? Discord.takeBack : Web.takeBack;
+        await takeBack(
+          conversation.channel.externalChannelId,
+          conversation.externalId,
+          key
+        );
+      }
     } catch (error) {
       return fail(`It was not deleted: ${Outbound.failure(error)}`, 422);
     }
@@ -639,6 +655,9 @@ export async function react(
   if (conversation.platform === "EMAIL") {
     return fail("An email takes no reactions", 422);
   }
+  if (conversation.platform === "THREADS") {
+    return fail("Threads lets no app react", 422);
+  }
 
   try {
     // In the sample shop it is kept here and sent nowhere.
@@ -798,7 +817,7 @@ async function linkedMedia(
       ? message.mediaId
       : null;
     const res =
-      url && platform === "INSTAGRAM"
+      url && (platform === "INSTAGRAM" || platform === "FACEBOOK")
         ? await Meta.instagramFile(url)
         : url
           ? await MarketplaceService.downloadMedia(channelId, url)
