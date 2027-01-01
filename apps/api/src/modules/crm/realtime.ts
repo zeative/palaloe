@@ -19,6 +19,7 @@ import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import type * as ConversationRepository from "./conversation.repository";
 import { redeemTicket, type TTicketSession } from "./realtime-ticket";
+import { NOWHERE } from "./sight";
 
 /**
  * Palaloe's live inbox: every admin with Palaloe open holds a socket on
@@ -133,50 +134,58 @@ export type TRecordEvents = {
 };
 
 const sockets = new Set<TSocket>();
+/** Whoever does not see all there is. */
+const isLimited = ({ data: { channels, closed } }: TSocket) =>
+  channels !== null || closed.length > 0;
 let sessionTimer: ReturnType<typeof setInterval> | null = null;
 
 const frame = (event: string, data: unknown) =>
   JSON.stringify({ event, data, timestamp: new Date().toISOString() });
 
-/** Which account a chat is in never changes, so it is asked for once. */
-const accountOfChat = new Map<string, string>();
+/** Where something is: its account, and what it is in there. */
+type TPlace = { channelId: string; within: string[] };
+const WHERE = { channelId: true, within: true } as const;
+/** Which account a chat is in never changes; where on Discord it is can. */
+const placeOfChat = new Map<string, TPlace>();
 const CHATS_KEPT = 5_000;
-async function accountOf(conversationId: string): Promise<string | undefined> {
-  const known = accountOfChat.get(conversationId);
+async function placeOf(conversationId: string): Promise<TPlace | null> {
+  const known = placeOfChat.get(conversationId);
   if (known) return known;
   const chat = await prisma.crmConversation.findUnique({
     where: { id: conversationId },
-    select: { channelId: true },
+    select: WHERE,
   });
-  if (!chat) return undefined;
-  if (accountOfChat.size >= CHATS_KEPT) accountOfChat.clear();
-  accountOfChat.set(conversationId, chat.channelId);
-  return chat.channelId;
+  if (!chat || chat.within.length > 0) return chat;
+  if (placeOfChat.size >= CHATS_KEPT) placeOfChat.clear();
+  placeOfChat.set(conversationId, chat);
+  return chat;
 }
 
-/** Whose it is to know: the accounts it is about, and who looks after them. */
+/** Whose it is to know: where it is, and who looks after them. */
 async function aboutWhom(
   data: TCrmRealtimeEvents[keyof TCrmRealtimeEvents]
-): Promise<{ channels: string[]; ownerId?: string | null } | "everyone"> {
-  if ("conversation" in data) {
-    return { channels: [data.conversation.channelId] };
-  }
-  if ("call" in data) return { channels: [data.call.channelId] };
-  if ("channelId" in data) return { channels: [data.channelId] };
-  if ("conversationId" in data) {
-    const channel = await accountOf(data.conversationId);
-    return { channels: channel ? [channel] : [] };
-  }
+): Promise<{ places: TPlace[]; ownerId?: string | null } | "everyone"> {
+  const ofAccount = (channelId: string) => ({
+    places: [{ channelId, within: [] }],
+  });
+  const ofChat = async (id: string) => {
+    const place = await placeOf(id);
+    return { places: place ? [place] : [] };
+  };
+  if ("conversation" in data) return ofChat(data.conversation.id);
+  if ("call" in data) return ofAccount(data.call.channelId);
+  if ("channelId" in data) return ofAccount(data.channelId);
+  if ("conversationId" in data) return ofChat(data.conversationId);
   if ("contactId" in data) {
     const contact = await prisma.crmContact.findUnique({
       where: { id: data.contactId },
       select: {
         ownerId: true,
-        conversations: { select: { channelId: true } },
+        conversations: { select: WHERE },
       },
     });
     return {
-      channels: contact?.conversations.map((one) => one.channelId) ?? [],
+      places: contact?.conversations ?? [],
       ownerId: contact?.ownerId,
     };
   }
@@ -200,7 +209,7 @@ export function publish<E extends keyof TCrmRealtimeEvents>(
     const message = frame(`${platform.toLowerCase()}:${event}`, data);
     let isForSome = false;
     for (const ws of sockets) {
-      if (ws.data.channels) isForSome = true;
+      if (isLimited(ws)) isForSome = true;
       else ws.send(message);
     }
     if (isForSome) {
@@ -221,12 +230,17 @@ async function publishToSome(
 ) {
   const about = await aboutWhom(data);
   for (const ws of sockets) {
-    const { channels, userId } = ws.data;
-    if (!channels) continue;
+    const { channels, closed, userId } = ws.data;
+    if (!isLimited(ws)) continue;
+    const shut = [...closed, NOWHERE];
     const isTheirs =
       about === "everyone" ||
       (about.ownerId != null && about.ownerId === userId) ||
-      about.channels.some((one) => channels.includes(one));
+      about.places.some(
+        ({ channelId, within }) =>
+          (channels?.includes(channelId) ?? true) &&
+          !(closed.length > 0 && within.some((one) => shut.includes(one)))
+      );
     if (isTheirs) ws.send(message);
   }
 }
@@ -250,7 +264,7 @@ export function tell<E extends keyof TRecordEvents>(
       if (userId && ws.data.userId !== userId) continue;
       if (feature && !can(ws.data.access, feature)) continue;
       // Of nobody in particular: it may be of an account they do not work in.
-      if (feature && !userId && ws.data.channels) continue;
+      if (feature && !userId && isLimited(ws)) continue;
       ws.send(message);
     }
   } catch (error) {

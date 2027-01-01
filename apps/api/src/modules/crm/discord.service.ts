@@ -1,5 +1,6 @@
 import {
   apiUrl,
+  dmsOf,
   type TCrmDiscord,
   type TDiscordMention,
 } from "@palaloe/contracts";
@@ -16,6 +17,7 @@ import * as ConversationRepository from "./conversation.repository";
 import * as Pictures from "./pictures.service";
 import { asArray, asString, isObject } from "./read";
 import * as Realtime from "./realtime";
+import * as Sight from "./sight";
 import {
   announceMessage,
   applyReaction,
@@ -187,6 +189,9 @@ function sayServersChanged(bot: string) {
       () => null
     );
     if (channel) {
+      await keepPlaces(bot, channel.id).catch((error) =>
+        log.error("Where chats are was not kept", { error })
+      );
       Realtime.publish("DISCORD", "servers_changed", { channelId: channel.id });
     }
   }, SETTLE_MS);
@@ -195,6 +200,54 @@ function sayServersChanged(bot: string) {
 }
 
 // --- Who and where ------------------------------------------------------------------------
+
+/**
+ * What a chat is in, for whoever some of it is closed to. Written down with the chat:
+ * Discord tells of its channels only while the bot is connected.
+ */
+export const withinOf = (
+  bot: string,
+  channelId: string,
+  place: string,
+  isRoom: boolean
+): string[] =>
+  isRoom
+    ? (Servers.pathOf(bot, place, rooms.get(place)?.parentId) ?? [
+        Sight.NOWHERE,
+      ])
+    : [dmsOf(channelId)];
+
+const ASKED_AT_ONCE = 50;
+/** A channel was moved to another category, or is only now known. */
+async function keepPlaces(bot: string, channelId: string) {
+  const chats = await prisma.crmConversation.findMany({
+    where: { channelId, contact: { isGroup: true } },
+    select: { id: true, externalId: true, within: true },
+  });
+  let asked = 0;
+  for (const { id, externalId, within } of chats) {
+    // A thread that went to sleep long ago: only Discord knows where it is.
+    const isLost =
+      within[0] === Sight.NOWHERE &&
+      !Servers.find(bot, externalId) &&
+      !rooms.get(externalId);
+    if (isLost && asked++ < ASKED_AT_ONCE) {
+      await roomOf(bot, externalId).catch(() => null);
+    }
+    const now = Servers.pathOf(
+      bot,
+      externalId,
+      rooms.get(externalId)?.parentId ??
+        // A thread that went to sleep is where it was.
+        (within.length > 2 ? within.at(-2) : null)
+    );
+    if (!now || now.join() === within.join()) continue;
+    await prisma.crmConversation.update({
+      where: { id },
+      data: { within: now },
+    });
+  }
+}
 
 async function learnGuild(bot: string, data: TJson) {
   const id = String(data.id);
@@ -517,6 +570,7 @@ export async function receive(
       contactId,
       externalId: place,
       refreshExternalId: true,
+      within: withinOf(bot, channel.id, place, room !== null),
       at,
       // A program opens nothing again that had ended.
       sender: isBot ? "AGENT" : sender,

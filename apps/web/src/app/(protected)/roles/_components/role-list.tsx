@@ -4,6 +4,7 @@ import { OWNER } from "@palaloe/contracts";
 import Link from "next/link";
 import { AccessStrip } from "@/components/access-strip";
 import { AddButton } from "@/components/add-button";
+import { ChannelMarks } from "@/components/channel-picker";
 import { ErrorState } from "@/components/error-state";
 import { Icon } from "@/components/icon";
 import { Page } from "@/components/page";
@@ -43,7 +44,7 @@ export function RoleList() {
                   <Skeleton className="h-5.5 w-80 max-w-full" />
                 </li>
               ))
-            : roles.map(({ id, name, access, people }) => (
+            : roles.map(({ id, name, access, people, channels, closed }) => (
                 <li key={id}>
                   <Link
                     href={`/roles/${id}`}
@@ -57,6 +58,22 @@ export function RoleList() {
                         {people > 0 ? (
                           <span className="text-subtle-foreground shrink-0 text-xs">
                             {tn(people, "{n} person", "{n} people")}
+                          </span>
+                        ) : null}
+                        {channels ? (
+                          <ChannelMarks
+                            channels={channels}
+                            className="self-center"
+                          />
+                        ) : null}
+                        {closed.length > 0 ? (
+                          <span className="text-subtle-foreground flex shrink-0 items-center gap-1 self-center text-xs">
+                            <Icon
+                              icon="solar:lock-keyhole-minimalistic-linear"
+                              className="size-3.5"
+                              aria-hidden
+                            />
+                            {tn(closed.length, "{n} closed", "{n} closed")}
                           </span>
                         ) : null}
                       </span>

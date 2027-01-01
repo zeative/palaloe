@@ -201,7 +201,7 @@ async function listChats(
   const digits = who?.replace(/\D/g, "");
   const like = { contains: who, mode: "insensitive" } as const;
   const where: Prisma.CrmConversationWhereInput = {
-    ...Sight.ofAccounts(),
+    ...Sight.ofChats(),
     ...(isWaiting ? { id: { in: await waiting() } } : {}),
     ...(status ? { status: { in: [...STATUS[status]] } } : {}),
     ...(channel
@@ -398,7 +398,7 @@ async function getContact(contactId: string, guest: TGuest) {
   const [chats, deals, tasks, notes] = await Promise.all([
     may(guest, "inbox")
       ? Shapes.chats({
-          where: { ...where, ...Sight.ofAccounts() },
+          where: { ...where, ...Sight.ofChats() },
           orderBy: { lastMessageAt: "desc" },
           take: 10,
         })

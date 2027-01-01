@@ -38,7 +38,7 @@ import * as Pictures from "./pictures.service";
 import { reactionOf, withReaction } from "./reaction";
 import * as Realtime from "./realtime";
 import { isSample } from "./sample-id";
-import { worksIn } from "./sight";
+import { sees } from "./sight";
 import { textOf } from "./text-of";
 import * as TiktokService from "./tiktok.service";
 
@@ -564,10 +564,7 @@ export async function updateStatus(
   }
 
   // With someone who cannot open it, it would be with nobody.
-  if (
-    data.assignedTo &&
-    !(await worksIn(data.assignedTo, conversation.channelId))
-  ) {
+  if (data.assignedTo && !(await sees(data.assignedTo, id))) {
     return fail("They do not work in this channel", 422, [
       { field: "assignedTo", message: "They do not work in this channel" },
     ]);

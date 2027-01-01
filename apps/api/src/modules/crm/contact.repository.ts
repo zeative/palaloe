@@ -41,19 +41,24 @@ export const CONTACT_SELECT = {
 const WITH_CHATS = {
   ...CONTACT_SELECT,
   conversations: {
-    select: { channelId: true },
+    select: { channelId: true, within: true },
     orderBy: { lastMessageAt: "desc" },
   },
 } satisfies Prisma.CrmContactSelect;
 
-const withChats = <T extends { conversations: { channelId: string }[] }>({
+const withChats = <
+  T extends { conversations: { channelId: string; within: string[] }[] },
+>({
   conversations,
   ...contact
 }: T) => ({
   ...contact,
   channelIds: conversations
-    .map(({ channelId }) => channelId)
-    .filter(Sight.seesAccount),
+    .filter(
+      ({ channelId, within }) =>
+        Sight.seesAccount(channelId) && !Sight.isClosed(within)
+    )
+    .map(({ channelId }) => channelId),
 });
 
 /** The people. A group is a chat, not someone to keep a card of. */

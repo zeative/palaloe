@@ -152,7 +152,7 @@ async function chats(contactId: string, before?: Date) {
       FROM "CrmMessage" m
       JOIN "CrmConversation" c ON c."id" = m."conversationId"
       WHERE c."contactId" = ${contactId} AND NOT m."isDeleted"
-        ${Sight.andOfAccounts("c")}
+        ${Sight.andOfChats("c")}
       GROUP BY 1, 2 ${until}
       ORDER BY at DESC LIMIT ${PAGE + 1}
     )

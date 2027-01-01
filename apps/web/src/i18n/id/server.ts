@@ -979,6 +979,8 @@ export const server: Record<string, string> = {
     "Ini tidak ada, atau bukan untuk Anda lihat",
   "Every channel": "Semua channel",
   "Works in: {channels}": "Memegang: {channels}",
+  "Works in: {names}": "Memegang: {names}",
+  "Works in: {names}, {length} closed": "Memegang: {names}, {length} ditutup",
   "At most {CRM_BULK_MAX} at once. Narrow it down first.":
     "Paling banyak {CRM_BULK_MAX} sekaligus. Saring dulu daftarnya.",
   "There are more of them now. Look at the list again.":

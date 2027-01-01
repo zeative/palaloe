@@ -1,6 +1,6 @@
 import { apiPaths } from "@palaloe/contracts";
 import { Prisma } from "$generated/prisma/client/client";
-import { channelsOf } from "$modules/auth/sessions";
+import { channelsOf, closedOf } from "$modules/auth/sessions";
 import { requestContext } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 
@@ -14,6 +14,15 @@ import { prisma } from "$pkg/prisma";
  * systems, see everything.
  */
 
+/** On a chat of Discord as long as nobody knows where it is: closed, to be sure. */
+export const NOWHERE = "?";
+
+/** What whoever asks may not see of the accounts they work in, as it is on `within`. */
+export const closed = (): string[] => requestContext.getStore()?.closed ?? [];
+/** Whether something that is in all of these is closed to them. */
+export const isClosed = (within: readonly (string | null)[]): boolean =>
+  within.some((one) => one !== null && closed().includes(one));
+
 /** The accounts whoever asks works in; null for every one there is. */
 export const accounts = (): string[] | null =>
   requestContext.getStore()?.channels ?? null;
@@ -22,26 +31,50 @@ const asker = () => requestContext.getStore()?.who?.id ?? "";
 export const seesAccount = (channelId: string): boolean =>
   accounts()?.includes(channelId) ?? true;
 
-/** Of what belongs to an account: chats, campaigns, templates. */
+/** Whether there is anything they do not see. */
+export const isLimited = () => accounts() !== null || closed().length > 0;
+
+/** Of what belongs to an account: campaigns, templates. For chats there is `ofChats`. */
 export function ofAccounts(): { channelId?: { in: string[] } } {
   const mine = accounts();
   return mine ? { channelId: { in: mine } } : {};
 }
 
+/** Chats as well have places in them that can be closed: a category of a server. */
+export const ofChats = (): Prisma.CrmConversationWhereInput =>
+  chatsOf(accounts(), closed());
+/** The chats someone sees who works in these, and to whom that is closed. */
+export const chatsOf = (
+  channels: string[] | null,
+  shut: string[]
+): Prisma.CrmConversationWhereInput => ({
+  ...(channels ? { channelId: { in: channels } } : {}),
+  ...(shut.length > 0
+    ? { NOT: { within: { hasSome: [...shut, NOWHERE] } } }
+    : {}),
+});
+
 /** Whoever wrote there, and whom they look after themselves. */
 export const people = (): Prisma.CrmContactWhereInput =>
-  accounts()
-    ? { OR: [{ conversations: { some: ofAccounts() } }, { ownerId: asker() }] }
+  isLimited()
+    ? {
+        OR: [
+          { conversations: { some: ofChats() } },
+          { ownerId: asker() },
+          // With nothing but places closed, who wrote nowhere is for them as well.
+          ...(accounts() ? [] : [{ conversations: { none: {} } }]),
+        ],
+      }
     : {};
 
 /** With someone they see, or theirs. One with nobody is the whole shop's. */
 export const deals = (): Prisma.CrmDealWhereInput =>
-  accounts()
+  isLimited()
     ? { OR: [{ contactId: null }, { ownerId: asker() }, { contact: people() }] }
     : {};
 
 export const tasks = (): Prisma.CrmTaskWhereInput =>
-  accounts()
+  isLimited()
     ? {
         OR: [
           { contactId: null, dealId: null },
@@ -54,25 +87,55 @@ export const tasks = (): Prisma.CrmTaskWhereInput =>
     : {};
 
 /** The same for a question in SQL, where `chat` is the table of chats. */
-export function andOfAccounts(chat: string): Prisma.Sql {
+export function andOfChats(chat: string): Prisma.Sql {
   const mine = accounts();
-  return mine
-    ? Prisma.sql`AND ${Prisma.raw(chat)}."channelId" = ANY(${mine})`
-    : Prisma.empty;
+  const shut = closed();
+  const of = Prisma.raw(chat);
+  return Prisma.sql`${
+    mine ? Prisma.sql`AND ${of}."channelId" = ANY(${mine})` : Prisma.empty
+  } ${
+    shut.length > 0
+      ? Prisma.sql`AND NOT ${of}."within" && ${[...shut, NOWHERE]}::text[]`
+      : Prisma.empty
+  }`;
 }
 
 /** Whoever somebody made has to stay in sight for them. */
 export const ownerOfNew = <T extends string | null | undefined>(owner: T) =>
   owner ?? (accounts() ? asker() : owner);
 
-/** Whether a chat of this account can be given to them. */
-export async function worksIn(userId: string, channelId: string) {
+/** Whether this chat can be given to them. */
+export async function sees(userId: string, conversationId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { role: true, allChannels: true, channelIds: true },
+    include: { teamRole: true },
   });
-  return !!user && (channelsOf(user)?.includes(channelId) ?? true);
+  return (
+    !!user &&
+    some(
+      await prisma.crmConversation.count({
+        where: {
+          AND: [
+            { id: conversationId },
+            chatsOf(channelsOf(user), closedOf(user)),
+          ],
+        },
+      })
+    )
+  );
 }
+
+/** What someone cannot open any more goes back to everyone who can. */
+export const giveBack = (
+  userId: string,
+  { channels, closed: shut }: { channels: string[] | null; closed: string[] }
+) =>
+  channels === null && shut.length === 0
+    ? null
+    : prisma.crmConversation.updateMany({
+        where: { assignedTo: userId, NOT: chatsOf(channels, shut) },
+        data: { assignedTo: null },
+      });
 
 // --- One thing, by its id ------------------------------------------------------------
 
@@ -82,7 +145,9 @@ const contact = async (id: string) =>
 const deal = async (id: string) =>
   some(await prisma.crmDeal.count({ where: { AND: [{ id }, deals()] } }));
 const chat = async (id: string) =>
-  some(await prisma.crmConversation.count({ where: { id, ...ofAccounts() } }));
+  some(
+    await prisma.crmConversation.count({ where: { AND: [{ id }, ofChats()] } })
+  );
 
 /** Which of them is a live one is for the calls to say (calls.service.ts). */
 let accountOfCall: (id: string) => string | null = () => null;
@@ -109,7 +174,7 @@ const REACHES = {
   message: async (id: string) =>
     some(
       await prisma.crmMessage.count({
-        where: { id, conversation: ofAccounts() },
+        where: { id, conversation: ofChats() },
       })
     ),
   template: async (id: string) =>
@@ -127,7 +192,7 @@ export type TThing = keyof typeof REACHES;
 
 /** Whether it is there for whoever asks. */
 export const reaches = async (thing: TThing, id: string): Promise<boolean> =>
-  accounts() === null || REACHES[thing](id);
+  !isLimited() || REACHES[thing](id);
 
 /** The same of several at once, as a form names them; what it leaves out is fine. */
 export async function reachesAll(

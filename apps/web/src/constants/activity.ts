@@ -25,16 +25,23 @@ function change(note: string | null): string | null {
     .join(", ");
 }
 
-/** "inbox: edit", by the names those have on a role's page. */
-const opened = (note: string | null) =>
-  note
-    ?.split(", ")
-    .map((one) => {
-      const [feature = "", level = ""] = one.split(": ");
-      const name = FEATURE_META()[feature as TFeature]?.label ?? feature;
-      return `${name}: ${LEVEL_LABEL()[level as TLevel] ?? level}`;
-    })
-    .join(", ") ?? null;
+/** "inbox: edit, Works in: Shop", by the names those have on a role's page. */
+function opened(note: string | null): string | null {
+  if (!note) return null;
+  // Which channels comes last, and a name in it can have a comma.
+  const [, levels = "", channels] = /^(.*?)(?:, )?(Works in: .*)?$/.exec(note)!;
+  return [
+    ...levels
+      .split(", ")
+      .filter(Boolean)
+      .map((one) => {
+        const [feature = "", level = ""] = one.split(": ");
+        const name = FEATURE_META()[feature as TFeature]?.label ?? feature;
+        return `${name}: ${LEVEL_LABEL()[level as TLevel] ?? level}`;
+      }),
+    ...(channels ? [said(channels)] : []),
+  ].join(", ");
+}
 
 /** What each of them says. `about` and `note` are as the API wrote them down. */
 const SAYS: Record<

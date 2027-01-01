@@ -30,6 +30,8 @@ export type TTicketSession = {
   access: TAccess;
   /** The accounts they work in, as well; null for all of them. */
   channels: string[] | null;
+  /** What of those is closed to them. */
+  closed: string[];
 };
 
 const tickets = createTickets<TTicketSession>(TICKET_TTL_MS, MAX_OPEN_TICKETS);

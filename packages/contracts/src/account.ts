@@ -14,6 +14,8 @@ export type TUser = {
   access: TAccess;
   /** The accounts they work in, by id; null: every one there is. */
   channels: string[] | null;
+  /** The ones chosen for them, before what their role allows of those. */
+  ownChannels: string[] | null;
   createdAt: string;
   /** What they read the app in; null: the shop's, or their browser's. */
   language: TLanguage | null;

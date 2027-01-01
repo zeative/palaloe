@@ -16,6 +16,7 @@ import * as ConversationRepository from "./conversation.repository";
 import * as Incoming from "./discord.service";
 import * as Outbound from "./outbound";
 import { asString, isObject } from "./read";
+import * as Sight from "./sight";
 import { storeMessage, touchConversation } from "./webhook.service";
 
 /**
@@ -36,12 +37,14 @@ async function botOf(channelId: string) {
   const channel = await ChannelRepository.findById(channelId);
   return channel?.type === "DISCORD" ? channel : null;
 }
-/** A place the bot may look into; what it may not see is not there. */
+/** A place the bot, and whoever asks, may look into; what they may not see is not there. */
 function seen(bot: string, room: string) {
   const found = Servers.find(bot, room);
   if (!found || found.place.kind === "category" || found.place.kind === null) {
     return null;
   }
+  const path = Servers.pathOf(bot, room);
+  if (!path || Sight.isClosed(path)) return null;
   const rights = Servers.rights(bot, found.server, found.place);
   return rights.sees ? { ...found, rights } : null;
 }
@@ -80,10 +83,22 @@ export async function tree(channelId: string): Promise<Result<TDiscordTree>> {
   if (!channel) return NO_BOT();
   const bot = channel.externalChannelId;
   if (!channel.groups) return ok({ isReady: true, servers: [] });
-  const servers = Servers.of(bot).map((server) => ({
-    server,
-    categories: Servers.arranged(bot, server),
-  }));
+  const servers = Servers.of(bot)
+    .filter(({ id }) => !Sight.isClosed([id]))
+    .map((server) => ({
+      server,
+      categories: Servers.arranged(bot, server)
+        .filter(({ id, name }) => name === null || !Sight.isClosed([id]))
+        .map((category) => ({
+          ...category,
+          channels: category.channels.filter(
+            ({ channel: one }) => !Sight.isClosed([one.id])
+          ),
+        }))
+        .filter(({ channels }) => channels.length > 0),
+    }))
+    // With all of it closed, there is no server.
+    .filter(({ categories }) => categories.length > 0 || !Sight.isLimited());
   const chats = await byRoom(
     channelId,
     servers.flatMap(({ categories }) =>
@@ -192,6 +207,7 @@ async function chatAt(
       platform: "DISCORD",
       contactId,
       externalId: place.id,
+      within: Incoming.withinOf(bot, channel.id, place.id, true),
       at: Servers.timeOf(place.lastId ?? place.id),
       // Looking at it is nobody writing.
       sender: "AGENT",
@@ -217,7 +233,7 @@ export async function open(
   const found = channel.groups ? seen(bot, room) : null;
   if (!found) {
     // A private chat, or a channel the bot was shut out of: what is here stays.
-    if (!known) return NO_ROOM();
+    if (!known || !(await Sight.reaches("chat", known.id))) return NO_ROOM();
     if (!whyNot(channel)) {
       const isPrivate = !Discord.Names.rooms.get(room)?.guildId;
       if (isPrivate) await readUp(bot, known);

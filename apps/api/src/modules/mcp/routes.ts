@@ -205,7 +205,14 @@ async function guestOf(token: string): Promise<Grants.TGuest | null> {
       return [feature, known ? key.access[known] : "none"];
     })
   ) as TMcpAccess;
-  return { id: key.id, name: key.name, user: null, access, channels: null };
+  return {
+    id: key.id,
+    name: key.name,
+    user: null,
+    access,
+    channels: null,
+    closed: [],
+  };
 }
 
 /** A page of somebody else's, in a browser that can reach this server. */
@@ -246,6 +253,7 @@ router.post("/", async (c) => {
     if (user) context.who = { id: user.id, name: `${user.name} (${name})` };
     else context.via = { id, name };
     context.channels = guest.channels;
+    context.closed = guest.closed;
   }
   const { status, body } = await handle(
     await c.req.text(),

@@ -154,7 +154,7 @@ export async function read(
   if (!model) return fail(Providers.NOT_READY, 422);
   const chat = await ConversationRepository.latestOf(
     contactId,
-    Sight.ofAccounts()
+    Sight.ofChats()
   );
   const history = (
     chat ? await ConversationRepository.recentMessages(chat.id, MESSAGES) : []
