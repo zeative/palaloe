@@ -86,6 +86,10 @@ const waitingText = ({ unread, escalated }: TWaiting, isTasks: boolean) =>
 const RAIL_BUTTON_CLASS =
   "relative grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-[color,background-color,box-shadow] duration-(--duration-fast) hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 focus-visible:outline-none";
 
+/** A platform's own colours are loud, and there are several of them in a column. */
+const SOFT_LOGO =
+  "opacity-80 group-hover/rail:opacity-100 dark:opacity-100 dark:brightness-105 dark:saturate-75";
+
 function RailLink({
   area,
   href = area.items[0].url,
@@ -127,13 +131,19 @@ function RailLink({
           aria-current={active ? "true" : undefined}
           className={cn(
             RAIL_BUTTON_CLASS,
+            "group/rail",
             active &&
               "bg-background text-foreground shadow-lift hover:bg-background dark:bg-sidebar-accent",
           )}
         >
           <Icon
             icon={active ? area.iconOn : area.icon}
-            className={cn("size-5", isOff && "opacity-40")}
+            className={cn(
+              "size-5",
+              area.channel && "transition-[opacity,filter]",
+              area.channel && !active && SOFT_LOGO,
+              isOff && "opacity-40 grayscale",
+            )}
             aria-hidden
           />
           <AccountTag

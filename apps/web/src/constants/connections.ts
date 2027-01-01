@@ -158,7 +158,7 @@ export const CONNECTION_GUIDE = inWords(
     },
     "whatsapp-web": {
       label: PLATFORM_META.WHATSAPP.label,
-      logo: "brand:whatsapp-qr",
+      logo: "logos:whatsapp-icon",
       gives: t("Chats, campaigns and templates"),
       fields: {},
     },

@@ -37,8 +37,14 @@ export const reach: TWords = {
   "New comment": "Komentar baru",
   "First message": "Pesan pertama",
   "Any message": "Pesan apa pun",
-  "Contact stage": "Tahap kontak",
-  "New tag": "Tag baru",
+  "Stage changed": "Tahap berubah",
+  "Tag added": "Tag ditambahkan",
+  "Deal moved": "Deal pindah",
+  "Runs when a tag is added, not when the stage changes.":
+    "Jalan saat tag ditambahkan, bukan saat tahap berubah.",
+  "Runs when the stage changes, not when a tag is added.":
+    "Jalan saat tahap berubah, bukan saat tag ditambahkan.",
+  "Use {name}": "Pakai {name}",
   "Deal won": "Deal menang",
   "Deal lost": "Deal kalah",
   "any of": "salah satu dari",

@@ -13,7 +13,7 @@ export type TChannel =
 
 export const LOGO: Record<TChannel, string> = {
   whatsapp: "brand:whatsapp-meta",
-  "whatsapp-qr": "brand:whatsapp-qr",
+  "whatsapp-qr": "logos:whatsapp-icon",
   instagram: "brand:instagram",
   tiktok: "brand:tiktok",
   discord: "logos:discord-icon",

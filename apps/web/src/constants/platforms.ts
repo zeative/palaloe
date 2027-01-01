@@ -88,8 +88,8 @@ export const shopName = (label: string) =>
       : t("{name} shop", { name: label });
 
 /**
- * The logo of one account. WhatsApp has two: a number that goes through Meta,
- * and one linked by its QR code, which can do less.
+ * The logo of one account. A WhatsApp number that goes through Meta has Meta's mark
+ * on it; one linked by its QR code, which can do less, has not.
  */
 export function logoOf(account: {
   type: string;
@@ -97,7 +97,7 @@ export function logoOf(account: {
 }): string {
   if (account.type === "WHATSAPP" && account.externalChannelId) {
     return isViaPhone({ externalChannelId: account.externalChannelId })
-      ? "brand:whatsapp-qr"
+      ? PLATFORM_META.WHATSAPP.logo
       : "brand:whatsapp-meta";
   }
   return PLATFORM_META[account.type as TPlatform].logo;
