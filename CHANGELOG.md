@@ -2,6 +2,25 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.20.0 - 2027-01-01
+
+**Choose what of Discord a role may open.**
+
+### New
+
+- **Channels of a role.** Under Settings, Roles, choose which accounts everyone with it works in. For one
+  person you still choose under Settings, Team, out of those of their role.
+- **Parts of a Discord server.** Unfold the bot there and switch off a server, a category, a single
+  channel or its private chats. Whoever has that role sees nothing of it: not in the inbox, the
+  search, the numbers or the live updates, and an AI app they let in does not either.
+
+### Good to know
+
+- Nothing changes until you close something. What is new on Discord is open, unless it is made in a
+  category or a server that is closed.
+- After the update the chats that are here already are sorted into their channels, as soon as the bot is
+  connected again.
+
 ## 0.19.0 - 2027-01-01
 
 **Two more channels: Facebook and Threads.**

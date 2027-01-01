@@ -121,6 +121,8 @@ export type TInbound = {
   sender: CrmSender;
   /** The AI stays out of it: mail nobody wrote. */
   isForPeople?: boolean;
+  /** What it is in, where a part of an account can be closed (crm/sight.ts). */
+  within?: string[];
 };
 
 /**
@@ -145,6 +147,7 @@ export async function touchConversation(inbound: TInbound) {
         externalId: inbound.externalId,
         contactId: inbound.contactId,
         channelId: inbound.channelId,
+        ...(inbound.within ? { within: inbound.within } : {}),
         status: await opensWith(),
         lastMessageAt: inbound.at,
         lastInboundAt: isCustomer ? inbound.at : null,

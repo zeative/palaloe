@@ -53,7 +53,20 @@ export type TTeamRole = {
   id: string;
   name: string;
   access: TAccess;
+} & TRolePlaces;
+/** Where someone with it works. */
+export type TRolePlaces = {
+  /** Which accounts; null for every one there is, and those to come. */
+  channels: string[] | null;
+  /**
+   * What of those is closed to them: a server, a category or a channel of Discord by its
+   * number, with whatever comes into it later, or the private chats of a bot (`dmsOf`).
+   */
+  closed: string[];
 };
+export const EVERYWHERE: TRolePlaces = { channels: null, closed: [] };
+/** The private chats of a bot, by its channel here. */
+export const dmsOf = (channelId: string) => `dm:${channelId}`;
 export type TTeamRoleInUse = TTeamRole & {
   /** How many people have it. One in use cannot be deleted. */
   people: number;
@@ -63,11 +76,12 @@ const role = (id: string, name: string, access: Partial<TAccess>) => ({
   id,
   name,
   access: { ...every("none"), ...access },
+  ...EVERYWHERE,
 });
 
 /** What an install starts with. The first two are older than roles are. */
 export const DEFAULT_ROLES: readonly TTeamRole[] = [
-  { id: OWNER, name: "Owner", access: FULL_ACCESS },
+  { id: OWNER, name: "Owner", access: FULL_ACCESS, ...EVERYWHERE },
   role("ADMIN", "Admin", {
     inbox: "edit",
     calls: "edit",
@@ -175,7 +189,23 @@ const name = z
   .min(2, "Enter at least 2 characters")
   .max(40, "Use at most 40 characters");
 
-export const addRoleSchema = z.strictObject({ name, access: accessSchema });
+const placesSchema = {
+  channels: z
+    .array(z.string().min(1).max(64))
+    .min(1, "Choose at least one channel")
+    .max(500)
+    .nullable()
+    .optional(),
+  closed: z
+    .array(z.string().regex(/^(\d{1,20}|dm:[0-9A-Za-z_-]{1,64})$/))
+    .max(1000)
+    .optional(),
+};
+export const addRoleSchema = z.strictObject({
+  name,
+  access: accessSchema,
+  ...placesSchema,
+});
 export type TAddRoleRequest = z.input<typeof addRoleSchema>;
 export const updateRoleSchema = addRoleSchema.partial();
 export type TUpdateRoleRequest = z.input<typeof updateRoleSchema>;

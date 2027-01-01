@@ -141,13 +141,21 @@ The owner changes them, copies one, or makes a new one, and it counts at once fo
 has it. Someone who may change the team stays within their own role: they cannot add a
 person, or change the account of one, who may do more than they can.
 
-### Channels for each person
+### Channels for a role, or for one person
 
 Someone can work in some of the channels only: one WhatsApp number, or that and the Instagram.
-Choose them under Settings, Team. What is in the others is not there for them: chats, calls,
+Choose them for everyone with a role under Settings, Roles, and for one person under Settings,
+Team: they have what both leave them. What is in the others is not there for them: chats, calls,
 campaigns, templates and the numbers on the dashboard, and the contacts, deals and tasks that go
 with them. They do see whoever they look after themselves, wherever those wrote. The same goes for
 an [AI app](mcp.md) they let in. The owner always has every channel.
+
+**A part of Discord** can be closed to a role as well: a server, a category, a single channel, or
+the bot's private chats. Unfold the bot on the page of the role, and switch off what is not for
+them. What is closed takes along what is in it, its threads and posts too. Anything new on Discord
+is open until you close it, unless it is made in a category or a server that is closed.
+
+What somebody was answering and cannot open any more goes back to everyone who can.
 
 Automations, the AI and what it knows, and the keys under Connections are the whole shop's: a
 role that opens those opens them for every channel.

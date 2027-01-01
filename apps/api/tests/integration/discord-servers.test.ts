@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   apiUrl,
+  dmsOf,
   type TCrmConversation,
+  type TCrmConversationCounts,
   type TCrmMessage,
   type TDiscordPosts,
   type TDiscordTaggable,
@@ -12,13 +14,13 @@ import * as Discord from "$modules/crm/discord.service";
 import { prisma } from "$pkg/prisma";
 import { BOT, fakeDiscord, TOKEN } from "../fake-discord";
 import { stubFetch } from "../stub-fetch";
-import { addPerson, type as, signIn, useDatabase } from "./harness";
+import { addPerson, type as, PASSWORD, signIn, useDatabase } from "./harness";
 
 /** A server as Discord shows it, and what programs say in it. */
 
 useDatabase();
 
-const { connections, crm } = apiUrl;
+const { connections, crm, team } = apiUrl;
 let owner: ReturnType<typeof as>;
 let discord: ReturnType<typeof fakeDiscord>;
 let channelId: string;
@@ -556,4 +558,213 @@ test("whoever works in another channel has none of it", async () => {
   }
   const { status } = await call("POST", crm.discordRoom(channelId, "501"));
   expect(status).toBe(404);
+});
+
+describe("a role to which a part of it is closed", () => {
+  const AGUS = "agus@shop.test";
+  let agent: ReturnType<typeof as>;
+  let roleId: string;
+  let agentId: string;
+  const say = (
+    channel: string,
+    content: string,
+    guildId: string | null = "1"
+  ) =>
+    discord.tell("MESSAGE_CREATE", {
+      id: numberAt(Date.now(), Math.floor(Math.random() * 4_000_000)),
+      channel_id: channel,
+      ...(guildId ? { guild_id: guildId } : {}),
+      author: SARI,
+      content,
+      type: 0,
+      timestamp: new Date().toISOString(),
+      mentions: [],
+      attachments: [],
+      embeds: [],
+    });
+  const close = (closed: string[]) =>
+    owner("PATCH", team.roleById(roleId), { closed });
+  const roomsOf = async (call = agent) =>
+    (
+      await call<TDiscordTree>("GET", crm.discordTree(channelId))
+    ).content.servers.flatMap(({ categories }) =>
+      categories.flatMap((one) => one.channels.map(({ id }) => id))
+    );
+  const titles = async (call = agent) =>
+    (
+      await call<TPage<TCrmConversation>>("GET", crm.conversations)
+    ).content.entries
+      .map(({ externalId }) => externalId)
+      .toSorted();
+
+  beforeEach(async () => {
+    const role = await owner<{ id: string }>("POST", team.roles, {
+      name: "Discord",
+      access: { inbox: "edit", contacts: "edit" },
+      channels: [channelId],
+      closed: [],
+    });
+    expect(role.status).toBe(201);
+    roleId = role.content.id;
+    const added = await owner<{ id: string }>("POST", team.list, {
+      fullName: "Agus",
+      email: AGUS,
+      role: roleId,
+      password: PASSWORD,
+    });
+    agentId = added.content.id;
+    agent = (await signIn(AGUS)).call;
+    say("501", "di general");
+    say("504", "di pengumuman");
+    say(THREAD, "di thread");
+    await until(async () => (await titles(owner)).length === 3);
+  });
+
+  test("leaves out a category, with its channels, threads and chats", async () => {
+    expect(await titles()).toHaveLength(3);
+    expect((await close(["20"])).status).toBe(200);
+    expect(await roomsOf()).toEqual(["507", "504"]);
+    expect(await titles()).toEqual(["504"]);
+    expect(await titles(owner)).toHaveLength(3);
+    // By its number it is not there either: not to read, nor to open or write in.
+    const shut = await prisma.crmConversation.findFirstOrThrow({
+      where: { externalId: "501" },
+    });
+    for (const [method, path, body] of [
+      ["GET", crm.conversationById(shut.id), undefined],
+      ["POST", crm.conversationMessages(shut.id), { content: "x" }],
+      ["POST", crm.discordRoom(channelId, "501"), undefined],
+      ["POST", crm.discordRoom(channelId, THREAD), undefined],
+      ["POST", crm.discordRoom(channelId, "502"), undefined],
+    ] as const) {
+      expect([path, (await agent(method, path, body)).status]).toEqual([
+        path,
+        404,
+      ]);
+    }
+    const unread = async (call: typeof agent) =>
+      Object.values(
+        (await call<TCrmConversationCounts>("GET", crm.conversationCounts))
+          .content.accounts
+      ).reduce((sum, { unread: n }) => sum + n, 0);
+    expect([await unread(owner), await unread(agent)]).toEqual([3, 1]);
+  });
+
+  test("a channel alone, or the whole server, and what comes later", async () => {
+    await close(["501"]);
+    expect(await titles()).toEqual(["504"]);
+    expect(await roomsOf()).not.toContain("501");
+    expect(await roomsOf()).toContain("502");
+    await close(["1"]);
+    expect(await roomsOf()).toEqual([]);
+    expect(await titles()).toEqual([]);
+    await close(["20"]);
+    discord.tell("CHANNEL_CREATE", {
+      id: "508",
+      guild_id: "1",
+      name: "baru",
+      type: 0,
+      parent_id: "20",
+    });
+    say("508", "halo");
+    await until(async () => (await titles(owner)).length === 4);
+    expect(await titles()).toEqual(["504"]);
+  });
+
+  test("goes along when a channel is moved to another category", async () => {
+    await close(["20"]);
+    discord.tell("CHANNEL_UPDATE", {
+      id: "504",
+      guild_id: "1",
+      name: "pengumuman",
+      type: 5,
+      parent_id: "20",
+    });
+    await until(async () => (await titles()).length === 0);
+    discord.tell("CHANNEL_UPDATE", {
+      id: "501",
+      guild_id: "1",
+      name: "general",
+      type: 0,
+      parent_id: "10",
+    });
+    // Its thread went along.
+    await until(async () => (await titles()).length === 2);
+    expect(await titles()).toEqual(["501", THREAD].toSorted());
+  });
+
+  test("private chats can be closed as well", async () => {
+    say("900", "psst", null);
+    await until(async () => (await titles(owner)).length === 4);
+    expect(await titles()).toHaveLength(4);
+    await close([dmsOf(channelId)]);
+    expect(await titles()).toHaveLength(3);
+    const people = async (call = agent) =>
+      (await call<TPage<{ name: string }>>("GET", crm.contacts)).content.entries
+        .length;
+    expect([await people(owner), await people()]).toEqual([1, 0]);
+  });
+
+  test("what nobody can place is closed, to be sure", async () => {
+    await prisma.crmConversation.updateMany({
+      where: { externalId: "504" },
+      data: { within: ["?"] },
+    });
+    expect(await titles()).toHaveLength(3);
+    await close(["507"]);
+    expect(await titles()).toHaveLength(2);
+  });
+
+  test("takes back what they held there, and keeps it from them", async () => {
+    const chat = await prisma.crmConversation.findFirstOrThrow({
+      where: { externalId: "501" },
+    });
+    await prisma.crmConversation.update({
+      where: { id: chat.id },
+      data: { assignedTo: agentId },
+    });
+    await close(["20"]);
+    const { assignedTo } = await prisma.crmConversation.findUniqueOrThrow({
+      where: { id: chat.id },
+    });
+    expect(assignedTo).toBeNull();
+    const given = await owner("PATCH", crm.conversationStatus(chat.id), {
+      status: "AGENT_HANDLED",
+      assignedTo: agentId,
+    });
+    expect(given.status).toBe(422);
+  });
+
+  test("nobody hands out more than that", async () => {
+    await owner("PATCH", team.roleById(roleId), {
+      access: { team: "edit" },
+      closed: ["20"],
+    });
+    const wider = await owner<{ id: string }>("POST", team.roles, {
+      name: "Wider",
+      access: { inbox: "view" },
+      channels: [channelId],
+    });
+    const someone = { fullName: "Dewi", password: PASSWORD };
+    const tries = [
+      ["a@shop.test", wider.content.id, 403],
+      ["b@shop.test", roleId, 201],
+    ] as const;
+    for (const [email, role, status] of tries) {
+      const made = await agent("POST", team.list, { ...someone, email, role });
+      expect([email, made.status]).toEqual([email, status]);
+    }
+  });
+
+  test("a role without a channel is refused, and the owner has all", async () => {
+    const none = await owner("PATCH", team.roleById(roleId), { channels: [] });
+    expect(none.status).toBe(400);
+    const gone = await owner("PATCH", team.roleById(roleId), {
+      channels: ["gone"],
+    });
+    expect(gone.status).toBe(422);
+    expect(
+      (await owner("PATCH", team.roleById("OWNER"), { closed: ["1"] })).status
+    ).toBe(422);
+  });
 });

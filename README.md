@@ -211,7 +211,8 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 - **Set up in the browser.** Every key says which page it is on, and is checked before it is
   kept. A domain is one DNS record; the certificate comes by itself.
 - **Roles** for the team: seven to begin with, and your own, down to each part of the app. And
-  channels: someone can work in one WhatsApp number, and see nothing of the others.
+  channels: someone can work in one WhatsApp number, or in a Discord server without some of its
+  channels, and see nothing of the rest.
 - **English and Bahasa Indonesia,** each person in their own. [Another language](CONTRIBUTING.md#words)
   is a folder of words.
 - **Your brand:** name, logo, icon, colours, light and dark, the sign-in page, and what a shared link shows.

@@ -103,6 +103,30 @@ export function find(bot: string, id: string) {
   return null;
 }
 
+/**
+ * What a channel or a thread is in, from the server down to itself. `parentId` for a
+ * thread that went to sleep, which is in no list any more. Null when nobody can say.
+ */
+export function pathOf(
+  bot: string,
+  id: string,
+  parentId: string | null = null
+): string[] | null {
+  const own = find(bot, id);
+  const upper = own ? own.place.parentId : parentId;
+  const server = (own ?? (parentId ? find(bot, parentId) : null))?.server;
+  if (!server) return null;
+  const path = [id];
+  for (
+    let at = upper;
+    at && !path.includes(at);
+    at = server.places.get(at)?.parentId ?? null
+  ) {
+    path.unshift(at);
+  }
+  return [server.id, ...path];
+}
+
 const hex = (colour: unknown) =>
   typeof colour === "number" && colour > 0
     ? `#${colour.toString(16).padStart(6, "0")}`

@@ -248,8 +248,15 @@ function read(
           name,
         ) &&
         name !== "title"
-      )
+      ) {
+        // `icon={<button aria-label={t("…")} />}` has words of its own.
+        const given =
+          node.initializer && ts.isJsxExpression(node.initializer)
+            ? node.initializer.expression
+            : undefined;
+        if (given && ts.isJsxElement(given)) visit(given);
         return;
+      }
       if (node.initializer && ts.isStringLiteral(node.initializer)) {
         const { text: value } = node.initializer;
         if (

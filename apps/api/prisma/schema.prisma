@@ -16,6 +16,12 @@ model TeamRole {
   name      String   @unique
   /// { inbox: "edit", … }: a level for each of FEATURES.
   access    Json     @default("{}")
+  /// Whether they work in every account there is, or in these.
+  allChannels Boolean  @default(true)
+  channelIds  String[] @default([])
+  /// What of those is closed to them: a server, a category or a channel of Discord by
+  /// its number, "dm:<channel>" for the private chats of a bot.
+  closed    String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -660,6 +666,9 @@ model CrmConversation {
   /// Customer messages since the team last opened or answered the thread.
   /// Shared by the team: one person reading it clears it for everyone.
   unreadCount         Int                   @default(0)
+  /// On Discord, what it is in: its server, category, channel, and itself. "dm:<channel>"
+  /// for a private one, "?" as long as that is not known (crm/sight.ts).
+  within              String[]              @default([])
   /// Its messages were thrown away here then: what came before is not fetched again.
   clearedAt           DateTime?
   createdAt           DateTime              @default(now())

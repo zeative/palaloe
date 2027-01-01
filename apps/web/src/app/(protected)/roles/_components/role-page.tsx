@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  EVERYWHERE,
   LEVELS,
   OWNER,
   type TAccess,
   type TFeature,
   type TLevel,
+  type TRolePlaces,
   type TTeamRole,
   type TTeamRoleInUse,
   VIEW_ONLY,
@@ -14,6 +16,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ChannelPicker } from "@/components/channel-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { Field } from "@/components/field";
@@ -36,8 +39,10 @@ import {
   roleName,
 } from "@/constants/features";
 import { inWords, t, tn } from "@/i18n";
+import { useChannels } from "@/services/channels";
 import { useRoleActions, useRoles } from "@/services/roles";
 import { CanEditProvider, useAuth } from "@/stores/auth";
+import { DiscordPlaces } from "./discord-places";
 
 const BACK = inWords(() => ({ href: "/roles", label: t("Roles") }));
 /** What a new one begins as: someone who answers customers. */
@@ -79,6 +84,8 @@ export function RolePage({ id, from }: { id: string | null; from?: string }) {
         start={{
           name: copied ? `${copied.name} 2` : "",
           access: start?.access ?? accessOf("", null),
+          channels: copied?.channels ?? EVERYWHERE.channels,
+          closed: copied?.closed ?? EVERYWHERE.closed,
         }}
         isOwner={user.role === OWNER}
       />
@@ -89,13 +96,65 @@ export function RolePage({ id, from }: { id: string | null; from?: string }) {
 const isSame = (a: TAccess, b: TAccess) =>
   JSON.stringify(accessOf("", a)) === JSON.stringify(accessOf("", b));
 
+const isSamePlace = (a: TRolePlaces, b: TRolePlaces) => {
+  const all = ({ channels, closed }: TRolePlaces) =>
+    JSON.stringify([channels?.toSorted() ?? null, closed.toSorted()]);
+  return all(a) === all(b);
+};
+
+/** Which accounts someone with it works in, and what of a Discord server is not theirs. */
+function Places({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: TRolePlaces;
+  onChange: (value: TRolePlaces) => void;
+  disabled: boolean;
+}) {
+  const { data: accounts = [] } = useChannels();
+  const { channels, closed } = value;
+  const bots = accounts.filter(
+    ({ id, type, sample }) =>
+      type === "DISCORD" && !sample && (channels?.includes(id) ?? true),
+  );
+  return (
+    <Section title={t("Channels")}>
+      <div className="flex flex-col gap-3">
+        <ChannelPicker
+          value={channels}
+          onChange={(next) => onChange({ ...value, channels: next })}
+          mayHaveAll
+          disabled={disabled}
+        />
+        {bots.map((account) => (
+          <DiscordPlaces
+            key={account.id}
+            account={account}
+            closed={new Set(closed)}
+            disabled={disabled}
+            onTurn={(id) =>
+              onChange({
+                ...value,
+                closed: closed.includes(id)
+                  ? closed.filter((one) => one !== id)
+                  : [...closed, id],
+              })
+            }
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function RoleForm({
   role,
   start,
   isOwner,
 }: {
   role: TTeamRoleInUse | null;
-  start: Pick<TTeamRole, "name" | "access">;
+  start: Pick<TTeamRole, "name" | "access"> & TRolePlaces;
   isOwner: boolean;
 }) {
   const router = useRouter();
@@ -103,25 +162,34 @@ function RoleForm({
   const saved = role ?? start;
   const [name, setName] = useState(saved.name);
   const [access, setAccess] = useState(saved.access);
+  const savedPlaces = { channels: saved.channels, closed: saved.closed };
+  const [places, setPlaces] = useState<TRolePlaces>(savedPlaces);
   const [asking, setAsking] = useState(false);
   const isFixed = !isOwner || role?.id === OWNER;
-  const isDirty = name.trim() !== saved.name || !isSame(access, saved.access);
+  const isDirty =
+    name.trim() !== saved.name ||
+    !isSame(access, saved.access) ||
+    !isSamePlace(places, savedPlaces);
   const failed = role ? update.error : add.error;
   const nameError = failed?.errors.find(({ field }) => field === "name");
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
+    if (places.channels?.length === 0) {
+      toast.error(t("Choose at least one channel"));
+      return;
+    }
     const onError = (error: { message: string; errors: unknown[] }) => {
       if (error.errors.length === 0) toast.error(error.message);
     };
     if (role)
       update.mutate(
-        { id: role.id, name: name.trim(), access },
+        { id: role.id, name: name.trim(), access, ...places },
         { onSuccess: () => toast.success(t("Saved")), onError },
       );
     else
       add.mutate(
-        { name: name.trim(), access },
+        { name: name.trim(), access, ...places },
         { onSuccess: ({ id }) => router.replace(`/roles/${id}`), onError },
       );
   };
@@ -198,6 +266,9 @@ function RoleForm({
             </Field>
           </Section>
         )}
+        {role?.id === OWNER ? null : (
+          <Places value={places} onChange={setPlaces} disabled={isFixed} />
+        )}
         {FEATURE_GROUPS().map((group) => (
           <Section key={group.name} title={group.name}>
             <ul className="-my-1.5 flex flex-col">
@@ -222,6 +293,7 @@ function RoleForm({
             onDiscard={() => {
               setName(saved.name);
               setAccess(saved.access);
+              setPlaces(savedPlaces);
               update.reset();
             }}
           />

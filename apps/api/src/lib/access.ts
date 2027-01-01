@@ -34,6 +34,7 @@ export const signedIn: MiddlewareHandler = async (c, next) => {
   if (context) {
     context.who = { id: caller.id, name: caller.fullName };
     context.channels = caller.channels;
+    context.closed = caller.closed;
   }
   await next();
 };

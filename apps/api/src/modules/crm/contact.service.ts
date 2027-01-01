@@ -222,7 +222,7 @@ export async function openChat(
   const there = channelId
     ? await ConversationRepository.findByChannelAndContact(channelId, id)
     : await ConversationRepository.latestOf(id, {
-        ...(byItself ? {} : Sight.ofAccounts()),
+        ...(byItself ? {} : Sight.ofChats()),
         ...(inPrivate ? { platform: { notIn: PUBLIC } } : {}),
       });
   if (there && inPrivate && isPublicPlatform(there.platform)) {

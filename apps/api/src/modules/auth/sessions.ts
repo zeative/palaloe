@@ -32,6 +32,8 @@ export type Caller = {
   language: string | null;
   /** The accounts they work in; null for all of them. */
   channels: string[] | null;
+  /** What of those is closed to them. */
+  closed: string[];
   sessionId: string;
   sessionExpiresAt: Date;
   /** When they last showed who they are. */
@@ -39,20 +41,34 @@ export type Caller = {
   createdAt: Date;
 };
 
-type TPlaces = { role: string; allChannels: boolean; channelIds: string[] };
-type TSessionRow = Omit<Caller, "sessionExpiresAt" | "channels"> &
+type TChosen = { allChannels: boolean; channelIds: string[] };
+type TPlaces = TChosen & {
+  role: string;
+  teamRole: TChosen & { closed: string[] };
+};
+type TSessionRow = Omit<Caller, "sessionExpiresAt" | "channels" | "closed"> &
   TPlaces & {
     expiresAt: Date;
     lastSeenAt: Date;
   };
 
-/** The accounts someone works in; the owner has them all, whatever was chosen. */
-export const channelsOf = ({
-  role,
-  allChannels,
-  channelIds,
-}: TPlaces): string[] | null =>
-  allChannels || role === OWNER ? null : channelIds;
+const chosen = ({ allChannels, channelIds }: TChosen) =>
+  allChannels ? null : channelIds;
+/**
+ * The accounts someone works in: those of their role, and of these the ones chosen for
+ * them. The owner has them all.
+ */
+export const channelsOf = (who: TPlaces): string[] | null => {
+  if (who.role === OWNER) return null;
+  const ofRole = chosen(who.teamRole);
+  const own = chosen(who);
+  return ofRole && own
+    ? own.filter((id) => ofRole.includes(id))
+    : (ofRole ?? own);
+};
+/** What of those is closed to them. */
+export const closedOf = ({ role, teamRole }: TPlaces): string[] =>
+  role === OWNER ? [] : teamRole.closed;
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) =>
@@ -87,6 +103,8 @@ export async function find(token: string): Promise<Caller | null> {
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
     SELECT u.id, u."fullName", u.email, u.role, u.language, u."createdAt",
       u."allChannels", u."channelIds", r.name AS "roleName", r.access,
+      json_build_object('allChannels', r."allChannels", 'channelIds', r."channelIds",
+        'closed', r.closed) AS "teamRole",
       s.id AS "sessionId", s."expiresAt", s."lastSeenAt", s."provenAt"
     FROM "Session" s JOIN "User" u ON u.id = s."userId"
       JOIN "TeamRole" r ON r.id = u.role
@@ -117,6 +135,7 @@ export async function find(token: string): Promise<Caller | null> {
     language,
     access: accessOf(role, session.access),
     channels: channelsOf(session),
+    closed: closedOf(session),
     createdAt: session.createdAt,
     sessionId: session.sessionId,
     sessionExpiresAt: expiresAt,
@@ -148,7 +167,11 @@ export const endAll = (userId: string, keep?: string) =>
   });
 
 /** What of someone's a live inbox goes by. */
-export type TSight = { access: TAccess; channels: string[] | null };
+export type TSight = {
+  access: TAccess;
+  channels: string[] | null;
+  closed: string[];
+};
 
 /**
  * The given sessions that are still live and may still see the inbox, for
@@ -173,7 +196,12 @@ export async function stillLive(ids: string[]): Promise<Map<string, TSight>> {
     rows.flatMap(({ id, user }) => {
       const access = accessOf(user.teamRole.id, user.teamRole.access);
       return can(access, "inbox")
-        ? [[id, { access, channels: channelsOf(user) }] as const]
+        ? [
+            [
+              id,
+              { access, channels: channelsOf(user), closed: closedOf(user) },
+            ] as const,
+          ]
         : [];
     })
   );
@@ -198,17 +226,16 @@ export const userView = ({
   role: string;
   language: string | null;
   createdAt: Date;
-  teamRole: { name: string; access: unknown };
-  allChannels: boolean;
-  channelIds: string[];
-}): TUser => ({
+  teamRole: { name: string; access: unknown } & TPlaces["teamRole"];
+} & TChosen): TUser => ({
   id,
   fullName,
   email,
   role,
   roleName: teamRole.name,
   access: accessOf(role, teamRole.access),
-  channels: channelsOf({ role, ...places }),
+  channels: channelsOf({ role, teamRole, ...places }),
+  ownChannels: chosen(places),
   createdAt: createdAt.toISOString(),
   language: isLanguage(language) ? language : null,
 });
@@ -219,5 +246,11 @@ export const callerView = (caller: Caller): TUser =>
     ...caller,
     allChannels: caller.channels === null,
     channelIds: caller.channels ?? [],
-    teamRole: { name: caller.roleName, access: caller.access },
+    teamRole: {
+      name: caller.roleName,
+      access: caller.access,
+      allChannels: true,
+      channelIds: [],
+      closed: caller.closed,
+    },
   });

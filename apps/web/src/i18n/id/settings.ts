@@ -607,6 +607,11 @@ export const settings: TWords = {
   "The official way. Takes an hour or so.": "Cara resmi. Sekitar satu jam.",
   "All|channels someone works in": "Semua",
   "No channel": "Tanpa channel",
+  "Choose at least one channel": "Pilih minimal satu channel",
+  "{n} channels": "{n} channel",
+  "{n} closed": "{n} ditutup",
+  "Channels of {name}": "Channel di {name}",
+  "{n} servers": "{n} server",
   "deleted {n} contacts": "menghapus {n} kontak",
   "Reply to a post of {name} from another profile":
     "Balas post {name} dari profil lain",

@@ -89,7 +89,7 @@ export function MemberDialog({
       email: member?.email ?? "",
       role: member?.role ?? "",
       // Of someone new it is asked; with no account there is nothing to ask.
-      channels: member ? member.channels : hasChoice ? [] : null,
+      channels: member ? member.ownChannels : hasChoice ? [] : null,
       password: "",
     },
   });
@@ -119,7 +119,15 @@ export function MemberDialog({
     },
   });
 
-  const isOwner = useWatch({ control: form.control, name: "role" }) === OWNER;
+  const roleId = useWatch({ control: form.control, name: "role" });
+  const isOwner = roleId === OWNER;
+  /** Of a role that is kept to some, only those are to choose from. */
+  const channelsOf = (role: string) =>
+    all.find(({ id }) => id === role)?.channels ?? null;
+  const ofRole = channelsOf(roleId);
+  const mayHaveAll =
+    user.channels === null ||
+    !!ofRole?.every((one) => user.channels?.includes(one));
   const access = (id: string | undefined) => {
     const role = roles.find((one) => one.id === id);
     return role ? <AccessStrip access={role.access} className="pt-1" /> : null;
@@ -179,7 +187,16 @@ export function MemberDialog({
                       <FormLabel>{t("Role")}</FormLabel>
                       <Select
                         value={field.value}
-                        onValueChange={field.onChange}
+                        onValueChange={(next) => {
+                          field.onChange(next);
+                          const theirs = channelsOf(next);
+                          const chosen = form.getValues("channels");
+                          if (theirs && chosen)
+                            form.setValue(
+                              "channels",
+                              chosen.filter((one) => theirs.includes(one)),
+                            );
+                        }}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -212,7 +229,8 @@ export function MemberDialog({
                           labelledBy="member-channels"
                           value={field.value}
                           onChange={field.onChange}
-                          mayHaveAll={user.channels === null}
+                          mayHaveAll={mayHaveAll}
+                          only={ofRole}
                         />
                         <FormMessage />
                       </FormItem>

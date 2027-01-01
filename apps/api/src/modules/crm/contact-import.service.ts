@@ -136,7 +136,7 @@ export async function importRows({
   // Someone of an account they do not work in is left as they are.
   const ids = existing.map(({ id }) => id);
   const seen = new Set(
-    Sight.accounts()
+    Sight.isLimited()
       ? (
           await prisma.crmContact.findMany({
             where: { AND: [{ id: { in: ids } }, Sight.people()] },

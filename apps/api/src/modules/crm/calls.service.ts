@@ -1025,7 +1025,7 @@ export async function history(
   const where = {
     native: { path: ["type"], equals: "call" },
     conversation: {
-      ...Sight.ofAccounts(),
+      ...Sight.ofChats(),
       ...(channelType ? { platform: channelType as CrmPlatform } : {}),
     },
   };

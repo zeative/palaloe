@@ -24,6 +24,8 @@ export function ChannelPicker({
   value,
   onChange,
   mayHaveAll,
+  only = null,
+  disabled,
   labelledBy,
 }: {
   id?: string;
@@ -31,11 +33,16 @@ export function ChannelPicker({
   onChange: (value: string[] | null) => void;
   /** Nobody gives away more than they have. */
   mayHaveAll: boolean;
+  /** Those of their role: with no others is there a choice. */
+  only?: string[] | null;
+  disabled?: boolean;
   labelledBy?: string;
 }) {
   const { data = [] } = useChannels();
   const accounts = data.filter(
-    (one) => !one.sample || !!value?.includes(one.id),
+    (one) =>
+      (!one.sample || !!value?.includes(one.id)) &&
+      (only?.includes(one.id) ?? true),
   );
   const toggle = (account: string) => {
     const now = value ?? [];
@@ -56,6 +63,7 @@ export function ChannelPicker({
         <button
           type="button"
           aria-pressed={value === null}
+          disabled={disabled}
           onClick={() => onChange(value === null ? [] : null)}
           className={look(value === null)}
         >
@@ -69,6 +77,7 @@ export function ChannelPicker({
             key={account.id}
             type="button"
             aria-pressed={isOn}
+            disabled={disabled}
             onClick={() => toggle(account.id)}
             className={look(isOn)}
           >

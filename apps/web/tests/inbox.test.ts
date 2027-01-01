@@ -190,6 +190,7 @@ describe("who has a chat", () => {
       roleName: "Admin",
       access: FULL_ACCESS,
       channels: null,
+      ownChannels: null,
       language: null,
       createdAt: "",
     },

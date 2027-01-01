@@ -17,7 +17,7 @@ import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import { createTickets } from "$lib/tickets";
 import * as Activity from "$modules/activity/service";
-import { channelsOf } from "$modules/auth/sessions";
+import { channelsOf, closedOf } from "$modules/auth/sessions";
 import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import * as Clients from "./clients";
@@ -305,6 +305,8 @@ export type TGuest = {
   access: TMcpAccess;
   /** The accounts they work in; null for all of them. */
   channels: string[] | null;
+  /** What of those is closed to them. */
+  closed: string[];
 };
 
 const NOTE_EVERY_MS = 60_000;
@@ -334,5 +336,6 @@ export async function find(token: string): Promise<TGuest | null> {
       app.level === "edit" ? "edit" : "view"
     ),
     channels: channelsOf(user),
+    closed: closedOf(user),
   };
 }
