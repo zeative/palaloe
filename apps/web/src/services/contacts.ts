@@ -1,5 +1,7 @@
 import {
   type TContactFill,
+  type TCrmBulkContactsRequest,
+  type TCrmBulkResult,
   type TCrmContact,
   type TCrmUpdateContactRequest,
   type TPage,
@@ -92,6 +94,25 @@ export function useChangeContact() {
       void client.invalidateQueries({ queryKey: ["contacts"] });
       void client.invalidateQueries({ queryKey: ["labels"] });
       refresh(client, { contactId: id });
+    },
+  });
+}
+
+/** One change to many of them: those named, or everyone the list's filters match. */
+export function useChangeMany() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      query = "",
+      ...data
+    }: TCrmBulkContactsRequest & { query?: string }) =>
+      request<TCrmBulkResult>("post", `${crm.contactsBulk}?${query}`, data),
+    onError,
+    onSettled: () => {
+      for (const queryKey of [["contacts"], ["labels"], inboxKeys.all]) {
+        void client.invalidateQueries({ queryKey });
+      }
+      refresh(client, {});
     },
   });
 }

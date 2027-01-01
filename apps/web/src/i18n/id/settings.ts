@@ -607,4 +607,5 @@ export const settings: TWords = {
   "The official way. Takes an hour or so.": "Cara resmi. Sekitar satu jam.",
   "All|channels someone works in": "Semua",
   "No channel": "Tanpa channel",
+  "deleted {n} contacts": "menghapus {n} kontak",
 };

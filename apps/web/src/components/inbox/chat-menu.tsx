@@ -24,9 +24,12 @@ import { useHandler, useTeamAt } from "./handler";
 /** Right-click, or hold, a chat in the list: what its own page can do with it. */
 export function ChatMenu({
   chat,
+  onSelect,
   children,
 }: {
   chat: TChat;
+  /** Begins to choose several, with this one. */
+  onSelect?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -34,7 +37,7 @@ export function ChatMenu({
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-52">
         {/* Only while it is open: a list has a hundred of them. */}
-        <Items chat={chat} />
+        <Items chat={chat} onSelect={onSelect} />
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -51,7 +54,7 @@ const Now = () => (
   />
 );
 
-function Items({ chat }: { chat: TChat }) {
+function Items({ chat, onSelect }: { chat: TChat; onSelect?: () => void }) {
   const { user } = useAuth();
   const may = useMay();
   const team = useTeamAt(chat.channelId);
@@ -91,6 +94,12 @@ function Items({ chat }: { chat: TChat }) {
           {t("Open in a new tab")}
         </a>
       </ContextMenuItem>
+      {onSelect ? (
+        <ContextMenuItem onSelect={onSelect}>
+          <Mark icon="solar:check-square-linear" />
+          {t("Select")}
+        </ContextMenuItem>
+      ) : null}
       {canReply && chat.unreadCount > 0 ? (
         <ContextMenuItem onSelect={() => markRead(chat.id)}>
           <Mark icon="solar:check-read-linear" />
@@ -100,7 +109,9 @@ function Items({ chat }: { chat: TChat }) {
       {canReply ? (
         <>
           <ContextMenuSeparator
-            className={chat.unreadCount > 0 ? undefined : "touch:hidden"}
+            className={
+              chat.unreadCount > 0 || onSelect ? undefined : "touch:hidden"
+            }
           />
           {kind === "mine" ? null : (
             <ContextMenuItem

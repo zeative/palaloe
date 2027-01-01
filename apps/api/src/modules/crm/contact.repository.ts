@@ -102,6 +102,26 @@ export async function exportPage(
 export const exportSize = (query: TContactListQuery) =>
   prisma.crmContact.count({ where: peopleWhere(query) });
 
+/** Those of them, or everyone who matches; one more than `most` says it is too many. */
+export const matching = <S extends Prisma.CrmContactSelect>(
+  query: TContactListQuery,
+  ids: string[] | undefined,
+  select: S,
+  most: number
+) =>
+  prisma.crmContact.findMany({
+    where: {
+      AND: [
+        ids
+          ? { AND: [{ id: { in: ids }, isGroup: false }, Sight.people()] }
+          : peopleWhere(query),
+      ],
+    },
+    select,
+    orderBy: { id: "asc" },
+    take: most + 1,
+  });
+
 export async function list(query: TContactListQuery) {
   const where = peopleWhere(query);
   const [entries, totalData] = await Promise.all([

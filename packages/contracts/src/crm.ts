@@ -325,6 +325,27 @@ export const crmUpdateContactSchema = z
   .partial();
 export type TCrmUpdateContactRequest = z.infer<typeof crmUpdateContactSchema>;
 
+/** As many as one change is made to at once. */
+export const CRM_BULK_MAX = 2000;
+/**
+ * One change to many contacts. Without `ids` it is everyone the query matches, the same
+ * as the list's: then `count` is how many whoever asks saw, and more than that is refused.
+ */
+export const crmBulkContactsSchema = z.strictObject({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(CRM_BULK_MAX).optional(),
+  count: z.number().int().min(1),
+  change: z.union([
+    z.strictObject({ stageId: z.string().min(1).max(64) }),
+    z.strictObject({ ownerId: z.string().min(1).max(64).nullable() }),
+    z.strictObject({ addTag: z.string().trim().min(1).max(40) }),
+    z.strictObject({ removeTag: z.string().trim().min(1).max(40) }),
+    z.strictObject({ isDeleted: z.literal(true) }),
+  ]),
+});
+export type TCrmBulkContactsRequest = z.input<typeof crmBulkContactsSchema>;
+/** How many it was done to. */
+export type TCrmBulkResult = { count: number };
+
 /** How many contacts one import request brings; a long file takes several. */
 export const CRM_IMPORT_ROWS = 1000;
 /** Rows are checked one by one, so a bad one does not hold up the rest. */

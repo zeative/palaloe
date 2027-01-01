@@ -54,6 +54,7 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   // Everyone's number in one file.
   contactsExport: guarded("contacts"),
   contactsImport: of("contacts"),
+  contactsBulk: of("contacts"),
   contactsOnPhone: guarded("connections"),
   contactChat: of("inbox"),
   contactPicture: anyoneSees("contacts"),

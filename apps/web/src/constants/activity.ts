@@ -111,6 +111,9 @@ const SAYS: Record<
   contact_deleted: ({ about }) => ({
     text: t("deleted {name}", { name: about }),
   }),
+  contacts_deleted: ({ note }) => ({
+    text: tn(Number(note) || 0, "deleted {n} contact", "deleted {n} contacts"),
+  }),
   company_deleted: ({ about }) => ({
     text: t("deleted the company {name}", { name: about }),
   }),

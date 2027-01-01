@@ -266,14 +266,20 @@ export function useReact(chatId: string) {
   });
 }
 
-type THandling = { status: TCrmConversationStatus; assignedTo?: string | null };
+export type THandling = {
+  status: TCrmConversationStatus;
+  assignedTo?: string | null;
+};
+export const putHandling = (id: string, handling: THandling) =>
+  request("patch", crm.conversationStatus(id), handling);
+export const putRead = (id: string) =>
+  request("post", crm.conversationRead(id));
 
 /** Who has the chat: the AI, a person, or nobody because it has ended. */
 export function useSetHandling(chat: TChat) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (handling: THandling) =>
-      request("patch", crm.conversationStatus(chat.id), handling),
+    mutationFn: (handling: THandling) => putHandling(chat.id, handling),
     onMutate: (handling) => patchChat(client, chat.id, handling),
     onError: (error) => {
       patchChat(client, chat.id, {
@@ -292,7 +298,7 @@ export function useSetHandling(chat: TChat) {
 export function useMarkRead() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => request("post", crm.conversationRead(id)),
+    mutationFn: putRead,
     onMutate: (id) => patchChat(client, id, { unreadCount: 0 }),
     onSettled: () =>
       void client.invalidateQueries({ queryKey: inboxKeys.counts }),

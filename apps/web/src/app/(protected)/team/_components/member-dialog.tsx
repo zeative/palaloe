@@ -9,7 +9,7 @@ import {
 } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AccessStrip } from "@/components/access-strip";
@@ -119,7 +119,7 @@ export function MemberDialog({
     },
   });
 
-  const isOwner = form.watch("role") === OWNER;
+  const isOwner = useWatch({ control: form.control, name: "role" }) === OWNER;
   const access = (id: string | undefined) => {
     const role = roles.find((one) => one.id === id);
     return role ? <AccessStrip access={role.access} className="pt-1" /> : null;
@@ -203,7 +203,7 @@ export function MemberDialog({
                   <FormField
                     control={form.control}
                     name="channels"
-                    render={({ field, fieldState }) => (
+                    render={({ field }) => (
                       <FormItem>
                         <p id="member-channels" className="text-sm font-medium">
                           {t("Channels")}
@@ -213,7 +213,6 @@ export function MemberDialog({
                           value={field.value}
                           onChange={field.onChange}
                           mayHaveAll={user.channels === null}
-                          isWrong={fieldState.invalid}
                         />
                         <FormMessage />
                       </FormItem>

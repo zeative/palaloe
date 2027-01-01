@@ -8,6 +8,7 @@ import { cn } from "@/utils/classname";
 import { ChatAvatar } from "./chat-avatar";
 import { formatListTime, formatWait } from "./format";
 import { Delivery, type TAgentName, summaryOf } from "./message";
+import { type TSelection, isPicking } from "@/hooks/use-selection";
 
 /** How many customer messages nobody has opened or answered. */
 export function UnreadCount({
@@ -47,6 +48,27 @@ function whoSaid(
   return authorName ? `${authorName}: ` : null;
 }
 
+/** Over their face: whether it is chosen, or that it can be. */
+const Tick = ({ isOn, isShown }: { isOn: boolean; isShown: boolean }) => (
+  <span
+    aria-hidden
+    className={cn(
+      "absolute inset-0 grid place-items-center rounded-full transition-opacity duration-(--duration-fast)",
+      isOn
+        ? "bg-foreground text-background"
+        : "bg-sidebar/80 text-muted-foreground backdrop-blur-[2px]",
+      isShown
+        ? "opacity-100"
+        : "opacity-0 [@media(hover:hover)]:[[data-pick]:hover>&]:opacity-100",
+    )}
+  >
+    <Icon
+      icon={isOn ? "solar:check-linear" : "solar:check-circle-linear"}
+      className="size-5"
+    />
+  </span>
+);
+
 /** One chat in the list: who, what they last said, and whether it needs you. */
 export function ConversationRow({
   chat,
@@ -54,6 +76,7 @@ export function ConversationRow({
   showAccount,
   agentName = () => t("You"),
   active,
+  selection,
   onOpen,
   ...props
 }: Omit<React.ComponentProps<"button">, "onClick" | "className"> & {
@@ -64,6 +87,8 @@ export function ConversationRow({
   showAccount: boolean;
   agentName?: TAgentName;
   active: boolean;
+  /** Left out for whoever may not answer. */
+  selection?: TSelection;
   onOpen: () => void;
 }) {
   const name = chat.contact?.name ?? t("Unknown");
@@ -78,36 +103,49 @@ export function ConversationRow({
     chat.status !== "RESOLVED";
   const preview = last ? summaryOf(last) : "";
   const ended = chat.status === "RESOLVED";
+  const isChoosing = !!selection?.isOn;
+  const isChosen = !!selection?.has(chat.id);
 
   return (
     <button
       type="button"
       {...props}
-      onClick={onOpen}
+      onClick={(event) =>
+        selection && (isChoosing || isPicking(event))
+          ? selection.toggle(chat.id, event.shiftKey)
+          : onOpen()
+      }
       aria-current={active ? "true" : undefined}
+      aria-pressed={isChoosing ? isChosen : undefined}
       className={cn(
-        "focus-visible:ring-sidebar-ring/50 active:bg-sidebar-accent grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
-        active
-          ? "bg-background shadow-lift dark:bg-sidebar-accent"
-          : "data-[state=open]:bg-sidebar-accent/60 hover:bg-sidebar-accent/60",
+        "group/chat focus-visible:ring-sidebar-ring/50 active:bg-sidebar-accent grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 focus-visible:outline-none",
+        isChoosing && "select-none",
+        isChosen
+          ? "bg-sidebar-accent"
+          : active
+            ? "bg-background shadow-lift dark:bg-sidebar-accent"
+            : "data-[state=open]:bg-sidebar-accent/60 hover:bg-sidebar-accent/60",
       )}
     >
-      <ChatAvatar
-        name={name}
-        src={chat.contact?.avatarUrl}
-        isGroup={isGroup}
-        from={
-          showChannel
-            ? {
-                type: chat.platform,
-                externalChannelId: chat.channel?.externalChannelId,
-              }
-            : undefined
-        }
-        size={44}
-        className="max-md:size-13! max-md:text-lg!"
-        ring={active ? "ring-background dark:ring-sidebar-accent" : undefined}
-      />
+      <span data-pick className="relative grid place-items-center">
+        <ChatAvatar
+          name={name}
+          src={chat.contact?.avatarUrl}
+          isGroup={isGroup}
+          from={
+            showChannel
+              ? {
+                  type: chat.platform,
+                  externalChannelId: chat.channel?.externalChannelId,
+                }
+              : undefined
+          }
+          size={44}
+          className="max-md:size-13! max-md:text-lg!"
+          ring={active ? "ring-background dark:ring-sidebar-accent" : undefined}
+        />
+        {selection ? <Tick isOn={isChosen} isShown={isChoosing} /> : null}
+      </span>
 
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">

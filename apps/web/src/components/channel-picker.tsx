@@ -24,7 +24,6 @@ export function ChannelPicker({
   value,
   onChange,
   mayHaveAll,
-  isWrong,
   labelledBy,
 }: {
   id?: string;
@@ -32,7 +31,6 @@ export function ChannelPicker({
   onChange: (value: string[] | null) => void;
   /** Nobody gives away more than they have. */
   mayHaveAll: boolean;
-  isWrong?: boolean;
   labelledBy?: string;
 }) {
   const { data = [] } = useChannels();
@@ -52,7 +50,6 @@ export function ChannelPicker({
       id={id}
       role="group"
       aria-labelledby={labelledBy}
-      aria-invalid={isWrong}
       className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto"
     >
       {mayHaveAll ? (

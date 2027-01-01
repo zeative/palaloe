@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { PLATFORM_META } from "@/constants/platforms";
 import { useListParams } from "@/hooks/use-list-params";
+import { useSelection } from "@/hooks/use-selection";
+import { useMay } from "@/stores/auth";
 import { t } from "@/i18n";
 import { useContactChoice } from "@/services/channels";
 import { useTeam } from "@/components/inbox/handler";
@@ -33,6 +35,7 @@ import type { ContactRow } from "../_types/contact";
 import DialogContacts, { type IContactsRef } from "./dialogs";
 import { PeopleOrCompanies } from "./people-or-companies";
 import { ContactsTable } from "./table/contacts-table";
+import { ContactsSelection } from "./contacts-selection";
 import type { ContactCategoryFilter, ContactChannel } from "./contact-shared";
 
 const SEARCH_KEYS = [
@@ -140,6 +143,16 @@ export default function Container({
     sortContact.mutate({ id: contact.id, stageId });
   };
 
+  // On every page of what is listed now, and gone once that is another list.
+  const mayChange = useMay()("contacts", "edit");
+  const listQuery = getParams({ ...effectiveParams, page: undefined });
+  const selection = useSelection(
+    rows.map(({ id }) => id),
+    { keeps: true },
+  );
+  const { clear } = selection;
+  useEffect(clear, [listQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const openAdd = () => dialogRef.current?.openDialogAdd();
   const openImport = () => dialogRef.current?.openDialogImport();
   const exportHref = `${PROXY_PREFIX}${apiUrl.crm.contactsExport}?${getParams(effectiveParams)}`;
@@ -188,6 +201,16 @@ export default function Container({
                       aria-hidden
                     />
                     {t("Import")}
+                  </DropdownMenuItem>
+                ) : null}
+                {totalData > 0 && mayChange ? (
+                  <DropdownMenuItem onSelect={selection.start}>
+                    <Icon
+                      icon="solar:check-square-linear"
+                      className="size-4"
+                      aria-hidden
+                    />
+                    {t("Select")}
                   </DropdownMenuItem>
                 ) : null}
                 {totalData > 0 ? (
@@ -327,6 +350,7 @@ export default function Container({
             loading={isLoading}
             busy={isFetching}
             highlightId={highlightId}
+            selection={mayChange ? selection : undefined}
             onOpen={(c) => router.push(`/contacts/${c.id}`)}
             onDelete={(c) => dialogRef.current?.openDialogDelete(c)}
             onStage={(contact, stageId) => void moveTo(contact, stageId)}
@@ -339,6 +363,13 @@ export default function Container({
             disabled={isFetching}
             onPage={setPage}
           />
+          {selection.isOn ? (
+            <ContactsSelection
+              selection={selection}
+              total={totalData}
+              query={listQuery}
+            />
+          ) : null}
         </>
       )}
 
