@@ -234,16 +234,37 @@ async function launch(): Promise<TRunning> {
   );
 }
 
+/** Our own line in it (apps/api/engine, voice_unplayed.go), without a number in it. */
+function passOn(line: string) {
+  if (!/^\{"unplayed"/.test(line)) return;
+  try {
+    const { unplayed, first, rate, ms } = JSON.parse(line);
+    log.warn("A call has sound that cannot be played", {
+      why: unplayed,
+      first: Number(first).toString(16),
+      rate,
+      ms,
+    });
+  } catch {
+    // Cut off in the middle.
+  }
+}
+
 /**
  * Its lines name phone numbers, so they do not go into our log. Only the last
  * one is kept, for when it is why it stopped, and without the numbers.
  */
 function listen(stream: ReadableStream<Uint8Array>): () => string {
   let last = "";
+  let line = "";
   const decoder = new TextDecoder();
   void (async () => {
     for await (const piece of stream) {
-      last = `${last}${decoder.decode(piece, { stream: true })}`.slice(-1_000);
+      const words = decoder.decode(piece, { stream: true });
+      last = `${last}${words}`.slice(-1_000);
+      const lines = `${line}${words}`.split("\n");
+      line = (lines.pop() ?? "").slice(-1_000);
+      for (const one of lines) passOn(one);
     }
   })().catch(() => undefined);
   return () =>
