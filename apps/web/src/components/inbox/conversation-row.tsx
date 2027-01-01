@@ -62,10 +62,11 @@ const Tick = ({ isOn, isShown }: { isOn: boolean; isShown: boolean }) => (
         : "opacity-0 [@media(hover:hover)]:[[data-pick]:hover>&]:opacity-100",
     )}
   >
-    <Icon
-      icon={isOn ? "solar:check-linear" : "solar:check-circle-linear"}
-      className="size-5"
-    />
+    {isOn ? (
+      <Icon icon="solar:check-linear" className="size-5" />
+    ) : (
+      <span className="border-subtle-foreground size-5 rounded-full border-[1.5px]" />
+    )}
   </span>
 );
 

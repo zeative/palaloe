@@ -267,7 +267,7 @@ describe("a linked number's chats", () => {
     expect((await messages(chat.id)).at(-1)?.deliveryStatus).toBe("READ");
   });
 
-  test("have no 24-hour window, and no campaigns", async () => {
+  test("have no 24-hour window, and take campaigns", async () => {
     const { device } = await link();
     const old = new Date(Date.now() - 72 * 3_600_000).toISOString();
     await message(device, { id: "A1", body: "Hi", timestamp: old });
@@ -278,11 +278,11 @@ describe("a linked number's chats", () => {
       { content: "Sorry, late", senderType: "AGENT" }
     );
     expect(reply.status).toBe(201);
-    const preview = await owner(
+    const preview = await owner<{ count: number; strangers: number }>(
       "GET",
       `${crm.broadcastPreview}?channelId=${chat?.channelId}`
     );
-    expect(preview.status).toBe(422);
+    expect(preview.content).toMatchObject({ count: 1, strangers: 0 });
   });
 
   test("what is written or read on the phone counts here too", async () => {
