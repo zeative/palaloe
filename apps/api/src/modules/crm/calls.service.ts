@@ -67,6 +67,8 @@ const AI_PREPARES_MS = 2_800;
 const EARLY = 167;
 /** By then somebody was heard, or the sound does not get here. */
 const DEAF_MS = 15_000;
+/** A word is more frames than this; less is a crackle. */
+const SOME = 8;
 /** What it says last is heard to the end. */
 const GOODBYE_MS = 1_500;
 /** By then it is no question any more. */
@@ -129,7 +131,8 @@ type TLive = {
   talker: TTalker | null;
   /** The AI, getting ready to pick up. */
   ready: TAiTalker | null;
-  isHeard: boolean;
+  /** What came of their sound, in frames: how many, and how many were not silence. */
+  sound: { frames: number; loud: number };
   timers: Set<ReturnType<typeof setTimeout>>;
   /** Nobody is told of it: calls are off on this account. */
   isQuiet: boolean;
@@ -220,7 +223,7 @@ async function begin(
     ),
     talker: null,
     ready: null,
-    isHeard: false,
+    sound: { frames: 0, loud: 0 },
     timers: new Set(),
     isQuiet: input.isQuiet ?? false,
     about: input.about ?? null,
@@ -306,7 +309,8 @@ function prepare(one: TLive) {
 const handlers = (one: TLive): TLineHandlers => ({
   heard: (frame) => {
     const { talker } = one;
-    one.isHeard ||= frame.some((sample) => Math.abs(sample) > 200);
+    one.sound.frames++;
+    if (frame.some((sample) => Math.abs(sample) > 200)) one.sound.loud++;
     if (talker?.kind === "person") talker.play?.(bytesOf(frame));
     else if (talker?.voice) talker.voice.hear(frame);
     // Their "halo?" while it gets ready is heard as well.
@@ -319,7 +323,9 @@ const handlers = (one: TLive): TLineHandlers => ({
     one.mouth.start();
     tell(one);
     after(one, DEAF_MS, () => {
-      if (!one.isHeard) log.warn("Nothing is heard on a call");
+      if (one.sound.loud < SOME) {
+        log.warn("Nothing is heard on a call", { ...one.sound });
+      }
     });
     if (one.talker?.kind !== "ai") return;
     if (!one.talker.isBriefed) void brief(one, one.talker);
@@ -698,6 +704,9 @@ async function end(one: TLive, outcome: TCallOutcome): Promise<void> {
   giveBack(one);
   void one.line?.hangUp();
   tell(one);
+  if (call.answeredAt) {
+    log.info("A call is over", { seconds: kept.seconds, ...one.sound });
+  }
   if (one.waits.length > 0) {
     const usual = (part: 0 | 1) => {
       const all = one.waits.map((wait) => wait[part]).toSorted((a, b) => a - b);
