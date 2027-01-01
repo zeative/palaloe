@@ -446,7 +446,7 @@ export const openSendSchema = z
         variables: z.record(z.string(), z.string().max(1024)).default({}),
       })
       .describe(
-        "An approved WhatsApp template, for whoever has not written for a day"
+        "A WhatsApp template, for whoever has not written for a day. Meta has to have approved it, except on a number linked by its QR code"
       ),
   })
   .partial()

@@ -33,6 +33,10 @@ const COUNTER: Record<CrmRecipientStatus, string | null> = {
 export type TAudienceFilter = {
   channelId: string;
   channelType: "WHATSAPP" | "INSTAGRAM";
+  /** Linked by its QR code: it reaches anyone, and can be told not to. */
+  viaPhone: boolean;
+  /** Only whoever wrote to this number before. */
+  onlyKnown: boolean;
   filterStages: string[];
   filterTags: string[];
   /**
@@ -42,6 +46,11 @@ export type TAudienceFilter = {
    */
   windowStart: Date | null;
 };
+
+const wroteTo = (channelId: string) => ({
+  channelId,
+  lastInboundAt: { not: null },
+});
 
 /**
  * Who a filtered campaign reaches: contacts the channel can address, with
@@ -56,11 +65,19 @@ export function audienceWhere(
     ...(filter.channelType === "WHATSAPP"
       ? {
           isGroup: false,
-          // Meta does not know the addresses that come with a QR-linked number.
           OR: [
             { noWhatsapp: { not: null } },
-            { waUserId: { not: null }, NOT: { waUserId: { contains: "@" } } },
+            // An address without a number behind it works only where it came from.
+            filter.viaPhone
+              ? { conversations: { some: { channelId: filter.channelId } } }
+              : {
+                  waUserId: { not: null },
+                  NOT: { waUserId: { contains: "@" } },
+                },
           ],
+          ...(filter.viaPhone && filter.onlyKnown
+            ? { conversations: { some: wroteTo(filter.channelId) } }
+            : {}),
         }
       : {
           instagramId: { not: null },
@@ -122,6 +139,20 @@ export async function findContactsByPhones(phones: string[]) {
     );
   }
   return found;
+}
+
+/** How many of these numbers have written to this account before. */
+export async function countKnown(channelId: string, phones: string[]) {
+  let known = 0;
+  for (let i = 0; i < phones.length; i += RECIPIENT_CHUNK) {
+    known += await prisma.crmContact.count({
+      where: {
+        noWhatsapp: { in: phones.slice(i, i + RECIPIENT_CHUNK) },
+        conversations: { some: wroteTo(channelId) },
+      },
+    });
+  }
+  return known;
 }
 
 export async function createContacts(
@@ -235,9 +266,9 @@ export async function listDue(now: Date) {
       status: { in: ["QUEUED", "RUNNING"] },
       OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
     },
-    select: { id: true },
+    select: { id: true, channelId: true },
     orderBy: { createdAt: "asc" },
-    take: 10,
+    take: 500,
   });
 }
 

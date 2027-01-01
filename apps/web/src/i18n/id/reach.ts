@@ -270,4 +270,10 @@ export const reach: TWords = {
     "Instagram tidak punya tebal atau miring: * dan _ tampil apa adanya.",
   price: "harga",
   "order|a word a customer may write": "pesan",
+  "Whoever wrote before": "Yang pernah menulis",
+  "{n} hours": "{n} jam",
+  "Only who wrote to this number before":
+    "Hanya yang pernah menulis ke nomor ini",
+  "{n} never wrote to this number. WhatsApp can block it for writing to them.":
+    "{n} orang belum pernah menulis ke nomor ini. WhatsApp bisa memblokir nomor karena menulis ke mereka.",
 };

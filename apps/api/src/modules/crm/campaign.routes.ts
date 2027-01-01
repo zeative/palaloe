@@ -69,10 +69,7 @@ router.post(
   paths.broadcastPreviewImport,
   withBody(crmPreviewImportSchema),
   async (c) =>
-    send(
-      c,
-      await Broadcasts.previewImport(bodyOf(c, crmPreviewImportSchema).contacts)
-    )
+    send(c, await Broadcasts.previewImport(bodyOf(c, crmPreviewImportSchema)))
 );
 router.get(
   paths.broadcasts,

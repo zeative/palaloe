@@ -575,8 +575,6 @@ export const server: Record<string, string> = {
     "Meta sudah mengenal template ini: nama, bahasa, dan channel-nya tetap",
   "A campaign is still sending with this template. Finish or cancel it first.":
     "Masih ada kampanye yang memakai template ini. Selesaikan atau batalkan dulu.",
-  "Instagram templates are not reviewed: use it in a campaign as it is":
-    "Template Instagram tidak diperiksa: langsung pakai di kampanye",
   "This template has already been submitted": "Template ini sudah diajukan",
   "Meta did not accept the template: {error}":
     "Meta menolak template-nya: {error}",
@@ -960,4 +958,11 @@ export const server: Record<string, string> = {
   "WhatsApp closed the connection. Link the number again.":
     "WhatsApp memutus koneksinya. Sambungkan lagi nomornya.",
   " until {when}": " sampai {when}",
+  "Several messages in a row did not go out. See why below.":
+    "Beberapa pesan berturut-turut tidak terkirim. Lihat alasannya di bawah.",
+  "Nobody has to review this template: use it in a campaign as it is":
+    "Template ini tidak perlu diperiksa: langsung pakai di kampanye",
+  "WhatsApp keeps this number from starting new chats for now. They have to write first.":
+    "WhatsApp sedang menahan nomor ini memulai chat baru. Mereka harus menulis dulu.",
+  "This number is not on WhatsApp": "Nomor ini tidak ada di WhatsApp",
 };

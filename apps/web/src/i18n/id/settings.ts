@@ -373,10 +373,7 @@ export const settings: TWords = {
   "Replies go through Seller Centre, and Shopee allows no AI replies.":
     "Balasan lewat Seller Centre, dan Shopee tidak mengizinkan balasan AI.",
   "Scan a QR code": "Scan kode QR",
-  "Chats only. Takes a minute.": "Hanya chat. Butuh satu menit.",
   "Through Meta": "Lewat Meta",
-  "With campaigns. Takes an hour or so.":
-    "Bisa kampanye. Butuh sekitar satu jam.",
   "Back to the two ways": "Kembali ke dua pilihan tadi",
   "Your role cannot see or change these keys.":
     "Peran Anda tidak bisa melihat atau mengubah key ini.",
@@ -605,4 +602,7 @@ export const settings: TWords = {
   "Nothing? <b>Publish</b> the app at Meta. It asks for a privacy policy: <policy>make yours here</policy>.":
     "Tidak ada yang masuk? <b>Publish</b> aplikasinya di Meta. Meta meminta kebijakan privasi: <policy>buat di sini</policy>.",
   "Owner|who may do everything": "Pemilik",
+  "Takes a minute. Not WhatsApp's official way.":
+    "Semenit selesai. Bukan cara resmi WhatsApp.",
+  "The official way. Takes an hour or so.": "Cara resmi. Sekitar satu jam.",
 };

@@ -8,6 +8,7 @@ import { type Failure, fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
 import { whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
+import { addressOf } from "$pkg/whatsapp-web";
 import * as AiSettingsRepository from "./ai-settings.repository";
 import * as Automations from "./automation.engine";
 import * as ContactRepository from "./contact.repository";
@@ -212,7 +213,7 @@ export async function openChat(
     ? {
         channelId: phone.id,
         platform: "WHATSAPP" as const,
-        externalId: `${contact.noWhatsapp}@s.whatsapp.net`,
+        externalId: addressOf(contact.noWhatsapp as string),
       }
     : mailbox
       ? {

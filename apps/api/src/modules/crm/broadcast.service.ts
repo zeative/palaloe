@@ -1,14 +1,16 @@
 import {
   CRM_REPLY_WINDOW_MS,
   type crmCreateBroadcastSchema,
+  type crmPreviewImportSchema,
   formatWhatsappNumber,
+  isReviewed,
   isViaPhone,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import * as Activity from "$modules/activity/service";
-import { isLive } from "$pkg/connections";
+import { whyNoCampaign } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as BroadcastQueue from "./broadcast.queue";
 import * as BroadcastRepository from "./broadcast.repository";
@@ -55,30 +57,34 @@ async function withAuthors(rows: TBroadcastRow[]) {
   });
 }
 
-/**
- * Campaigns go out through Meta: not to a marketplace, and not from the sample
- * shop, which has nobody behind it. Never from a number linked by its QR code
- * either: writing to many at once is what WhatsApp bans those for.
- */
+/** Not to a marketplace, and not from the sample shop, which has nobody behind it. */
 function isCampaignChannel<
   T extends { id: string; type: string; externalChannelId: string },
 >(channel: T): channel is T & { type: "WHATSAPP" | "INSTAGRAM" } {
   return (
     (channel.type === "WHATSAPP" || channel.type === "INSTAGRAM") &&
-    !isViaPhone(channel) &&
     !isSample(channel.id)
   );
 }
 
 function audienceFilter(
-  channel: { id: string; type: "WHATSAPP" | "INSTAGRAM" },
-  filterStages: string[],
-  filterTags: string[],
+  channel: {
+    id: string;
+    type: "WHATSAPP" | "INSTAGRAM";
+    externalChannelId: string;
+  },
+  {
+    filterStages,
+    filterTags,
+    onlyKnown,
+  }: { filterStages: string[]; filterTags: string[]; onlyKnown: boolean },
   windowStart: Date | null = null
 ): BroadcastRepository.TAudienceFilter {
   return {
     channelId: channel.id,
     channelType: channel.type,
+    viaPhone: isViaPhone(channel),
+    onlyKnown,
     filterStages,
     filterTags,
     windowStart,
@@ -93,24 +99,29 @@ export async function preview(
     return UNPROCESSABLE("Pick a WhatsApp or Instagram channel", "channelId");
   }
   const where = BroadcastRepository.audienceWhere(
-    audienceFilter(channel, query.filterStages, query.filterTags)
+    audienceFilter(channel, query)
   );
   const [count, sample] = await Promise.all([
     BroadcastRepository.countAudience(where),
     BroadcastRepository.sampleAudience(where),
   ]);
+  if (isViaPhone(channel)) {
+    const known = query.onlyKnown
+      ? count
+      : await BroadcastRepository.countAudience(
+          BroadcastRepository.audienceWhere(
+            audienceFilter(channel, { ...query, onlyKnown: true })
+          )
+        );
+    return ok({ count, strangers: count - known, preview: sample });
+  }
   if (channel.type === "WHATSAPP") {
     return ok({ count, preview: sample });
   }
   // Instagram: who the campaign is made for, and who it can reach right now.
   const reachable = await BroadcastRepository.countAudience(
     BroadcastRepository.audienceWhere(
-      audienceFilter(
-        channel,
-        query.filterStages,
-        query.filterTags,
-        new Date(Date.now() - CRM_REPLY_WINDOW_MS)
-      )
+      audienceFilter(channel, query, new Date(Date.now() - CRM_REPLY_WINDOW_MS))
     )
   );
   return ok({
@@ -130,20 +141,27 @@ function uniqueByPhone(contacts: { phone: string; name: string | null }[]) {
   return byPhone;
 }
 
-export async function previewImport(
-  contacts: {
-    phone: string;
-    name: string | null;
-  }[]
-): Promise<Result<unknown>> {
+export async function previewImport({
+  contacts,
+  channelId,
+}: z.output<typeof crmPreviewImportSchema>): Promise<Result<unknown>> {
   const byPhone = uniqueByPhone(contacts);
-  const matched = await BroadcastRepository.findContactsByPhones([
-    ...byPhone.keys(),
+  const phones = [...byPhone.keys()];
+  const [matched, channel] = await Promise.all([
+    BroadcastRepository.findContactsByPhones(phones),
+    channelId ? ChannelRepository.findById(channelId) : null,
   ]);
   return ok({
     total: byPhone.size,
     matched: matched.length,
     newPhones: byPhone.size - matched.length,
+    ...(channel && isViaPhone(channel)
+      ? {
+          strangers:
+            byPhone.size -
+            (await BroadcastRepository.countKnown(channel.id, phones)),
+        }
+      : {}),
   });
 }
 
@@ -182,7 +200,7 @@ export async function create(
   if (!isCampaignChannel(channel)) {
     return UNPROCESSABLE("Pick a WhatsApp or Instagram channel", "channelId");
   }
-  if (channel.type === "WHATSAPP" && template.status !== "APPROVED") {
+  if (isReviewed(channel) && template.status !== "APPROVED") {
     return UNPROCESSABLE(
       "Meta has not approved this template yet",
       "templateId"
@@ -215,9 +233,7 @@ export async function create(
     imported.length > 0
       ? await importContacts(imported)
       : await BroadcastRepository.listAudience(
-          BroadcastRepository.audienceWhere(
-            audienceFilter(channel, data.filterStages, data.filterTags)
-          )
+          BroadcastRepository.audienceWhere(audienceFilter(channel, data))
         );
   if (audience.length === 0) {
     return UNPROCESSABLE("No contacts match this campaign's recipients");
@@ -235,6 +251,7 @@ export async function create(
       channelId: channel.id,
       filterStages: imported.length > 0 ? [] : data.filterStages,
       filterTags: imported.length > 0 ? [] : data.filterTags,
+      onlyKnown: imported.length === 0 && isViaPhone(channel) && data.onlyKnown,
       variableMapping: mapping,
       status: "DRAFT",
       scheduledAt: data.scheduledAt ?? null,
@@ -284,20 +301,18 @@ export async function start(id: string): Promise<Result<unknown>> {
   if (!template) {
     return UNPROCESSABLE("The campaign's template was deleted");
   }
-  const whatsapp = row.channel.type === "WHATSAPP";
-  if (whatsapp && template.status !== "APPROVED") {
+  if (isReviewed(row.channel) && template.status !== "APPROVED") {
     return UNPROCESSABLE(
       `The template is ${template.status.toLowerCase()} on Meta, not approved`
     );
   }
-  if (!isLive(row.channel)) {
-    return UNPROCESSABLE(`${row.channel.name} is not connected`);
-  }
+  const trouble = whyNoCampaign(row.channel);
+  if (trouble) return UNPROCESSABLE(trouble);
 
   const started = await BroadcastRepository.transition(
     id,
     ["DRAFT", "PAUSED"],
-    { status: "QUEUED" }
+    { status: "QUEUED", problem: null }
   );
   if (!started) return CONFLICT("The campaign changed meanwhile; reload it");
   BroadcastQueue.kick();

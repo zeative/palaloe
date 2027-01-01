@@ -454,6 +454,13 @@ export const CRM_BROADCAST_STATUSES = [
 ] as const;
 export type TCrmBroadcastStatus = (typeof CRM_BROADCAST_STATUSES)[number];
 
+/**
+ * Seconds between two messages of a campaign from a number linked by its QR code.
+ * WhatsApp blocks those for writing to many who never wrote to them, so these people
+ * get theirs a good deal slower.
+ */
+export const CRM_PHONE_PACE = { known: 6, stranger: 20 } as const;
+
 export const CRM_RECIPIENT_STATUSES = [
   "PENDING",
   "SENT",
@@ -757,6 +764,8 @@ const crmImportedContactSchema = z.object({
 
 export const crmPreviewImportSchema = z.strictObject({
   contacts: z.array(crmImportedContactSchema).min(1).max(10_000),
+  /** Where it goes out from: a number linked by its QR code is told of strangers. */
+  channelId: z.string().trim().min(1).max(64).optional(),
 });
 export type TCrmPreviewImportRequest = z.input<typeof crmPreviewImportSchema>;
 
@@ -767,6 +776,8 @@ export const crmCreateBroadcastSchema = z.object({
   filterStages: z.array(z.string().max(64)).max(20).default([]),
   filterTags: crmTagsSchema.default([]),
   importedContacts: z.array(crmImportedContactSchema).max(10_000).optional(),
+  /** From a number linked by its QR code: only whoever wrote to it before. */
+  onlyKnown: z.boolean().default(false),
   /** { variable: "{{contact.name}}" | literal text } */
   variableMapping: z
     .record(

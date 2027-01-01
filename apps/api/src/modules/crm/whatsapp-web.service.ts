@@ -19,6 +19,7 @@ import {
 } from "$pkg/whatsapp-web";
 import * as AiReply from "./ai-reply";
 import * as Automations from "./automation.engine";
+import * as Broadcasts from "./broadcast.service";
 import * as CallEvents from "./call-events";
 import * as ChannelRepository from "./channel.repository";
 import * as ContactRepository from "./contact.repository";
@@ -398,7 +399,10 @@ async function handleReceipt(phone: string, payload: TJson) {
   if (!reached) return;
   // One of a group has read it: that is not yet everyone.
   const next = isGroup(asString(payload.chat_id) ?? "") ? "DELIVERED" : reached;
-  for (const key of keys) await applyStatus(key, next);
+  for (const key of keys) {
+    await Broadcasts.applyWhatsappReceipt(key, next, new Date(), null);
+    await applyStatus(key, next);
+  }
 }
 
 async function handleReaction(phone: string, payload: TJson) {

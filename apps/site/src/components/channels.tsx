@@ -32,7 +32,7 @@ const CHANNELS: {
       true,
       ["Off by default", "Calls off by default"],
       false,
-      false,
+      true,
     ],
   },
   {

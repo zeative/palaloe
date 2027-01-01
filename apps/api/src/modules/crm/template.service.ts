@@ -1,6 +1,6 @@
 import {
   CRM_TEMPLATE_MEDIA,
-  isViaPhone,
+  isReviewed,
   type TCrmSaveTemplate,
   type TCrmTemplateMediaType,
   type TCrmTemplateUploadRequest,
@@ -27,8 +27,8 @@ import {
  * Message templates for campaigns. A WhatsApp template is written here as a
  * draft, submitted to Meta for review, and usable once Meta approves it;
  * Meta's status is pulled back by `sync` (and every few minutes by the
- * scheduler). An Instagram template never leaves Palaloe: Instagram has no
- * template review, so it is usable as soon as it is saved.
+ * scheduler). One for Instagram, or for a number linked by its QR code, never
+ * leaves Palaloe: nobody reviews it, so it is usable as soon as it is saved.
  */
 
 type TTemplateRow = NonNullable<
@@ -225,7 +225,7 @@ export async function create(
   authorId: string
 ): Promise<Result<unknown>> {
   const channel = await ChannelRepository.findById(data.channelId);
-  if (!channel || isSample(channel.id) || isViaPhone(channel)) {
+  if (!channel || isSample(channel.id)) {
     return UNPROCESSABLE("Pick a connected channel", "channelId");
   }
   const name = toTemplateName(data.name);
@@ -255,8 +255,7 @@ export async function update(
 ): Promise<Result<unknown>> {
   const row = await TemplateRepository.findById(id);
   if (!row) return NOT_FOUND();
-  const whatsapp = row.channel.type === "WHATSAPP";
-  if (whatsapp && !EDITABLE.includes(row.status)) {
+  if (isReviewed(row.channel) && !EDITABLE.includes(row.status)) {
     return fail(
       "Meta is reviewing or has approved this template, so it can no longer be edited. Make a new one instead.",
       409
@@ -279,7 +278,7 @@ export async function update(
   }
   if (data.channelId !== row.channelId) {
     const channel = await ChannelRepository.findById(data.channelId);
-    if (!channel || isSample(channel.id) || isViaPhone(channel)) {
+    if (!channel || isSample(channel.id)) {
       return UNPROCESSABLE("Pick a connected channel", "channelId");
     }
   }
@@ -341,9 +340,9 @@ export async function remove(id: string): Promise<Result<unknown>> {
 export async function submit(id: string): Promise<Result<unknown>> {
   const row = await TemplateRepository.findById(id);
   if (!row) return NOT_FOUND();
-  if (row.channel.type !== "WHATSAPP") {
+  if (!isReviewed(row.channel)) {
     return UNPROCESSABLE(
-      "Instagram templates are not reviewed: use it in a campaign as it is"
+      "Nobody has to review this template: use it in a campaign as it is"
     );
   }
   if (!EDITABLE.includes(row.status)) {

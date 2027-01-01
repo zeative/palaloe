@@ -574,13 +574,13 @@ const WAYS = inWords(
         service: "whatsapp-web",
         icon: "brand:whatsapp-qr",
         title: t("Scan a QR code"),
-        about: t("Chats only. Takes a minute."),
+        about: t("Takes a minute. Not WhatsApp's official way."),
       },
       {
         service: "whatsapp",
         icon: "brand:whatsapp-meta",
         title: t("Through Meta"),
-        about: t("With campaigns. Takes an hour or so."),
+        about: t("The official way. Takes an hour or so."),
       },
     ] as const,
 );

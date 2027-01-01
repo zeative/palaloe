@@ -406,8 +406,6 @@ export const inbox: TWords = {
   Soon: "Segera",
   "The AI is off.": "AI mati.",
   "It needs a model to run on.": "AI butuh model untuk berjalan.",
-  "This needs a {name} number through Meta":
-    "Ini butuh nomor {name} lewat Meta",
   "Connect {name} first": "Sambungkan {name} dulu",
   "Open the sample": "Buka contohnya",
   "Sample shop": "Toko contoh",

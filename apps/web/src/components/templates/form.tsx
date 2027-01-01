@@ -1,6 +1,6 @@
 "use client";
 
-import { isViaPhone } from "@palaloe/contracts";
+import { isReviewed } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useGetChannels } from "@/app/(protected)/accounts/_api";
 import { SENDING, type TSendChannel } from "@/components/campaigns/shared";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { AccountItem } from "@/components/campaigns/account-item";
 import { Field } from "@/components/field";
 import { Notice, Page, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -146,8 +147,7 @@ export function TemplateForm({
     rows: 100,
   });
   const channels: Channel[] = (channelsData?.content?.entries || []).filter(
-    (c: Channel) =>
-      c.type === SENDING()[channel].type && !c.sample && !isViaPhone(c),
+    (c: Channel) => c.type === SENDING()[channel].type && !c.sample,
   );
 
   const [initial] = useState(() => toForm(template));
@@ -163,7 +163,10 @@ export function TemplateForm({
   // With one account there is nothing to choose.
   const channelId =
     form.channelId || (channels.length === 1 ? channels[0].id : "");
-  const account = channels.find((c) => c.id === channelId)?.name;
+  const picked = channels.find((c) => c.id === channelId);
+  const account = picked?.name;
+  /** What only Meta asks for, and only Meta's templates have. */
+  const reviewed = !!picked && isReviewed(picked);
   const isPending = createTemplate.isPending || updateTemplate.isPending;
   const isDirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(initial),
@@ -290,7 +293,7 @@ export function TemplateForm({
       headerMediaUrl: media ? form.headerMediaUrl : null,
       headerMediaHandle:
         media && form.headerMediaHandle ? form.headerMediaHandle : null,
-      buttons: form.buttons.filter((button) => button.text),
+      buttons: reviewed ? form.buttons.filter((button) => button.text) : [],
     };
     const done = (message: string, id?: string) => {
       saved.current = true;
@@ -310,7 +313,7 @@ export function TemplateForm({
       createTemplate.mutate(payload, {
         onSuccess: (res: ApiResult<{ id: string }>) =>
           done(
-            onWhatsApp ? t("Saved. Submit it when it's ready.") : t("Saved"),
+            reviewed ? t("Saved. Submit it when it's ready.") : t("Saved"),
             unwrap(res)?.id,
           ),
         onError: (e) => toast.error(errorMessage(e, t("Couldn't save it"))),
@@ -380,7 +383,7 @@ export function TemplateForm({
               headerMediaUrl={form.headerMediaUrl}
               body={fillSamples(form.bodyText, form.bodySample)}
               footer={form.footerText}
-              buttons={form.buttons}
+              buttons={reviewed ? form.buttons : null}
               className="min-h-72 flex-1"
             />
           </div>
@@ -415,7 +418,34 @@ export function TemplateForm({
               aria-invalid={!!errorFor("displayName")}
             />
           </Field>
-          {onWhatsApp ? (
+          {channels.length !== 1 && !channelsLoading ? (
+            <Field
+              id="channelId"
+              label={t("Sent from")}
+              error={errorFor("channelId")}
+            >
+              <Select
+                value={channelId}
+                onValueChange={(v) => {
+                  set("channelId", v);
+                  touch("channelId");
+                }}
+              >
+                <SelectTrigger
+                  id="channelId"
+                  aria-invalid={!!errorFor("channelId")}
+                >
+                  <SelectValue placeholder={t("Pick an account")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {channels.map((c) => (
+                    <AccountItem key={c.id} account={c} />
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
+          {reviewed ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="category" label={t("Category")}>
                 <Select
@@ -452,35 +482,6 @@ export function TemplateForm({
                 </Select>
               </Field>
             </div>
-          ) : null}
-          {channels.length !== 1 && !channelsLoading ? (
-            <Field
-              id="channelId"
-              label={t("Sent from")}
-              error={errorFor("channelId")}
-            >
-              <Select
-                value={channelId}
-                onValueChange={(v) => {
-                  set("channelId", v);
-                  touch("channelId");
-                }}
-              >
-                <SelectTrigger
-                  id="channelId"
-                  aria-invalid={!!errorFor("channelId")}
-                >
-                  <SelectValue placeholder={t("Pick an account")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {channels.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
           ) : null}
         </Section>
 
@@ -625,8 +626,16 @@ export function TemplateForm({
         </Section>
 
         {onWhatsApp ? (
-          <Section title={t("Footer and buttons")} bodyClassName="gap-4">
-            <Field id="footerText" label={t("Footer")} optional>
+          <Section
+            title={reviewed ? t("Footer and buttons") : t("Footer")}
+            bodyClassName="gap-4"
+          >
+            <Field
+              id="footerText"
+              label={t("Footer")}
+              hideLabel={!reviewed}
+              optional={reviewed}
+            >
               <Input
                 id="footerText"
                 value={form.footerText}
@@ -635,7 +644,7 @@ export function TemplateForm({
                 maxLength={SHORT_LIMIT}
               />
             </Field>
-            <div className="flex flex-col gap-2">
+            <div className={cn("flex flex-col gap-2", !reviewed && "hidden")}>
               {form.buttons.map((button, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Icon

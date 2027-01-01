@@ -10,6 +10,8 @@ const { APP_PORT, APP_BASIC_AUTH, APP_HOST } = process.env;
 const devices = new Map<string, { jid: string; name: string }>();
 const calls: { at: string; device: string | null; body: unknown }[] = [];
 let sent = 0;
+/** What WhatsApp says to every message, until it is told otherwise. */
+let refusal: { status: number; code: string } | null = null;
 /** The one call there can be: what is said into it comes back. */
 let phoneCall: { call_id: string; state: string } | null = null;
 let earpiece: Bun.ServerWebSocket<unknown> | null = null;
@@ -77,6 +79,12 @@ Bun.serve({
     if (pathname === "/test/scan") {
       const scan = body as { device: string; jid: string; name: string };
       devices.set(scan.device, scan);
+      return answer(null);
+    }
+    if (pathname === "/test/refuse") {
+      refusal = (body as { status?: number }).status
+        ? (body as typeof refusal)
+        : null;
       return answer(null);
     }
     calls.push({ at, device, body });
@@ -156,6 +164,13 @@ Bun.serve({
     if (pathname === "/group/info") {
       const id = new URL(request.url).searchParams.get("group_id");
       return answer({ jid: id, name: "Reseller Bandung" });
+    }
+    if (pathname.startsWith("/send/") && pathname !== "/send/chat-presence") {
+      if (refusal) return answer(null, refusal.status, refusal.code);
+      // Nobody is on WhatsApp under these.
+      const { phone } = body as { phone: string };
+      if (phone.startsWith("6285550404"))
+        return answer(null, 400, "INVALID_JID");
     }
     return answer({ message_id: `SENT${++sent}` });
   },

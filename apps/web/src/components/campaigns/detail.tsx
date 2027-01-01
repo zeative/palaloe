@@ -323,7 +323,11 @@ function Details({ campaign }: { campaign: Campaign }) {
       </DetailRow>
       <DetailRow label={t("Audience")}>
         {stages.length + tags.length === 0 ? (
-          t("Everyone")
+          campaign.onlyKnown ? (
+            t("Whoever wrote before")
+          ) : (
+            t("Everyone")
+          )
         ) : (
           <span className="flex flex-wrap justify-end gap-1">
             {stages.map((id) => (
@@ -378,7 +382,15 @@ function StateNotice({
   if (status === "FAILED")
     return (
       <Notice tone="danger" role="alert">
-        {t("Sending stopped on an error.")}
+        {campaign.problem
+          ? said(campaign.problem)
+          : t("Sending stopped on an error.")}
+      </Notice>
+    );
+  if (status === "PAUSED" && campaign.problem)
+    return (
+      <Notice tone="danger" role="alert">
+        {said(campaign.problem)}
       </Notice>
     );
   if (status === "DRAFT")

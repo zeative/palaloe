@@ -219,7 +219,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 
 | | Chats | AI answers | Also |
 |---|:---:|:---:|---|
-| **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, calls (experimental). Not Meta's official way |
+| **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, campaigns, calls (experimental). Not Meta's official way |
 | **WhatsApp**, through Meta | ✓ | ✓ | Campaigns, templates, reply buttons, calls |
 | **Instagram** | ✓ | ✓ | Comments answered by DM, campaigns |
 | **TikTok** | ✓ | ✓ | Comments answered, by DM where TikTok allows it |

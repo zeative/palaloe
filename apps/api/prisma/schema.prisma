@@ -844,9 +844,13 @@ model CrmBroadcast {
   channelId       String
   filterStages    String[]           @default([])
   filterTags      String[]           @default([])
+  /// Only whoever wrote to the number before; for one linked by its QR code.
+  onlyKnown       Boolean            @default(false)
   /// { variable: "{{contact.name}}" | literal text }
   variableMapping Json?
   status          CrmBroadcastStatus @default(DRAFT)
+  /// Why it paused or stopped by itself, in words; null when a person did it.
+  problem         String?
   totalRecipients Int                @default(0)
   /// Recipients whose latest status is SENT (not yet delivered).
   sentCount       Int                @default(0)

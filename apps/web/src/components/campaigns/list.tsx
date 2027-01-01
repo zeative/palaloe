@@ -1,5 +1,6 @@
 "use client";
 
+import { isReviewed } from "@palaloe/contracts";
 import { AddButton } from "@/components/add-button";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
 } from "@/components/onboarding/connect-first";
 import { Page, RefreshFailed } from "@/components/page";
 import { Time } from "@/components/time";
+import { isUsable, type Template } from "@/components/templates/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenuItem,
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { t, tn } from "@/i18n";
 import { useGetBroadcasts } from "@/services/campaigns";
+import { isOffered, useChannels } from "@/services/channels";
 import { useGetTemplates } from "@/services/templates";
 import { percent } from "@/utils/format";
 import {
@@ -219,13 +222,13 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
   // Until they are in, assume the best: the wrong hint would only flash.
   const hasTemplate =
     !templates?.content ||
-    (
-      templates.content as { status: string; channel?: { type: string } }[]
-    ).some(
-      (template) =>
-        template.channel?.type === type &&
-        (channel === "instagram" || template.status === "APPROVED"),
+    (templates.content as Template[]).some(
+      (template) => template.channel?.type === type && isUsable(template),
     );
+  const { data: numbers } = useChannels();
+  const needsMeta = !numbers?.some(
+    (one) => one.type === type && isOffered(one) && !isReviewed(one),
+  );
   const clearFilters = () => {
     setSearch("");
     setStatus("all");
@@ -258,7 +261,7 @@ export function CampaignList({ channel }: { channel: TSendChannel }) {
             }
             title={t("Start with a template")}
             description={
-              channel === "whatsapp"
+              needsMeta
                 ? t("Campaigns need one that Meta has approved.")
                 : t("It's the message a campaign sends.")
             }

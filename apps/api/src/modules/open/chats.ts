@@ -1,11 +1,13 @@
-import type {
-  openChangeChatSchema,
-  openChatsQuerySchema,
-  openMessagesQuerySchema,
-  openSendSchema,
-  TOpenChat,
-  TOpenList,
-  TOpenMessage,
+import {
+  isViaPhone,
+  type openChangeChatSchema,
+  type openChatsQuerySchema,
+  type openMessagesQuerySchema,
+  type openSendSchema,
+  type TOpenChat,
+  type TOpenList,
+  type TOpenMessage,
+  viaPhoneId,
 } from "@palaloe/contracts";
 import type { z } from "zod";
 import type { CrmContact } from "$generated/prisma/client/client";
@@ -16,13 +18,19 @@ import * as Conversations from "$modules/crm/conversation.service";
 import * as Outbound from "$modules/crm/outbound";
 import * as Realtime from "$modules/crm/realtime";
 import * as Reply from "$modules/crm/reply";
-import { inboxText, sendComponents } from "$modules/crm/template-message";
+import {
+  inboxText,
+  phoneInboxText,
+  phoneText,
+  sendComponents,
+} from "$modules/crm/template-message";
 import { touchConversation } from "$modules/crm/webhook.service";
 import { whyNot } from "$pkg/connections";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
 import { prisma } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
+import { addressOf } from "$pkg/whatsapp-web";
 import { paged } from "./contacts";
 import * as Shapes from "./shapes";
 import * as Who from "./who";
@@ -159,8 +167,13 @@ async function sendTemplate(
     where: {
       OR: [{ name }, { displayName: { equals: name, mode: "insensitive" } }],
       language,
-      status: "APPROVED",
-      channel: { type: "WHATSAPP" },
+      AND: {
+        OR: [
+          { status: "APPROVED", channel: { type: "WHATSAPP" } },
+          // Nobody reviews one of a number linked by its QR code.
+          { channel: { externalChannelId: { startsWith: viaPhoneId("") } } },
+        ],
+      },
     },
     include: { channel: true },
     orderBy: { updatedAt: "desc" },
@@ -184,17 +197,32 @@ async function sendTemplate(
     const message = `The template wants a value for "${built.missing}"`;
     return fail(message, 422, [{ field: "template.variables", message }]);
   }
+  const viaPhone = isViaPhone(channel);
+  const there = viaPhone
+    ? await ConversationRepository.findByChannelAndContact(
+        channel.id,
+        contact.id
+      )
+    : null;
+  const address =
+    there?.externalId ??
+    (viaPhone && contact.noWhatsapp
+      ? addressOf(contact.noWhatsapp)
+      : ((contact.waUserId ?? contact.noWhatsapp) as string));
+  const written = phoneText(template, variables);
   let externalMessageId: string | null;
   try {
-    externalMessageId = await Meta.whatsappSendTemplate(
-      channel.externalChannelId,
-      { phone: contact.noWhatsapp, userId: contact.waUserId },
-      {
-        name: template.name,
-        language: template.language,
-        components: built.components,
-      }
-    );
+    externalMessageId = viaPhone
+      ? await Outbound.sendWritten(channel, address, template, written)
+      : await Meta.whatsappSendTemplate(
+          channel.externalChannelId,
+          { phone: contact.noWhatsapp, userId: contact.waUserId },
+          {
+            name: template.name,
+            language: template.language,
+            components: built.components,
+          }
+        );
   } catch (error) {
     log.warn("A template was refused", Outbound.failureFields(error));
     return fail(`It was not delivered: ${Outbound.failure(error)}`, 422);
@@ -204,7 +232,7 @@ async function sendTemplate(
     channelId: channel.id,
     platform: "WHATSAPP",
     contactId: contact.id,
-    externalId: (contact.waUserId ?? contact.noWhatsapp) as string,
+    externalId: address,
     at,
     sender: "AGENT",
   });
@@ -212,7 +240,9 @@ async function sendTemplate(
     conversationId: conversation.id,
     sender: "AGENT",
     isAutomatic: true,
-    content: inboxText(template, variables, null),
+    content: viaPhone
+      ? phoneInboxText(template, written, null)
+      : inboxText(template, variables, null),
     ...(template.headerMediaUrl && template.headerType !== "TEXT"
       ? {
           mediaUrl: template.headerMediaUrl,
