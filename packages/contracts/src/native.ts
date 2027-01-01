@@ -69,6 +69,19 @@ export type TNativeType = TNative["type"];
 
 type TPrice = { amount: number; currency: string };
 
+export type TCard = {
+  title: string | null;
+  url: string | null;
+  author: string | null;
+  text: string | null;
+  fields: { name: string; text: string; isShort: boolean }[];
+  footer: string | null;
+  /** "#5865f2", of the line beside it. */
+  colour: string | null;
+};
+/** Only one that leads somewhere can be pressed from here. */
+export type TCardButton = { label: string; url: string | null };
+
 /** What can be shown: that, and what only a customer sends. */
 export type TShownNative =
   | {
@@ -91,6 +104,8 @@ export type TShownNative =
       count: number;
       total: TPrice | null;
     }
+  /** What a program lays out on Discord: cards, and buttons under them. */
+  | { type: "cards"; cards: TCard[]; buttons: TCardButton[] }
   | TCallRecord
   /** They were asked whether we may call them, and what they said. */
   | { type: "may-call"; answer: "yes" | "no" | null; until: string | null };
@@ -119,6 +134,19 @@ export function nativeText(native: TShownNative): string {
       return `Product: ${native.title}`;
     case "order":
       return `Order: ${native.count} ${native.count === 1 ? "item" : "items"}`;
+    case "cards":
+      return [
+        ...native.cards.flatMap(({ author, title, text, fields, footer }) => [
+          author,
+          title,
+          text,
+          ...fields.map((field) => `${field.name}: ${field.text}`),
+          footer,
+        ]),
+        ...native.buttons.map(({ label }) => `[${label}]`),
+      ]
+        .filter(Boolean)
+        .join("\n");
     case "call":
       return callText(native);
     case "may-call":

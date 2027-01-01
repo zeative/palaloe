@@ -23,6 +23,7 @@ import {
   wsReconnectDelay,
 } from "@/utils/ws";
 import { applyCall } from "@/services/calls";
+import { readInTrees, refreshTrees } from "@/services/discord";
 import { withMedia } from ".";
 import {
   addMessage,
@@ -65,6 +66,7 @@ function apply(client: QueryClient, event: TLiveEvent) {
           list?.pages.some((page) => page.entries.some((c) => c.id === id)),
         );
       refreshLists(client, isListed);
+      if (event.platform === "DISCORD") refreshTrees(client);
       break;
     }
     case "message_sent": {
@@ -129,11 +131,15 @@ function apply(client: QueryClient, event: TLiveEvent) {
     case "call_changed":
       applyCall(client, event.data.call);
       break;
+    case "servers_changed":
+      refreshTrees(client);
+      break;
     case "channels_changed":
       void client.invalidateQueries({ queryKey: ["channels"] });
       break;
     case "conversation_read":
       patchChat(client, event.data.conversationId, { unreadCount: 0 });
+      readInTrees(client, event.data.conversationId);
       void client.invalidateQueries({ queryKey: inboxKeys.counts });
       break;
     case "ai_typing_start":

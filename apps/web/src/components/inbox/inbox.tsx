@@ -1,6 +1,10 @@
 "use client";
 
-import type { TCrmChannel, TCrmConversationQueue } from "@palaloe/contracts";
+import type {
+  TCrmChannel,
+  TCrmConversationQueue,
+  TDiscordRoom,
+} from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import Link from "next/link";
@@ -30,8 +34,10 @@ import {
   useChatCounts,
   useChats,
   useMarkRead,
+  useUnreadPrivate,
 } from "@/services/inbox";
 import { useChannels } from "@/services/channels";
+import { roomsOfTree, useDiscordTree, useOpenRoom } from "@/services/discord";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSelection } from "@/hooks/use-selection";
 import { useSettled } from "@/hooks/use-settled";
@@ -55,15 +61,24 @@ import { compactCount, formatPeriod } from "./format";
 import { useAgentName } from "./handler";
 import { InboxWelcome } from "./inbox-welcome";
 import { Thread } from "./thread";
+import { Forum } from "./discord/forum";
+import { DiscordTree, isForum, unreadInServers } from "./discord/tree";
 
-const TABS = inWords(
-  (): { value: "all" | TCrmConversationQueue; label: string }[] => [
-    { value: "mine", label: t("Mine") },
-    { value: "unassigned", label: t("Unassigned") },
-    { value: "ai", label: "AI" },
-    { value: "all", label: t("All") },
-  ],
-);
+type TTab = "all" | "rooms" | TCrmConversationQueue;
+type TTabs = { value: TTab; label: string }[];
+const TABS = inWords((): TTabs => [
+  { value: "mine", label: t("Mine") },
+  { value: "unassigned", label: t("Unassigned") },
+  { value: "ai", label: "AI" },
+  { value: "all", label: t("All") },
+]);
+/** A Discord bot is in servers, and people write to it as well: two kinds of list. */
+const DISCORD_TABS = inWords((): TTabs => [
+  { value: "rooms", label: t("Channels|of a Discord server") },
+  { value: "all", label: t("DMs|private chats with a bot") },
+  { value: "mine", label: t("Mine") },
+  { value: "ai", label: "AI" },
+]);
 
 // The grid shows the latest chats, in the same order and filters as the list.
 const GRID_SIZE = 6;
@@ -85,17 +100,20 @@ const useGrid = create<{ grid: boolean; setGrid: (grid: boolean) => void }>()(
 function useInboxUrl() {
   const pathname = usePathname();
   const params = useSearchParams();
-  const queue = params.get("queue");
+  const queue = params.get("queue") as TTab | null;
+  const isAt = (tab: TTab) =>
+    [...TABS(), ...DISCORD_TABS()].some(({ value }) => value === tab);
   return {
     chatId: params.get("chat"),
+    /** A forum, whose posts are on screen. */
+    roomId: params.get("room"),
     accountId: params.get("account") ?? undefined,
     unread: params.get("unread") === "true",
-    queue: TABS().some((tab) => tab.value === queue)
-      ? (queue as ReturnType<typeof TABS>[number]["value"])
-      : "all",
+    queue: queue && isAt(queue) ? queue : null,
     /** `isStep`: the back button takes it back. */
     set(changes: Record<string, string | null>, isStep = false) {
-      const next = new URLSearchParams(params.toString());
+      // The address itself: which account it is was put there on the first load.
+      const next = new URLSearchParams(window.location.search);
       for (const [key, value] of Object.entries(changes)) {
         if (value === null) next.delete(key);
         else next.set(key, value);
@@ -142,12 +160,35 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
     (own.length === 1 ? own[0] : undefined);
   const off = account && !account.canSend ? account : null;
 
+  // A bot that was signed out knows of no servers: its chats are a list like any other.
+  const tree = useDiscordTree(
+    platform === "DISCORD" && account && !off ? account.id : undefined,
+  );
+  const hasServers =
+    platform === "DISCORD" &&
+    !!account?.groups &&
+    !off &&
+    (!tree.data?.isReady || tree.data.servers.length > 0);
+  const queue: TTab =
+    url.queue === "rooms" && !hasServers
+      ? "all"
+      : (url.queue ?? (hasServers ? "rooms" : "all"));
+  const inRooms = queue === "rooms";
+  const unreadPrivate = useUnreadPrivate(hasServers ? account?.id : undefined);
+
   const query: TChatFilters = {
     platform,
     channelId: accountId,
-    queue: url.queue === "all" ? undefined : url.queue,
+    queue: queue === "all" || inRooms ? undefined : queue,
+    kind: !hasServers
+      ? undefined
+      : inRooms
+        ? "groups"
+        : queue === "all"
+          ? "people"
+          : undefined,
     unread: url.unread || undefined,
-    search: useSettled(search.trim()) || undefined,
+    search: useSettled(inRooms ? "" : search.trim()) || undefined,
   };
   const list = useChats(query);
   const loaded = useMemo(
@@ -161,7 +202,8 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
 
   // Not one chat, rather than none that fit what was asked for.
   const isEmpty =
-    url.queue === "all" &&
+    !hasServers &&
+    queue === "all" &&
     !url.unread &&
     !accountId &&
     !query.search &&
@@ -172,21 +214,59 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
   const mayReply = useMay()("inbox", "edit");
   const selection = useSelection(chats.map(({ id }) => id));
   const open = useOpenChat(url.chatId, loaded);
-  const showChat = !!url.chatId && !grid;
+  const showChat = (!!url.chatId || !!url.roomId) && !grid;
 
   // On a phone a chat is a screen of its own, which the back button leaves.
   const isPhone = useIsMobile();
   const stepped = useRef(false);
   const openChat = (id: string) => {
     setGrid(false);
-    stepped.current = isPhone && !url.chatId;
-    url.set({ chat: id }, stepped.current);
+    stepped.current = isPhone && !showChat;
+    url.set({ chat: id, room: null }, stepped.current);
   };
   const closeChat = () => {
     if (stepped.current) window.history.back();
-    else url.set({ chat: null });
+    else url.set({ chat: null, room: null });
     stepped.current = false;
   };
+
+  // A channel is a chat once it is opened, and what was said in it is fetched then.
+  const openRoom = useOpenRoom(account?.id ?? "");
+  const opening = openRoom.isPending ? openRoom.variables : null;
+  const wanted = useRef<string | null>(null);
+  const pickRoom = (room: TDiscordRoom) => {
+    wanted.current = room.id;
+    if (isForum(room)) {
+      setGrid(false);
+      stepped.current = isPhone && !showChat;
+      url.set({ room: room.id, chat: null }, stepped.current);
+      return;
+    }
+    if (room.chatId) openChat(room.chatId);
+    openRoom.mutate(room.id, {
+      onSuccess: ({ id }) => {
+        // Someone who went on meanwhile stays where they are.
+        if (wanted.current === room.id && !room.chatId) openChat(id);
+      },
+    });
+  };
+  const forum =
+    (url.roomId &&
+      tree.data?.servers
+        .flatMap((server) =>
+          server.categories.flatMap(({ channels }) =>
+            channels.map((channel) => ({ server, channel, room: channel })),
+          ),
+        )
+        .find(({ channel }) => channel.id === url.roomId)) ||
+    null;
+  const openRoomId =
+    opening ??
+    url.roomId ??
+    (open.chat?.contact?.isGroup ? open.chat.externalId : null);
+  const isOpening =
+    !!opening &&
+    !roomsOfTree(tree.data).find(({ id }) => id === opening)?.chatId;
 
   return (
     <div className="absolute inset-0 flex">
@@ -202,6 +282,7 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           account={account}
           search={search}
           onSearchChange={setSearch}
+          searchesRooms={inRooms}
           filters={filters}
           onFiltersChange={setFilters}
           unread={url.unread}
@@ -216,10 +297,22 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           <Queues
             platform={platform}
             accountId={accountId}
-            value={url.queue}
-            onChange={(queue) =>
-              url.set({ queue: queue === "all" ? null : queue })
+            tabs={hasServers ? DISCORD_TABS() : TABS()}
+            waiting={
+              hasServers
+                ? {
+                    rooms: unreadInServers(tree.data?.servers),
+                    all: unreadPrivate,
+                  }
+                : undefined
             }
+            value={queue}
+            onChange={(next) => {
+              setSearch("");
+              url.set({
+                queue: next === (hasServers ? "rooms" : "all") ? null : next,
+              });
+            }}
           />
           <ActiveFilterChips value={filters} onChange={setFilters} />
           {countActiveFilters(filters) > 0 && list.isSuccess ? (
@@ -233,60 +326,70 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
         </div>
 
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[7px] pb-[calc(var(--tab-bar)+0.5rem)]">
-          <ListBody
-            list={list}
-            chats={chats}
-            loadedCount={loaded.length}
-            empty={
-              isEmpty ? (
-                <>
-                  <p className="text-subtle-foreground hidden px-2.5 py-2 text-xs lg:block">
-                    {t("No chats yet")}
-                  </p>
-                  {/* The right side is hidden on a phone, so it goes here. */}
-                  {off ? (
-                    <AccountOff
-                      account={off}
-                      className="px-6 py-10 lg:hidden"
-                    />
-                  ) : (
-                    <InboxWelcome
-                      platform={platform}
-                      className="px-6 py-10 lg:hidden"
-                    />
-                  )}
-                </>
-              ) : (
-                <EmptyQueue
-                  queue={url.queue}
-                  unread={url.unread}
-                  searching={!!search}
-                />
-              )
-            }
-            isFiltered={countActiveFilters(filters) > 0}
-            onClearFilters={() => setFilters(EMPTY_FILTERS)}
-            renderRow={(chat) => (
-              <ChatMenu
-                chat={chat}
-                onSelect={
-                  mayReply && !selection.isOn
-                    ? () => selection.toggle(chat.id)
-                    : undefined
-                }
-              >
-                <ConversationRow
+          {inRooms ? (
+            <DiscordTree
+              tree={tree}
+              search={search}
+              unread={url.unread}
+              openId={openRoomId}
+              onOpen={pickRoom}
+            />
+          ) : (
+            <ListBody
+              list={list}
+              chats={chats}
+              loadedCount={loaded.length}
+              empty={
+                isEmpty ? (
+                  <>
+                    <p className="text-subtle-foreground hidden px-2.5 py-2 text-xs lg:block">
+                      {t("No chats yet")}
+                    </p>
+                    {/* The right side is hidden on a phone, so it goes here. */}
+                    {off ? (
+                      <AccountOff
+                        account={off}
+                        className="px-6 py-10 lg:hidden"
+                      />
+                    ) : (
+                      <InboxWelcome
+                        platform={platform}
+                        className="px-6 py-10 lg:hidden"
+                      />
+                    )}
+                  </>
+                ) : (
+                  <EmptyQueue
+                    queue={queue}
+                    unread={url.unread}
+                    searching={!!search}
+                  />
+                )
+              }
+              isFiltered={countActiveFilters(filters) > 0}
+              onClearFilters={() => setFilters(EMPTY_FILTERS)}
+              renderRow={(chat) => (
+                <ChatMenu
                   chat={chat}
-                  showChannel={!platform && mixed}
-                  showAccount={!accountId}
-                  agentName={agentName}
-                  active={showChat && chat.id === url.chatId}
-                  selection={mayReply ? selection : undefined}
-                  onOpen={() => openChat(chat.id)}
-                />
-              </ChatMenu>
-            )}
-          />
+                  onSelect={
+                    mayReply && !selection.isOn
+                      ? () => selection.toggle(chat.id)
+                      : undefined
+                  }
+                >
+                  <ConversationRow
+                    chat={chat}
+                    showChannel={!platform && mixed}
+                    showAccount={!accountId}
+                    agentName={agentName}
+                    active={showChat && chat.id === url.chatId}
+                    selection={mayReply ? selection : undefined}
+                    onOpen={() => openChat(chat.id)}
+                  />
+                </ChatMenu>
+              )}
+            />
+          )}
         </div>
         {selection.isOn ? (
           <ChatsSelection
@@ -305,8 +408,24 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
       >
         {grid ? (
           <Grid chats={chats} isLoading={list.isLoading} onOpen={openChat} />
+        ) : isOpening ? (
+          <ThreadSkeleton />
+        ) : forum && account ? (
+          <Forum
+            key={forum.channel.id}
+            channelId={account.id}
+            spot={forum}
+            onOpen={pickRoom}
+            onOpened={openChat}
+            onClose={closeChat}
+          />
         ) : open.chat ? (
-          <Thread key={open.chat.id} chat={open.chat} onClose={closeChat} />
+          <Thread
+            key={open.chat.id}
+            chat={open.chat}
+            onClose={closeChat}
+            onOpenChat={openChat}
+          />
         ) : open.isMissing ? (
           <EmptyState
             icon={
@@ -329,10 +448,10 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
           <AccountOff account={off} />
         ) : isEmpty ? (
           <InboxWelcome platform={platform} className="flex-1 px-6" />
-        ) : list.isLoading ? null : (
+        ) : list.isLoading && !inRooms ? null : (
           <EmptyState
             icon={<Icon icon="solar:dialog-bold-duotone" aria-hidden />}
-            title={t("Pick a chat")}
+            title={inRooms ? t("Pick a channel") : t("Pick a chat")}
             className="flex-1"
           />
         )}
@@ -373,7 +492,7 @@ function EmptyQueue({
   unread,
   searching,
 }: {
-  queue: ReturnType<typeof TABS>[number]["value"];
+  queue: TTab;
   unread: boolean;
   searching: boolean;
 }) {
@@ -392,7 +511,7 @@ function EmptyQueue({
           title: t("All caught up"),
           text: undefined,
         }
-      : EMPTY_QUEUE()[queue];
+      : EMPTY_QUEUE()[queue === "rooms" ? "all" : queue];
   return (
     <EmptyState
       icon={<Icon icon={icon} aria-hidden />}
@@ -459,13 +578,18 @@ function ThreadSkeleton() {
 function Queues({
   platform,
   accountId,
+  tabs,
+  waiting,
   value,
   onChange,
 }: {
   platform?: TPlatform;
   accountId?: string;
-  value: ReturnType<typeof TABS>[number]["value"];
-  onChange: (value: ReturnType<typeof TABS>[number]["value"]) => void;
+  tabs: TTabs;
+  /** What is unread behind one, where that is not for the server to count. */
+  waiting?: Partial<Record<TTab, number>>;
+  value: TTab;
+  onChange: (value: TTab) => void;
 }) {
   const { data } = useChatCounts({ platform, channelId: accountId });
   return (
@@ -474,12 +598,12 @@ function Queues({
       onValueChange={(next) => onChange(next as typeof value)}
     >
       <TabsList className="bg-sidebar-accent/80 h-8 w-full">
-        {TABS().map((tab) => {
+        {tabs.map((tab) => {
           // The AI's chats are not work waiting for anyone.
           const count =
             tab.value === "mine" || tab.value === "unassigned"
               ? data?.queues[tab.value]
-              : 0;
+              : waiting?.[tab.value];
           return (
             <TabsTrigger
               key={tab.value}
@@ -636,6 +760,7 @@ const PLATFORM_LOGO: Record<string, string> = Object.fromEntries(
 function ListHeader({
   search,
   onSearchChange,
+  searchesRooms,
   filters,
   onFiltersChange,
   unread,
@@ -646,6 +771,8 @@ function ListHeader({
 }: React.ComponentProps<typeof ChannelTitle> & {
   search: string;
   onSearchChange: (search: string) => void;
+  /** Of a server's channels: by name only, so there is nothing to filter by. */
+  searchesRooms: boolean;
   filters: ConversationFilters;
   onFiltersChange: (filters: ConversationFilters) => void;
   unread: boolean;
@@ -699,8 +826,10 @@ function ListHeader({
         <input
           type="search"
           value={search}
-          placeholder={t("Search name or number")}
-          aria-label={t("Search chats")}
+          placeholder={
+            searchesRooms ? t("Search channels") : t("Search name or number")
+          }
+          aria-label={searchesRooms ? t("Search channels") : t("Search chats")}
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onSearchChange("")}
           className="placeholder:text-subtle-foreground touch:text-base min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
@@ -715,7 +844,7 @@ function ListHeader({
           >
             <Icon icon="solar:close-linear" className="size-3.5" />
           </Button>
-        ) : (
+        ) : searchesRooms ? null : (
           <Button
             variant="ghost"
             size="icon"

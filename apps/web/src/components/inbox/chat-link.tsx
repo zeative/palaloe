@@ -48,9 +48,12 @@ function Source({ look: { by, reason } }: { look: TLinkLook }) {
 export function ChatLink({
   url,
   isTheirs,
+  children,
 }: {
   url: string;
   isTheirs: boolean;
+  /** What stands for it, where that is not its address. */
+  children?: React.ReactNode;
 }) {
   const { data: checks } = useChecks();
   const [asking, setAsking] = useState(false);
@@ -62,13 +65,17 @@ export function ChatLink({
       <a
         href={url}
         title={
-          found?.goesTo && t("Goes to {address}", { address: found.goesTo })
+          found?.goesTo
+            ? t("Goes to {address}", { address: found.goesTo })
+            : children
+              ? url
+              : undefined
         }
         target="_blank"
         rel="noopener noreferrer"
         className="underline decoration-current/35 underline-offset-2 hover:decoration-current"
       >
-        {url}
+        {children ?? url}
       </a>
     );
 
@@ -93,7 +100,7 @@ export function ChatLink({
           className="mr-1 inline size-3.5 align-[-0.15em]"
           aria-label={isTrick ? t("Probably a scam") : t("Careful")}
         />
-        {url}
+        {children ?? url}
       </button>
       <ConfirmDialog
         open={asking}

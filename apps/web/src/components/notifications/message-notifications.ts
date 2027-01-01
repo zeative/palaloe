@@ -128,8 +128,8 @@ export function alertAbout({ platform, kind, data }: TLiveEvent, me: string) {
   }
 
   if (kind === "message_received") {
-    const { conversation, message } = data;
-    if (message.sender !== "USER") return;
+    const { conversation, message, isQuiet } = data;
+    if (message.sender !== "USER" || isQuiet) return;
     if (!concerns(conversation, messages.of, me)) return;
     if (messages.sound) soundOfMessage(conversation.id);
     if (messages.banner)

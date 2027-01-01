@@ -176,6 +176,8 @@ type EmojiPickerButtonProps = {
   /** Where focus lands when the picker closes, so typing continues without a click. */
   returnFocusRef?: RefObject<HTMLTextAreaElement | null>;
   className?: string;
+  /** A server's own, over the ordinary ones. */
+  own?: (close: () => void) => React.ReactNode;
 };
 
 export function EmojiPickerButton({
@@ -183,6 +185,7 @@ export function EmojiPickerButton({
   disabled,
   returnFocusRef,
   className,
+  own,
 }: EmojiPickerButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -270,6 +273,7 @@ export function EmojiPickerButton({
           returnFocusRef.current.focus();
         }}
       >
+        {own?.(() => setOpen(false))}
         <div className="border-border border-b p-2">
           <div className="bg-muted flex h-8 items-center gap-2 rounded-md px-2.5">
             <Icon

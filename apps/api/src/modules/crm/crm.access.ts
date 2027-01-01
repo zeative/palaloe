@@ -47,6 +47,12 @@ const NEEDS: Record<keyof TPaths, TNeed | "public"> = {
   channelAutomation: of("ai"),
   channelReplyGuardLogs: of("ai"),
   channelGroups: of("ai"),
+  discordTree: of("inbox"),
+  // Opening a channel reads it, and is no more than that.
+  discordRoom: question("inbox"),
+  discordThreads: of("inbox"),
+  discordPeople: of("inbox"),
+  discordEmoji: of("inbox"),
   channelPosts: of("automations"),
 
   contacts: { see: ["contacts", "campaigns"], change: ["contacts"] },

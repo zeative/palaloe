@@ -189,7 +189,9 @@ export async function announceMessage(
   platform: CrmPlatform,
   conversationId: string,
   message: Awaited<ReturnType<typeof ConversationRepository.updateMessage>>,
-  isNewConversation: boolean
+  isNewConversation: boolean,
+  /** Shown, and no sound is made of it. */
+  isQuiet = false
 ) {
   // By the time someone reads it, its file was looked at.
   if (Files.isCustomers(message)) void Files.look(message.id);
@@ -202,6 +204,7 @@ export async function announceMessage(
       conversation,
       message,
       isNewConversation,
+      ...(isQuiet ? { isQuiet } : {}),
     });
   } catch (error) {
     // The message is stored; Palaloe picks it up on its next refetch.
@@ -232,13 +235,24 @@ export async function quoteOf(
  * answered from the phone or the marketplace's own app.
  */
 export async function storeMessage(
-  data: Parameters<typeof ConversationRepository.createMessage>[0]
+  data: Parameters<typeof ConversationRepository.createMessage>[0],
+  {
+    isNews = true,
+    isPast = false,
+  }: {
+    /** False: whatever waits there waits as before. */
+    isNews?: boolean;
+    /** It was said long ago, and is only fetched now: nobody is told. */
+    isPast?: boolean;
+  } = {}
 ) {
   try {
-    const message = await ConversationRepository.createMessage(data);
-    await ConversationRepository.update(data.conversationId, {
-      unreadCount: data.sender === "USER" ? { increment: 1 } : 0,
-    });
+    const message = await ConversationRepository.createMessage(data, isPast);
+    if (isNews && !isPast) {
+      await ConversationRepository.update(data.conversationId, {
+        unreadCount: data.sender === "USER" ? { increment: 1 } : 0,
+      });
+    }
     return message;
   } catch (error) {
     if (isUniqueViolation(error)) return null;

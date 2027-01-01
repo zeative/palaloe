@@ -6,6 +6,7 @@ import {
   type TCrmCorrectionRequest,
   type TCrmDraft,
   type TCrmOutboundMediaType,
+  type TDiscordMention,
   type TNative,
   type TPage,
   apiUrl,
@@ -33,6 +34,7 @@ import {
   removeMessage,
 } from "./cache";
 import type { TChat, TChatMessage } from "./types";
+import { readInTrees } from "../discord";
 
 export type { TChat, TChatMessage } from "./types";
 
@@ -50,6 +52,8 @@ export type TChatFilters = {
   platform?: TPlatform;
   channelId?: string;
   queue?: TCrmConversationQueue;
+  /** With one person each, or with many. */
+  kind?: "people" | "groups";
   unread?: boolean;
   search?: string;
 };
@@ -78,6 +82,22 @@ export const useChats = (filters: TChatFilters) =>
     // The socket keeps lists current; this covers the time it is down.
     refetchInterval: 60_000,
   });
+
+/** How many people wrote to an account in private and were not read yet. */
+export function useUnreadPrivate(channelId: string | undefined) {
+  const { data } = useQuery({
+    enabled: !!channelId,
+    // Under the counts: whatever changes those asks for this one again.
+    queryKey: [...inboxKeys.counts, "private", channelId],
+    queryFn: () =>
+      request<TPage<TChat>>(
+        "get",
+        `${crm.conversations}?${new URLSearchParams({ channelId: channelId!, kind: "people", unread: "true", rows: "1" })}`,
+      ),
+    refetchInterval: 60_000,
+  });
+  return data?.totalData ?? 0;
+}
 
 export function useChatCounts({
   platform,
@@ -129,6 +149,8 @@ export type TOutgoing = {
   quoted?: TChatMessage;
   /** An email whose subject or copies someone changed. */
   email?: { subject?: string; cc?: string[] };
+  /** On Discord: who and what is tagged in it. */
+  mentions?: TDiscordMention[];
 };
 
 /** Changes or takes back one of ours, on the customer's phone too. */
@@ -172,7 +194,14 @@ export function useSendMessage(chatId: string) {
   return useMutation({
     // One at a time, so several files arrive in the order they were picked.
     scope: { id: `send-${chatId}` },
-    mutationFn: async ({ text, media, native, quoted, email }: TOutgoing) =>
+    mutationFn: async ({
+      text,
+      media,
+      native,
+      quoted,
+      email,
+      mentions,
+    }: TOutgoing) =>
       withMedia(
         await request<TChatMessage>("post", crm.conversationMessages(chatId), {
           content: text,
@@ -180,9 +209,10 @@ export function useSendMessage(chatId: string) {
           ...(native ? { native } : {}),
           ...(quoted ? { quotedMessageId: quoted.id } : {}),
           ...email,
+          ...(mentions?.length ? { mentions } : {}),
         }),
       ),
-    onMutate: ({ text, media, native, quoted }) => {
+    onMutate: ({ text, media, native, quoted, mentions }) => {
       const draft: TChatMessage = {
         id: `sending-${crypto.randomUUID()}`,
         conversationId: chatId,
@@ -196,6 +226,7 @@ export function useSendMessage(chatId: string) {
         mediaMimeType: null,
         native: native ?? null,
         email: null,
+        discord: mentions?.length ? { mentions } : null,
         ...media,
         externalMessageId: null,
         reactions: null,
@@ -299,7 +330,10 @@ export function useMarkRead() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: putRead,
-    onMutate: (id) => patchChat(client, id, { unreadCount: 0 }),
+    onMutate: (id) => {
+      patchChat(client, id, { unreadCount: 0 });
+      readInTrees(client, id);
+    },
     onSettled: () =>
       void client.invalidateQueries({ queryKey: inboxKeys.counts }),
   });

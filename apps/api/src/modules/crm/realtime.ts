@@ -61,6 +61,8 @@ export type TCrmRealtimeEvents = {
     conversation: TConversation;
     message: TMessage;
     isNewConversation: boolean;
+    /** Nobody is called to it: a program wrote it. */
+    isQuiet?: boolean;
   };
   message_sent: { conversationId: string; message: TMessage };
   message_updated: {
@@ -114,6 +116,8 @@ export type TCrmRealtimeEvents = {
   call_changed: { call: TCall };
   /** Someone opened the thread: nothing in it is unread any more. */
   conversation_read: { conversationId: string };
+  /** A bot's servers look different: a channel, a thread, or what it may do there. */
+  servers_changed: { channelId: string };
 };
 
 /** What is not of any one platform: `crm:<event>`. */
@@ -158,6 +162,7 @@ async function aboutWhom(
     return { channels: [data.conversation.channelId] };
   }
   if ("call" in data) return { channels: [data.call.channelId] };
+  if ("channelId" in data) return { channels: [data.channelId] };
   if ("conversationId" in data) {
     const channel = await accountOf(data.conversationId);
     return { channels: channel ? [channel] : [] };

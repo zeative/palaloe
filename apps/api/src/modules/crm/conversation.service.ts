@@ -6,9 +6,11 @@ import {
   CRM_TEAM_REACTION_SENDER,
   connectionBehind,
   type crmSendMessageSchema,
+  encodeMentions,
   isCrmMarketplacePlatform,
   isViaPhone,
   type TCrmConversationCounts,
+  type TCrmDiscord,
   type TCrmPlatform,
   type TCrmUpdateConversationStatusRequest,
   textMaxOf,
@@ -207,9 +209,10 @@ async function deliver(
           isVoice: data.isVoice,
         },
         text,
-        quotedExternalId
+        quotedExternalId,
+        data.mentions
       )
-    : Outbound.sendText(conversation, text, quotedExternalId);
+    : Outbound.sendText(conversation, text, quotedExternalId, data.mentions);
 }
 
 export async function sendMessage(
@@ -226,7 +229,10 @@ export async function sendMessage(
     return fail(blocker, 422);
   }
   const most = textMaxOf(conversation.platform);
-  if (data.content.length > most) {
+  const isOnDiscord = conversation.platform === "DISCORD";
+  const mentions = isOnDiscord ? data.mentions : undefined;
+  // What is tagged is a number there, which can be longer than the name.
+  if (encodeMentions(data.content, mentions).length > most) {
     return fail(`A message takes ${most} characters`, 422);
   }
   // Fetched from this server or by the platform: nobody sends it elsewhere.
@@ -268,6 +274,7 @@ export async function sendMessage(
       : {}),
     ...(data.native ? { native: data.native } : {}),
     ...(email ? { email } : {}),
+    ...(mentions?.length ? { discord: { mentions } } : {}),
     ...(quote
       ? {
           quotedMessageId: quote.id,
@@ -318,9 +325,11 @@ export async function sendMessage(
     deliveryStatus: "SENT",
   });
 
-  // In a group the AI only answers who calls it, so the team can talk there too.
+  // In a group the AI only answers who calls it, so the team can talk there too. A
+  // channel of a server is everyone's: whoever says something in it has not taken it.
   const takesOver =
     data.senderType === "AGENT" &&
+    !(conversation.contact.isGroup && isOnDiscord) &&
     !(conversation.contact.isGroup && conversation.status === "AI_HANDLED");
   const updated = await ConversationRepository.update(conversationId, {
     lastMessageAt: now,
@@ -422,18 +431,20 @@ export async function editMessage(
     return fail("Only a text can be changed", 422);
   }
   const most = textMaxOf(conversation.platform);
-  if (content.length > most) {
+  const { mentions } = (message.discord ?? {}) as TCrmDiscord;
+  if (encodeMentions(content, mentions).length > most) {
     return fail(`A message takes ${most} characters`, 422);
   }
   try {
-    const change =
-      conversation.platform === "DISCORD" ? Discord.editText : Web.editText;
-    await change(
+    const at = [
       conversation.channel.externalChannelId,
       conversation.externalId,
       key,
-      content
-    );
+      content,
+    ] as const;
+    await (conversation.platform === "DISCORD"
+      ? Discord.editText(...at, mentions)
+      : Web.editText(...at));
   } catch (error) {
     return fail(`It was not changed: ${Outbound.failure(error)}`, 422);
   }
@@ -590,6 +601,7 @@ export async function reset(id: string): Promise<Result<unknown>> {
     escalationMessageId: null,
     escalatedAt: null,
     unreadCount: 0,
+    clearedAt: new Date(),
   });
   Realtime.publish(conversation.platform, "conversation_updated", {
     conversationId: id,

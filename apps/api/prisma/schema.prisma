@@ -652,6 +652,8 @@ model CrmConversation {
   /// Customer messages since the team last opened or answered the thread.
   /// Shared by the team: one person reading it clears it for everyone.
   unreadCount         Int                   @default(0)
+  /// Its messages were thrown away here then: what came before is not fetched again.
+  clearedAt           DateTime?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -684,6 +686,8 @@ model CrmMessage {
   native            Json?
   /// Subject, who else it went to, and where in its thread it is: TStoredEmail.
   email             Json?
+  /// Whom it tags on Discord, and whether a program wrote it: TCrmDiscord.
+  discord           Json?
   /// wamid / Instagram mid, or "shopee:<id>" / "tiktok_shop:<id>" for a
   /// marketplace message, "<address> <Message-ID>" for an email. Unique, so a
   /// redelivered webhook is ignored.

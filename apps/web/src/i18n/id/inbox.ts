@@ -2,6 +2,28 @@ import type { TWords } from "../say";
 
 /** Chats, calls, quick replies, notifications. */
 export const inbox: TWords = {
+  "Channels|of a Discord server": "Channel",
+  "DMs|private chats with a bot": "DM",
+  "Search channels": "Cari channel",
+  "Pick a channel": "Pilih channel",
+  "No channel found": "Channel tidak ditemukan",
+  "Couldn't load the channels": "Daftar channel gagal dimuat",
+  "Loading channels": "Memuat channel",
+  "The bot is in no server yet": "Bot belum ada di server mana pun",
+  "The bot may not write here. Allow it in Discord.":
+    "Bot tidak boleh menulis di sini. Beri izinnya di Discord.",
+  "New post": "Post baru",
+  "No posts yet": "Belum ada post",
+  "Couldn't load the posts": "Daftar post gagal dimuat",
+  Publish: "Terbitkan",
+  Pinned: "Disematkan",
+  "{n} replies": "{n} balasan",
+  "Start a thread": "Buat thread",
+  Start: "Mulai",
+  "Who or what to tag": "Yang bisa ditag",
+  "Everyone who is online": "Semua yang online",
+  "Everyone in this channel": "Semua orang di channel ini",
+  "Show what is hidden": "Tampilkan yang disembunyikan",
   "Give it a voice": "Beri suara",
   "Edit template": "Ubah template",
   "Mine and unassigned": "Milik saya dan yang belum ditugaskan",

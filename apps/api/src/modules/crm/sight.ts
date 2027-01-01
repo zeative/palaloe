@@ -171,6 +171,8 @@ const THINGS: Record<string, TThing | null> = {
   [crm.knowledge]: null,
   // A face, and a file under a name nobody can guess.
   "/group-members": null,
+  // A little picture of a server's own.
+  "/discord-emojis": null,
   "/files": null,
 };
 

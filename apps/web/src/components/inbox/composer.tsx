@@ -2,8 +2,10 @@
 
 import {
   type TCrmMessageSource,
+  type TDiscordMention,
   type TNative,
   type TNativeType,
+  encodeMentions,
   nextSlot,
   textMaxOf,
 } from "@palaloe/contracts";
@@ -33,6 +35,12 @@ import type { TApiError } from "@/utils/api";
 import { cn } from "@/utils/classname";
 import { AiSources } from "./ai-sources";
 import { BEHAVIOUR } from "./channels";
+import {
+  ServerEmojis,
+  type TTagPlace,
+  stillIn,
+  useTagging,
+} from "./discord/tagging";
 import { EnvelopeFields, type TEnvelope, badAddress, changedIn } from "./email";
 import {
   FilePreviewImage,
@@ -52,6 +60,7 @@ const FILE_ICON: Record<string, string> = {
 
 // A half-written reply survives switching chats, and never follows you into another one.
 const drafts = new Map<string, string>();
+const draftMentions = new Map<string, TDiscordMention[]>();
 
 const TOOL_CLASS =
   "text-muted-foreground hover:text-foreground size-8 rounded-lg [&_svg]:size-[1.125rem]";
@@ -175,6 +184,7 @@ export function Composer({
   natives,
   handle,
   envelope,
+  tags = null,
   onSend,
   onTyping,
   fill,
@@ -199,11 +209,14 @@ export function Composer({
   handle: React.ReactNode;
   /** For an email: what the answer goes out with, unless it is changed here. */
   envelope?: TEnvelope;
+  /** On Discord: where people, roles and channels can be tagged from. */
+  tags?: TTagPlace | null;
   onSend: (
     text: string,
     media: TOutgoingMedia[],
     native?: TNative,
     email?: { subject?: string; cc?: string[] },
+    mentions?: TDiscordMention[],
   ) => void;
   /** While something is being typed. */
   onTyping?: () => void;
@@ -238,6 +251,23 @@ export function Composer({
       setDraft(null);
     }
   };
+  const [mentions, setMentionsState] = useState(
+    draftMentions.get(conversationId) ?? [],
+  );
+  const setMentions = (next: TDiscordMention[]) => {
+    setMentionsState(next);
+    draftMentions.set(conversationId, next);
+  };
+  const tagging = useTagging({
+    place: tags,
+    value: text,
+    mentions,
+    textareaRef,
+    onChange: (next, those) => {
+      setText(next);
+      setMentions(those);
+    },
+  });
 
   const snippets = useSnippetPicker({
     channel: options.snippets,
@@ -272,7 +302,7 @@ export function Composer({
   const busy = uploading || drafting;
   const isEmpty = !text.trim() && !file && attachments.length === 0;
   /** So many characters more than one message takes there. */
-  const tooMany = text.length - textMaxOf(platform);
+  const tooMany = encodeMentions(text, mentions).length - textMaxOf(platform);
   const isAddressed =
     !written || (written.subject.trim() !== "" && !badAddress(written.cc));
 
@@ -344,9 +374,11 @@ export function Composer({
       media,
       undefined,
       written && envelope ? changedIn(written, envelope) : undefined,
+      stillIn(text, mentions),
     );
     setOwnEnvelope(null);
     setText("");
+    setMentions([]);
     setFile(null);
     setAttachments([]);
     snippets.close();
@@ -469,13 +501,13 @@ export function Composer({
           onChange={(e) => {
             setText(e.target.value);
             if (e.target.value) onTyping?.();
-            snippets.sync(
-              e.target.value,
-              e.target.selectionStart ?? e.target.value.length,
-            );
+            const caret = e.target.selectionStart ?? e.target.value.length;
+            snippets.sync(e.target.value, caret);
+            tagging.sync(e.target.value, caret);
           }}
+          onBlur={tagging.close}
           onKeyDown={(e) => {
-            if (snippets.onKeyDown(e)) return;
+            if (snippets.onKeyDown(e) || tagging.onKeyDown(e)) return;
             if (
               e.key === "Tab" &&
               !e.shiftKey &&
@@ -620,6 +652,29 @@ export function Composer({
               setText(next.value);
               restoreSelection(textareaRef.current, next.selStart);
             }}
+            own={
+              tags
+                ? (close) => (
+                    <ServerEmojis
+                      server={tags.server}
+                      onPick={(one) => {
+                        const next = insertAtSelection(
+                          textareaRef.current,
+                          text,
+                          `${one.text} `,
+                        );
+                        setText(next.value);
+                        setMentions([
+                          ...mentions.filter(({ id }) => id !== one.id),
+                          one,
+                        ]);
+                        restoreSelection(textareaRef.current, next.selStart);
+                        close();
+                      }}
+                    />
+                  )
+                : undefined
+            }
           />
           {options.formatting ? (
             <FormatMenu
@@ -729,6 +784,7 @@ export function Composer({
         </div>
       </div>
 
+      {tagging.list}
       <SnippetPickerPanel {...snippets.panelProps} />
       <SendNative
         type={adding}

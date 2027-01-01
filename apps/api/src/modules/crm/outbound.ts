@@ -1,4 +1,9 @@
-import { isViaPhone, type TNative, type TNativeType } from "@palaloe/contracts";
+import {
+  isViaPhone,
+  type TDiscordMention,
+  type TNative,
+  type TNativeType,
+} from "@palaloe/contracts";
 import type { CrmPlatform } from "$generated/prisma/client/client";
 import * as Discord from "$pkg/discord";
 import { MailboxError, MailboxRefused } from "$pkg/mailbox";
@@ -52,14 +57,17 @@ const recipient = ({
 export async function sendText(
   thread: TThread,
   text: string,
-  quotedExternalId?: string | null
+  quotedExternalId?: string | null,
+  /** Only Discord has them. */
+  mentions?: TDiscordMention[]
 ): Promise<string | null> {
   if (thread.platform === "DISCORD") {
     return Discord.sendText(
       from(thread),
       thread.externalId,
       text,
-      quotedExternalId
+      quotedExternalId,
+      mentions
     );
   }
   if (isViaPhone(thread.channel)) {
@@ -95,7 +103,8 @@ export async function sendMedia(
   thread: TThread,
   media: TOutgoingMedia,
   caption: string,
-  quotedExternalId?: string | null
+  quotedExternalId?: string | null,
+  mentions?: TDiscordMention[]
 ): Promise<string | null> {
   if (thread.platform === "DISCORD") {
     return Discord.sendFile(
@@ -103,7 +112,8 @@ export async function sendMedia(
       thread.externalId,
       media,
       caption,
-      quotedExternalId
+      quotedExternalId,
+      mentions
     );
   }
   if (isViaPhone(thread.channel)) {

@@ -38,6 +38,15 @@ export function nativeWords(native: TShownNative): string {
       return `${t("Product")}: ${native.title}`;
     case "order":
       return `${t("Order")}: ${tn(native.count, "{n} item", "{n} items")}`;
+    case "cards": {
+      const [card] = native.cards;
+      return (
+        card?.title ??
+        card?.text?.split("\n")[0] ??
+        card?.fields[0]?.name ??
+        native.buttons.map(({ label }) => `[${label}]`).join(" ")
+      );
+    }
     case "call":
       return callWords(native);
     case "may-call":

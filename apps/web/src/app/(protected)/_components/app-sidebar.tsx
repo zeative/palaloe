@@ -141,7 +141,7 @@ function RailLink({
             className={cn(
               "size-5",
               area.channel && "transition-[opacity,filter]",
-              area.channel && !active && SOFT_LOGO,
+              area.channel && !active && !isOff && SOFT_LOGO,
               isOff && "opacity-40 grayscale",
             )}
             aria-hidden
