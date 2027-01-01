@@ -236,7 +236,7 @@ async function launch(): Promise<TRunning> {
 
 /** Our own line in it (apps/api/engine, voice_unplayed.go), without a number in it. */
 function passOn(line: string) {
-  if (!line.startsWith('{"unplayed"')) return;
+  if (!/^\{"unplayed"/.test(line)) return;
   try {
     const { unplayed, first, rate, ms } = JSON.parse(line);
     log.warn("A call has sound that cannot be played", {
