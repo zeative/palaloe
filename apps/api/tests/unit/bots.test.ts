@@ -43,6 +43,7 @@ describe("who someone is", () => {
     tiktokUsername: null,
     discordId: null,
     discordUsername: null,
+    threadsUsername: null,
     email: "sari@shop.id",
   };
   test("the same in a group as in a chat of their own", () => {

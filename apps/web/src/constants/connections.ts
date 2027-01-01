@@ -94,6 +94,8 @@ export const META_PAGES = {
     "INSTAGRAM_BUSINESS",
     "instagram-business",
   ),
+  /** All of an app's use cases: no address of the pages within is written down. */
+  cases: inApp("use_cases/"),
   numbers:
     "https://business.facebook.com/latest/whatsapp_manager/phone-numbers/",
 } as const;
@@ -184,6 +186,34 @@ export const CONNECTION_GUIDE = inWords(
           hint: t(
             "Your app is an older one, which has this at the top of that page.",
           ),
+        },
+      },
+    },
+    facebook: {
+      label: PLATFORM_META.FACEBOOK.label,
+      logo: PLATFORM_META.FACEBOOK.logo,
+      gives: t("Messenger, and comments on your Page"),
+      fields: {
+        ...APP_FIELDS(),
+        accessToken: {
+          label: t("Access token"),
+          where: t("Use cases, Messenger, API Setup"),
+          url: META_PAGES.cases,
+          hint: t("Connect your Page there, then Generate."),
+        },
+        pageId: { label: t("Which Page?") },
+      },
+    },
+    threads: {
+      label: PLATFORM_META.THREADS.label,
+      logo: PLATFORM_META.THREADS.logo,
+      gives: t("Replies to your posts, and mentions"),
+      fields: {
+        accessToken: {
+          label: t("Access token"),
+          where: t("Use cases, Threads, Settings"),
+          url: META_PAGES.cases,
+          hint: t("At User token generator, once your profile is a tester."),
         },
       },
     },

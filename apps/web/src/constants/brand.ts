@@ -5,8 +5,8 @@ export const APP_NAME = "Palaloe";
 
 /** One sentence for metadata, the web manifest and link previews. */
 const TAGLINE: Record<TLanguage, string> = {
-  en: "One inbox and CRM for WhatsApp, Instagram, TikTok, Discord, email and marketplace chats, with an AI you can see and correct.",
-  id: "Satu inbox dan CRM untuk WhatsApp, Instagram, TikTok, Discord, email, dan chat marketplace, dengan AI yang bisa Anda lihat dan koreksi.",
+  en: "One inbox and CRM for WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email and marketplace chats, with an AI you can see and correct.",
+  id: "Satu inbox dan CRM untuk WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email, dan chat marketplace, dengan AI yang bisa Anda lihat dan koreksi.",
 };
 /** In the install's own language: whoever is sent a link has not chosen one. */
 export const taglineIn = (language: TLanguage | null) =>

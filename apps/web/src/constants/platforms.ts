@@ -6,6 +6,8 @@ import type { TChannel } from "@/stores/channel";
 export type TPlatform =
   | "WHATSAPP"
   | "INSTAGRAM"
+  | "FACEBOOK"
+  | "THREADS"
   | "TIKTOK"
   | "SHOPEE"
   | "TIKTOK_SHOP"
@@ -26,6 +28,8 @@ export const PLATFORM_META: Record<
     logo: "brand:instagram",
     channel: "instagram",
   },
+  FACEBOOK: { label: "Facebook", logo: "logos:facebook", channel: "facebook" },
+  THREADS: { label: "Threads", logo: "brand:threads", channel: "threads" },
   TIKTOK: { label: "TikTok", logo: "brand:tiktok", channel: "tiktok" },
   SHOPEE: { label: "Shopee", logo: "brand:shopee", channel: "shopee" },
   TIKTOK_SHOP: {
@@ -45,6 +49,8 @@ export const PLATFORM_META: Record<
 export const CHANNEL_SERVICE: Record<TChannel, TConnection> = {
   whatsapp: "whatsapp",
   instagram: "instagram",
+  facebook: "facebook",
+  threads: "threads",
   tiktok: "tiktok",
   shopee: "shopee",
   "tiktok-shop": "tiktok-shop",
@@ -68,6 +74,8 @@ export const isMarketplacePlatform = (
 export const CHANNEL_PLATFORM: Record<TChannel, TPlatform> = {
   whatsapp: "WHATSAPP",
   instagram: "INSTAGRAM",
+  facebook: "FACEBOOK",
+  threads: "THREADS",
   tiktok: "TIKTOK",
   shopee: "SHOPEE",
   "tiktok-shop": "TIKTOK_SHOP",
@@ -115,7 +123,6 @@ export const COMING_CHANNELS = inWords(
     { name: "Lazada", logo: "brand:lazada", colour: "#f0306c" },
     { name: "Blibli", logo: "simple-icons:blibli", colour: "#0095da" },
     { name: "Telegram", logo: "simple-icons:telegram", colour: "#26a5e4" },
-    { name: "Messenger", logo: "simple-icons:messenger", colour: "#0866ff" },
     { name: "LINE", logo: "simple-icons:line", colour: "#06c755" },
     { name: "WeChat", logo: "simple-icons:wechat", colour: "#07c160" },
     { name: "Zalo", logo: "simple-icons:zalo", colour: "#0068ff" },

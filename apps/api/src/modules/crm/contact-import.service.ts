@@ -281,7 +281,7 @@ const COLUMNS = [
   "Added",
 ];
 /** After the shop's own fields: an import has no use for these. */
-const MORE = ["TikTok", "Discord"];
+const MORE = ["TikTok", "Discord", "Threads"];
 const PAGE = 1000;
 
 /** Quoted where it has to be, and never a formula: a customer picks their name. */
@@ -340,6 +340,7 @@ export async function exportFile(
           ...fields.map(({ id }) => said((one.fields as TFieldValues)[id])),
           cell(one.tiktokUsername),
           cell(one.discordUsername),
+          cell(one.threadsUsername),
         ].join(",")
       );
       if (lines.length > 0) {

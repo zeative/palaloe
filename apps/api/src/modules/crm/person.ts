@@ -17,6 +17,7 @@ type TContact = {
   tiktokUsername: string | null;
   discordId: string | null;
   discordUsername: string | null;
+  threadsUsername: string | null;
   email: string | null;
 };
 export type TWriter = {
@@ -88,7 +89,9 @@ export function isOfTeam(
             ? contact.email
             : platform === "DISCORD"
               ? named("discord", nameOnDiscord(contact, authorId))
-              : null;
+              : platform === "THREADS"
+                ? named("threads", contact.threadsUsername)
+                : null;
   const key = said ? personKeyOf(said) : null;
   return key !== null && team.includes(key);
 }

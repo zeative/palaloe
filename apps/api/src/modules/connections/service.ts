@@ -39,6 +39,7 @@ import { MetaApiError } from "$pkg/meta";
 import * as Meta from "$pkg/meta/setup";
 import { prisma } from "$pkg/prisma";
 import { canKeepSecrets, decrypt, encrypt } from "$pkg/secrets";
+import * as Threads from "$pkg/threads";
 import * as WhatsappWeb from "$pkg/whatsapp-web";
 import {
   CHECKS,
@@ -205,6 +206,8 @@ const ADDRESS: Partial<Record<TConnection, string[]>> = {
 const ITS_OWN: Partial<Record<TConnection, string[]>> = {
   whatsapp: ["phoneNumberId"],
   instagram: ["accessToken"],
+  // Its token is the one Page's it has: another is on another token.
+  facebook: ["accessToken"],
 };
 
 /** What was sent over what is stored, checked field by field. */
@@ -331,6 +334,8 @@ const NAMES: Record<TConnection, string> = {
   whatsapp: "WhatsApp",
   "whatsapp-web": "WhatsApp",
   instagram: "Instagram",
+  facebook: "Facebook",
+  threads: "Threads",
   discord: "Discord",
   mailbox: "Email",
   shopee: "Shopee",
@@ -407,7 +412,13 @@ export async function rename(id: string, keys: TKeys) {
  */
 export async function deliverHere(id: string, before: string | null = null) {
   const { service } = parseConnectionId(id);
-  if (service !== "whatsapp" && service !== "instagram") return;
+  if (
+    service !== "whatsapp" &&
+    service !== "instagram" &&
+    service !== "facebook"
+  ) {
+    return;
+  }
   const { appId, appSecret, login } = keysAt(id) ?? {};
   if (service === "instagram" && !login) return;
   const url = webhookUrl();
@@ -438,7 +449,7 @@ export async function deliverHere(id: string, before: string | null = null) {
     // What else is wrong with an Instagram account stays so.
     data: {
       heardAt: null,
-      ...(problem || service === "whatsapp" ? { problem } : {}),
+      ...(problem || service !== "instagram" ? { problem } : {}),
     },
   });
   await load();
@@ -465,7 +476,11 @@ export async function moved(baseBefore: string | null): Promise<void> {
   if (!url || url === before || !isReachable(url)) return;
   const instagram = accountsOf("instagram");
   const told = instagram.filter(({ keys }) => keys.login);
-  for (const { id, source } of [...accountsOf("whatsapp"), ...told]) {
+  for (const { id, source } of [
+    ...accountsOf("whatsapp"),
+    ...accountsOf("facebook"),
+    ...told,
+  ]) {
     if (source === "app") await deliverHere(id, before);
   }
   if (before) {
@@ -500,6 +515,11 @@ export async function disconnect(id: string): Promise<Result<TConnections>> {
         () => undefined
       );
     }
+  }
+  if (service === "facebook" && keys?.pageId && keys.accessToken) {
+    Meta.stopListeningToPage(keys.pageId, keys.accessToken).catch(
+      () => undefined
+    );
   }
   if (service === "whatsapp-web" && account && keys?.deviceId) {
     WhatsappWeb.unlink(keys.deviceId)
@@ -545,9 +565,14 @@ export async function heardFrom(ids: string[]) {
     where: { id: { in: first }, heardAt: null },
     data: { heardAt },
   });
-  // All that can be wrong with a WhatsApp number is where its messages go.
+  // All that can be wrong with a WhatsApp number or a Page is where its messages go.
   await prisma.connection.updateMany({
-    where: { id: { startsWith: "whatsapp:" }, heardAt },
+    where: {
+      OR: ["whatsapp:", "facebook:"].map((startsWith) => ({
+        id: { startsWith },
+      })),
+      heardAt,
+    },
     data: { problem: null },
   });
   await load();
@@ -562,7 +587,11 @@ export async function heardFrom(ids: string[]) {
 /** Someone filled in Meta's webhook form, for one of the accounts that wait. */
 export const metaCameBy = () =>
   heardFrom(
-    [...accountsOf("whatsapp"), ...accountsOf("instagram")].map(({ id }) => id)
+    [
+      ...accountsOf("whatsapp"),
+      ...accountsOf("instagram"),
+      ...accountsOf("facebook"),
+    ].map(({ id }) => id)
   );
 
 const DAY = 24 * 60 * 60_000;
@@ -577,24 +606,34 @@ const isDue = (row: Pick<Connection, "expiresAt" | "tokenAt">) =>
   (row.expiresAt === null ||
     row.expiresAt.getTime() - Date.now() < RENEW_BEFORE);
 
-/** Instagram Login's tokens last 60 days. Those pasted in the app are kept alive. */
-export async function renewInstagram(): Promise<void> {
+/**
+ * Tokens of Instagram Login and of Threads last 60 days. Those pasted in the app are
+ * kept alive.
+ */
+const RENEWED = {
+  instagram: Meta.renewInstagramToken,
+  threads: Threads.renew,
+};
+export async function renewTokens(): Promise<void> {
   const rows = await prisma.connection.findMany({
-    where: { id: { startsWith: "instagram:" } },
+    where: {
+      OR: Object.keys(RENEWED).map((service) => ({
+        id: { startsWith: `${service}:` },
+      })),
+    },
   });
   for (const row of rows.filter(isDue)) await renew(row);
 }
 
 async function renew(row: Connection) {
+  const service = parseConnectionId(row.id).service as keyof typeof RENEWED;
   const keys = keysAt(row.id);
   // The Unified login's last as long as its configuration at Meta says.
   if (!keys?.accessToken || keys.login) return;
   // Unless the owner pasted another one meanwhile.
   const where = { id: row.id, encryptedKeys: row.encryptedKeys };
   try {
-    const { token, expiresAt } = await Meta.renewInstagramToken(
-      keys.accessToken
-    );
+    const { token, expiresAt } = await RENEWED[service](keys.accessToken);
     await prisma.connection.updateMany({
       where,
       data: {
@@ -603,15 +642,15 @@ async function renew(row: Connection) {
         tokenAt: new Date(),
       },
     });
-    log.info("An Instagram token was renewed", { until: expiresAt });
+    log.info("A token was renewed", { service, until: expiresAt });
   } catch (error) {
-    log.error("An Instagram token was not renewed", { error });
+    log.error("A token was not renewed", { service, error });
     // Anything else, such as no internet, is tried again on the next round.
     if (!(error instanceof MetaApiError) || error.code !== 190) return;
     await prisma.connection.updateMany({
       where,
       data: {
-        problem: "Instagram no longer takes this token. Paste a new one.",
+        problem: `${NAMES[service]} no longer takes this token. Paste a new one.`,
         stopped: true,
       },
     });
@@ -623,7 +662,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 export function scheduleRenewals() {
   const run = () =>
-    void renewInstagram().catch((error) =>
+    void renewTokens().catch((error) =>
       log.error("The renewal round failed", { error })
     );
   run();

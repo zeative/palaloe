@@ -24,7 +24,8 @@ with the platform, stored encrypted, and works at once: nothing restarts.
 
 The platforms deliver messages to this server, so it needs a public HTTPS address
 first: see [The address](self-hosting.md#the-address). Below,
-`https://inbox.example.com` stands for it. A QR code, a mailbox and Discord go without.
+`https://inbox.example.com` stands for it. A QR code, a mailbox, Discord and Threads go
+without.
 
 ### Trying it on your own computer
 
@@ -36,8 +37,8 @@ cloudflared tunnel --url http://localhost
 ```
 
 Open the `https://` address it prints and sign in: from then on that is where platforms
-deliver. The next tunnel has another address, so open that one the same way. WhatsApp
-and Instagram are told by themselves; the marketplaces, and Instagram in an
+deliver. The next tunnel has another address, so open that one the same way. WhatsApp,
+Instagram and Facebook are told by themselves; the marketplaces, and Instagram in an
 [older app](#instagram), have to be given it again (Settings, Domain lists them).
 
 ## WhatsApp by QR code
@@ -282,6 +283,61 @@ within a week of it, and no second one until they write back. The token needs
 `instagram_manage_comments` (`instagram_business_manage_comments` with Instagram login);
 one without it says so on the page.
 
+## Facebook
+
+What people write to your Page in Messenger, and the comments under its posts.
+
+1. Make an app at Meta with "Engage with customers on Messenger from Meta", or add that to the
+   one you have under **Use cases**.
+2. In that use case open **API Setup**. Under "Generate access tokens" connect your Page, then
+   press **Generate**.
+3. Paste the app's ID, its secret and that token under "Add a channel", Facebook.
+
+Palaloe sets the webhook itself, unless the app already sends a Page's messages somewhere else, and
+has your Page send its messages to the app. The token is the Page's own, which does not run out. One of
+yourself or of a system user works as well: with several Pages behind it, it asks which.
+
+- **Customers only get through once Meta has reviewed the app.** Until `pages_messaging` has
+  *Advanced Access*, Meta delivers nothing but what people with a role in your app write. Try it
+  with your own account first, then ask for the review in the app's dashboard. The app has to be
+  published too.
+- **24 hours,** as on Instagram: you can answer that long after their last message.
+- **Names and pictures** are only told to an app with "Business Asset User Profile Access". Without
+  it someone is a "Facebook user", unless they commented, which says their name.
+- **Comments** can be [answered with a message](#comments), one for each, within a week, and under the
+  comment. The token needs `pages_read_engagement` and `pages_manage_engagement` for that.
+- What you answer in Messenger itself or in Meta Business Suite is in the chat here as well.
+
+## Threads
+
+What people reply under your posts, and where they mention you. Threads has no private messages for
+apps, so **everything here is public, your answers too.** It needs no public address.
+
+1. Make an app at Meta with "Access the Threads API", or add that to the one you have.
+2. In that use case, under **Permissions**, add `threads_read_replies`, `threads_manage_replies` and
+   `threads_content_publish`. Add `threads_manage_mentions` for mentions, and `threads_delete` to take
+   back what you said.
+3. Under **App roles**, add your profile as a **Threads Tester**, and say yes in Threads: Settings,
+   Account, Website permissions.
+4. Back in the use case, under **Settings**, "User token generator" makes the token. Paste it under
+   "Add a channel", Threads.
+
+- **Each person is one chat.** Over their reply stands what it answers, and "Open in Threads" in its menu
+  leads there. Your answer goes under the message you picked, or else under their last one.
+- **It is asked for once a minute.** Your ten newest posts with replies every time, older ones every
+  quarter of an hour. Replies from the three days before you connected are there to read, without a sound.
+- **What people say to each other** under your post is there too. It counts as read, and the AI stays out
+  of it.
+- **The AI answers in public** when it is on for the profile. It is told so, never looks up orders there,
+  and uses only [your tools](custom-logic.md) that are allowed in groups.
+- **Automations** answer what someone wrote to you. One about a stage, a deal or a tag writes nothing on
+  Threads, and nobody can be told of something there.
+- **Mentions** by anyone but testers of your app only come once Meta has reviewed
+  `threads_manage_mentions`. Replies under your own posts do not wait for that.
+- **500 characters,** a picture or a video, and no reactions. Someone with a private profile cannot be
+  seen.
+- The token lasts 60 days; Palaloe renews it a month ahead.
+
 ## TikTok
 
 The messages to a TikTok Business Account, and the comments under its videos. TikTok Shop's
@@ -374,7 +430,7 @@ page as well.
 
 | When | If (all of them, each can be turned around) | Then |
 |---|---|---|
-| A new comment, on Instagram or TikTok | words, post, account, time, stage, tag | send a message, reply under it, move to a stage, add or remove tags |
+| A new comment, on Instagram, Facebook or TikTok | words, post, account, time, stage, tag | send a message, reply under it, move to a stage, add or remove tags |
 | The first message, any message | words, account, time, stage, tag | send a message, move, tag, assign, hand over to the team or the AI |
 | A missed call | account, time, stage, tag | the same |
 | Someone on the team moves a contact, or gives them a tag | stage, tag, account | the same |
@@ -433,4 +489,5 @@ another it becomes one with it.
 For an install set up by a script, every key can be a variable of the API: see
 [`apps/api/.env.example`](../apps/api/.env.example). Keys pasted in the app win over
 them, a whole service at a time. Meta's webhook then has to be set by hand, and an
-Instagram token replaced before its 60 days are over.
+Instagram token replaced before its 60 days are over. Facebook, Threads, Discord and
+mailboxes are connected in the app alone.

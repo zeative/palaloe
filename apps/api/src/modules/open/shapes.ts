@@ -81,6 +81,7 @@ async function contactsFrom(rows: TContactRow[]): Promise<TOpenContact[]> {
     email: row.email,
     instagram: row.instagramUsername,
     discord: row.discordUsername,
+    threads: row.threadsUsername,
     stage: row.stage?.name ?? null,
     tags: row.tags,
     company: row.company?.name ?? null,

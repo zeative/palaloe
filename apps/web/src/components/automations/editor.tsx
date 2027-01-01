@@ -648,11 +648,11 @@ function Words({
 }
 
 /** Where comments come from: only these can be read. */
+const hasComments = ({ type }: { type: string }) =>
+  type === "INSTAGRAM" || type === "FACEBOOK" || type === "TIKTOK";
 const useCommentAccounts = () =>
   (useChannels().data ?? []).filter(
-    (account) =>
-      (account.type === "INSTAGRAM" || account.type === "TIKTOK") &&
-      isOffered(account),
+    (account) => hasComments(account) && isOffered(account),
   );
 
 function Accounts({
@@ -667,9 +667,7 @@ function Accounts({
   const accounts = (useChannels().data ?? []).filter(
     (account) =>
       isOffered(account, value.includes(account.id)) &&
-      (!onlyComments ||
-        account.type === "INSTAGRAM" ||
-        account.type === "TIKTOK"),
+      (!onlyComments || hasComments(account)),
   );
   if (accounts.length === 0)
     return (

@@ -167,8 +167,8 @@ export const inbox: TWords = {
     "Pelanggan ini belum pernah mengirim pesan.",
   "{reason} Reach them with a <link>template campaign</link>.":
     "{reason} Hubungi mereka lewat <link>kampanye template</link>.",
-  "{reason} Instagram opens replies once they write.":
-    "{reason} Instagram membuka balasan setelah mereka menulis.",
+  "{reason} {channel} opens replies once they write.":
+    "{reason} {channel} membuka balasan setelah mereka menulis.",
   "Shopee doesn't allow AI replies": "Shopee tidak mengizinkan balasan AI",
   "AI replies are off for this account. Turn them on under AI, Chats.":
     "Balasan AI mati untuk akun ini. Aktifkan di AI, Chat.",
@@ -490,4 +490,6 @@ export const inbox: TWords = {
   Us: "Kita",
   "Shop name": "Nama toko",
   "Something is still to be filled in": "Masih ada yang perlu diisi",
+  "Open in {channel}": "Buka di {channel}",
+  "Reply for everyone to read…": "Balas, dibaca semua orang…",
 };

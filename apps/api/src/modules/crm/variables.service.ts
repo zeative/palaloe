@@ -137,7 +137,8 @@ async function valuesOf({
     username:
       contact?.instagramUsername ??
       contact?.tiktokUsername ??
-      contact?.discordUsername,
+      contact?.discordUsername ??
+      contact?.threadsUsername,
     company: contact?.company?.name,
     stage: contact?.stage?.name,
     owner: owner?.fullName,

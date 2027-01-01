@@ -81,7 +81,8 @@ curl https://inbox.example.com/v1/messages \
 `text` instead of `template` goes where the platform allows it: on WhatsApp through Meta and on
 Instagram for 24 hours after the customer last wrote, and any time by email or on a number
 linked by its QR code. A template reaches anyone; Meta has to have approved it, except on a number
-linked by its QR code.
+linked by its QR code. `to` someone never goes out on Threads, where everyone would read it; a
+`chatId` of a chat there does.
 
 What is sent shows in the chat as "Automation", and leaves whoever is answering there in
 charge. `GET /v1/chats/{id}/messages` reads a chat, the newest first, and

@@ -227,6 +227,7 @@ export function useSendMessage(chatId: string) {
         native: native ?? null,
         email: null,
         discord: mentions?.length ? { mentions } : null,
+        link: null,
         ...media,
         externalMessageId: null,
         reactions: null,

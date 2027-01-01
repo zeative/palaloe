@@ -180,6 +180,7 @@ export const chatOf = (
       instagramUsername: string | null;
       tiktokUsername: string | null;
       discordUsername: string | null;
+      threadsUsername: string | null;
     };
   },
   {
@@ -202,7 +203,9 @@ export const chatOf = (
           ? chat.contact.tiktokUsername
           : chat.platform === "DISCORD"
             ? (asker ?? chat.contact.discordUsername)
-            : chat.externalId,
+            : chat.platform === "THREADS"
+              ? chat.contact.threadsUsername
+              : chat.externalId,
   isCall,
   isGroup: chat.contact.isGroup,
 });
@@ -335,6 +338,7 @@ const SOMEONE: TOpenContact = {
   email: null,
   instagram: null,
   discord: null,
+  threads: null,
   stage: null,
   tags: [],
   company: null,

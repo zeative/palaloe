@@ -167,7 +167,7 @@ function MetaWebhook({
   connection,
   reachable,
 }: {
-  channel: "whatsapp" | "instagram";
+  channel: "whatsapp" | "instagram" | "facebook";
   connections: TConnections;
   connection: TConnectionView;
   reachable: boolean;
@@ -180,10 +180,15 @@ function MetaWebhook({
           where: t("WhatsApp, Configuration"),
           url: META_PAGES.whatsappWebhook(connection.values),
         }
-      : {
-          where: t("Instagram, API setup, Configure webhooks"),
-          url: META_PAGES.instagramSetup(connection.values),
-        };
+      : channel === "facebook"
+        ? {
+            where: t("Use cases, Messenger, API Setup, Configure webhooks"),
+            url: META_PAGES.cases(connection.values),
+          }
+        : {
+            where: t("Instagram, API setup, Configure webhooks"),
+            url: META_PAGES.instagramSetup(connection.values),
+          };
   return (
     <>
       <Text>
@@ -216,7 +221,7 @@ function MetaSteps({
   onboarding,
   onConnected,
 }: {
-  id: "whatsapp" | "instagram";
+  id: "whatsapp" | "instagram" | "facebook";
   connections: TConnections;
   connection: TConnectionView;
   onboarding: TOnboarding;
@@ -239,6 +244,13 @@ function MetaSteps({
                 b: theirs,
                 number: to(META_PAGES.numbers),
               },
+            )}
+          </Text>
+        ) : id === "facebook" ? (
+          <Text>
+            {tx(
+              "<app>Create an app</app> and choose <b>Engage with customers on Messenger from Meta</b>. Open <b>API Setup</b> and connect your Page.",
+              { app: to(META_PAGES.createApp), b: theirs },
             )}
           </Text>
         ) : (
@@ -276,6 +288,14 @@ function MetaSteps({
             ? t("From your own phone.")
             : t("From another account.")}
         </Text>
+        {id === "facebook" ? (
+          <Text>
+            {tx(
+              "Until Meta has reviewed <b>pages_messaging</b>, only people with a role in your app get through.",
+              { b: theirs },
+            )}
+          </Text>
+        ) : null}
         <Text>
           {tx(
             hasPolicy
@@ -446,7 +466,7 @@ function ExtraSteps({
   connection,
   onConnected,
 }: {
-  id: "store" | "storage" | "email" | "mailbox" | "discord";
+  id: "store" | "storage" | "email" | "mailbox" | "discord" | "threads";
   connection: TConnectionView;
   onConnected?: (id: string) => void;
 }) {
@@ -514,6 +534,31 @@ function ExtraSteps({
       </Steps>
     );
   }
+  if (id === "threads")
+    return (
+      <Steps>
+        <Step n={1} title={t("Make an app at Meta")} done={connection.on}>
+          {connection.on ? null : (
+            <Text>
+              {tx(
+                "<app>Create an app</app> and choose <b>Access the Threads API</b>. Add your profile under <b>App roles</b> as a <b>Threads Tester</b>, and say yes in Threads under <b>Website permissions</b>.",
+                { app: to(META_PAGES.createApp), b: theirs },
+              )}
+            </Text>
+          )}
+        </Step>
+        <Step
+          n={2}
+          title={t("Paste its token")}
+          done={connection.on && !connection.problem}
+        >
+          {form}
+        </Step>
+        <Step n={3} title={t("Reply to a post of yours")}>
+          <Text>{t("From another profile. It is here within a minute.")}</Text>
+        </Step>
+      </Steps>
+    );
   if (id === "storage")
     return (
       <Steps>
@@ -803,7 +848,9 @@ function Body({
       {service === "whatsapp" && channel ? (
         <WhoPicksUp channel={channel} />
       ) : null}
-      {service === "whatsapp" || service === "instagram" ? (
+      {service === "whatsapp" ||
+      service === "instagram" ||
+      service === "facebook" ? (
         <MetaSteps
           id={service}
           connections={connections}

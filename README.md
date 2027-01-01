@@ -9,7 +9,7 @@
 
 ### The open-source CRM for shops that sell in chat
 
-WhatsApp, Instagram, TikTok, Discord, email and marketplace chats in one place, and the<br>
+WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email and marketplace chats in one place, and the<br>
 deals that come out of them, with an AI you can check and automations that are yours.
 
 [![CI](https://github.com/zeative/palaloe/actions/workflows/ci.yaml/badge.svg)](https://github.com/zeative/palaloe/actions/workflows/ci.yaml)
@@ -31,7 +31,7 @@ deals that come out of them, with an AI you can check and automations that are y
 ## Why Palaloe
 
 - **All of it in one list.** Marketplace buyers from Shopee and TikTok Shop sit next to
-  WhatsApp, Instagram, TikTok, Discord and email, on as many numbers and accounts as you have.
+  WhatsApp, Instagram, Facebook, Threads, TikTok, Discord and email, on as many numbers and accounts as you have.
 - **From chat to sale.** Deals on a board, tasks that remind you, and one page per customer
   with everything that happened.
 - **An AI that shows its work.** Each answer says what it was based on. Correct one, and
@@ -223,6 +223,8 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 | **WhatsApp**, by QR code | ✓ | ✓ | Groups, polls, campaigns, calls (experimental). Not Meta's official way |
 | **WhatsApp**, through Meta | ✓ | ✓ | Campaigns, templates, reply buttons, calls |
 | **Instagram** | ✓ | ✓ | Comments answered by DM, campaigns |
+| **Facebook** | ✓ | ✓ | Messenger, and comments on your Page answered there |
+| **Threads** | ✓ | ✓ | Replies to your posts and mentions, answered in public |
 | **TikTok** | ✓ | ✓ | Comments answered, by DM where TikTok allows it |
 | **Discord** | ✓ | ✓ | Direct messages, and the channels and threads of your server |
 | **Email** | ✓ | ✓ | Gmail, any IMAP mailbox, or Resend and Mailtrap with a key |
@@ -232,7 +234,7 @@ open: [the file scanner](apps/api/src/pkg/scan), [the link rules](packages/contr
 How to connect each of them, and what each platform allows:
 [Connecting channels](docs/channels.md).
 
-<img src="docs/images/coming.webp" alt="Everywhere else is next. Coming soon: Tokopedia, Lazada, Blibli, Telegram, Messenger, LINE, WeChat, Zalo, KakaoTalk, Viber, X, Amazon, eBay, Shopify, and chat on your own website" width="100%">
+<img src="docs/images/coming.webp" alt="Everywhere else is next. Coming soon: Tokopedia, Lazada, Blibli, Telegram, LINE, WeChat, Zalo, KakaoTalk, Viber, X, Amazon, eBay, Shopify, and chat on your own website" width="100%">
 
 ## Contributing
 

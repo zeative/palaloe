@@ -154,6 +154,10 @@ enum CrmPlatform {
   /// A TikTok account: its messages, and the comments under its videos.
   TIKTOK
   DISCORD
+  /// A Page of Facebook: its Messenger.
+  FACEBOOK
+  /// A profile on Threads: replies and mentions, all of them public.
+  THREADS
 }
 
 enum CrmSender {
@@ -379,6 +383,10 @@ model CrmContact {
   /// Discord's ID of a person, or of a channel of a server (isGroup).
   discordId           String?     @unique
   discordUsername     String?
+  /// Their ID with one Page of ours (PSID): what a message is addressed to.
+  facebookId          String?     @unique
+  /// All that Threads says of who wrote.
+  threadsUsername     String?     @unique
   /// The buyer's name on the marketplace, as the shop sees it.
   marketplaceUsername String?
   email               String?
@@ -688,6 +696,8 @@ model CrmMessage {
   email             Json?
   /// Whom it tags on Discord, and whether a program wrote it: TCrmDiscord.
   discord           Json?
+  /// Where everyone can read it: the post on Threads.
+  link              String?
   /// wamid / Instagram mid, or "shopee:<id>" / "tiktok_shop:<id>" for a
   /// marketplace message, "<address> <Message-ID>" for an email. Unique, so a
   /// redelivered webhook is ignored.

@@ -12,9 +12,9 @@ export function Hero() {
         </h1>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 md:mt-8">
           <p className="type-lead max-w-[37rem]">
-            WhatsApp, Instagram, TikTok, Discord, email and marketplace chats,
-            with an AI you can check and a CRM behind it. Open source, on your
-            own server.
+            WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email and
+            marketplace chats, with an AI you can check and a CRM behind it.
+            Open source, on your own server.
           </p>
           <div className="flex flex-wrap gap-3">
             <ButtonLink look="ground" href="#host">

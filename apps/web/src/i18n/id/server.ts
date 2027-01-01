@@ -288,8 +288,6 @@ export const server: Record<string, string> = {
   "This is not connected": "Ini belum tersambung",
   "These keys are set on the server. Remove them there.":
     "Key ini diatur di server. Hapus dari sana.",
-  "Instagram no longer takes this token. Paste a new one.":
-    "Instagram tidak menerima token ini lagi. Tempel yang baru.",
   "Conversation not found": "Percakapan tidak ditemukan",
   "Replies on this channel are not supported":
     "Balasan di channel ini belum didukung",
@@ -336,7 +334,8 @@ export const server: Record<string, string> = {
   "The chat is gone": "Chat-nya sudah tidak ada",
   "This is gone already": "Ini sudah tidak ada",
   "This account is not connected": "Akun ini belum tersambung",
-  "Connect Instagram or TikTok first": "Sambungkan Instagram atau TikTok dulu",
+  "Connect Instagram, Facebook or TikTok first":
+    "Sambungkan Instagram, Facebook, atau TikTok dulu",
   "Conversation not created": "Percakapan gagal dibuat",
   "Meta refused the account": "Meta menolak akunnya",
   "The contact has no WhatsApp number": "Kontak ini tidak punya nomor WhatsApp",
@@ -989,4 +988,30 @@ export const server: Record<string, string> = {
   "Pick someone": "Pilih orangnya",
   "Without { } and |": "Tanpa { } dan |",
   "Say what it stands for": "Isi nilainya",
+  "This token can't say which Pages it opens.":
+    "Token ini tidak bisa menyebutkan Halaman mana yang dibukanya.",
+  "This token opens no Page. Generate it again, and choose yours on the way.":
+    "Token ini tidak membuka Halaman mana pun. Buat lagi, dan pilih Halaman Anda di prosesnya.",
+  "Messages to this Page can't be read.":
+    "Pesan ke Halaman ini tidak bisa dibaca.",
+  "Generate the token again with {and} added":
+    "Buat token-nya lagi dengan tambahan {and}",
+  "{service} no longer takes this token. Paste a new one.":
+    "{service} tidak menerima token ini lagi. Tempel yang baru.",
+  "Everyone would read that on Threads. Pick another way.":
+    "Di Threads itu akan dibaca semua orang. Pilih jalan lain.",
+  "This Facebook Page is not connected":
+    "Halaman Facebook ini tidak tersambung",
+  "Threads lets no app react":
+    "Threads tidak membolehkan aplikasi memberi reaksi",
+  "Facebook user": "Pengguna Facebook",
+  "This Threads profile is not connected":
+    "Profil Threads ini tidak tersambung",
+  "Threads did not say whose token this is":
+    "Threads tidak menyebutkan token ini milik siapa",
+  "Threads returned no new token": "Threads tidak memberi token baru",
+  "Threads did not take the file": "Threads tidak menerima file ini",
+  "Threads is still working on the file": "Threads masih memproses file ini",
+  "There is nothing to reply to": "Tidak ada yang bisa dibalas",
+  "It takes pictures and videos only": "Hanya menerima gambar dan video",
 };

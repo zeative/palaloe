@@ -101,7 +101,14 @@ export const DEFAULT_PERSONA: TPersona = {
 
 /** The platforms the AI answers on by itself. Shopee forbids chatbot replies. */
 export type TAiPlatform =
-  "WHATSAPP" | "INSTAGRAM" | "TIKTOK" | "TIKTOK_SHOP" | "EMAIL" | "DISCORD";
+  | "WHATSAPP"
+  | "INSTAGRAM"
+  | "TIKTOK"
+  | "TIKTOK_SHOP"
+  | "EMAIL"
+  | "DISCORD"
+  | "FACEBOOK"
+  | "THREADS";
 /** The platforms it can write for: a draft is sent by a person. */
 export type TChatPlatform = TAiPlatform | "SHOPEE";
 
@@ -205,7 +212,17 @@ function chatStyle(platform: TChatPlatform): string {
   if (platform === "WHATSAPP") {
     return "This is a WhatsApp chat: keep replies short, plain text, no markdown headings or tables. Use *bold* sparingly.";
   }
-  if (platform === "INSTAGRAM" || platform === "TIKTOK") {
+  if (platform === "THREADS") {
+    return [
+      "This is a public reply on Threads, in at most 450 characters: plain text, no markdown, no greeting, no hashtags.",
+      "Everyone reads it: never ask for someone's personal details here, and do not repeat any, such as their phone number, address or order. For anything personal, ask them to write to the shop in private.",
+    ].join(" ");
+  }
+  if (
+    platform === "INSTAGRAM" ||
+    platform === "TIKTOK" ||
+    platform === "FACEBOOK"
+  ) {
     const name = CRM_PLATFORM_LABELS[platform];
     return `This is a direct message on ${name}: keep replies short, plain text, no markdown headings or tables. Do not use *bold*: ${name} shows it as plain asterisks.`;
   }
@@ -576,6 +593,8 @@ const MAX_PART: Record<TAiPlatform, number> = {
   TIKTOK_SHOP: 1800,
   EMAIL: CRM_EMAIL_TEXT_MAX,
   DISCORD: 1900,
+  FACEBOOK: 1900,
+  THREADS: 480,
 };
 
 /** What a platform lets us send, and how many: an email is one, with one file. */
@@ -586,6 +605,7 @@ export function takesFile(platform: TChatPlatform, mimeType: string): boolean {
   if (platform === "TIKTOK" || platform === "TIKTOK_SHOP") {
     return mimeType.startsWith("image/");
   }
+  if (platform === "THREADS") return /^(image|video)\//.test(mimeType);
   if (platform === "INSTAGRAM") {
     return (
       /^(image|video|audio)\//.test(mimeType) || mimeType === "application/pdf"

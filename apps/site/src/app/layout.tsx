@@ -19,7 +19,7 @@ const figtree = localFont({
 
 const TITLE = "Palaloe: the open-source CRM that lives in your chats";
 const DESCRIPTION =
-  "WhatsApp, Instagram, TikTok, Discord, email and marketplace chats in one inbox, with deals, tasks and an AI you can check. Open source, on your own server.";
+  "WhatsApp, Instagram, Facebook, Threads, TikTok, Discord, email and marketplace chats in one inbox, with deals, tasks and an AI you can check. Open source, on your own server.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

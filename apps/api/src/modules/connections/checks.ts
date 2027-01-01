@@ -17,6 +17,7 @@ import * as Meta from "$pkg/meta/setup";
 import * as Shopee from "$pkg/shopee";
 import * as Storage from "$pkg/storage";
 import * as Store from "$pkg/store";
+import * as Threads from "$pkg/threads";
 import * as Tiktok from "$pkg/tiktok";
 
 /**
@@ -119,6 +120,13 @@ const WRONG_APP = "This isn't the secret of that app ID.";
 const NEEDS = {
   whatsapp: ["whatsapp_business_messaging", "whatsapp_business_management"],
   instagram: ["instagram_basic", "instagram_manage_messages"],
+  facebook: ["pages_messaging", "pages_manage_metadata"],
+  threads: [
+    "threads_basic",
+    "threads_read_replies",
+    "threads_manage_replies",
+    "threads_content_publish",
+  ],
 };
 
 /** The keys belong together, and the token may do what it is for. */
@@ -351,6 +359,110 @@ const withInstagramLogin: TCheck<"instagram"> = async (values, about) => {
     keys,
     name: account.username ? `@${account.username}` : null,
     problem: await listenOrSay(keys),
+  };
+};
+
+const facebook: TCheck<"facebook"> = async (values, about) => {
+  const appId = given(values.appId);
+  const appSecret = given(values.appSecret);
+  const pasted = given(values.accessToken);
+  const token = await rightToken(appId, appSecret, pasted, NEEDS.facebook);
+  // One made in Meta's Explorer is good for an hour. What is made of it lasts.
+  const accessToken = token.expiresAt
+    ? await Meta.lasting(appId, appSecret, pasted).catch(() => pasted)
+    : pasted;
+  const all = await asking(
+    "accessToken",
+    "This token can't say which Pages it opens.",
+    () => Meta.pages(accessToken)
+  );
+  if (all.length === 0) {
+    throw new Refused(
+      "This token opens no Page. Generate it again, and choose yours on the way.",
+      "accessToken"
+    );
+  }
+  const pages = all.filter(({ id }) =>
+    about.account ? id === about.account : !about.taken.includes(id)
+  );
+  const names = all.map(({ id, name }) => name ?? id).join(", ");
+  if (pages.length === 0) {
+    throw new Refused(
+      about.account
+        ? `This token is for ${names}. Add that one as another account.`
+        : `Connected already: ${names}`,
+      "accessToken"
+    );
+  }
+  const page =
+    pages.length === 1
+      ? pages[0]
+      : pages.find(({ id }) => id === values.pageId);
+  if (!page) {
+    return {
+      ask: {
+        field: "pageId",
+        options: pages.map(({ id, name }) => ({
+          value: id,
+          label: name ?? id,
+        })),
+      },
+    };
+  }
+  await asking("accessToken", "Messages to this Page can't be read.", () =>
+    Meta.listenToPage(page.id, page.token)
+  );
+  const own = await Meta.inspectToken(appId, appSecret, page.token).catch(
+    () => null
+  );
+  return {
+    keys: {
+      pageId: page.id,
+      accessToken: page.token,
+      pageName: page.name ?? undefined,
+      appId,
+      appSecret,
+    },
+    name: page.name,
+    expiresAt: own ? own.expiresAt : token.expiresAt,
+  };
+};
+
+/** Nothing is set up there: what is new is asked for, from here. */
+const threads: TCheck<"threads"> = async (values, about) => {
+  const accessToken = given(values.accessToken);
+  const profile = await asking("accessToken", "This token doesn't work.", () =>
+    Threads.whoIs(accessToken)
+  );
+  if (about.account && about.account !== profile.id) {
+    throw new Refused(
+      `This token is @${profile.username}'s. Add that one as another account.`,
+      "accessToken"
+    );
+  }
+  if (!about.account && about.taken.includes(profile.id)) {
+    throw new Refused(
+      `@${profile.username} is connected already`,
+      "accessToken"
+    );
+  }
+  // It only says so of a tester's own token. Of any other, its first call will.
+  const { scopes, expiresAt } = await Threads.inspect(accessToken).catch(
+    () => ({ scopes: null, expiresAt: null })
+  );
+  const missing = scopes
+    ? NEEDS.threads.filter((scope) => !scopes.includes(scope))
+    : [];
+  if (missing.length > 0) {
+    throw new Refused(
+      `Generate the token again with ${missing.join(" and ")} added`,
+      "accessToken"
+    );
+  }
+  return {
+    keys: { profileId: profile.id, accessToken, username: profile.username },
+    name: `@${profile.username}`,
+    expiresAt,
   };
 };
 
@@ -630,6 +742,8 @@ export const CHECKS: { [K in TConnection]: TCheck<K> } = {
   whatsapp,
   "whatsapp-web": whatsappWeb,
   instagram,
+  facebook,
+  threads,
   discord,
   mailbox,
   shopee,

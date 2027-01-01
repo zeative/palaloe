@@ -23,7 +23,7 @@ const NOT_FOR_PEOPLE =
 const NOT_WORDS =
   /^(KEEPERS|DEFAULT_ESCALATION_TEXT|DEFAULT_FILE_TEXT|NOT_SENT|nativeText|callText)$/;
 const NAMES =
-  /^(Palaloe|Instagram|WhatsApp|Discord|Email|Shopee|TikTok|TikTok Shop|Web|Google Web Risk|Cloudflare|Program|Mcp-Param-.*)$/;
+  /^(Palaloe|Instagram|Facebook|Threads|WhatsApp|Discord|Email|Shopee|TikTok|TikTok Shop|Web|Google Web Risk|Cloudflare|Program|Mcp-Param-.*)$/;
 
 /** What is given to one of these comes to a screen. */
 const SAID_BY =

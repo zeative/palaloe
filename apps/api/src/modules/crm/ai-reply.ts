@@ -2,6 +2,7 @@ import {
   afterCall,
   CRM_AI_LANGUAGE_AUTO,
   isGenuineEmail,
+  isPublicPlatform,
   type TCrmEmail,
   type TCrmKnowledgeFile,
   type TCrmMessageSource,
@@ -479,7 +480,11 @@ async function answer(
 
   let writing: ReturnType<typeof setInterval> | null = null;
   Realtime.publish(platform, "ai_typing_start", { conversationId });
-  if (platform === "WHATSAPP" || platform === "INSTAGRAM") {
+  if (
+    platform === "WHATSAPP" ||
+    platform === "INSTAGRAM" ||
+    platform === "FACEBOOK"
+  ) {
     const lastInbound =
       await ConversationRepository.latestInboundExternalId(conversationId);
     if (lastInbound && !isSample(conversationId)) {
@@ -628,12 +633,15 @@ async function answer(
     // The agent's greeting opens a thread the shop has never answered.
     const firstReply = !history.some((m) => m.sender !== "USER");
     // An email opens with its own; two of them would be one too many. An agent
-    // that keeps its replies whole greets and answers in one message.
+    // that keeps its replies whole greets and answers in one message. Where everyone
+    // reads along, it only answers.
+    const isOpen = isGroup || isPublicPlatform(platform);
     const welcome =
-      firstReply && platform !== "EMAIL" && !isGroup
+      firstReply && platform !== "EMAIL" && !isOpen
         ? settings.welcomeMessage
         : null;
-    const isSplit = settings.persona.splitsReplies;
+    const isSplit =
+      settings.persona.splitsReplies && !isPublicPlatform(platform);
     const opening = isSplit ? welcome : null;
     isSent = true;
     if (opening && !(await send(current, opening, { isSplit }))) return;
@@ -650,7 +658,7 @@ async function answer(
     });
     if (!isOut) return;
     if (composed.learned) {
-      await Memory.learn(person, { ...composed.learned, inGroup: isGroup });
+      await Memory.learn(person, { ...composed.learned, inGroup: isOpen });
     }
     if (composed.escalation) {
       await escalate(current, composed.escalation.reason);

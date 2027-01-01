@@ -3,6 +3,7 @@ import {
   type crmChannelTagSchema,
   type crmChannelTakesSchema,
   formatWhatsappNumber,
+  threadsChannelId,
   viaPhoneId,
 } from "@palaloe/contracts";
 import type { z } from "zod";
@@ -16,9 +17,10 @@ import * as ChannelRepository from "./channel.repository";
 import * as Discord from "./discord.service";
 import * as Email from "./email.service";
 import * as Sight from "./sight";
+import * as Threads from "./threads.service";
 
 /**
- * Mirrors the connected WhatsApp numbers, Instagram accounts and mailboxes into
+ * Mirrors the connected numbers, accounts, Pages, profiles, bots and mailboxes into
  * `CrmChannel`, at boot and whenever the owner changes one.
  *
  * A channel whose keys were taken out keeps its row, so its history stays
@@ -49,6 +51,20 @@ export async function syncChannels(): Promise<void> {
         instagramUsername: username,
       });
     }
+    for (const { account, keys } of accountsOf("facebook")) {
+      await ChannelRepository.upsertByExternalId({
+        externalChannelId: account,
+        type: "FACEBOOK",
+        name: keys.pageName ?? "Facebook",
+      });
+    }
+    for (const { account, keys } of accountsOf("threads")) {
+      await ChannelRepository.upsertByExternalId({
+        externalChannelId: threadsChannelId(account),
+        type: "THREADS",
+        name: `@${keys.username}`,
+      });
+    }
     for (const { account, keys } of accountsOf("discord")) {
       await ChannelRepository.upsertByExternalId({
         externalChannelId: account,
@@ -65,6 +81,7 @@ export async function syncChannels(): Promise<void> {
     }
     Email.watchAll();
     Discord.watchAll();
+    Threads.watchAll();
     await Calls.listen();
   } catch (error) {
     // The API serves everything else without channels; log and carry on.

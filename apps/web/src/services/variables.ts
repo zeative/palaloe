@@ -102,7 +102,8 @@ export function useFill({ contact, channelId }: TChat) {
       username:
         contact?.instagramUsername ??
         contact?.tiktokUsername ??
-        contact?.discordUsername,
+        contact?.discordUsername ??
+        contact?.threadsUsername,
       company: contact?.company?.name,
       stage: stage?.name,
       owner: nameOf(deal?.ownerId ?? contact?.ownerId),

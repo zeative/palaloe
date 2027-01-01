@@ -42,6 +42,7 @@ function Handle({
     INSTAGRAM: contact.instagramUsername,
     TIKTOK: contact.tiktokUsername,
     DISCORD: contact.discordUsername,
+    THREADS: contact.threadsUsername,
   };
   const username = names[by];
   const handle =
@@ -150,7 +151,9 @@ export function ContactsTable({
           </TableHead>
           <TableHead>{t("Stage")}</TableHead>
           <TableHead className="max-sm:hidden">
-            {channel === "INSTAGRAM" || channel === "DISCORD"
+            {channel === "INSTAGRAM" ||
+            channel === "DISCORD" ||
+            channel === "THREADS"
               ? t("Username")
               : channel === "WHATSAPP"
                 ? t("Number")

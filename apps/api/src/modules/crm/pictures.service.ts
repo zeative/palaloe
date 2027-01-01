@@ -6,6 +6,7 @@ import { isLive } from "$pkg/connections";
 import * as Discord from "$pkg/discord";
 import { log } from "$pkg/logger";
 import * as Meta from "$pkg/meta";
+import * as Facebook from "$pkg/meta/facebook";
 import { prisma } from "$pkg/prisma";
 import * as Web from "$pkg/whatsapp-web";
 import * as ContactRepository from "./contact.repository";
@@ -20,8 +21,9 @@ import { isSample } from "./sample-id";
  * They are fetched for chats someone has in front of them, one at a time: a
  * phone's owner does not look at five hundred faces a minute either.
  *
- * WhatsApp gives them for numbers linked by QR code, Instagram and TikTok Shop
- * for whoever has written. WhatsApp through Meta and Shopee give none.
+ * WhatsApp gives them for numbers linked by QR code, Instagram, Facebook and TikTok
+ * Shop for whoever has written, Threads along with what they wrote. WhatsApp through
+ * Meta and Shopee give none.
  */
 
 /** Twice the largest one on screen, for sharp displays. */
@@ -82,6 +84,11 @@ export function wantFor(chat: {
     wantOfContact(
       contactId,
       async () => (await Meta.instagramUserProfile(from, externalId)).picture
+    );
+  } else if (channel.type === "FACEBOOK") {
+    wantOfContact(
+      contactId,
+      async () => (await Facebook.profile(from, externalId)).picture
     );
   }
 }

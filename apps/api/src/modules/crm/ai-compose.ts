@@ -1,4 +1,8 @@
-import type { TCrmKnowledgeFile, TCrmMessageSource } from "@palaloe/contracts";
+import {
+  isPublicPlatform,
+  type TCrmKnowledgeFile,
+  type TCrmMessageSource,
+} from "@palaloe/contracts";
 import type { McpServer, OwnTool } from "$generated/prisma/client/client";
 import * as Ai from "$pkg/ai";
 import { log } from "$pkg/logger";
@@ -269,6 +273,8 @@ export async function compose(input: TComposeInput): Promise<TComposed> {
   const { conversation, platform, settings, history, question, asker } = input;
   const isDraft = input.draft !== undefined;
   const { contact } = conversation;
+  /** What is said here is not between the two of them. */
+  const isOpen = contact.isGroup || isPublicPlatform(platform);
   const { model } = settings;
   if (!model) throw new Error(Providers.NOT_READY);
   const knowledge = await searchKnowledge(
@@ -283,26 +289,23 @@ export async function compose(input: TComposeInput): Promise<TComposed> {
     : await filesFor(knowledge.hits, history, platform);
   const memories =
     settings.remembers && input.person
-      ? await Memory.of(input.person, { inGroup: contact.isGroup })
+      ? await Memory.of(input.person, { inGroup: isOpen })
       : [];
   const learns = settings.remembers && Boolean(input.person) && !isDraft;
   // Whoever asked for the draft is the person it would be handed to, and nothing
   // comes of a draft until it is sent. A group is nobody to sell to.
-  const own = OwnTools.offered(settings.own, {
-    isDraft,
-    isGroup: contact.isGroup,
-  });
+  const own = OwnTools.offered(settings.own, { isDraft, isGroup: isOpen });
   const mcp = McpServers.offered(settings.mcp, {
     isDraft,
-    isGroup: contact.isGroup,
+    isGroup: isOpen,
     own,
   });
   const tools = [
     ...without(settings.tools, {
       // One of them asking for a person must not end it for everyone.
       handOver: isDraft || contact.isGroup,
-      writes: isDraft || contact.isGroup,
-      orders: contact.isGroup,
+      writes: isDraft || isOpen,
+      orders: isOpen,
     }),
     ...own.map(OwnTools.asTool),
     ...mcp.map(McpServers.asTool),

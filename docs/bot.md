@@ -26,7 +26,7 @@ to come first, so "kopi" does not wake up "ko".
 Switch each group or channel on or off, and **New ones** for those it is added to later. One
 stays the way you left it when the AI is turned off for the account and on again.
 
-**Your team** takes numbers, email addresses, and usernames on Instagram, TikTok or Discord: each for the
+**Your team** takes numbers, email addresses, and usernames on Instagram, TikTok, Discord or Threads: each for the
 place it is on, as the same name elsewhere may be anybody's. Someone is on it by what the platform
 itself says of them, never by what they write. An email counts once your
 mailbox has confirmed who sent it.

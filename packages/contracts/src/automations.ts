@@ -60,7 +60,11 @@ export const automationConditionSchema = z.discriminatedUnion("field", [
     field: z.literal("post"),
     is,
     values: some(
-      z.strictObject({ channelId: id, id: z.string().regex(/^\d{1,40}$/) })
+      // Facebook's begin with the Page's number: "<page>_<post>".
+      z.strictObject({
+        channelId: id,
+        id: z.string().regex(/^\d{1,40}(_\d{1,40})?$/),
+      })
     ),
   }),
   /** Which account of ours it came in on. */

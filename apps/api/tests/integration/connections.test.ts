@@ -554,17 +554,17 @@ describe("Instagram's token", () => {
     });
 
     // Meta does not renew one that is younger than a day.
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect(renewals).toBe(0);
     await age(2);
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect(accountOf("instagram", "4001")?.accessToken).toBe(
       "IGAA-second-0002"
     );
     expect((await seen("instagram")).expiresAt).not.toBeNull();
     // It now lasts two months: no need to ask again tomorrow.
     await age(2);
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect(renewals).toBe(1);
   });
 
@@ -574,7 +574,7 @@ describe("Instagram's token", () => {
     });
     await connect("instagram", KEYS);
     await age(2);
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect((await seen("instagram")).problem).toBeNull();
     instagram(() =>
       Response.json(
@@ -582,7 +582,7 @@ describe("Instagram's token", () => {
         { status: 400 }
       )
     );
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect((await seen("instagram")).problem).toContain("Paste a new one");
   });
 });
@@ -757,7 +757,7 @@ describe("Instagram with Meta's Unified login", () => {
       data: { tokenAt: new Date(Date.now() - 40 * 24 * 60 * 60_000) },
     });
     const before = calls.length;
-    await Connections.renewInstagram();
+    await Connections.renewTokens();
     expect(calls).toHaveLength(before);
     expect((await seen("instagram")).expiresAt).toBe(
       new Date(ends * 1000).toISOString()

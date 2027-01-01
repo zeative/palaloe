@@ -130,7 +130,9 @@ export async function send({
     );
   }
   if (contact) {
-    const chat = await Contacts.openChat(contact.id);
+    const chat = await Contacts.openChat(contact.id, undefined, {
+      inPrivate: true,
+    });
     if (!chat.ok) return chat;
     ({ id } = chat.data);
   }

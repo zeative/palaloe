@@ -11,6 +11,10 @@ export const CONNECTIONS = [
   // A number linked by its QR code, the way WhatsApp Web is.
   "whatsapp-web",
   "instagram",
+  // A Page: its messages in Messenger, and the comments under its posts.
+  "facebook",
+  // A profile: the replies to what it posts, and who mentions it.
+  "threads",
   // A bot of the owner's, in the servers it was added to.
   "discord",
   // An address customers write to, read and answered here.
@@ -36,6 +40,8 @@ export const ACCOUNT_CONNECTIONS = [
   "whatsapp",
   "whatsapp-web",
   "instagram",
+  "facebook",
+  "threads",
   "discord",
   "mailbox",
 ] as const;
@@ -121,6 +127,15 @@ export const CONNECTION_FIELDS = {
     /** Only an app from before Meta's Unified login has one. */
     instagramAppSecret: { schema: key, secret: true, optional: true },
   },
+  facebook: {
+    appId: { schema: digits("1234567890123456") },
+    appSecret: { schema: key, secret: true },
+    accessToken: { schema: key, secret: true },
+    /** Which of the Pages the token opens, when it opens several. */
+    pageId: { schema: digits("106540352242922"), optional: true },
+  },
+  /** It says whose it is. */
+  threads: { accessToken: { schema: key, secret: true } },
   /** The rest is asked of Discord. */
   discord: { token: { schema: key, secret: true } },
   mailbox: {
@@ -222,7 +237,7 @@ export type TConnectionView = {
   expiresAt: string | null;
   /** What is wrong with it now, in words for the owner. */
   problem: string | null;
-  /** WhatsApp and Instagram: Meta knows where to deliver their messages. */
+  /** WhatsApp, Instagram and Facebook: Meta knows where to deliver their messages. */
   heard: boolean;
   /** Discord: where the bot is added to a server. */
   inviteUrl: string | null;
@@ -325,6 +340,10 @@ export const canHaveGroups = (channel: {
   externalChannelId: string;
 }) => isViaPhone(channel) || channel.type === "DISCORD";
 
+/** A profile on Threads can have the number of an account on Instagram. */
+const ON_THREADS = "threads:";
+export const threadsChannelId = (profile: string) => `${ON_THREADS}${profile}`;
+
 /** The connection behind a channel; null for a shop of a marketplace. */
 export function connectionBehind(channel: {
   type: string;
@@ -341,6 +360,10 @@ export function connectionBehind(channel: {
   }
   if (type === "WHATSAPP") return at("whatsapp", externalChannelId);
   if (type === "INSTAGRAM") return at("instagram", externalChannelId);
+  if (type === "FACEBOOK") return at("facebook", externalChannelId);
+  if (type === "THREADS") {
+    return at("threads", externalChannelId.slice(ON_THREADS.length));
+  }
   if (type === "DISCORD") return at("discord", externalChannelId);
   if (type === "EMAIL") return at("mailbox", externalChannelId);
   return null;
