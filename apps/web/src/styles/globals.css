@@ -72,6 +72,7 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-info: var(--info);
+  --color-read: var(--read);
   --color-info-foreground: var(--info-foreground);
   --color-info-soft: var(--info-soft);
 
@@ -178,6 +179,7 @@ a {
   --warning-foreground: #ffffff;
   --warning-soft: #fff4db;
   --info: #3451b2;
+  --read: #0a8fe8;
   --info-foreground: #ffffff;
   --info-soft: #ebf0fd;
 
@@ -333,6 +335,7 @@ a {
   --warning-foreground: #241600;
   --warning-soft: rgb(240 168 48 / 14%);
   --info: #7c9cff;
+  --read: #53bdeb;
   --info-foreground: #0b1230;
   --info-soft: rgb(124 156 255 / 15%);
 

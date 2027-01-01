@@ -20,7 +20,9 @@ import {
   SNIPPET_CHANNEL_META,
   SNIPPET_KEY,
 } from "@/components/snippets/channel-meta";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VariablesDialog } from "@/components/variables";
 import { inWords, t } from "@/i18n";
 import { useMetaChoice } from "@/services/channels";
 import { deleteSnippet, getAllSnippet } from "@/services/snippet";
@@ -80,6 +82,7 @@ export default function SnippetsView() {
     snippet: null,
     session: 0,
   });
+  const [isVariables, setIsVariables] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<TSnippet | null>(null);
 
   useEffect(() => {
@@ -145,7 +148,16 @@ export default function SnippetsView() {
       count={filtered ? undefined : data?.totalData}
       busy={isFetching && !isLoading}
       actions={
-        <AddButton onClick={() => openNew()}>{t("New snippet")}</AddButton>
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsVariables(true)}
+          >
+            {t("Variables")}
+          </Button>
+          <AddButton onClick={() => openNew()}>{t("New snippet")}</AddButton>
+        </>
       }
       toolbar={
         isEmpty && !filtered ? null : (
@@ -258,6 +270,9 @@ export default function SnippetsView() {
         onOpenChange={(open) => setEditor((e) => ({ ...e, open }))}
       />
 
+      {isVariables ? (
+        <VariablesDialog onClose={() => setIsVariables(false)} />
+      ) : null}
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => {

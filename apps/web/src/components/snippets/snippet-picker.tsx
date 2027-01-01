@@ -1,5 +1,6 @@
 "use client";
 
+import { nextSlot } from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -41,6 +42,7 @@ export function useSnippetPicker({
   textareaRef,
   onChange,
   onPick,
+  fill,
 }: {
   // "ALL" lists only the snippets meant for every channel (marketplace inboxes).
   channel: TSnippetChannel;
@@ -48,6 +50,8 @@ export function useSnippetPicker({
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onChange: (next: string) => void;
   onPick: (snippet: TSnippet) => void;
+  /** Puts what is known of this chat in the text. */
+  fill: (text: string) => Promise<string>;
 }) {
   const [state, setState] = useState<PickerState>(CLOSED);
   const [active, setActive] = useState(0);
@@ -98,22 +102,26 @@ export function useSnippetPicker({
 
   const close = () => setState(CLOSED);
 
-  const pick = (s: TSnippet) => {
+  const pick = async (s: TSnippet) => {
+    setState(CLOSED);
+    const content = await fill(s.content);
     const start = state.slashStart ?? state.caret;
     const end =
       state.slashStart !== null
         ? state.slashStart + 1 + state.query.length
         : state.caret;
-    const next = value.slice(0, start) + s.content + value.slice(end);
+    const next = value.slice(0, start) + content + value.slice(end);
     onChange(next);
     onPick(s);
-    setState(CLOSED);
-    const caret = start + s.content.length;
+    const caret = start + content.length;
+    // What nobody knows is next to be typed.
+    const open = nextSlot(next, start);
     requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;
       el.focus();
-      el.setSelectionRange(caret, caret);
+      if (open) el.setSelectionRange(open.start, open.end);
+      else el.setSelectionRange(caret, caret);
     });
   };
 
@@ -134,7 +142,7 @@ export function useSnippetPicker({
     }
     if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
       e.preventDefault();
-      pick(items[activeIndex]);
+      void pick(items[activeIndex]);
       return true;
     }
     return false;
@@ -155,7 +163,7 @@ export function useSnippetPicker({
       isError: query.isError,
       onRetry: () => query.refetch(),
       onHover: setActive,
-      onPick: pick,
+      onPick: (s: TSnippet) => void pick(s),
       onClose: close,
     },
   };

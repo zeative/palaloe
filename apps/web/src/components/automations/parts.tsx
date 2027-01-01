@@ -7,11 +7,14 @@ import type {
   TAutomationCondition,
   TAutomationTrigger,
   TConditionField,
+  TContactRef,
   TFollows,
   TPost,
 } from "@palaloe/contracts";
 import { useState } from "react";
+import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
+import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { useTeam } from "@/components/inbox/handler";
 import { Dot, StageBadge, TagBadge } from "@/components/labels";
 import { logoOf } from "@/constants/platforms";
@@ -111,6 +114,7 @@ export const ACTIONS = inWords((): Record<TActionType, TLook> => ({
     icon: "solar:chat-square-line-linear",
     label: t("Reply under the comment"),
   },
+  notify: { icon: "solar:bell-linear", label: t("Tell someone") },
   stage: { icon: "solar:flag-linear", label: t("Move to a stage") },
   tag: { icon: "solar:tag-linear", label: t("Add tags") },
   untag: { icon: "solar:tag-linear", label: t("Remove tags") },
@@ -282,13 +286,69 @@ export function ConditionLine({
   );
 }
 
+/** Whoever is told of it, and where. */
+export function Told({
+  person,
+  channelId,
+}: {
+  person: TContactRef | undefined;
+  channelId: string;
+}) {
+  const account = useChannels().data?.find(({ id }) => id === channelId);
+  if (!person)
+    return <span className="text-subtle-foreground">{t("Gone")}</span>;
+  return (
+    <span className="text-foreground flex min-w-0 items-center gap-1.5 text-sm">
+      <ContactAvatar
+        name={person.name}
+        src={person.avatarUrl}
+        size={18}
+        className="text-[8px]!"
+      />
+      <span className="truncate">{person.name}</span>
+      {account ? (
+        <Icon
+          icon={logoOf(account)}
+          className="size-3.5 shrink-0"
+          aria-label={account.name}
+        />
+      ) : null}
+      <AccountTag accountId={channelId} size="mini" />
+    </span>
+  );
+}
+
 /** One action as it is read on a card: what is sent looks like it was. */
-export function ActionLine({ one }: { one: TAutomationAction }) {
+export function ActionLine({
+  one,
+  people,
+}: {
+  one: TAutomationAction;
+  people: TContactRef[];
+}) {
   const team = useTeam();
-  if (one.type === "message")
+  if (one.type === "message" || one.type === "notify")
     return (
-      <span className="bg-brand-soft line-clamp-3 w-fit max-w-full rounded-2xl rounded-br-md px-3 py-1.5 text-sm break-words whitespace-pre-wrap">
-        {one.text}
+      <span className="flex min-w-0 flex-col gap-1.5">
+        {one.type === "notify" ? (
+          <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <Icon
+              icon={ACTIONS().notify.icon}
+              className="size-4 shrink-0"
+              aria-label={ACTIONS().notify.label}
+            />
+            {one.to.map(({ contactId, channelId }) => (
+              <Told
+                key={`${contactId}-${channelId}`}
+                person={people.find(({ id }) => id === contactId)}
+                channelId={channelId}
+              />
+            ))}
+          </span>
+        ) : null}
+        <span className="bg-brand-soft line-clamp-3 w-fit max-w-full rounded-2xl rounded-br-md px-3 py-1.5 text-sm break-words whitespace-pre-wrap">
+          {one.text}
+        </span>
       </span>
     );
   const { icon, label } = ACTIONS()[one.type];

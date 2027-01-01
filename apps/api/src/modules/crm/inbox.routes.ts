@@ -20,6 +20,7 @@ import {
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
   lookAtLinksSchema,
+  ownVariablesSchema,
   placeLinkSchema,
 } from "@palaloe/contracts";
 import { type Context, Hono } from "hono";
@@ -50,6 +51,7 @@ import * as Places from "./places.service";
 import { fileKey, serveFile } from "./serve-file";
 import * as Snippets from "./snippet.service";
 import * as Uploads from "./upload.service";
+import * as Variables from "./variables.service";
 import * as VoiceNotes from "./voice-notes.service";
 
 /** Chats, the people in them, and what agents reply with. */
@@ -396,6 +398,11 @@ router.put(paths.snippetById, withBody(crmSaveSnippetSchema), async (c) =>
 );
 router.delete(paths.snippetById, async (c) =>
   send(c, await Snippets.remove(idOf(c)), "Snippet deleted")
+);
+
+router.get(paths.variables, async (c) => send(c, await Variables.list()));
+router.put(paths.variables, withBody(ownVariablesSchema), async (c) =>
+  send(c, await Variables.save(bodyOf(c, ownVariablesSchema)), "Saved")
 );
 
 export default router;

@@ -51,6 +51,7 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
     id?: string;
     draft: TDraft;
     posts: TAutomation["posts"];
+    people: TAutomation["people"];
   } | null>(null);
   const [removing, setRemoving] = useState<TAutomation | null>(null);
   const { remove } = useAutomationActions();
@@ -77,7 +78,7 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
     );
   };
   const all = data?.filter(isHere);
-  const open = (draft: TDraft) => setEditing({ draft, posts: [] });
+  const open = (draft: TDraft) => setEditing({ draft, posts: [], people: [] });
   const add = () => open(fresh(channel));
   const examples = starters().filter(
     ({ draft }) => !channel || draft.trigger === "comment",
@@ -133,7 +134,12 @@ export function Automations({ channel }: { channel?: "instagram" | "tiktok" }) {
               key={one.id}
               automation={one}
               onEdit={() =>
-                setEditing({ id: one.id, draft: one, posts: one.posts })
+                setEditing({
+                  id: one.id,
+                  draft: one,
+                  posts: one.posts,
+                  people: one.people,
+                })
               }
               onRemove={() => setRemoving(one)}
             />
@@ -174,8 +180,17 @@ function Card({
 }) {
   const canEdit = useCanEdit();
   const { turn } = useAutomationActions();
-  const { id, trigger, conditions, actions, posts, isActive, runs, problem } =
-    automation;
+  const {
+    id,
+    trigger,
+    conditions,
+    actions,
+    posts,
+    people,
+    isActive,
+    runs,
+    problem,
+  } = automation;
   const { icon, label } = TRIGGERS()[trigger];
   return (
     <li className="group hover:border-input rounded-2xl border transition-colors">
@@ -207,7 +222,7 @@ function Card({
         />
         <span className="flex min-w-0 flex-col gap-2">
           {actions.map((one) => (
-            <ActionLine key={one.type} one={one} />
+            <ActionLine key={one.type} one={one} people={people} />
           ))}
         </span>
       </button>

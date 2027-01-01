@@ -37,4 +37,5 @@ export * from "./tasks";
 export * from "./timeline";
 export * from "./tools";
 export * from "./updates";
+export * from "./variables";
 export * from "./webhooks";

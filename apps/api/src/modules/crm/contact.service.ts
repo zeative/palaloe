@@ -196,22 +196,26 @@ export async function update(
  */
 export async function openChat(
   id: string,
-  channelId?: string
+  channelId?: string,
+  /** An automation: what whoever set it off may see has nothing to do with it. */
+  { byItself = false } = {}
 ): Promise<Result<{ id: string }>> {
+  const sees = (account: string) => byItself || Sight.seesAccount(account);
   const contact = await ContactRepository.findRowById(id);
   if (!contact) return NOT_FOUND();
-  if (channelId && !Sight.seesAccount(channelId)) {
+  if (channelId && !sees(channelId)) {
     return fail("Pick a connected channel", 422);
   }
   const there = channelId
     ? await ConversationRepository.findByChannelAndContact(channelId, id)
-    : await ConversationRepository.latestOf(id, Sight.ofAccounts());
+    : await ConversationRepository.latestOf(
+        id,
+        byItself ? {} : Sight.ofAccounts()
+      );
   if (there) return ok({ id: there.id });
   const channels = (await AiSettingsRepository.listChannels()).filter(
     (one) =>
-      !whyNot(one) &&
-      Sight.seesAccount(one.id) &&
-      (!channelId || one.id === channelId)
+      !whyNot(one) && sees(one.id) && (!channelId || one.id === channelId)
   );
   const phone = contact.noWhatsapp && channels.find(isViaPhone);
   const mailbox =

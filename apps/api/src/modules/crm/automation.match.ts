@@ -3,7 +3,6 @@ import type {
   TAutomationCondition,
   TAutomationTrigger,
 } from "@palaloe/contracts";
-import { NAME_SLOT } from "@palaloe/contracts";
 
 /** Whether an automation is for what just happened. Pure, so it is easily tested. */
 
@@ -121,12 +120,3 @@ export const writer = <T extends TRule>(
   type: "message" | "comment"
 ): T | undefined =>
   picked.findLast(({ actions }) => actions.some((one) => one.type === type));
-
-/** With their first name in it; without a name, without the gap it leaves. */
-export function addressed(text: string, name: string | null): string {
-  const first = name?.trim().split(/\s+/)[0] ?? "";
-  if (first) return text.replaceAll(NAME_SLOT, first);
-  return text
-    .replaceAll(new RegExp(`[ ,]*${escaped(NAME_SLOT)}`, "g"), "")
-    .trim();
-}

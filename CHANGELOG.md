@@ -2,6 +2,26 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.17.0 - 2027-01-01
+
+**What you write often fills itself in now,** and an automation can tell someone else.
+
+### New
+
+- **Variables in snippets and automations.** `{name}`, `{phone}`, `{deal}`, `{greeting}`, `{date}` and a dozen
+  more, your own fields by their name, and words of your own, like a bank account. Press "Variable" under
+  the message. `{name|there}` says what stands there when nobody knows it. In Indonesian they are
+  `{nama}`, `{salam}` and so on; both work.
+- **What nobody knows is asked for.** A snippet with `{total}` in it goes to that spot when you use it, and
+  Tab goes to the next one. Nothing leaves with an empty gap by accident.
+- **"Tell someone" in an automation.** A deal is won, and the owner has a WhatsApp of it: any contact, up to
+  five, on the channel you choose, with the same variables. Where a channel only takes messages within 24
+  hours, that counts here too, and the automation says so.
+
+### Better
+
+- The ticks of what was read are a brighter blue.
+
 ## 0.16.0 - 2027-01-01
 
 **Campaigns and templates work on a number linked by its QR code now,** and everyone on the team can

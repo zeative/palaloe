@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  type TCrmChannel,
-  type TCrmContact,
-  isViaPhone,
-} from "@palaloe/contracts";
-import { useMemo } from "react";
+import type { TCrmChannel, TCrmContact } from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
@@ -20,36 +15,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { logoOf } from "@/constants/platforms";
 import { t } from "@/i18n";
-import { isOffered, useChannels } from "@/services/channels";
+import { useWays } from "@/services/ways";
 import { besideLogo } from "@/utils/account-tags";
 import { useOpenChat } from "../_api";
-
-/** Only these let us go first; anywhere else they have to have written. */
-const mayGoFirst = (account: TCrmChannel, contact: TCrmContact) =>
-  account.type === "EMAIL"
-    ? !!contact.email
-    : isViaPhone(account) && !!contact.noWhatsapp;
-
-/**
- * The accounts someone can be written to from, on every platform: where they have
- * a chat, the latest first, then those that let us go first.
- */
-function useWays(contact: TCrmContact): TCrmChannel[] {
-  const { data } = useChannels();
-  return useMemo(() => {
-    const accounts = data ?? [];
-    const had = contact.channelIds ?? [];
-    return [
-      ...had.flatMap((id) =>
-        accounts.filter((one) => one.id === id && (one.sample || one.canSend)),
-      ),
-      ...accounts.filter(
-        (one) =>
-          !had.includes(one.id) && isOffered(one) && mayGoFirst(one, contact),
-      ),
-    ];
-  }, [data, contact]);
-}
 
 function useMessage(contact: TCrmContact) {
   const ways = useWays(contact);

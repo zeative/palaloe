@@ -5,7 +5,6 @@ import {
   type TAutomationTrigger,
 } from "@palaloe/contracts";
 import {
-  addressed,
   chosen,
   hasWord,
   isFor,
@@ -155,14 +154,6 @@ test("the one that says most has the last word, and is the one to write", () => 
   expect(picked("halo", "7")).toBe("post");
   expect(picked("harga?", "8")).toBe("price");
   expect(picked("halo", "8")).toBe("any");
-});
-
-test("a message has their first name in it, or no gap where it was", () => {
-  expect(addressed("Hi {name}, welcome!", "Sari Wulandari")).toBe(
-    "Hi Sari, welcome!"
-  );
-  expect(addressed("Hi {name}, welcome!", null)).toBe("Hi, welcome!");
-  expect(addressed("Halo {name}!", " ")).toBe("Halo!");
 });
 
 describe("what can be saved", () => {

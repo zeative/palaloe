@@ -979,4 +979,9 @@ export const server: Record<string, string> = {
     "Paling banyak {CRM_BULK_MAX} sekaligus. Saring dulu daftarnya.",
   "There are more of them now. Look at the list again.":
     "Sekarang jumlahnya bertambah. Lihat lagi daftarnya.",
+  "Pick someone else to tell: they are gone":
+    "Pilih orang lain untuk dikabari: kontaknya sudah tidak ada",
+  "Pick someone": "Pilih orangnya",
+  "Without { } and |": "Tanpa { } dan |",
+  "Say what it stands for": "Isi nilainya",
 };
