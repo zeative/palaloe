@@ -2,6 +2,34 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.18.0 - 2027-01-01
+
+**Discord is here the way you know it:** servers, categories, channels, forums and threads, and
+everything the bot says, whoever had it say that.
+
+### New
+
+- **The whole server at the left,** as far as the bot may see it, also channels nobody wrote in yet.
+  Opening one fetches what was said before. Private chats are beside it, under "DMs".
+- **Forums and threads.** A forum lists its posts with their tags, the older ones as well. Write a new
+  post, or start a thread on a message.
+- **What your bot says from another system is in the chat too:** reports, answers to slash commands,
+  messages it sends first. Cards show as cards, with their fields and buttons.
+- **Other bots and webhooks** show in the channels you have open, marked "BOT". They make no sound and do
+  not count as unread.
+- **Tag people, bots, roles and channels.** Type @ or #, pick one, and it is a real tag on Discord. The
+  server's own emojis are there too. An @everyone that a customer or the AI writes still calls nobody.
+- **Texts look as they do there:** headings, lists, quotes, links under words, hidden words.
+
+### Better
+
+- Writing in a channel of a server no longer assigns it to you.
+
+### Fixed
+
+- Opening a chat right after the page loaded could mix in the chats of your other accounts there.
+- In the dark, an account that is not connected was brighter than the ones that are.
+
 ## 0.17.1 - 2027-01-01
 
 ### Better

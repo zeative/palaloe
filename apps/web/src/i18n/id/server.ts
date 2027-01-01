@@ -4,6 +4,11 @@
  * code, and tests/i18n.test.tsx tells which sentence is missing.
  */
 export const server: Record<string, string> = {
+  // A Discord bot's servers.
+  "This is no Discord bot": "Ini bukan bot Discord",
+  "The bot doesn't see this channel": "Bot tidak melihat channel ini",
+  "Posts here need a tag": "Post di sini butuh tag",
+  "Give it a title": "Beri judul",
   // Services outside, and what went wrong on the way.
   "Sign in to continue": "Masuk dulu untuk melanjutkan",
   "Confirm it's you first": "Pastikan dulu ini Anda",

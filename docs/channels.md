@@ -322,8 +322,19 @@ connection open itself.
 
 - **It has to be allowed to read.** That is **Message Content Intent**, on the same page. Palaloe
   switches it on by itself; an app in more than 100 servers has to ask Discord for it.
-- **One bot, one program.** A bot that another program answers with as well answers twice. Stop
-  the other one, or make a new app.
+- **It looks the way Discord does.** Under the bot are its servers with their categories, channels,
+  forums and threads, as far as the bot may see them, and its private chats beside them. Opening a
+  channel fetches the last 50 messages of it. One the bot may not write in says so.
+- **What the bot says by way of another program is in the chat too,** under the bot's own name: a
+  report, an answer to a slash command, cards and buttons as they are. Nothing of it is counted as
+  unread. When the AI here answers as well, people get two answers: leave it off for that bot.
+- **Other programs** (GitHub, a webhook) are shown in the channels that have a chat here, marked
+  "BOT". They call nobody, and the AI does not answer them.
+- **Tagging.** "@" lists people, programs and roles, "#" channels, and ":" the server's own emojis.
+  Only who was picked is told: a name that just stands in a text, or an "@everyone" a customer or the
+  AI wrote, tells nobody. Roles and @everyone are offered where the bot may tag them.
+- **Threads and posts.** "Start a thread" is in the menu of a message, "New post" on the page of a
+  forum. A bot added before 0.18 may need "Create Public Threads" for it, in its role on Discord.
 - **A channel is a chat with many people,** like a group: the AI only answers whoever tags it or
   replies to it, or begins with [a word of yours](bot.md#whom-it-answers), in the channels you
   choose. A thread or a post in a forum is a chat of its own. It starts out like the channel it is
@@ -335,7 +346,8 @@ connection open itself.
   already, up to 500 messages of each. The AI answers in a server only what is not older than
   fifteen minutes.
 - Someone gets a direct message only after they wrote to the bot first.
-- Slash commands and buttons are not there: whoever wants one of the AI just asks.
+- Palaloe has no slash commands of its own, and a button another program made is pressed on Discord:
+  whoever wants something of the AI just asks.
 
 ## Shopee and TikTok Shop
 

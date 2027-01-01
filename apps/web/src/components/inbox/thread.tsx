@@ -6,6 +6,7 @@ import {
   CRM_TEAM_REACTION_SENDER,
   isViaPhone,
   textMaxOf,
+  type TDiscordTaggable,
 } from "@palaloe/contracts";
 import { AccountTag } from "@/components/account-tag";
 import { Icon } from "@/components/icon";
@@ -77,6 +78,9 @@ import { ClearMessagesDialog } from "./clear-messages-dialog";
 import { EditMessageDialog } from "./edit-message-dialog";
 import { SubjectMark, envelopeOf, subjectsOf } from "./email";
 import { nativesOf } from "./send-native";
+import { RoomGlyph } from "./discord/room";
+import { NewThreadDialog } from "./discord/new-thread";
+import { useSpot } from "@/services/discord";
 import { formatDay, formatTime } from "./format";
 import { HandlerBadge, useAgentName, useHandler, useTeamAt } from "./handler";
 import {
@@ -192,9 +196,12 @@ function byDay(messages: TChatMessage[]) {
 export function Thread({
   chat,
   onClose,
+  onOpenChat,
 }: {
   chat: TChat;
   onClose: () => void;
+  /** To another chat, as a thread that was started here. */
+  onOpenChat?: (id: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -214,14 +221,31 @@ export function Thread({
   // Many people under one name: it has no stage and no orders, and the AI only
   // where it was let in.
   const isGroup = !!contact?.isGroup;
+  /** A channel of a server: everyone's, so nobody takes it or ends it. */
+  const isChannel = isGroup && platform === "DISCORD";
+  const spot = useSpot(chat);
+  const title = spot?.room.name ?? customerName;
   const isWithoutAi = platform === "SHOPEE" || (isGroup && !!aiOff(chat));
   const handler = useHandler(chat);
   const { data: channels } = useChannels();
   const channel = channels?.find(({ id }) => id === chat.channelId);
-  const locked = canReply ? replyLock(chat, channel) : true;
+  const locked = canReply
+    ? (replyLock(chat, channel) ??
+      (spot && !spot.room.canWrite
+        ? t("The bot may not write here. Allow it in Discord.")
+        : null))
+    : true;
   const { label: platformLabel } = PLATFORM_META[platform];
   const logo = logoOf(chat.channel ?? { type: platform });
-  const subtitle = addressLine(addressOf(chat), customerName) ?? platformLabel;
+  const subtitle = spot
+    ? [
+        spot.server.name,
+        spot.room.id === spot.channel.id ? null : `#${spot.channel.name}`,
+        spot.room.topic,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : (addressLine(addressOf(chat), customerName) ?? platformLabel);
   const { data: customer } = useContactCustomer(
     isGroup ? undefined : contact?.id,
   );
@@ -242,6 +266,7 @@ export function Thread({
   const [editing, setEditing] = useState<TChatMessage | null>(null);
   const [deleting, setDeleting] = useState<TChatMessage | null>(null);
   const [correcting, setCorrecting] = useState<TChatMessage | null>(null);
+  const [threading, setThreading] = useState<TChatMessage | null>(null);
   const [onSheet, setOnSheet] = useState(false);
   const [showDetails, setShowDetails] = useState(
     searchParams.get("sidebar") !== "false",
@@ -327,8 +352,38 @@ export function Thread({
       textareaRef.current?.focus();
     },
     onReact: (emoji) => reactTo.mutate({ message: msg, emoji }),
+    ...(canThread && msg.externalMessageId && !msg.isDeleted
+      ? { onThread: () => setThreading(msg) }
+      : {}),
     ...changesTo(msg),
   });
+  const canThread =
+    !!onOpenChat &&
+    !locked &&
+    (spot?.room.kind === "text" || spot?.room.kind === "announcement");
+  /** Who can be tagged at once: whoever spoke here, the last one first. */
+  const tags = useMemo(() => {
+    if (!spot) return null;
+    const recent = new Map<string, TDiscordTaggable>();
+    for (const { authorId, authorName, discord } of messages.toReversed()) {
+      const id = /^discord:(\d+)$/.exec(authorId ?? "")?.[1];
+      if (!id || !authorName || recent.has(id)) continue;
+      recent.set(id, {
+        kind: "person",
+        id,
+        name: authorName,
+        handle: null,
+        isBot: !!discord?.isBot,
+        colour: null,
+      });
+    }
+    return {
+      channelId: chat.channelId,
+      server: spot.server,
+      roomId: spot.room.id,
+      recent: [...recent.values()],
+    };
+  }, [spot, messages, chat.channelId]);
   /** What its platform still lets us do about one we sent: Discord, for ever. */
   function changesTo(msg: TChatMessage) {
     const isOurs = msg.sender !== "USER" && !msg.isOptimistic && !msg.isDeleted;
@@ -365,37 +420,47 @@ export function Thread({
   };
 
   /** Takes it, ends it or opens it again: whichever it is waiting for. */
-  const handle = !canReply ? null : handler.kind === "mine" ? (
-    <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
-      <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
-      {t("End chat")}
-    </Button>
-  ) : (
-    <Button
-      size="sm"
-      variant={
-        handler.kind === "escalated" || (handler.kind === "nobody" && !isGroup)
-          ? "default"
-          : "outline"
-      }
-      className="rounded-lg max-md:h-9"
-      onClick={takeOver}
-    >
-      {handler.kind === "ended" ? t("Reopen") : t("Take over")}
-    </Button>
-  );
+  const handle =
+    !canReply ||
+    (isChannel && handler.kind !== "escalated") ? null : handler.kind ===
+      "mine" ? (
+      <Button size="sm" className="rounded-lg max-md:h-9" onClick={endChat}>
+        <Icon icon="solar:check-linear" className="size-3.5" aria-hidden />
+        {t("End chat")}
+      </Button>
+    ) : (
+      <Button
+        size="sm"
+        variant={
+          handler.kind === "escalated" ||
+          (handler.kind === "nobody" && !isGroup)
+            ? "default"
+            : "outline"
+        }
+        className="rounded-lg max-md:h-9"
+        onClick={takeOver}
+      >
+        {handler.kind === "ended" ? t("Reopen") : t("Take over")}
+      </Button>
+    );
 
   const details = (
     <>
       <div className="flex flex-col items-center px-4 pt-6 pb-4 text-center">
-        <ContactAvatar
-          name={customerName}
-          src={avatarUrl}
-          isGroup={isGroup}
-          size={72}
-        />
+        {spot && !avatarUrl ? (
+          <span className="bg-muted text-muted-foreground grid size-18 place-items-center rounded-3xl">
+            <RoomGlyph kind={spot.room.kind} className="size-8" />
+          </span>
+        ) : (
+          <ContactAvatar
+            name={customerName}
+            src={avatarUrl}
+            isGroup={isGroup}
+            size={72}
+          />
+        )}
         <h2 className="mt-2.5 max-w-full text-sm font-semibold break-words">
-          {customerName}
+          {title}
         </h2>
         <p className="text-muted-foreground flex max-w-full items-center gap-1.5 text-xs">
           <Icon
@@ -404,8 +469,15 @@ export function Thread({
             aria-label={platformLabel}
           />
           <AccountTag accountId={chat.channelId} />
-          <span className="truncate tabular-nums">{subtitle}</span>
+          <span className="truncate tabular-nums">
+            {spot?.server.name ?? subtitle}
+          </span>
         </p>
+        {spot?.room.topic ? (
+          <p className="text-muted-foreground mt-2 text-xs break-words">
+            {spot.room.topic}
+          </p>
+        ) : null}
         {contact && !isGroup ? (
           <div className="mt-3 empty:hidden">
             <AiFill contact={contact} />
@@ -555,19 +627,27 @@ export function Thread({
               onClick={() => setOnSheet(true)}
               className="active:bg-accent focus-visible:ring-ring/50 absolute inset-y-1.5 right-24 left-12 rounded-xl focus-visible:ring-2 focus-visible:outline-none md:hidden"
             />
-            <ContactAvatar
-              name={customerName}
-              src={avatarUrl}
-              isGroup={isGroup}
-              size={36}
-              className="pointer-events-none relative max-md:size-10!"
-            />
+            {spot ? (
+              <span className="bg-muted text-muted-foreground pointer-events-none relative grid size-9 shrink-0 place-items-center rounded-xl max-md:size-10">
+                <RoomGlyph kind={spot.room.kind} className="size-5" />
+              </span>
+            ) : (
+              <ContactAvatar
+                name={customerName}
+                src={avatarUrl}
+                isGroup={isGroup}
+                size={36}
+                className="pointer-events-none relative max-md:size-10!"
+              />
+            )}
             <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col max-md:pl-2">
               <div className="flex min-w-0 items-center gap-2">
                 <h1 className="truncate text-[0.9375rem] leading-5 font-semibold max-md:text-base">
-                  {customerName}
+                  {title}
                 </h1>
-                {isGroup && handler.kind === "nobody" ? null : (
+                {(isGroup && handler.kind === "nobody") ||
+                (isChannel &&
+                  !["ai", "escalated"].includes(handler.kind)) ? null : (
                   <HandlerBadge
                     handler={handler}
                     className="text-2xs hidden h-4 max-w-32 rounded-sm px-1 sm:inline-flex [&>svg]:size-2.5!"
@@ -690,7 +770,7 @@ export function Thread({
                         ) : null}
                       </>
                     )}
-                    {chat.status !== "RESOLVED" ? (
+                    {chat.status !== "RESOLVED" && !isChannel ? (
                       <DropdownMenuItem onSelect={endChat}>
                         <Icon
                           icon="solar:check-linear"
@@ -801,7 +881,12 @@ export function Thread({
                     : chat.status === "AI_HANDLED" && !isGroup
                       ? t("Write to take over…")
                       : isGroup
-                        ? t("Message {name}…", { name: customerName })
+                        ? t("Message {name}…", {
+                            name:
+                              spot && spot.room.kind !== "thread"
+                                ? `#${title}`
+                                : title,
+                          })
                         : t("Write a reply…")
                 }
                 locked={locked}
@@ -811,6 +896,7 @@ export function Thread({
                   platform === "EMAIL" ? envelopeOf(messages) : undefined
                 }
                 onTyping={typing}
+                tags={tags}
                 fill={fill}
                 aiReplying={chat.status === "AI_HANDLED"}
                 hasAi={!isWithoutAi}
@@ -818,16 +904,14 @@ export function Thread({
                 onAiReplyingChange={(on) => (on ? giveToAi() : takeOver())}
                 replyingTo={
                   replyingTo && {
-                    name: sideName(
-                      replyingTo.sender,
-                      replyingTo.authorName ?? customerName,
-                      aiName,
-                    ),
+                    name:
+                      replyingTo.authorName ??
+                      sideName(replyingTo.sender, customerName, aiName),
                     text: summaryOf(replyingTo),
                   }
                 }
                 onCancelReply={() => setReplyingTo(null)}
-                onSend={(text, media, native, email) => {
+                onSend={(text, media, native, email, mentions) => {
                   jumpToEnd();
                   // One file per message: the text and the quote ride on the first.
                   send.mutate({
@@ -836,6 +920,7 @@ export function Thread({
                     native,
                     quoted: replyingTo ?? undefined,
                     email,
+                    mentions,
                   });
                   for (const file of media.slice(1))
                     send.mutate({ text: "", media: file });
@@ -887,6 +972,15 @@ export function Thread({
           setDeleting(null);
         }}
       />
+      {threading ? (
+        <NewThreadDialog
+          channelId={chat.channelId}
+          room={chat.externalId}
+          message={threading}
+          onClose={() => setThreading(null)}
+          onOpened={onOpenChat!}
+        />
+      ) : null}
       {correcting ? (
         <CorrectAnswerDialog
           chatId={chat.id}

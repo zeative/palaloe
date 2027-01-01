@@ -10,9 +10,15 @@ import { DiscordError, request, type TJson } from "./rest";
  * https://docs.discord.com/developers/events/gateway
  */
 
-/** Servers, messages in them and to us, and what people react with. */
+/** Servers and their emojis, messages in them and to us, and what people react with. */
 export const INTENTS =
-  (1 << 0) | (1 << 9) | (1 << 10) | (1 << 12) | (1 << 13) | (1 << 15);
+  (1 << 0) |
+  (1 << 3) |
+  (1 << 9) |
+  (1 << 10) |
+  (1 << 12) |
+  (1 << 13) |
+  (1 << 15);
 
 const OP = {
   dispatch: 0,

@@ -1,10 +1,18 @@
+import {
+  encodeMentions,
+  type TDiscordMention,
+  type TDiscordThreadRequest,
+} from "@palaloe/contracts";
 import { accountOf } from "$pkg/connections";
 import * as Storage from "$pkg/storage";
+import { pictureOf } from "./cards";
 import { DiscordError, request, type TJson } from "./rest";
 
+export * as Cards from "./cards";
 export { listen, type TTrouble, waiting } from "./gateway";
 export * as Names from "./names";
 export { DiscordError, type TJson } from "./rest";
+export * as Servers from "./servers";
 
 /**
  * A bot of the owner's on Discord. People write to it directly, or in the channels of
@@ -60,7 +68,7 @@ export async function letRead(token: string): Promise<void> {
   });
 }
 
-/** See and write in channels and threads, with files and reactions. No more. */
+/** See and write in channels and threads, start one, with files and reactions. No more. */
 const PERMISSIONS =
   (1n << 6n) |
   (1n << 10n) |
@@ -68,6 +76,7 @@ const PERMISSIONS =
   (1n << 14n) |
   (1n << 15n) |
   (1n << 16n) |
+  (1n << 35n) |
   (1n << 38n);
 export const inviteUrl = (appId: string) =>
   `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -97,21 +106,64 @@ const replyTo = (quoted?: string | null) =>
         },
       }
     : {};
-/** What a customer or a model wrote pings nobody but whom it answers. */
-const PINGS = { allowed_mentions: { parse: [], replied_user: true } };
+/**
+ * A text with whom it tags. Those someone picked are told; a name or "@everyone" that
+ * just stands in it, as a customer or a model may write it, tells nobody.
+ */
+function worded(text: string, mentions: TDiscordMention[] = []) {
+  const ids = (kind: TDiscordMention["kind"]) => [
+    ...new Set(mentions.filter((one) => one.kind === kind).map(({ id }) => id)),
+  ];
+  const content = encodeMentions(text, mentions);
+  return {
+    ...(content ? { content } : {}),
+    allowed_mentions: {
+      parse: ids("everyone").length > 0 ? ["everyone"] : [],
+      users: ids("person"),
+      roles: ids("role"),
+      replied_user: true,
+    },
+  };
+}
+
+/**
+ * Our own messages come back over the gateway, as do those that another program sends
+ * as the same bot. Ours carry a word nobody else knows.
+ */
+const marks = new Set<string>();
+const MARKS_KEPT = 2_000;
+function marked() {
+  const nonce = `p${Bun.randomUUIDv7().replaceAll("-", "").slice(8, 32)}`;
+  marks.add(nonce);
+  const [oldest] = marks;
+  if (marks.size > MARKS_KEPT && oldest) marks.delete(oldest);
+  return { nonce, enforce_nonce: true };
+}
+/** Its number too: later, when it changes, Discord no longer says the word. */
+const remember = (id: unknown) => {
+  marks.add(String(id));
+  return String(id);
+};
+export function isOurOwn(message: TJson): boolean {
+  if (marks.has(String(message.id))) return true;
+  if (!marks.has(String(message.nonce))) return false;
+  remember(message.id);
+  return true;
+}
 
 export async function sendText(
   bot: string,
   channel: string,
   text: string,
-  quoted?: string | null
+  quoted?: string | null,
+  mentions?: TDiscordMention[]
 ): Promise<string> {
   const sent = await ask(bot, "POST", `/channels/${channel}/messages`, {
-    content: text,
-    ...PINGS,
+    ...worded(text, mentions),
+    ...marked(),
     ...replyTo(quoted),
   });
-  return messageKey(bot, String(sent.id));
+  return messageKey(bot, remember(sent.id));
 }
 
 /** One that is too large goes out as where to get it. */
@@ -120,7 +172,8 @@ export async function sendFile(
   channel: string,
   file: { url: string; filename?: string | null; mimeType?: string | null },
   caption: string,
-  quoted?: string | null
+  quoted?: string | null,
+  mentions?: TDiscordMention[]
 ): Promise<string> {
   const name = file.filename || file.url.split("/").at(-1) || "file";
   let bytes: Uint8Array<ArrayBuffer>;
@@ -135,14 +188,14 @@ export async function sendFile(
       throw new DiscordError("Discord takes files up to 10 MB", 413);
     }
     const text = [caption, `${name}: ${link}`].filter(Boolean).join("\n");
-    return sendText(bot, channel, text, quoted);
+    return sendText(bot, channel, text, quoted, mentions);
   }
   const form = new FormData();
   form.append(
     "payload_json",
     JSON.stringify({
-      ...(caption ? { content: caption } : {}),
-      ...PINGS,
+      ...worded(caption, mentions),
+      ...marked(),
       ...replyTo(quoted),
       attachments: [{ id: 0, filename: name }],
     })
@@ -153,18 +206,18 @@ export async function sendFile(
     name
   );
   const sent = await ask(bot, "POST", `/channels/${channel}/messages`, form);
-  return messageKey(bot, String(sent.id));
+  return messageKey(bot, remember(sent.id));
 }
 
 export const editText = (
   bot: string,
   channel: string,
   key: string,
-  text: string
+  text: string,
+  mentions?: TDiscordMention[]
 ) =>
   ask(bot, "PATCH", `/channels/${channel}/messages/${idOf(key)}`, {
-    content: text,
-    allowed_mentions: { parse: [] },
+    ...worded(text, mentions),
   });
 
 export const takeBack = (bot: string, channel: string, key: string) =>
@@ -228,6 +281,77 @@ export async function since(
   return all;
 }
 
+/** The last that was said there, the oldest first. */
+export async function latest(
+  bot: string,
+  channel: string,
+  most: number
+): Promise<TJson[]> {
+  const found = await ask<TJson[]>(
+    bot,
+    "GET",
+    `/channels/${channel}/messages?limit=${most}`
+  );
+  return found.toSorted((a, b) =>
+    isAfter(String(a.id), String(b.id)) ? 1 : -1
+  );
+}
+
+// --- Threads, posts and people ------------------------------------------------------------
+
+/** A post in a forum with its first message, or a thread on one that is there. */
+export async function startThread(
+  bot: string,
+  channel: string,
+  { name, content = "", mentions, tags = [] }: TDiscordThreadRequest,
+  /** The message it hangs on; without one it is a post. */
+  on?: string
+): Promise<TJson> {
+  return on
+    ? ask(bot, "POST", `/channels/${channel}/messages/${idOf(on)}/threads`, {
+        name,
+      })
+    : ask(bot, "POST", `/channels/${channel}/threads`, {
+        name,
+        message: worded(content, mentions),
+        ...(tags.length > 0 ? { applied_tags: tags } : {}),
+      });
+}
+
+/** Those that went to sleep, the latest first. */
+export async function asleep(
+  bot: string,
+  channel: string,
+  before: string | null,
+  most: number
+): Promise<{ threads: TJson[]; hasMore: boolean }> {
+  const query = new URLSearchParams({
+    limit: String(most),
+    ...(before ? { before } : {}),
+  });
+  const { threads, has_more } = await ask<{
+    threads: TJson[];
+    has_more: boolean;
+  }>(bot, "GET", `/channels/${channel}/threads/archived/public?${query}`);
+  return { threads, hasMore: has_more };
+}
+
+/** Whoever's name begins like that, programs as well. */
+export const peopleNamed = (
+  bot: string,
+  guild: string,
+  query: string,
+  most: number
+) =>
+  ask<TJson[]>(
+    bot,
+    "GET",
+    `/guilds/${guild}/members/search?${new URLSearchParams({ query, limit: String(most) })}`
+  );
+
+export const messageOf = (bot: string, channel: string, id: string) =>
+  ask(bot, "GET", `/channels/${channel}/messages/${id}`);
+
 /** What someone passed on from elsewhere: its words and files are in there. */
 export function passedOn(message: TJson): TJson | null {
   const [first] = Array.isArray(message.message_snapshots)
@@ -247,13 +371,9 @@ export async function fileUrl(
   mediaId: string
 ): Promise<string | null> {
   const [, message = "", file = ""] = mediaId.split(":");
-  const found = await ask(
-    bot,
-    "GET",
-    `/channels/${channel}/messages/${message}`
-  );
+  const found = await messageOf(bot, channel, message);
   const one = filesIn(found).find(({ id }) => id === file);
-  return typeof one?.url === "string" ? one.url : null;
+  return typeof one?.url === "string" ? one.url : pictureOf(found, file);
 }
 
 export const userOf = (bot: string, id: string) =>
@@ -266,6 +386,8 @@ export const avatarUrl = (user: string, hash: unknown) =>
   typeof hash === "string" && hash
     ? `https://cdn.discordapp.com/avatars/${user}/${hash}.png?size=128`
     : null;
+export const emojiUrl = (id: string) =>
+  `https://cdn.discordapp.com/emojis/${id}.webp?size=64&animated=true`;
 export const iconUrl = (guild: string, hash: unknown) =>
   typeof hash === "string" && hash
     ? `https://cdn.discordapp.com/icons/${guild}/${hash}.png?size=128`

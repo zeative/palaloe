@@ -22,7 +22,10 @@ export type TLiveEvents = {
     conversation: Omit<TChat, "messages">;
     message: TChatMessage;
     isNewConversation: boolean;
+    /** A program wrote it: shown, and no sound is made of it. */
+    isQuiet?: boolean;
   };
+  servers_changed: { channelId: string };
   message_sent: { conversationId: string; message: TChatMessage };
   message_updated: {
     conversationId: string;

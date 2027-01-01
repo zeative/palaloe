@@ -16,6 +16,7 @@ import {
 import { CALL_MODES, type TCallMode } from "./calls";
 import type { TCompanyRef } from "./companies";
 import type { TDealStage, TDealSum } from "./deals";
+import { discordMentionsSchema, type TCrmDiscord } from "./discord";
 import { FIELD_TEXT_MAX, fieldValuesSchema, type TFieldValues } from "./fields";
 import { nativeSchema, type TShownNative } from "./native";
 import { normalizeWhatsappNumber } from "./phone";
@@ -152,6 +153,8 @@ export const crmSendMessageSchema = z
     /** Instead of a file; only buttons go with a text, which they answer. */
     native: nativeSchema.optional(),
     quotedMessageId: z.string().trim().min(1).max(64).optional(),
+    /** On Discord: who and what is tagged in it. */
+    mentions: discordMentionsSchema.optional(),
     /** An email. Left out, it answers the last one: same subject, same people. */
     subject: z.string().trim().min(1).max(300).optional(),
     cc: z.array(z.email().max(254)).max(20).optional(),
@@ -1425,6 +1428,8 @@ export type TCrmMessage = {
   native: TShownNative | null;
   /** What makes it an email; null on every other message. */
   email: TCrmEmail | null;
+  /** What only Discord has; null on every other message. */
+  discord: TCrmDiscord | null;
   externalMessageId: string | null;
   reactions: TCrmMessageReaction[] | null;
   quotedMessageId: string | null;

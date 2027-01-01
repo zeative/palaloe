@@ -35,6 +35,7 @@ function message(
     mediaMimeType: null,
     native: null,
     email: null,
+    discord: null,
     externalMessageId: null,
     reactions: null,
     quotedMessageId: null,

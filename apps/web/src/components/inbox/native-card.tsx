@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type TDiscordMention,
   type TShownNative,
   formatWhatsappNumber,
   normalizeWhatsappNumber,
@@ -11,6 +12,7 @@ import { Icon } from "@/components/icon";
 import { t, tn } from "@/i18n";
 import { cn } from "@/utils/classname";
 import { ContactAvatar } from "./contact-avatar";
+import { DiscordCards } from "./discord/cards";
 
 const money = (price: { amount: number; currency: string }) => {
   const maximumFractionDigits = price.amount % 1 ? 2 : 0;
@@ -32,11 +34,18 @@ const PANEL = "bg-background/70 dark:bg-background/40 rounded-xl";
 export function NativeCard({
   native,
   customer = "",
+  mentions,
+  isTheirs = false,
 }: {
   native: TShownNative;
   customer?: string;
+  /** Whom the text on it tags. */
+  mentions?: TDiscordMention[];
+  isTheirs?: boolean;
 }) {
   switch (native.type) {
+    case "cards":
+      return <DiscordCards {...native} {...{ mentions, isTheirs }} />;
     case "call":
       return <CallCard call={native} customer={customer} />;
     case "may-call":

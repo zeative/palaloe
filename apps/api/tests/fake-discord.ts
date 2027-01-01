@@ -24,6 +24,9 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
   /** What was written while nobody listened, by channel. */
   const missed = new Map<string, Record<string, unknown>[]>();
   const files = new Map<string, Record<string, unknown>>();
+  /** Posts that went to sleep, and who is in the server. */
+  const asleep: Record<string, unknown>[] = [];
+  const members: Record<string, unknown>[] = [];
   let closesWith: number | null = null;
   /** The servers it is in, which are told of one by one after READY. */
   const servers: string[] = [];
@@ -72,6 +75,8 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
     asked,
     missed,
     files,
+    asleep,
+    members,
     servers,
     tell,
     /** Where a broken line is to be taken up again, from the next session on. */
@@ -122,6 +127,33 @@ export function fakeDiscord({ reads = true, lets = true } = {}) {
         );
         // With "after" the ones next to it, or else the newest.
         return (after ? there.slice(0, most) : there.slice(-most)).toReversed();
+      }
+      if (path.endsWith("/members/search")) {
+        const query = url.searchParams.get("query") ?? "";
+        return members.filter(({ nick }) => String(nick).startsWith(query));
+      }
+      if (path.endsWith("/threads/archived/public")) {
+        return { threads: asleep, members: [], has_more: false };
+      }
+      if (method === "POST" && path.endsWith("/threads")) {
+        const { name, message: first } = body as Record<string, unknown>;
+        const id = String(900_000 + ++messages);
+        return {
+          id,
+          name,
+          type: 11,
+          parent_id: path.split("/")[2],
+          guild_id: "1",
+          ...(first ? { message: { id } } : {}),
+        };
+      }
+      // A private one, with whoever it is with.
+      if (method === "GET" && path === "/channels/699") {
+        return {
+          id: "699",
+          type: 1,
+          recipients: [{ id: "39", username: "x" }],
+        };
       }
       if (method === "GET" && path.startsWith("/channels/")) {
         return { id: path.split("/")[2], name: "late", type: 0, guild_id: "1" };

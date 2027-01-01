@@ -1,6 +1,9 @@
 "use client";
 
-import { CRM_TEAM_REACTION_SENDER } from "@palaloe/contracts";
+import {
+  CRM_TEAM_REACTION_SENDER,
+  type TDiscordMention,
+} from "@palaloe/contracts";
 import { Icon } from "@/components/icon";
 import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +27,7 @@ import { cn } from "@/utils/classname";
 import { nativeWords } from "./native-words";
 import { parseTemplateContent } from "@/utils/parse-template-content";
 import { AiSources } from "./ai-sources";
+import { BotMark } from "./bot-mark";
 import { ContactAvatar, hueOf } from "./contact-avatar";
 import { formatTime } from "./format";
 import {
@@ -34,6 +38,7 @@ import {
 } from "./message-action-menu";
 import { AttachmentCard, FileCard } from "./attachment-card";
 import { ChatLink } from "./chat-link";
+import { DiscordText, isOnlyEmoji } from "./discord/text";
 import { EmailFoot, useFolded } from "./email";
 import { NativeCard } from "./native-card";
 import { VoiceMessage } from "./voice-note";
@@ -103,11 +108,10 @@ export function sideName(
   return sender === "AI" ? aiName : t("The team");
 }
 
-const MARKUP: Record<TMarkup, RegExp> = {
+/** Discord's is more than marks in a line: `DiscordText`. */
+const MARKUP: Record<Exclude<TMarkup, "discord">, RegExp> = {
   whatsapp: /(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g,
   basic: /(\*[^*\n]+\*|_[^_\n]+_)/g,
-  discord:
-    /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\b_[^_\n]+_\b|~~[^~\n]+~~)/g,
 };
 
 /** What stands in there is as it was written, a link or a star as well. */
@@ -115,15 +119,11 @@ const CODE = /(```[^]+?```|`[^`\n]+`)/g;
 
 const LINK = /(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]*_~])/g;
 
-function Code({ part, markup }: { part: string; markup: TMarkup }) {
+function Code({ part }: { part: string }) {
   if (!part.startsWith("```"))
     return <code className="font-mono text-[0.95em]">{part.slice(1, -1)}</code>;
-  // On Discord a block may name its language on the first line.
-  const code = part
-    .slice(3, -3)
-    .replace(markup === "discord" ? /^\w*\n/ : /^\n/, "")
-    .trimEnd();
-  return code.includes("\n") || markup === "discord" ? (
+  const code = part.slice(3, -3).replace(/^\n/, "").trimEnd();
+  return code.includes("\n") ? (
     <code className="my-1 block overflow-x-auto rounded-lg bg-current/8 px-3 py-2 font-mono text-[0.88em] whitespace-pre">
       {code}
     </code>
@@ -133,10 +133,17 @@ function Code({ part, markup }: { part: string; markup: TMarkup }) {
 }
 
 /** The text with its links, its code, and what the channel marks up. */
-function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
+function renderText(
+  text: string,
+  markup: TMarkup,
+  isTheirs: boolean,
+  mentions?: TDiscordMention[],
+) {
+  if (markup === "discord")
+    return <DiscordText {...{ text, mentions, isTheirs }} />;
   if (markup === "basic") return renderLinks(text, markup, isTheirs);
   return text.split(CODE).map((part, i, all) => {
-    if (i % 2 === 1) return <Code key={i} part={part} markup={markup} />;
+    if (i % 2 === 1) return <Code key={i} part={part} />;
     // A block is on lines of its own already.
     const spoken = part
       .replace(all[i - 1]?.startsWith("```") ? /^\n/ : "", "")
@@ -145,7 +152,8 @@ function renderText(text: string, markup: TMarkup, isTheirs: boolean) {
   });
 }
 
-function renderLinks(text: string, markup: TMarkup, isTheirs: boolean) {
+type TPlainMarkup = keyof typeof MARKUP;
+function renderLinks(text: string, markup: TPlainMarkup, isTheirs: boolean) {
   return text
     .split(LINK)
     .map((part, i) =>
@@ -157,22 +165,11 @@ function renderLinks(text: string, markup: TMarkup, isTheirs: boolean) {
     );
 }
 
-/** `*bold*`, `_italic_` and, on WhatsApp, `~strike~`. Discord has Markdown. */
-function renderMarkup(text: string, markup: TMarkup) {
+/** `*bold*`, `_italic_` and, on WhatsApp, `~strike~`. */
+function renderMarkup(text: string, markup: TPlainMarkup) {
   // split() with one capture group puts the marked-up parts at odd indexes.
   return text.split(MARKUP[markup]).map((part, i) => {
     if (i % 2 === 0) return part;
-    if (markup === "discord" && /^(\*\*|__|~~)/.test(part)) {
-      const inner = part.slice(2, -2);
-      if (part.startsWith("**")) return <strong key={i}>{inner}</strong>;
-      return part.startsWith("__") ? (
-        <u key={i}>{inner}</u>
-      ) : (
-        <s key={i}>{inner}</s>
-      );
-    }
-    if (markup === "discord" && part.startsWith("*"))
-      return <em key={i}>{part.slice(1, -1)}</em>;
     const inner = part.slice(1, -1);
     if (part.startsWith("*")) return <strong key={i}>{inner}</strong>;
     if (part.startsWith("_")) return <em key={i}>{inner}</em>;
@@ -658,7 +655,16 @@ export function Message({
   // Yours need no name: they are the ones on the right.
   const written = msg.isAutomatic
     ? t("Automation")
-    : agentName(msg.senderUserId);
+    : // A bot that another program had say this goes by its own name.
+      !msg.senderUserId && msg.authorName
+      ? msg.authorName
+      : agentName(msg.senderUserId);
+  const mentions = msg.discord?.mentions;
+  const isCarded = msg.native?.type === "cards";
+  // These go with a text, and come after it.
+  const isUnder = isCarded || msg.native?.type === "buttons";
+  const isLarge =
+    markup === "discord" && !msg.native && isOnlyEmoji(text, mentions);
   const by =
     msg.sender === "AI"
       ? aiName
@@ -724,6 +730,7 @@ export function Message({
             />
           ) : null}
           <span className="truncate">{by}</span>
+          {msg.discord?.isBot ? <BotMark /> : null}
         </div>
       ) : null}
 
@@ -766,11 +773,8 @@ export function Message({
               )}
             >
               <span className="truncate font-semibold">
-                {sideName(
-                  msg.quotedSender,
-                  msg.quotedAuthor ?? customerName,
-                  aiName,
-                )}
+                {msg.quotedAuthor ??
+                  sideName(msg.quotedSender, customerName, aiName)}
               </span>
               <span className="text-muted-foreground line-clamp-2">
                 {msg.quotedContent}
@@ -788,7 +792,7 @@ export function Message({
             />
           ) : null}
 
-          {msg.native && msg.native.type !== "buttons" ? (
+          {msg.native && !isUnder ? (
             <div
               className={cn(
                 text && "mb-1.5",
@@ -803,13 +807,14 @@ export function Message({
             <p
               className={cn(
                 "break-words whitespace-pre-wrap",
+                isLarge && "text-[1.75em] leading-snug",
                 isPicture ? "px-2 pt-1.5 pb-1" : hasMedia && "mt-1.5",
                 isFolded &&
                   "max-h-72 overflow-hidden mask-b-from-80% mask-b-to-100%",
               )}
             >
-              {renderText(text, markup, msg.sender === "USER")}
-              {isFolded ? null : meta}
+              {renderText(text, markup, msg.sender === "USER", mentions)}
+              {isFolded || isCarded ? null : meta}
             </p>
           ) : null}
 
@@ -822,9 +827,19 @@ export function Message({
             />
           ) : null}
 
-          {msg.native?.type === "buttons" ? (
-            <div className="clear-both">
-              <NativeCard native={msg.native} />
+          {msg.native && isUnder ? (
+            <div
+              className={cn(
+                "clear-both",
+                isCarded && "-mx-1",
+                text && isCarded && "mt-1.5",
+              )}
+            >
+              <NativeCard
+                native={msg.native}
+                mentions={mentions}
+                isTheirs={msg.sender === "USER"}
+              />
             </div>
           ) : null}
 
@@ -865,7 +880,7 @@ export function Message({
           ) : null}
         </>
       )}
-      {text && !msg.isDeleted ? null : isBare ? null : meta}
+      {text && !msg.isDeleted && !isCarded ? null : isBare ? null : meta}
       {/* The time floats: the bubble has to reach around it. */}
       <span className="clear-both block" />
       {hasMenu && menu ? <Toolbar actions={menu} isOurs={isOurs} /> : null}

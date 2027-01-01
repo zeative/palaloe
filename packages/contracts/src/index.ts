@@ -17,6 +17,7 @@ export * from "./connections";
 export * from "./crm";
 export * from "./deals";
 export * from "./detectors";
+export * from "./discord";
 export * from "./domain";
 export * from "./fields";
 export * from "./labels";

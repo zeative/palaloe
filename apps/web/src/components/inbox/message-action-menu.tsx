@@ -30,6 +30,8 @@ export type MessageMenuActions = {
   onReact: (emoji: string) => void;
   /** For the AI's replies: opens the form to write a better answer. */
   onCorrect?: () => void;
+  /** In a channel of Discord: a thread on it. */
+  onThread?: () => void;
   /** For ours, while WhatsApp still lets them be changed, or taken back. */
   onEdit?: () => void;
   onDelete?: () => void;
@@ -84,6 +86,16 @@ function MenuBody({
         <Item onSelect={actions.onReply}>
           <Icon icon="solar:reply-linear" className="size-4" aria-hidden />
           {t("Reply")}
+        </Item>
+      )}
+      {actions.onThread && (
+        <Item onSelect={actions.onThread}>
+          <Icon
+            icon="solar:hashtag-chat-linear"
+            className="size-4"
+            aria-hidden
+          />
+          {t("Start a thread")}
         </Item>
       )}
       {actions.onCorrect && (

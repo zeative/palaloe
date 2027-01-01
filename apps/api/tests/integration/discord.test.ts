@@ -239,20 +239,30 @@ describe("what people write", () => {
       { content: "Hai!", senderType: "AGENT", quotedMessageId: first?.id }
     );
     expect(sent.status).toBe(201);
-    expect(posts()).toEqual([
-      [
-        "601",
-        {
-          content: "Hai!",
-          allowed_mentions: { parse: [], replied_user: true },
-          message_reference: { message_id: id, fail_if_not_exists: false },
+    const [[place, said] = []] = posts() as [string, Record<string, unknown>][];
+    expect([place, said]).toEqual([
+      "601",
+      {
+        content: "Hai!",
+        allowed_mentions: {
+          parse: [],
+          users: [],
+          roles: [],
+          replied_user: true,
         },
-      ],
+        nonce: expect.any(String),
+        enforce_nonce: true,
+        message_reference: { message_id: id, fail_if_not_exists: false },
+      },
     ]);
+    expect(String(said?.nonce).length).toBeLessThanOrEqual(25);
     // What we said comes back over the line, and is here already.
     discord.tell(
       "MESSAGE_CREATE",
-      message({ id: BOT, bot: true }, "Hai!", inPrivate)
+      message({ id: BOT, bot: true }, "Hai!", {
+        ...inPrivate,
+        nonce: said?.nonce,
+      })
     );
     await write(SARI, "Makasih", inPrivate);
     expect(await messages(chat?.id as string)).toHaveLength(3);

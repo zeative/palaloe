@@ -1,4 +1,8 @@
-import { apiUrl } from "@palaloe/contracts";
+import {
+  apiUrl,
+  type TCrmDiscord,
+  type TDiscordMention,
+} from "@palaloe/contracts";
 import * as Connections from "$modules/connections/service";
 import { accountsOf, stateOf } from "$pkg/connections";
 import * as Discord from "$pkg/discord";
@@ -29,6 +33,7 @@ import {
  */
 
 type TJson = Discord.TJson;
+const { Cards, Servers } = Discord;
 const { people, rooms, guilds, roles, roleKey, authorKey } = Discord.Names;
 
 // --- Every bot that is connected -------------------------------------------------------
@@ -57,6 +62,7 @@ export function watchAll(): void {
       continue;
     one.stop();
     live.delete(bot);
+    if (!accounts.some(({ account }) => account === bot)) Servers.forget(bot);
   }
   for (const { id, account: bot, keys } of accounts) {
     if (live.has(bot)) continue;
@@ -140,6 +146,7 @@ export async function handle(
   type: string,
   data: TJson
 ): Promise<void> {
+  if (Servers.hear(bot, type, data, Discord.iconUrl)) sayServersChanged(bot);
   switch (type) {
     case "GUILD_CREATE":
     case "GUILD_UPDATE":
@@ -167,6 +174,24 @@ export async function handle(
     case "MESSAGE_REACTION_REMOVE":
       return handleReaction(bot, data, type.endsWith("ADD"));
   }
+}
+
+/** Several things change at once as a server tells of itself: that is said once. */
+const SETTLE_MS = 400;
+const changing = new Map<string, ReturnType<typeof setTimeout>>();
+function sayServersChanged(bot: string) {
+  if (changing.has(bot)) return;
+  const timer = setTimeout(async () => {
+    changing.delete(bot);
+    const channel = await ChannelRepository.findByExternalId(bot).catch(
+      () => null
+    );
+    if (channel) {
+      Realtime.publish("DISCORD", "servers_changed", { channelId: channel.id });
+    }
+  }, SETTLE_MS);
+  timer.unref?.();
+  changing.set(bot, timer);
 }
 
 // --- Who and where ------------------------------------------------------------------------
@@ -219,7 +244,7 @@ function learnRoom(data: TJson) {
   return room;
 }
 
-async function roomOf(bot: string, id: string) {
+export async function roomOf(bot: string, id: string) {
   return rooms.get(id) ?? learnRoom(await Discord.channelOf(bot, id));
 }
 
@@ -240,7 +265,7 @@ async function rename(room: Discord.Names.TRoom) {
   });
 }
 
-function learnPerson(user: TJson, member?: unknown) {
+export function learnPerson(user: TJson, member?: unknown) {
   const id = String(user.id);
   const nick = isObject(member) ? asString(member.nick) : null;
   const username = asString(user.username) ?? id;
@@ -283,7 +308,7 @@ async function customerOf(person: ReturnType<typeof learnPerson>) {
   return contact.id;
 }
 
-async function groupOf(room: Discord.Names.TRoom) {
+export async function groupOf(room: Discord.Names.TRoom) {
   const { id } = await contactOf(room.id, {
     name: titleOf(room),
     isGroup: true,
@@ -295,8 +320,10 @@ async function groupOf(room: Discord.Names.TRoom) {
 
 // --- Messages -------------------------------------------------------------------------------
 
-/** Written by someone, and an answer to something. The others are Discord's own. */
-const WRITTEN = [0, 19];
+/** Written by someone, an answer to something, and what a program says to a command. */
+const WRITTEN = [0, 19, 20, 23];
+/** How a thread begins: the message it was started on, which is in another channel. */
+const STARTER = 21;
 const VOICE_MESSAGE = 1 << 13;
 /** Not one of those that are caught up on after a while without a connection. */
 const CALL_AGE_MS = 15 * 60_000;
@@ -311,8 +338,20 @@ const timeOf = (stamp: string) =>
 const roleOf = (message: TJson, bot: string) =>
   roles.get(roleKey(bot, asString(message.guild_id) ?? ""));
 
-/** With names for the IDs that Discord has in it. */
-export function readable(message: TJson, bot: string, botName: string): string {
+/** With names for the IDs that Discord has in it, and what those names stand for. */
+export function worded(message: TJson, bot: string, botName: string) {
+  const mentions = new Map<string, TDiscordMention>();
+  const named = (
+    kind: TDiscordMention["kind"],
+    id: string,
+    name: string,
+    more: { isAnimated?: boolean } = {}
+  ) => {
+    const text =
+      kind === "emoji" ? `:${name}:` : `${kind === "room" ? "#" : "@"}${name}`;
+    mentions.set(`${kind}:${id}`, { kind, id, text, ...more });
+    return text;
+  };
   const mentioned = new Map(
     asArray(message.mentions).flatMap((user) =>
       isObject(user)
@@ -327,40 +366,60 @@ export function readable(message: TJson, bot: string, botName: string): string {
         : []
     )
   );
+  const roleName = (id: string) =>
+    Servers.of(bot)
+      .map(({ roles: there }) => there.get(id)?.name)
+      .find(Boolean) ?? "role";
+  const plain = (said: string) =>
+    said
+      .replace(/<@!?(\d+)>/g, (_, id: string) =>
+        named(
+          "person",
+          id,
+          id === bot
+            ? botName
+            : (mentioned.get(id) ?? people.get(id)?.name ?? "someone")
+        )
+      )
+      .replace(/<@&(\d+)>/g, (_, id: string) =>
+        named("role", id, id === roleOf(message, bot) ? botName : roleName(id))
+      )
+      .replace(/<#(\d+)>/g, (_, id: string) =>
+        named("room", id, rooms.get(id)?.name ?? "channel")
+      )
+      .replace(/<(a?):(\w+):(\d+)>/g, (_, animated, name, id) =>
+        named("emoji", id, name, animated ? { isAnimated: true } : {})
+      )
+      .replace(/<\/([^:>]+):\d+>/g, "/$1")
+      .replace(/<t:(\d{1,12})(?::\w)?>/g, (_, stamp: string) => timeOf(stamp));
   const text = [message, Discord.passedOn(message)]
-    .map((one) => asString(one?.content))
+    .flatMap((one) => (one ? [asString(one.content), Cards.wordsIn(one)] : []))
     .filter(Boolean)
     .join("\n");
   const sticker = asArray(message.sticker_items).find(isObject);
   const poll = isObject(message.poll) ? message.poll.question : null;
-  return [
-    text
-      .replace(/<@!?(\d+)>/g, (_, id: string) =>
-        id === bot
-          ? `@${botName}`
-          : `@${mentioned.get(id) ?? people.get(id)?.name ?? "someone"}`
-      )
-      .replace(/<@&(\d+)>/g, (_, id: string) =>
-        id === roleOf(message, bot) ? `@${botName}` : "@role"
-      )
-      .replace(
-        /<#(\d+)>/g,
-        (_, id: string) => `#${rooms.get(id)?.name ?? "channel"}`
-      )
-      .replace(/<a?:(\w+):\d+>/g, ":$1:")
-      .replace(/<\/([^:>]+):\d+>/g, "/$1")
-      .replace(/<t:(\d{1,12})(?::\w)?>/g, (_, stamp: string) => timeOf(stamp)),
+  const said = [
+    plain(text),
     sticker ? `[Sticker: ${asString(sticker.name) ?? "?"}]` : "",
     isObject(poll) ? `[Poll: ${asString(poll.text) ?? "?"}]` : "",
   ]
     .filter(Boolean)
     .join("\n")
     .trim();
+  if (message.mention_everyone === true) {
+    for (const id of ["everyone", "here"]) {
+      if (said.includes(`@${id}`)) named("everyone", id, id);
+    }
+  }
+  const cards = Cards.cardsIn(message, plain);
+  return { text: said, cards, mentions: [...mentions.values()] };
 }
+export const readable = (message: TJson, bot: string, botName: string) =>
+  worded(message, bot, botName).text;
 
 type TFile = { id: string; name: string; type: string; mime: string | null };
 const filesOf = (message: TJson): TFile[] =>
-  Discord.filesIn(message).map((file) => {
+  [...Discord.filesIn(message), ...Cards.picturesIn(message)].map((file) => {
     const mime = asString(file.content_type)?.split(";")[0] ?? null;
     const isVoice = [message, Discord.passedOn(message)].some(
       (one) => (Number(one?.flags ?? 0) & VOICE_MESSAGE) !== 0
@@ -369,7 +428,7 @@ const filesOf = (message: TJson): TFile[] =>
     return {
       id: String(file.id),
       name: asString(file.filename) ?? "file",
-      type: isVoice ? "audio" : (kind ?? "document"),
+      type: file.isPicture ? "image" : isVoice ? "audio" : (kind ?? "document"),
       mime,
     };
   });
@@ -382,13 +441,51 @@ function isTagged(message: TJson, bot: string): boolean {
   return Boolean(role && said.includes(`<@&${role}>`));
 }
 
-export async function receive(bot: string, message: TJson): Promise<void> {
+/** It is on its way out from here, and not yet kept: what is fetched leaves it alone. */
+const JUST_SENT_MS = 15_000;
+
+type TConversation = NonNullable<
+  Awaited<ReturnType<typeof ConversationRepository.findByPlace>>
+>;
+
+/**
+ * A message as it comes in. With `into` it is one of before, fetched as someone opens
+ * that chat: it is put there, and nothing follows from it.
+ */
+export async function receive(
+  bot: string,
+  given: TJson,
+  into?: TConversation
+): Promise<void> {
+  const isPast = into !== undefined;
+  const start = given.referenced_message;
+  // Shown where a thread begins, and nothing anyone says now: it was heard, and maybe
+  // answered, where it was written.
+  const isStart = Number(given.type) === STARTER;
+  if (isStart && !isPast) return;
+  const message =
+    isStart && isObject(start)
+      ? {
+          ...start,
+          id: given.id,
+          channel_id: given.channel_id,
+          guild_id: given.guild_id,
+          message_reference: undefined,
+          type: 0,
+        }
+      : given;
   const { author } = message;
-  // Other bots, and what we said ourselves: that is here already.
-  if (!isObject(author) || author.bot === true || message.webhook_id) return;
+  if (!isObject(author)) return;
   if (!WRITTEN.includes(Number(message.type ?? 0))) return;
+  // What we send ourselves is kept as it goes out.
+  if (Discord.isOurOwn(message)) return;
   const key = Discord.messageKey(bot, String(message.id));
   if (await ConversationRepository.findMessageByExternalId(key)) return;
+  const at = new Date(asString(message.timestamp) ?? Date.now());
+  /** Our bot, but another program had it say this: the team sees it like its own. */
+  const isOurs = author.id === bot;
+  if (isOurs && isPast && Date.now() - at.getTime() < JUST_SENT_MS) return;
+  const isBot = !isOurs && (author.bot === true || Boolean(message.webhook_id));
   const channel = await ChannelRepository.findByExternalId(bot);
   if (!channel) return;
 
@@ -397,23 +494,41 @@ export async function receive(bot: string, message: TJson): Promise<void> {
   const inGuild = asString(message.guild_id) !== null;
   if (inGuild && !channel.groups) return;
   const files = filesOf(message);
-  const text = readable(message, bot, channel.name).slice(0, MAX_CONTENT);
-  if (!text && files.length === 0) return;
+  const { text: said, cards, mentions } = worded(message, bot, channel.name);
+  const text = said.slice(0, MAX_CONTENT);
+  if (!text && !cards && files.length === 0) return;
 
-  const at = new Date(asString(message.timestamp) ?? Date.now());
   const room = inGuild ? await roomOf(bot, place) : null;
-  const { conversation, created } = await touchConversation({
-    channelId: channel.id,
-    platform: "DISCORD",
-    contactId: room ? await groupOf(room) : await customerOf(person),
-    externalId: place,
-    refreshExternalId: true,
-    at,
-    sender: "USER",
-  });
-  if (created && room?.parentId) {
-    await likeItsChannel(channel.id, conversation.id, room.parentId);
+  const sender = isOurs ? ("AGENT" as const) : ("USER" as const);
+  let conversation = into;
+  let created = false;
+  if (!conversation) {
+    // Other programs are not customers: they are shown where a chat is, and begin none.
+    if (isBot && !(room && (await chatOf(channel.id, room.id)))) return;
+    const contactId = room
+      ? await groupOf(room)
+      : isOurs
+        ? await customerAt(bot, channel.id, place)
+        : await customerOf(person);
+    if (!contactId) return;
+    ({ conversation, created } = await touchConversation({
+      channelId: channel.id,
+      platform: "DISCORD",
+      contactId,
+      externalId: place,
+      refreshExternalId: true,
+      at,
+      // A program opens nothing again that had ended.
+      sender: isBot ? "AGENT" : sender,
+    }));
+    if (created && room?.parentId) {
+      await likeItsChannel(channel.id, conversation.id, room.parentId);
+    }
   }
+  const extras: TCrmDiscord = {
+    ...(mentions.length > 0 ? { mentions } : {}),
+    ...(isBot ? { isBot } : {}),
+  };
 
   const reference = message.message_reference;
   // Type 1 is one that was passed on, and answers nothing.
@@ -426,17 +541,23 @@ export async function receive(bot: string, message: TJson): Promise<void> {
     quoted && Discord.messageKey(bot, quoted)
   );
   let first: string | null = null;
+  // People in a channel are not answered by a program that reports there.
+  const isNews = !isBot && !(isOurs && room);
   for (const [i, file] of (files.length > 0 ? files : [null]).entries()) {
-    const stored = await storeMessage({
+    const row = {
       conversationId: conversation.id,
-      sender: "USER",
+      sender,
       content: i === 0 ? text : "",
       externalMessageId: i === 0 ? key : `${key}#${i + 1}`,
       // In the order they were attached.
       createdAt: new Date(at.getTime() + i),
-      ...(room
-        ? { authorId: authorKey(person.id), authorName: person.name }
-        : {}),
+      ...(isOurs
+        ? { authorName: channel.name, deliveryStatus: "SENT" as const }
+        : room
+          ? { authorId: authorKey(person.id), authorName: person.name }
+          : {}),
+      ...(i === 0 && cards ? { native: cards } : {}),
+      ...(i === 0 && Object.keys(extras).length > 0 ? { discord: extras } : {}),
       ...(file
         ? {
             mediaType: file.type,
@@ -446,22 +567,25 @@ export async function receive(bot: string, message: TJson): Promise<void> {
           }
         : {}),
       ...(i === 0 ? quote : {}),
-    });
+    };
+    const stored = await storeMessage(row, { isNews, isPast });
     if (!stored) continue;
     first ??= stored.id;
-    const row = file
+    const shown = file
       ? await ConversationRepository.updateMessage(stored.id, {
           mediaUrl: apiUrl.crm.messageMedia(stored.id),
         })
       : stored;
+    if (isPast) continue;
     await announceMessage(
       "DISCORD",
       conversation.id,
-      row,
-      created && first === stored.id
+      shown,
+      created && first === stored.id,
+      isBot
     );
   }
-  if (!first) return;
+  if (!first || isPast || isOurs || isBot) return;
   if (!room) {
     await Automations.onMessage({
       ...conversation,
@@ -483,8 +607,29 @@ export async function receive(bot: string, message: TJson): Promise<void> {
   }
 }
 
+/** The chat with a channel of a server, when there is one. */
+export async function chatOf(channelId: string, roomId: string) {
+  const contact = await ContactRepository.findByDiscordId(roomId);
+  return (
+    contact &&
+    (await ConversationRepository.findByChannelAndContact(
+      channelId,
+      contact.id
+    ))
+  );
+}
+
+/** Whom a private chat is with, when it is us who wrote in it. */
+async function customerAt(bot: string, channelId: string, place: string) {
+  const known = await ConversationRepository.findByPlace(channelId, place);
+  if (known) return known.contactId;
+  const { recipients } = await Discord.channelOf(bot, place);
+  const other = asArray(recipients).find(isObject);
+  return other ? customerOf(learnPerson(other)) : null;
+}
+
 /** A new thread is one the AI answers in when it does in the channel it is in. */
-async function likeItsChannel(
+export async function likeItsChannel(
   channelId: string,
   conversationId: string,
   parentId: string
@@ -514,28 +659,53 @@ const partsOf = (bot: string, id: string) => {
   ];
 };
 
+/** A program may answer a command for this long after it was asked. */
+const ANSWERS_MS = 15 * 60_000;
+
 async function handleEdit(bot: string, message: TJson) {
-  // Discord says so as well when it has made a picture of a link.
-  if (!asString(message.edited_timestamp) || !isObject(message.author)) return;
+  if (!isObject(message.author)) return;
+  const id = String(message.id);
   const target = await ConversationRepository.findMessageByExternalId(
-    Discord.messageKey(bot, String(message.id))
+    Discord.messageKey(bot, id)
   );
-  if (target?.sender !== "USER") return;
+  if (!target) {
+    // "… is thinking" says nothing yet; what it thought of comes as a change.
+    const age = Date.now() - Discord.Servers.timeOf(id).getTime();
+    if (message.author.bot === true && age < ANSWERS_MS) {
+      await receive(bot, message);
+    }
+    return;
+  }
+  // Discord says so as well when it has made a picture of a link.
+  const isChanged = asString(message.edited_timestamp) !== null;
+  const isOutside =
+    target.sender === "AGENT" && !target.senderUserId && !target.isAutomatic;
+  if (!isChanged || !(target.sender === "USER" || isOutside)) return;
   const chat = await ConversationRepository.findForSending(
     target.conversationId
   );
   if (!chat) return;
-  const content = readable(message, bot, chat.channel.name).slice(
-    0,
-    MAX_CONTENT
-  );
-  if (content === target.content) return;
-  const updates = { content, editedAt: new Date() };
-  await ConversationRepository.updateMessage(target.id, updates);
+  const { text, cards, mentions } = worded(message, bot, chat.channel.name);
+  const content = text.slice(0, MAX_CONTENT);
+  const before = target.discord as TCrmDiscord | null;
+  if (
+    content === target.content &&
+    JSON.stringify(cards) === JSON.stringify(target.native)
+  ) {
+    return;
+  }
+  const updates = {
+    content,
+    editedAt: new Date(),
+    discord: { ...before, mentions },
+    ...(cards ? { native: cards } : {}),
+  };
+  const row = await ConversationRepository.updateMessage(target.id, updates);
+  const { editedAt, discord, native } = row;
   Realtime.publish("DISCORD", "message_updated", {
     conversationId: target.conversationId,
     messageId: target.id,
-    updates,
+    updates: { content, editedAt, discord, native },
   });
 }
 

@@ -80,6 +80,7 @@
   --color-instagram: var(--channel-instagram);
   --color-shopee: var(--channel-shopee);
   --color-tiktok: var(--channel-tiktok);
+  --color-discord: var(--channel-discord);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -187,6 +188,7 @@ a {
   --channel-whatsapp: #2ba160;
   --channel-instagram: #d63f7e;
   --channel-shopee: #ee5a2c;
+  --channel-discord: #4752c4;
   --channel-tiktok: #000000;
   --channel-tiktok-note: #ffffff;
 
@@ -342,6 +344,7 @@ a {
   --channel-whatsapp: #2ba160;
   --channel-instagram: #d63f7e;
   --channel-shopee: #ee5a2c;
+  --channel-discord: #a5aeff;
   --channel-tiktok: #ffffff;
   --channel-tiktok-note: #000000;
 

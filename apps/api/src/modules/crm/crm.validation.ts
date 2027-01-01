@@ -33,6 +33,8 @@ export const conversationListQuerySchema = z.object({
   status: z.enum(CRM_CONVERSATION_STATUSES).optional(),
   platform: z.enum(CRM_PLATFORMS).optional(),
   queue: z.enum(CRM_CONVERSATION_QUEUES).optional(),
+  /** With one person each, or with many. */
+  kind: z.enum(["people", "groups"]).optional(),
   unread: z
     .enum(["true", "false"])
     .optional()

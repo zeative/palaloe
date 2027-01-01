@@ -37,6 +37,7 @@ export const MESSAGE_SELECT = {
   mediaMimeType: true,
   native: true,
   email: true,
+  discord: true,
   externalMessageId: true,
   reactions: true,
   quotedMessageId: true,
@@ -80,10 +81,12 @@ export async function list(query: TConversationListQuery, callerId: string) {
   if (query.channelId) where.channelId = query.channelId;
   if (query.status) where.status = query.status;
   if (query.platform) where.platform = query.platform;
+  if (query.kind) where.contact = { isGroup: query.kind === "groups" };
   if (query.search) {
     const term = query.search;
     const digits = term.replace(/\D/g, "");
     where.contact = {
+      ...(query.kind ? { isGroup: query.kind === "groups" } : {}),
       OR: [
         { name: { contains: term, mode: "insensitive" } },
         { instagramUsername: { contains: term, mode: "insensitive" } },
@@ -232,6 +235,10 @@ export async function findByChannelAndContact(
   });
 }
 
+/** By what the platform calls it, on one account. */
+export const findByPlace = (channelId: string, externalId: string) =>
+  prisma.crmConversation.findFirst({ where: { channelId, externalId } });
+
 /** The chat a contact was last in, on whatever account; `among` leaves some out. */
 export const latestOf = (
   contactId: string,
@@ -350,6 +357,29 @@ export const findByExternalIds = (keys: string[]) =>
     select: { id: true, conversationId: true, isDeleted: true },
   });
 
+/** Which of them are here already. */
+export const knownOf = async (keys: string[]) =>
+  new Set(
+    (
+      await prisma.crmMessage.findMany({
+        where: { externalMessageId: { in: keys } },
+        select: { externalMessageId: true },
+      })
+    ).map(({ externalMessageId }) => externalMessageId)
+  );
+
+/** The chats of an account with these channels of Discord. */
+export const ofRooms = (channelId: string, rooms: string[]) =>
+  prisma.crmConversation.findMany({
+    where: { channelId, contact: { isGroup: true, discordId: { in: rooms } } },
+    select: {
+      id: true,
+      unreadCount: true,
+      lastMessageAt: true,
+      contact: { select: { discordId: true, avatarUrl: true } },
+    },
+  });
+
 /** Where people wrote last to an account, in private or in groups, and what it was. */
 export async function lastHeard(
   channelId: string,
@@ -363,7 +393,14 @@ export async function lastHeard(
     select: {
       externalId: true,
       messages: {
-        where: { sender: "USER", externalMessageId: { not: null } },
+        // Not what we sent from here: that may have gone out while nobody listened.
+        where: {
+          externalMessageId: { not: null },
+          OR: [
+            { sender: "USER" },
+            { sender: "AGENT", senderUserId: null, isAutomatic: false },
+          ],
+        },
         orderBy: { createdAt: "desc" },
         take: 1,
         select: { externalMessageId: true },
@@ -464,12 +501,15 @@ export async function recentMessages(
 }
 
 export async function createMessage(
-  data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">
+  data: Omit<Prisma.CrmMessageUncheckedCreateInput, "id">,
+  /** It is no news to anyone, other systems included. */
+  isPast = false
 ) {
   const row = await prisma.crmMessage.create({
     data: { id: nextId(), ...storable(data) },
     select: MESSAGE_SELECT,
   });
+  if (isPast) return row;
   if (row.sender === "USER") tellOf("message.received", row);
   // Written on the phone, or by a campaign: it is out already.
   else if (row.deliveryStatus === "SENT") tellOf("message.sent", row);

@@ -19,6 +19,7 @@ import {
   crmUpdateContactSchema,
   crmUpdateConversationStatusSchema,
   crmUploadSchema,
+  discordThreadSchema,
   lookAtLinksSchema,
   ownVariablesSchema,
   placeLinkSchema,
@@ -45,6 +46,7 @@ import {
 } from "./crm.validation";
 import * as CustomerLink from "./customer-link.service";
 import * as Detectors from "./detectors.service";
+import * as DiscordRooms from "./discord-rooms.service";
 import * as Files from "./files.service";
 import * as Pictures from "./pictures.service";
 import * as Places from "./places.service";
@@ -85,6 +87,50 @@ router.get(
       })
     )
   )
+);
+
+// --- What is in a Discord bot's servers -----------------------------------
+
+const roomIn = (c: Context) => c.req.param("room") ?? "";
+router.get(paths.discordTree, async (c) =>
+  send(c, await DiscordRooms.tree(idOf(c)))
+);
+router.post(paths.discordRoom, async (c) =>
+  send(c, await DiscordRooms.open(idOf(c), roomIn(c)))
+);
+router.get(paths.discordThreads, async (c) =>
+  send(
+    c,
+    await DiscordRooms.posts(idOf(c), roomIn(c), c.req.query("before") ?? null)
+  )
+);
+router.post(paths.discordThreads, withBody(discordThreadSchema), async (c) =>
+  send(
+    c,
+    await DiscordRooms.start(
+      idOf(c),
+      roomIn(c),
+      bodyOf(c, discordThreadSchema),
+      callerOf(c).id
+    ),
+    undefined,
+    201
+  )
+);
+router.get(paths.discordPeople, async (c) =>
+  send(
+    c,
+    await DiscordRooms.people(
+      idOf(c),
+      roomIn(c),
+      (c.req.query("query") ?? "").trim().slice(0, 32)
+    )
+  )
+);
+router.get(
+  paths.discordEmoji,
+  async (c) =>
+    (await DiscordRooms.emoji(idOf(c))) ?? refuse(c, 404, "Not found")
 );
 
 // --- Contacts -------------------------------------------------------------

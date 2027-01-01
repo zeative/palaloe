@@ -281,6 +281,16 @@ export const apiPaths = {
     channelReplyGuardLogs: "/channels/:id/reply-guard-logs",
     /** Its groups, and in which of them the AI answers. */
     channelGroups: "/channels/:id/groups",
+    /** A Discord bot's servers, and what is in them. */
+    discordTree: "/channels/:id/discord",
+    /** POST fetches what was said there, and says which chat it is. */
+    discordRoom: "/channels/:id/discord/:room",
+    /** The posts of a forum, and POST for a new one, or a thread on a message. */
+    discordThreads: "/channels/:id/discord/:room/threads",
+    /** Who can be tagged there. */
+    discordPeople: "/channels/:id/discord/:room/people",
+    /** One of a server's own emojis. */
+    discordEmoji: "/discord-emojis/:id",
     /** The AI that answers customers: personas, defaults, knowledge. */
     aiAgents: "/ai/agents",
     aiAgentById: "/ai/agents/:id",
@@ -596,6 +606,15 @@ export const apiUrl = {
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/reply-guard-logs`,
     channelGroups: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/groups`,
+    discordTree: (id: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/discord`,
+    discordRoom: (id: string, room: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/discord/${room}`,
+    discordThreads: (id: string, room: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/discord/${room}/threads`,
+    discordPeople: (id: string, room: string) =>
+      `${apiPaths.crm.base}${apiPaths.crm.channels}/${id}/discord/${room}/people`,
+    discordEmoji: (id: string) => `${apiPaths.crm.base}/discord-emojis/${id}`,
     aiAgents: join(apiPaths.crm.base, apiPaths.crm.aiAgents),
     aiAgentById: (id: string) =>
       `${apiPaths.crm.base}${apiPaths.crm.aiAgents}/${id}`,
