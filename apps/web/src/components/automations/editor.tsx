@@ -148,6 +148,16 @@ export function AutomationEditor({
                   ? { type, to: "TEAM" }
                   : { type, tags: [] };
 
+  // "Tag added, if the stage is Lost" is a sentence, but seldom the one they mean.
+  const asks = (field: TConditionField) =>
+    conditions.some((one) => one.field === field && one.is);
+  const meant =
+    trigger === "tag" && asks("stage") && !asks("tag")
+      ? "stage"
+      : trigger === "stage" && asks("tag") && !asks("stage")
+        ? "tag"
+        : null;
+
   const isWhole =
     actions.length > 0 &&
     conditions.every((one) =>
@@ -320,6 +330,30 @@ export function AutomationEditor({
                   setConditions([...conditions, newCondition(field)])
                 }
               />
+              {meant ? (
+                <p
+                  role="status"
+                  className="bg-warning-soft flex items-center gap-3 rounded-lg py-2 pr-2 pl-3 text-xs"
+                >
+                  <span className="min-w-0 flex-1">
+                    {meant === "stage"
+                      ? t(
+                          "Runs when a tag is added, not when the stage changes.",
+                        )
+                      : t(
+                          "Runs when the stage changes, not when a tag is added.",
+                        )}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => pick(meant)}
+                  >
+                    {t("Use {name}", { name: TRIGGERS()[meant].label })}
+                  </Button>
+                </p>
+              ) : null}
             </Part>
 
             <Part name={t("Then|what it does")}>

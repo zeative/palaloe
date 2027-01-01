@@ -12,19 +12,11 @@ addIcon("brand:instagram", {
   body: `<defs><radialGradient id="brandIgGradient" cx="6.5" cy="23.5" r="24" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD776"/><stop offset=".25" stop-color="#F3A554"/><stop offset=".55" stop-color="#F15C4F"/><stop offset=".75" stop-color="#D6249F"/><stop offset="1" stop-color="#6A3AE6"/></radialGradient></defs><path fill="url(#brandIgGradient)" d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4zm9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3"/>`,
 });
 
-/**
- * WhatsApp, told apart by how a number is connected: solid with Meta's blue
- * mark when it goes through Meta, an outline when it is linked by its QR code.
- */
+/** WhatsApp with Meta's blue mark, for a number that goes through Meta. */
 addIcon("brand:whatsapp-meta", {
   width: 24,
   height: 24,
   body: `<path fill="#22b556" d="M10.6 1.6a9 9 0 0 0-7.7 13.6l-1.2 4.5 4.6-1.2A9 9 0 1 0 10.6 1.6"/><path fill="#fff" d="M7.6 6.2c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.2.2 1.8 2.8 4.4 3.8 2.1.8 2.6.7 3 .6.5 0 1.5-.6 1.7-1.2s.2-1.1.2-1.2c-.1-.1-.3-.2-.5-.3l-1.7-.8c-.3-.1-.4-.2-.6.1l-.8 1c-.2.2-.3.2-.6.1a7 7 0 0 1-3.4-3c-.2-.3 0-.4.1-.5l.4-.5.2-.4v-.4z"/><circle cx="18.3" cy="18.3" r="5.2" fill="#0866ff" stroke="var(--background)" stroke-width="1.4"/><path fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" d="M15.6 18.9c0-1.3.7-2.2 1.4-2.2 1.3 0 1.6 3.3 2.7 3.3.6 0 1.1-.5 1.1-1.4 0-1.1-.6-1.9-1.2-1.9-1.2 0-1.6 3.3-2.9 3.3-.6 0-1.1-.4-1.1-1.1"/>`,
-});
-addIcon("brand:whatsapp-qr", {
-  width: 24,
-  height: 24,
-  body: `<g fill="none" stroke="#1da851" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21l1.65-3.8a9 9 0 1 1 3.4 2.9z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0za5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></g>`,
 });
 
 export const INSTAGRAM_LOGO = "brand:instagram";

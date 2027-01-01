@@ -303,11 +303,11 @@ function Handler({ handler }: { handler: THandler }) {
 /** The app's rail, for the look of it: nothing on it can be pressed. */
 function Rail() {
   const icons = [
-    "tabler:brand-whatsapp",
-    "tabler:brand-instagram",
-    "tabler:brand-tiktok",
-    "solar:letter-linear",
-    "solar:bag-4-linear",
+    "logos:whatsapp-icon",
+    "brand:instagram",
+    "brand:tiktok",
+    "logos:discord-icon",
+    "brand:shopee",
   ];
   const pages = [
     "solar:users-group-two-rounded-linear",
@@ -329,7 +329,7 @@ function Rail() {
         <Icon name="solar:inbox-bold" />
       </span>
       {icons.map((name) => (
-        <span key={name} className="grid size-9 place-items-center">
+        <span key={name} className="grid size-9 place-items-center opacity-80">
           <Icon name={name} />
         </span>
       ))}

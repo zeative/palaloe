@@ -294,8 +294,11 @@ One sentence in three parts, *when, if, then*, and the same three wherever it is
   goes with the trigger, and taken off with its ×.
 - **A condition is turned around** by pressing the word after its name: "any of" becomes
   "none of", "during" becomes "outside". No second kind of condition for "not".
-- **Nothing is explained.** The one line of help is a rule nobody could guess and that
-  looks like a fault: TikTok holds a message back.
+- **Nothing is explained,** but for what looks like a fault: TikTok holds a message back, and
+  "Tag added, if the stage is Lost" never runs for whoever moves someone to Lost. That one has
+  the button that makes it what was meant.
+- **A trigger is named as something that happens** ("Stage changed"), a condition as what is so
+  ("Stage"): the same word for both made people pick the wrong one.
 - **The same list, filtered,** is a channel's Comments page. There is no second editor.
 
 ### The company's own service
@@ -531,8 +534,8 @@ Check a new screen at 360px and at 390px, with a finger.
   button that puts it right, in one place at a time: beside the list, over the list where
   nothing is beside it, and in a chat where the reply would be written
   (`disconnected.tsx`).
-- **Two WhatsApps, two logos** (`logoOf`). Solid with Meta's blue mark goes through Meta; a
-  green outline is linked by its QR code, and can do less.
+- **Two WhatsApps, two logos** (`logoOf`). With Meta's blue mark it goes through Meta; without
+  it is linked by its QR code, and can do less.
 - **The sample shop's do not count.** Its chats are in the inbox; nobody added
   its accounts.
 
@@ -696,9 +699,10 @@ find out which kind of empty it is:
 - 16px in buttons, menus and fields; 18px in the side panel; 20px on the rail;
   14px inside badges and dense rows; 40px on an empty page.
 - Icon-only buttons always have an `aria-label` and a tooltip.
-- **On the rail** the channels are glyphs in ink, so that colour there always
-  means something. Solar has no brands: these are Tabler's, thinned to Solar's
-  line by `design/icons.mjs`.
+- **On the rail** the channels are their own logos, never an outline in ink: with two
+  letters in the corner an outline cannot be told from the next. They are softened
+  (`SOFT_LOGO`), and in full colour under the mouse and where you are, so a column of them
+  stays calm. One that is off is grey.
 - **Channel logos** are the platforms' own marks (`logos:whatsapp-icon`,
   and `brand:instagram`, `brand:tiktok`, `brand:shopee`, `brand:tiktok-shop` drawn in
   `src/components/brand/brand-icons.ts`), used only to name the channel.

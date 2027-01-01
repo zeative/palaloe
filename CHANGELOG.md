@@ -2,6 +2,18 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.17.1 - 2027-01-01
+
+### Better
+
+- **Channels have their own logos at the left again,** in soft colours. As outlines they were hard to tell
+  apart with an account's letters on them. The one that is open is in full colour, one that is not connected
+  is grey.
+- WhatsApp by QR code has the ordinary WhatsApp logo everywhere. Through Meta it keeps Meta's mark.
+- **What starts an automation is named after what happens:** "Stage changed", "Tag added", "Deal moved". One
+  that waits for a tag but asks for a stage never ran for whoever moved a contact there; the editor says so
+  now, with the button that puts it right.
+
 ## 0.17.0 - 2027-01-01
 
 **What you write often fills itself in now,** and an automation can tell someone else.

@@ -572,7 +572,7 @@ const WAYS = inWords(
     [
       {
         service: "whatsapp-web",
-        icon: "brand:whatsapp-qr",
+        icon: "logos:whatsapp-icon",
         title: t("Scan a QR code"),
         about: t("Takes a minute. Not WhatsApp's official way."),
       },

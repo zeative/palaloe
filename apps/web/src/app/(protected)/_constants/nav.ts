@@ -33,42 +33,18 @@ export type TNavArea = {
   items: TNavItem[];
 };
 
-// Thin glyphs for the rail; the channels' own logos appear where one is named.
-const CHANNEL_GLYPH: Record<TChannel, Pick<TNavItem, "icon" | "iconOn">> = {
-  whatsapp: {
-    icon: "tabler:brand-whatsapp",
-    iconOn: "tabler:brand-whatsapp-filled",
-  },
-  instagram: {
-    icon: "tabler:brand-instagram",
-    iconOn: "tabler:brand-instagram-filled",
-  },
-  tiktok: {
-    icon: "tabler:brand-tiktok",
-    iconOn: "tabler:brand-tiktok-filled",
-  },
-  shopee: { icon: "solar:bag-4-linear", iconOn: "solar:bag-4-bold" },
-  "tiktok-shop": {
-    icon: "solar:bag-music-2-linear",
-    iconOn: "solar:bag-music-2-bold",
-  },
-  discord: {
-    icon: "tabler:brand-discord",
-    iconOn: "tabler:brand-discord-filled",
-  },
-  email: { icon: "solar:letter-linear", iconOn: "solar:letter-bold" },
-};
-
 /** Meta has a way for them; elsewhere they would be spam. */
 const sendsCampaigns = (channel: TChannel) =>
   channel === "whatsapp" || channel === "instagram";
 
 function channelArea(channel: TChannel): TNavArea {
   const base = `/${channel}`;
+  const { label, logo } = PLATFORM_META[CHANNEL_PLATFORM[channel]];
   return {
     id: channel,
-    title: PLATFORM_META[CHANNEL_PLATFORM[channel]].label,
-    ...CHANNEL_GLYPH[channel],
+    title: label,
+    icon: logo,
+    iconOn: logo,
     channel,
     items: [
       {
