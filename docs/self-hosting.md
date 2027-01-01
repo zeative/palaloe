@@ -296,6 +296,15 @@ you really work.
   Attachments are in the volume `files`:
   `docker compose cp api:/data ./files`. Keep `.env` as well: the keys pasted in the app are encrypted with its
   `SECRETS_KEY` or, without one, its `POSTGRES_PASSWORD`.
+- **Bring it back,** on a new install with the same `.env` and nobody in it yet. The first line makes
+  the user the WhatsApp engine has in the database, which a copy does not bring along:
+
+  ```sh
+  docker compose stop api
+  docker compose exec -T db psql -U palaloe -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE ROLE palaloe_whatsapp'
+  gunzip -c palaloe.sql.gz | docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U palaloe palaloe
+  docker compose cp ./files/. api:/data && docker compose start api
+  ```
 - **Health:** `GET /health` on the API answers 200 when it can reach the
   database.
 - **Logs:** one JSON line per event on standard output. A line carries the
