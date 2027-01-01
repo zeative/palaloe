@@ -25,6 +25,7 @@ import * as ContactRepository from "./contact.repository";
 import type { TContactListQuery } from "./crm.validation";
 import * as Fields from "./fields.service";
 import { firstStage } from "./labels.service";
+import * as Sight from "./sight";
 
 /** Contacts by the hundreds: in from a file or a phone, and out as a file. */
 
@@ -132,6 +133,18 @@ export async function importRows({
       fields: true,
     },
   });
+  // Someone of an account they do not work in is left as they are.
+  const ids = existing.map(({ id }) => id);
+  const seen = new Set(
+    Sight.accounts()
+      ? (
+          await prisma.crmContact.findMany({
+            where: { AND: [{ id: { in: ids } }, Sight.people()] },
+            select: { id: true },
+          })
+        ).map(({ id }) => id)
+      : ids
+  );
   const byPhone = new Map(existing.map((one) => [one.noWhatsapp, one]));
   const byUsername = new Map(
     existing.map((one) => [one.instagramUsername?.toLowerCase(), one])
@@ -157,7 +170,7 @@ export async function importRows({
       (person.instagram && byUsername.get(person.instagram.toLowerCase())) ||
       (person.email && byEmail.get(person.email));
     if (!here) fresh.push({ ...person, companyId: await companyOf(person) });
-    else if (known === "keep") result.kept++;
+    else if (known === "keep" || !seen.has(here.id)) result.kept++;
     else {
       await ContactRepository.update(here.id, {
         name: person.name,
@@ -185,6 +198,7 @@ export async function importRows({
       email,
       tags,
       companyId: more.companyId,
+      ownerId: Sight.ownerOfNew(undefined),
       fields: more.fields,
     })
   );
@@ -204,7 +218,8 @@ export async function importRows({
 /** The phones linked now, and how many of their people are not here yet. */
 export async function phoneBooks(): Promise<Result<TCrmPhoneBook[]>> {
   const channels = (await AiSettingsRepository.listChannels()).filter(
-    (channel) => isViaPhone(channel) && !whyNot(channel)
+    (channel) =>
+      isViaPhone(channel) && !whyNot(channel) && Sight.seesAccount(channel.id)
   );
   const books: TCrmPhoneBook[] = [];
   for (const { id, name, phone, externalChannelId } of channels) {
@@ -226,7 +241,9 @@ export async function importPhone(
   channelId: string
 ): Promise<Result<TCrmImportResult>> {
   const channel = await AiSettingsRepository.findChannel(channelId);
-  if (!channel || !isViaPhone(channel)) return fail("Number not found", 404);
+  if (!channel || !isViaPhone(channel) || !Sight.seesAccount(channelId)) {
+    return fail("Number not found", 404);
+  }
   const trouble = whyNot(channel);
   if (trouble) return fail(trouble, 422);
   let saved: { phone: string; name: string }[];

@@ -12,6 +12,7 @@ import type { z } from "zod";
 import { fail, ok, type Result } from "$lib/result";
 import * as Companies from "$modules/crm/companies.service";
 import * as Deals from "$modules/crm/deals.service";
+import * as Sight from "$modules/crm/sight";
 import * as Tasks from "$modules/crm/tasks.service";
 import { isUniqueViolation, prisma } from "$pkg/prisma";
 import { paged } from "./contacts";
@@ -111,6 +112,7 @@ export async function save(input: TChange): Promise<Result<TSaved>> {
       })
     : null;
   if (existing) {
+    if (!(await Sight.reaches("deal", existing.id))) return NO_DEAL();
     const deal = await change(existing.id, input);
     return deal.ok ? ok({ deal: deal.data, isNew: false }) : deal;
   }

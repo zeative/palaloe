@@ -18,6 +18,7 @@ import * as Conversations from "$modules/crm/conversation.service";
 import * as Outbound from "$modules/crm/outbound";
 import * as Realtime from "$modules/crm/realtime";
 import * as Reply from "$modules/crm/reply";
+import * as Sight from "$modules/crm/sight";
 import {
   inboxText,
   phoneInboxText,
@@ -167,6 +168,7 @@ async function sendTemplate(
     where: {
       OR: [{ name }, { displayName: { equals: name, mode: "insensitive" } }],
       language,
+      ...Sight.ofAccounts(),
       AND: {
         OR: [
           { status: "APPROVED", channel: { type: "WHATSAPP" } },

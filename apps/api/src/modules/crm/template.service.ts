@@ -14,6 +14,7 @@ import { isUniqueViolation } from "$pkg/prisma";
 import * as Storage from "$pkg/storage";
 import * as ChannelRepository from "./channel.repository";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 import { authorNames } from "./snippet.repository";
 import type { TTemplateStatus } from "./template.repository";
 import * as TemplateRepository from "./template.repository";
@@ -225,7 +226,7 @@ export async function create(
   authorId: string
 ): Promise<Result<unknown>> {
   const channel = await ChannelRepository.findById(data.channelId);
-  if (!channel || isSample(channel.id)) {
+  if (!channel || isSample(channel.id) || !Sight.seesAccount(channel.id)) {
     return UNPROCESSABLE("Pick a connected channel", "channelId");
   }
   const name = toTemplateName(data.name);
@@ -278,7 +279,7 @@ export async function update(
   }
   if (data.channelId !== row.channelId) {
     const channel = await ChannelRepository.findById(data.channelId);
-    if (!channel || isSample(channel.id)) {
+    if (!channel || isSample(channel.id) || !Sight.seesAccount(channel.id)) {
       return UNPROCESSABLE("Pick a connected channel", "channelId");
     }
   }

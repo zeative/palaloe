@@ -8,6 +8,7 @@ import type {
 import { prisma } from "$pkg/prisma";
 import { firstStage } from "./labels.service";
 import { SAMPLE_PREFIX } from "./sample-id";
+import * as Sight from "./sight";
 
 /** The most contacts one campaign is made for. */
 export const MAX_AUDIENCE = 50_000;
@@ -62,6 +63,8 @@ export function audienceWhere(
 ): Prisma.CrmContactWhereInput {
   return {
     NOT: { id: { startsWith: SAMPLE_PREFIX } },
+    // Nobody writes to people they cannot see.
+    AND: Sight.people(),
     ...(filter.channelType === "WHATSAPP"
       ? {
           isGroup: false,
@@ -203,7 +206,10 @@ export async function create(
 
 export async function listAll(platform?: CrmPlatform) {
   return prisma.crmBroadcast.findMany({
-    where: platform ? { channel: { type: platform } } : {},
+    where: {
+      ...(platform ? { channel: { type: platform } } : {}),
+      ...Sight.ofAccounts(),
+    },
     include: BROADCAST_INCLUDE,
     orderBy: { createdAt: "desc" },
     take: 500,

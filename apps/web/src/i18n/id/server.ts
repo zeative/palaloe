@@ -965,4 +965,14 @@ export const server: Record<string, string> = {
   "WhatsApp keeps this number from starting new chats for now. They have to write first.":
     "WhatsApp sedang menahan nomor ini memulai chat baru. Mereka harus menulis dulu.",
   "This number is not on WhatsApp": "Nomor ini tidak ada di WhatsApp",
+  "Choose at least one channel": "Pilih minimal satu channel",
+  "They work in channels that you do not":
+    "Mereka memegang channel yang tidak Anda pegang",
+  "You cannot change your own channels":
+    "Anda tidak bisa mengubah channel Anda sendiri",
+  "They do not work in this channel": "Dia tidak memegang channel ini",
+  "This is not here, or not yours to see":
+    "Ini tidak ada, atau bukan untuk Anda lihat",
+  "Every channel": "Semua channel",
+  "Works in: {channels}": "Memegang: {channels}",
 };

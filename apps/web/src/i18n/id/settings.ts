@@ -605,4 +605,6 @@ export const settings: TWords = {
   "Takes a minute. Not WhatsApp's official way.":
     "Semenit selesai. Bukan cara resmi WhatsApp.",
   "The official way. Takes an hour or so.": "Cara resmi. Sekitar satu jam.",
+  "All|channels someone works in": "Semua",
+  "No channel": "Tanpa channel",
 };

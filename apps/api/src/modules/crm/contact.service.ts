@@ -18,6 +18,7 @@ import * as Events from "./events.service";
 import * as Fields from "./fields.service";
 import { isObject } from "./read";
 import * as Realtime from "./realtime";
+import * as Sight from "./sight";
 import { touchConversation } from "./webhook.service";
 
 const NOT_FOUND = () => fail("Contact not found", 404);
@@ -105,7 +106,7 @@ export async function create(
     email: data.email ?? null,
     tags: data.tags ?? [],
     companyId: data.companyId,
-    ownerId: data.ownerId,
+    ownerId: Sight.ownerOfNew(data.ownerId),
     externalId: data.externalId,
     fields: fields.data,
   });
@@ -199,12 +200,18 @@ export async function openChat(
 ): Promise<Result<{ id: string }>> {
   const contact = await ContactRepository.findRowById(id);
   if (!contact) return NOT_FOUND();
+  if (channelId && !Sight.seesAccount(channelId)) {
+    return fail("Pick a connected channel", 422);
+  }
   const there = channelId
     ? await ConversationRepository.findByChannelAndContact(channelId, id)
-    : await ConversationRepository.latestOf(id);
+    : await ConversationRepository.latestOf(id, Sight.ofAccounts());
   if (there) return ok({ id: there.id });
   const channels = (await AiSettingsRepository.listChannels()).filter(
-    (one) => !whyNot(one) && (!channelId || one.id === channelId)
+    (one) =>
+      !whyNot(one) &&
+      Sight.seesAccount(one.id) &&
+      (!channelId || one.id === channelId)
   );
   const phone = contact.noWhatsapp && channels.find(isViaPhone);
   const mailbox =

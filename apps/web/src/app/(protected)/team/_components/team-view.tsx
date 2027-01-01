@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AddButton } from "@/components/add-button";
+import { ChannelMarks } from "@/components/channel-picker";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
@@ -39,7 +40,10 @@ export function TeamView() {
     mayChange &&
     (user.role === OWNER ||
       person.id === user.id ||
-      (person.role !== OWNER && isWithin(person.access, user.access)));
+      (person.role !== OWNER &&
+        isWithin(person.access, user.access) &&
+        (user.channels === null ||
+          !!person.channels?.every((one) => user.channels?.includes(one)))));
   const client = useQueryClient();
   const {
     data: team,
@@ -145,6 +149,12 @@ export function TeamView() {
                         {person.email}
                       </p>
                     </div>
+                    {person.channels ? (
+                      <ChannelMarks
+                        channels={person.channels}
+                        className="shrink-0"
+                      />
+                    ) : null}
                     <div className="flex shrink-0 flex-col items-end">
                       <span className="text-sm">
                         {roleName(person.role, person.roleName)}

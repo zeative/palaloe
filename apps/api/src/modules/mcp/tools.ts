@@ -30,6 +30,7 @@ import * as Conversations from "$modules/crm/conversation.service";
 import * as KnowledgeRepository from "$modules/crm/knowledge.repository";
 import * as Knowledge from "$modules/crm/knowledge.service";
 import * as Notes from "$modules/crm/notes.service";
+import * as Sight from "$modules/crm/sight";
 import * as Chats from "$modules/open/chats";
 import * as OpenContacts from "$modules/open/contacts";
 import * as OpenDeals from "$modules/open/deals";
@@ -66,8 +67,27 @@ export type TTool = {
   /** Null: whoever is let in at all. */
   needs: readonly [TMcpFeature, "view" | "edit"] | null;
   input: z.ZodObject;
+  /** What its `id` is of, where that is for some of the team only. */
+  idOf?: Sight.TThing;
   run: (input: never, guest: TGuest) => Promise<Result<unknown>>;
 };
+
+/** Whether all that is named by its id is in an account they work in. */
+export const isInSight = (
+  tool: TTool,
+  {
+    id: own,
+    chatId,
+    contactId,
+    dealId,
+  }: Partial<Record<"id" | "chatId" | "contactId" | "dealId", string>>
+) =>
+  Sight.reachesAll({
+    chat: chatId,
+    contact: contactId,
+    deal: dealId,
+    ...(tool.idOf && own ? { [tool.idOf]: own } : {}),
+  });
 
 const one = <I extends z.ZodObject>(
   tool: Omit<TTool, "input" | "run"> & {
@@ -181,6 +201,7 @@ async function listChats(
   const digits = who?.replace(/\D/g, "");
   const like = { contains: who, mode: "insensitive" } as const;
   const where: Prisma.CrmConversationWhereInput = {
+    ...Sight.ofAccounts(),
     ...(isWaiting ? { id: { in: await waiting() } } : {}),
     ...(status ? { status: { in: [...STATUS[status]] } } : {}),
     ...(channel
@@ -373,7 +394,11 @@ async function getContact(contactId: string, guest: TGuest) {
   const where = { contactId };
   const [chats, deals, tasks, notes] = await Promise.all([
     may(guest, "inbox")
-      ? Shapes.chats({ where, orderBy: { lastMessageAt: "desc" }, take: 10 })
+      ? Shapes.chats({
+          where: { ...where, ...Sight.ofAccounts() },
+          orderBy: { lastMessageAt: "desc" },
+          take: 10,
+        })
       : [],
     may(guest, "deals")
       ? Shapes.deals({ where, orderBy: { id: "desc" }, take: 20 })
@@ -456,6 +481,7 @@ async function listDeals(
     ...(contactId ? { contactId } : {}),
     ...(isMine && user ? { ownerId: user.id } : {}),
     ...(term ? { OR: [{ name: like }, { contact: { name: like } }] } : {}),
+    AND: Sight.deals(),
   };
   const [deals, total] = await Promise.all([
     Shapes.deals({
@@ -499,6 +525,7 @@ async function listTasks(
     ...(isMine && user ? { assignedTo: user.id } : {}),
     ...(contactId ? { contactId } : {}),
     ...(dealId ? { dealId } : {}),
+    AND: Sight.tasks(),
   };
   const [tasks, total] = await Promise.all([
     Shapes.tasks({
@@ -755,6 +782,7 @@ export const TOOLS: readonly TTool[] = [
     effect: "reads",
     needs: ["contacts", "view"],
     input: z.strictObject({ id: id("a contact") }),
+    idOf: "contact",
     run: (input, guest) => getContact(input.id, guest),
   }),
   one({
@@ -765,6 +793,7 @@ export const TOOLS: readonly TTool[] = [
     effect: "changes",
     needs: ["contacts", "edit"],
     input: saveContactSchema,
+    idOf: "contact",
     run: ({ id: known, ...data }) =>
       known
         ? OpenContacts.change(known, data)
@@ -811,6 +840,7 @@ export const TOOLS: readonly TTool[] = [
     effect: "changes",
     needs: ["deals", "edit"],
     input: saveDealSchema,
+    idOf: "deal",
     run: ({ id: known, ...data }) =>
       known
         ? OpenDeals.change(known, data)
@@ -837,6 +867,7 @@ export const TOOLS: readonly TTool[] = [
     effect: "changes",
     needs: ["tasks", "edit"],
     input: saveTaskSchema,
+    idOf: "task",
     run: ({ id: known, ...data }) =>
       known
         ? OpenDeals.changeTask(known, data)

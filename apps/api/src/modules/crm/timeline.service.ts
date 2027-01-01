@@ -11,6 +11,7 @@ import { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import { prisma } from "$pkg/prisma";
 import * as Notes from "./notes.service";
+import * as Sight from "./sight";
 
 /**
  * Everything that happened with someone, a company or a deal, the newest first. It
@@ -151,6 +152,7 @@ async function chats(contactId: string, before?: Date) {
       FROM "CrmMessage" m
       JOIN "CrmConversation" c ON c."id" = m."conversationId"
       WHERE c."contactId" = ${contactId} AND NOT m."isDeleted"
+        ${Sight.andOfAccounts("c")}
       GROUP BY 1, 2 ${until}
       ORDER BY at DESC LIMIT ${PAGE + 1}
     )
@@ -181,7 +183,11 @@ async function chats(contactId: string, before?: Date) {
 
 async function campaigns(contactId: string, before?: Date) {
   const rows = await prisma.crmBroadcastRecipient.findMany({
-    where: { contactId, sentAt: { not: null, lt: before } },
+    where: {
+      contactId,
+      sentAt: { not: null, lt: before },
+      broadcast: Sight.ofAccounts(),
+    },
     include: { broadcast: { select: { name: true, channel: true } } },
     orderBy: { sentAt: "desc" },
     take: PAGE + 1,
@@ -255,11 +261,23 @@ export async function ofCompany(
       [
         notes(
           sees.deals
-            ? { OR: [{ companyId: id }, { deal: { companyId: id } }] }
+            ? {
+                OR: [
+                  { companyId: id },
+                  { deal: { AND: [{ companyId: id }, Sight.deals()] } },
+                ],
+              }
             : { companyId: id },
           before
         ),
-        ...(sees.deals ? [events({ deal: { companyId: id } }, before)] : []),
+        ...(sees.deals
+          ? [
+              events(
+                { deal: { AND: [{ companyId: id }, Sight.deals()] } },
+                before
+              ),
+            ]
+          : []),
       ],
       before,
       added(id, company.createdAt)

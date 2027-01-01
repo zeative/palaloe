@@ -12,6 +12,8 @@ export type TUser = {
   role: string;
   roleName: string;
   access: TAccess;
+  /** The accounts they work in, by id; null: every one there is. */
+  channels: string[] | null;
   createdAt: string;
   /** What they read the app in; null: the shop's, or their browser's. */
   language: TLanguage | null;
@@ -32,6 +34,11 @@ const email = z
   .max(254)
   .transform((value) => value.toLowerCase());
 const role = z.string().min(1, "Choose a role").max(40);
+const channels = z
+  .array(z.string().min(1).max(64))
+  .min(1, "Choose at least one channel")
+  .max(500)
+  .nullable();
 const newPassword = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
@@ -114,6 +121,7 @@ export const addMemberSchema = z.strictObject({
   fullName,
   email,
   role,
+  channels: channels.default(null),
   /** The first password, handed over by the owner; they can change it. */
   password: newPassword,
 });
@@ -124,6 +132,7 @@ export const updateMemberSchema = z
     fullName,
     email,
     role,
+    channels,
     password: newPassword,
   })
   .partial();

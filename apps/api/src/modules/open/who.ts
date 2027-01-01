@@ -2,6 +2,7 @@ import type { TFieldSubject, TFieldValue, TOpenWho } from "@palaloe/contracts";
 import type { CrmContact } from "$generated/prisma/client/client";
 import { type Failure, fail, ok, type Result } from "$lib/result";
 import * as Fields from "$modules/crm/fields.service";
+import * as Sight from "$modules/crm/sight";
 import { prisma } from "$pkg/prisma";
 
 /** Finds what a system of the company's own means by a name, a number or its own ID. */
@@ -17,6 +18,7 @@ export const byHandle = async (who: TOpenWho): Promise<CrmContact | null> => {
   return prisma.crmContact.findFirst({
     where: {
       isGroup: false,
+      AND: Sight.people(),
       ...(id
         ? { id }
         : externalId

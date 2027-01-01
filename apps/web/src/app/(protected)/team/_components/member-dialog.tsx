@@ -13,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AccessStrip } from "@/components/access-strip";
+import { ChannelPicker } from "@/components/channel-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,16 +44,20 @@ import { PasswordInput } from "@/components/user-shared";
 import { roleName } from "@/constants/features";
 import { t } from "@/i18n";
 import { TEAM_KEY, addMember, updateMember } from "@/services/account";
+import { useChannels } from "@/services/channels";
 import { useRoles } from "@/services/roles";
 import { useAuth } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 
 /** Editing leaves the password as it is while the field is empty. */
 const editSchema = updateMemberSchema
-  .required({ fullName: true, email: true, role: true })
+  .required({ fullName: true, email: true, role: true, channels: true })
   .extend({
     password: z.union([z.literal(""), addMemberSchema.shape.password]),
   });
+const addSchema = addMemberSchema.extend({
+  channels: editSchema.shape.channels,
+});
 type TValues = z.input<typeof editSchema>;
 
 export function MemberDialog({
@@ -68,6 +73,8 @@ export function MemberDialog({
   const client = useQueryClient();
   const { user } = useAuth();
   const { data: all = [] } = useRoles();
+  const { data: accounts = [] } = useChannels();
+  const hasChoice = accounts.some(({ sample }) => !sample);
   // Nobody hands out more than they have; one they have already stays listed.
   const roles = all.filter(
     ({ id, access }) =>
@@ -76,23 +83,26 @@ export function MemberDialog({
       (id !== OWNER && isWithin(access, user.access)),
   );
   const form = useForm<TValues>({
-    resolver: zodResolver(member ? editSchema : addMemberSchema),
+    resolver: zodResolver(member ? editSchema : addSchema),
     defaultValues: {
       fullName: member?.fullName ?? "",
       email: member?.email ?? "",
       role: member?.role ?? "",
+      // Of someone new it is asked; with no account there is nothing to ask.
+      channels: member ? member.channels : hasChoice ? [] : null,
       password: "",
     },
   });
   const save = useMutation({
-    mutationFn: ({ password, ...values }: TValues) =>
+    mutationFn: ({ password, channels, ...values }: TValues) =>
       member
         ? updateMember({
             id: member.id,
             ...values,
+            ...(isSelf ? {} : { channels }),
             ...(password ? { password } : {}),
           })
-        : addMember({ ...values, password }),
+        : addMember({ ...values, channels, password }),
     onSuccess: ({ fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
       toast.success(
@@ -109,6 +119,7 @@ export function MemberDialog({
     },
   });
 
+  const isOwner = form.watch("role") === OWNER;
   const access = (id: string | undefined) => {
     const role = roles.find((one) => one.id === id);
     return role ? <AccessStrip access={role.access} className="pt-1" /> : null;
@@ -124,7 +135,11 @@ export function MemberDialog({
         <Form {...form}>
           <form
             id="member"
-            onSubmit={form.handleSubmit((values) => save.mutate(values))}
+            onSubmit={(event) => {
+              // The owner has every channel, whatever was chosen before.
+              if (isOwner) form.setValue("channels", null);
+              void form.handleSubmit((values) => save.mutate(values))(event);
+            }}
             className="flex flex-col gap-4"
             noValidate
           >
@@ -184,6 +199,27 @@ export function MemberDialog({
                     </FormItem>
                   )}
                 />
+                {hasChoice && !isOwner ? (
+                  <FormField
+                    control={form.control}
+                    name="channels"
+                    render={({ field, fieldState }) => (
+                      <FormItem>
+                        <p id="member-channels" className="text-sm font-medium">
+                          {t("Channels")}
+                        </p>
+                        <ChannelPicker
+                          labelledBy="member-channels"
+                          value={field.value}
+                          onChange={field.onChange}
+                          mayHaveAll={user.channels === null}
+                          isWrong={fieldState.invalid}
+                        />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : null}
                 <FormField
                   control={form.control}
                   name="password"

@@ -19,7 +19,7 @@ import { type TChat, useMarkRead, useSetHandling } from "@/services/inbox";
 import { useSortContact, useStages } from "@/services/labels";
 import { useAuth, useMay } from "@/stores/auth";
 import { addressOf, aiOff } from "./channels";
-import { useHandler, useTeam } from "./handler";
+import { useHandler, useTeamAt } from "./handler";
 
 /** Right-click, or hold, a chat in the list: what its own page can do with it. */
 export function ChatMenu({
@@ -54,7 +54,7 @@ const Now = () => (
 function Items({ chat }: { chat: TChat }) {
   const { user } = useAuth();
   const may = useMay();
-  const team = useTeam();
+  const team = useTeamAt(chat.channelId);
   const stages = useStages();
   const { kind } = useHandler(chat);
   const { mutate: setHandling } = useSetHandling(chat);

@@ -24,18 +24,22 @@ model TeamRole {
 
 /// A person on the team.
 model User {
-  id        String   @id
-  fullName  String
+  id          String   @id
+  fullName    String
   /// Always lower case.
-  email     String   @unique
+  email       String   @unique
   /// argon2id hash.
-  password  String
+  password    String
   /// TeamRole.id.
-  role      String
+  role        String
   /// What they read the app in (contracts, LANGUAGES). Null: not chosen.
-  language  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  language    String?
+  /// Whether they work in every account there is, also those that come later. If not,
+  /// in these (CrmChannel.id); one that is gone just stays in the list.
+  allChannels Boolean  @default(true)
+  channelIds  String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   teamRole       TeamRole        @relation(fields: [role], references: [id], onDelete: Restrict)
   sessions       Session[]

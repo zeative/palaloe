@@ -31,7 +31,10 @@ export const signedIn: MiddlewareHandler = async (c, next) => {
   if (!caller) return refuse(c, 401, "Sign in to continue");
   c.set(CALLER, caller);
   const context = requestContext.getStore();
-  if (context) context.who = { id: caller.id, name: caller.fullName };
+  if (context) {
+    context.who = { id: caller.id, name: caller.fullName };
+    context.channels = caller.channels;
+  }
   await next();
 };
 

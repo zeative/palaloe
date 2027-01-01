@@ -274,12 +274,15 @@ function Media({
   structured,
   headerType,
   compact,
+  isCaptioned,
 }: {
   msg: TChatMessage;
   structured: TStructured | null;
   /** A template can promise a media header before the file itself is known. */
   headerType: string | null;
   compact: boolean;
+  /** It is as wide as the bubble, whose width is that of what is written. */
+  isCaptioned: boolean;
 }) {
   if (structured?._type === "location") {
     const { lat, lng, name, address } = structured;
@@ -351,7 +354,10 @@ function Media({
       <Lightbox src={url} alt={t("Photo")}>
         <button
           type="button"
-          className="block w-fit max-w-full overflow-hidden rounded-[0.875rem]"
+          className={cn(
+            "block max-w-full overflow-hidden rounded-[0.875rem]",
+            isCaptioned ? "w-full" : "w-fit",
+          )}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -359,8 +365,13 @@ function Media({
             alt={t("Photo")}
             loading="lazy"
             className={cn(
-              "max-w-full object-cover",
-              compact ? "max-h-32" : "max-h-64 min-w-32 sm:max-w-[19rem]",
+              "object-cover",
+              isCaptioned
+                ? cn("w-full", compact ? "max-h-32" : "max-h-80")
+                : cn(
+                    "max-w-full",
+                    compact ? "max-h-32" : "max-h-64 min-w-32 sm:max-w-[19rem]",
+                  ),
             )}
           />
         </button>
@@ -376,6 +387,7 @@ function Media({
         className={cn(
           "max-w-full rounded-[0.875rem]",
           compact ? "max-h-32" : "max-h-80 sm:max-w-[19rem]",
+          isCaptioned && "w-full bg-black",
         )}
       />
     );
@@ -688,6 +700,8 @@ export function Message({
               isOurs ? "bg-brand-soft" : "bg-muted",
               corners(isOurs, !continued, !continues),
               isPicture ? "p-1" : "px-3 py-2",
+              // However narrow the picture is, or while it is on its way.
+              isPicture && text && (compact ? "w-64" : "w-[19.5rem]"),
             ),
         msg.isOptimistic && "opacity-70",
         highlighted && "msg-highlight",
@@ -770,6 +784,7 @@ export function Message({
               structured={structured}
               headerType={headerType}
               compact={compact}
+              isCaptioned={isPicture && !!text}
             />
           ) : null}
 
@@ -788,10 +803,7 @@ export function Message({
             <p
               className={cn(
                 "break-words whitespace-pre-wrap",
-                // As wide as the picture, whatever is written under it.
-                isPicture
-                  ? "w-0 min-w-full px-2 pt-1.5 pb-1"
-                  : hasMedia && "mt-1.5",
+                isPicture ? "px-2 pt-1.5 pb-1" : hasMedia && "mt-1.5",
                 isFolded &&
                   "max-h-72 overflow-hidden mask-b-from-80% mask-b-to-100%",
               )}

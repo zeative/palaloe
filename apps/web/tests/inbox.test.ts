@@ -7,6 +7,7 @@ import {
   addMessage,
   inboxKeys,
   patchChat,
+  patchMessage,
   removeMessage,
 } from "@/services/inbox/cache";
 import type { TChat, TChatMessage } from "@/services/inbox/types";
@@ -124,6 +125,18 @@ describe("the inbox cache", () => {
     const list = client.getQueryData<InfiniteData<TPage<TChat>>>(listKey)!;
     expect(list.pages[1]!.entries[0]!.status).toBe("RESOLVED");
   });
+
+  test("how far a message got shows in both as well", () => {
+    patchMessage(client, "a", "a-last", { deliveryStatus: "READ" });
+    const [last] = client.getQueryData<TChat>(inboxKeys.chat("a"))!.messages;
+    expect(last!.deliveryStatus).toBe("READ");
+    const list = client.getQueryData<InfiniteData<TPage<TChat>>>(listKey)!;
+    const [shown] = list.pages[1]!.entries[0]!.messages;
+    expect(shown!.deliveryStatus).toBe("READ");
+    expect(list.pages[0]!.entries[0]!.messages[0]!.deliveryStatus).not.toBe(
+      "READ",
+    );
+  });
 });
 
 describe("when replies are closed", () => {
@@ -165,6 +178,7 @@ describe("who has a chat", () => {
       role: "ADMIN",
       roleName: "Admin",
       access: FULL_ACCESS,
+      channels: null,
       language: null,
       createdAt: "",
     },

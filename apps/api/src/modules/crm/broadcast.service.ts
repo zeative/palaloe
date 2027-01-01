@@ -20,6 +20,7 @@ import type {
   TBroadcastRecipientsQuery,
 } from "./crm.validation";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 import { authorNames } from "./snippet.repository";
 import * as TemplateRepository from "./template.repository";
 import { resolveVariables } from "./template-message";
@@ -57,13 +58,14 @@ async function withAuthors(rows: TBroadcastRow[]) {
   });
 }
 
-/** Not to a marketplace, and not from the sample shop, which has nobody behind it. */
+/** One of theirs: no marketplace, nor the sample shop, which has nobody behind it. */
 function isCampaignChannel<
   T extends { id: string; type: string; externalChannelId: string },
 >(channel: T): channel is T & { type: "WHATSAPP" | "INSTAGRAM" } {
   return (
     (channel.type === "WHATSAPP" || channel.type === "INSTAGRAM") &&
-    !isSample(channel.id)
+    !isSample(channel.id) &&
+    Sight.seesAccount(channel.id)
   );
 }
 

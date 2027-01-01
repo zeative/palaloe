@@ -29,6 +29,7 @@ import * as Events from "./events.service";
 import * as Fields from "./fields.service";
 import { isObject } from "./read";
 import { isSample } from "./sample-id";
+import * as Sight from "./sight";
 
 /** Sales on their way: the board, the list, and moving one along. */
 
@@ -111,7 +112,7 @@ function matching({
 
 const sumOf = async (where: Prisma.CrmDealWhereInput) => {
   const { _count, _sum } = await prisma.crmDeal.aggregate({
-    where,
+    where: { AND: [where, Sight.deals()] },
     _count: true,
     _sum: { amount: true },
   });
@@ -132,7 +133,7 @@ export async function board(
       const [sum, deals] = await Promise.all([
         sumOf(where),
         prisma.crmDeal.findMany({
-          where,
+          where: { AND: [where, Sight.deals()] },
           include,
           orderBy: [{ stageAt: "desc" }, { id: "desc" }],
           take: DEALS_PER_STAGE,
@@ -162,7 +163,7 @@ export async function list({
   const [sum, rows] = await Promise.all([
     sumOf(where),
     prisma.crmDeal.findMany({
-      where,
+      where: { AND: [where, Sight.deals()] },
       include,
       // The ones that ended by when they did; what is open comes before them.
       orderBy: [
@@ -197,13 +198,18 @@ export async function totals(
   since: Date
 ): Promise<TCrmOverview["deals"]> {
   const [first, currency, stages, won, wonBefore, lost] = await Promise.all([
-    prisma.crmDeal.findFirst({ select: { id: true } }),
+    prisma.crmDeal.findFirst({
+      where: Sight.deals(),
+      select: { id: true },
+    }),
     Stages.currency(),
     Stages.all(),
     sumOf({ status: "won", closedAt: { gte: since } }),
     sumOf({ status: "won", closedAt: { gte: before, lt: since } }),
     prisma.crmDeal.count({
-      where: { status: "lost", closedAt: { gte: since } },
+      where: {
+        AND: [{ status: "lost", closedAt: { gte: since } }, Sight.deals()],
+      },
     }),
   ]);
   if (!first) return null;

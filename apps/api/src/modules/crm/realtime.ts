@@ -2,7 +2,6 @@ import {
   apiPaths,
   CALL_FRAME,
   can,
-  type TAccess,
   type TCall,
   type TCompanyRef,
   type TFeature,
@@ -17,6 +16,7 @@ import type {
 } from "$generated/prisma/client/client";
 import * as Sessions from "$modules/auth/sessions";
 import { log } from "$pkg/logger";
+import { prisma } from "$pkg/prisma";
 import type * as ConversationRepository from "./conversation.repository";
 import { redeemTicket, type TTicketSession } from "./realtime-ticket";
 
@@ -134,7 +134,57 @@ let sessionTimer: ReturnType<typeof setInterval> | null = null;
 const frame = (event: string, data: unknown) =>
   JSON.stringify({ event, data, timestamp: new Date().toISOString() });
 
-/** Pushes an event to every open CRM. Never throws: realtime is best effort. */
+/** Which account a chat is in never changes, so it is asked for once. */
+const accountOfChat = new Map<string, string>();
+const CHATS_KEPT = 5_000;
+async function accountOf(conversationId: string): Promise<string | undefined> {
+  const known = accountOfChat.get(conversationId);
+  if (known) return known;
+  const chat = await prisma.crmConversation.findUnique({
+    where: { id: conversationId },
+    select: { channelId: true },
+  });
+  if (!chat) return undefined;
+  if (accountOfChat.size >= CHATS_KEPT) accountOfChat.clear();
+  accountOfChat.set(conversationId, chat.channelId);
+  return chat.channelId;
+}
+
+/** Whose it is to know: the accounts it is about, and who looks after them. */
+async function aboutWhom(
+  data: TCrmRealtimeEvents[keyof TCrmRealtimeEvents]
+): Promise<{ channels: string[]; ownerId?: string | null } | "everyone"> {
+  if ("conversation" in data) {
+    return { channels: [data.conversation.channelId] };
+  }
+  if ("call" in data) return { channels: [data.call.channelId] };
+  if ("conversationId" in data) {
+    const channel = await accountOf(data.conversationId);
+    return { channels: channel ? [channel] : [] };
+  }
+  if ("contactId" in data) {
+    const contact = await prisma.crmContact.findUnique({
+      where: { id: data.contactId },
+      select: {
+        ownerId: true,
+        conversations: { select: { channelId: true } },
+      },
+    });
+    return {
+      channels: contact?.conversations.map((one) => one.channelId) ?? [],
+      ownerId: contact?.ownerId,
+    };
+  }
+  return "everyone";
+}
+
+/** One after the other, so that nothing overtakes what came before it. */
+let telling: Promise<void> = Promise.resolve();
+
+/**
+ * Pushes an event to every open CRM whose person works in the account it is from.
+ * Never throws: realtime is best effort.
+ */
 export function publish<E extends keyof TCrmRealtimeEvents>(
   platform: CrmPlatform,
   event: E,
@@ -143,9 +193,36 @@ export function publish<E extends keyof TCrmRealtimeEvents>(
   if (sockets.size === 0) return;
   try {
     const message = frame(`${platform.toLowerCase()}:${event}`, data);
-    for (const ws of sockets) ws.send(message);
+    let isForSome = false;
+    for (const ws of sockets) {
+      if (ws.data.channels) isForSome = true;
+      else ws.send(message);
+    }
+    if (isForSome) {
+      telling = telling
+        .then(() => publishToSome(message, data))
+        .catch((error) =>
+          log.error("Realtime publish failed", { event, error })
+        );
+    }
   } catch (error) {
     log.error("Realtime publish failed", { event, error });
+  }
+}
+
+async function publishToSome(
+  message: string,
+  data: TCrmRealtimeEvents[keyof TCrmRealtimeEvents]
+) {
+  const about = await aboutWhom(data);
+  for (const ws of sockets) {
+    const { channels, userId } = ws.data;
+    if (!channels) continue;
+    const isTheirs =
+      about === "everyone" ||
+      (about.ownerId != null && about.ownerId === userId) ||
+      about.channels.some((one) => channels.includes(one));
+    if (isTheirs) ws.send(message);
   }
 }
 
@@ -167,6 +244,8 @@ export function tell<E extends keyof TRecordEvents>(
     for (const ws of sockets) {
       if (userId && ws.data.userId !== userId) continue;
       if (feature && !can(ws.data.access, feature)) continue;
+      // Of nobody in particular: it may be of an account they do not work in.
+      if (feature && !userId && ws.data.channels) continue;
       ws.send(message);
     }
   } catch (error) {
@@ -205,7 +284,7 @@ export function upgrade(req: Request, server: TUpgrader): Response | undefined {
  * the session again.
  */
 async function checkSessions() {
-  let live: Map<string, TAccess>;
+  let live: Map<string, Sessions.TSight>;
   try {
     live = await Sessions.stillLive(
       [...sockets].map((ws) => ws.data.sessionId)
@@ -216,8 +295,8 @@ async function checkSessions() {
     return;
   }
   for (const ws of sockets) {
-    const access = live.get(ws.data.sessionId);
-    if (access) ws.data.access = access;
+    const sight = live.get(ws.data.sessionId);
+    if (sight) Object.assign(ws.data, sight);
     else ws.close(WS_CLOSE_UNAUTHENTICATED, "Session over");
   }
 }
