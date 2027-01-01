@@ -15,7 +15,7 @@ import (
 // before that client connects.
 func newVoiceCalls(wa *whatsmeow.Client) *VoiceCalls {
 	v := &VoiceCalls{}
-	client := meowcaller.NewClient(wa, meowcaller.WithOfferGate(func(offer meowcaller.IncomingOffer) bool {
+	client := meowcaller.NewClient(wa, meowcaller.WithLogger(unplayed()), meowcaller.WithOfferGate(func(offer meowcaller.IncomingOffer) bool {
 		return v.allowOffer(voiceOffer{CallID: offer.CallID, Group: offer.Group, Video: offer.Video})
 	}))
 	if err := client.HookError(); err != nil {

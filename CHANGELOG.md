@@ -2,6 +2,16 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.15.1 - 2027-01-01
+
+### Fixed
+
+- **On a number linked by its QR code you could call someone who heard you, and hear nothing back.** To
+  save data a phone may send its sound in longer pieces, and those were played as silence. They are
+  heard now, by you and by the AI.
+- **A call you answer there** is less likely to stay silent: WhatsApp is told which way our sound goes.
+- The log says after each call how much of it was heard, and when a phone sends sound that we cannot play.
+
 ## 0.15.0 - 2026-12-30
 
 **Palaloe speaks Bahasa Indonesia now,** next to English: every page, every error, the emails about

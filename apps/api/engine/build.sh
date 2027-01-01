@@ -4,7 +4,7 @@
 set -eu
 
 GOWA=cc9fb54a997902514c3cbfd9b6b0332e3a919100 # v10.9.0
-MEOWCALLER=59cb69003f2b08f104786cb2d36c94f59e792eaa # 2026-12-08
+MEOWCALLER=c1b157f253b1b185f6e4e8a0f1ddfeeebb2c610f # 2026-12-29
 
 here=$(cd "$(dirname "$0")" && pwd)
 out=$1
@@ -23,6 +23,8 @@ fetch meowcaller purpshell/meowcaller "$MEOWCALLER"
 # It is written against a fork of whatsmeow; both halves have to use the same one,
 # and the original does.
 cd "$work/meowcaller"
+# Fixes of others it has not taken in yet, by the number of their pull request.
+git apply "$here"/meowcaller/patches/*.patch
 rm -rf examples e2e cmd scripts
 find . -name '*_test.go' -delete
 find . -name '*.go' -exec sed -i \
