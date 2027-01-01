@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { type InfiniteData, QueryClient } from "@tanstack/react-query";
-import { FULL_ACCESS, type TCrmChannel, type TPage } from "@palaloe/contracts";
+import {
+  FULL_ACCESS,
+  type TCrmChannel,
+  type TDiscordServer,
+  type TPage,
+} from "@palaloe/contracts";
 import { replyLock } from "@/components/inbox/channels";
+import {
+  type TServerPick,
+  serverShown,
+} from "@/components/inbox/discord/server-switch";
 import { handlerOf } from "@/components/inbox/handler";
 import {
   addMessage,
@@ -193,5 +202,43 @@ describe("who has a chat", () => {
     expect(label({ assignedTo: "gone" })).toBe("A teammate");
     expect(label({})).toBe("Unassigned");
     expect(label({ status: "ESCALATED", assignedTo: "2" })).toBe("Escalated");
+  });
+});
+
+describe("the server on screen", () => {
+  const server = (id: string, rooms: string[]) =>
+    ({
+      id,
+      name: id,
+      categories: [
+        {
+          id: `${id}-c`,
+          name: null,
+          channels: rooms.map((room) => ({
+            id: room,
+            threads: [{ id: `${room}-t` }],
+          })),
+        },
+      ],
+    }) as unknown as TDiscordServer;
+  const servers = [server("a", ["a1"]), server("b", ["b1"])];
+  const shown = (openId: string | null, picked?: TServerPick) =>
+    serverShown(servers, openId, picked)?.id;
+
+  test("is the first one, or the one picked", () => {
+    expect(shown(null)).toBe("a");
+    expect(shown(null, { id: "b", at: null })).toBe("b");
+    expect(serverShown([], null, undefined)).toBeUndefined();
+  });
+  test("stays on the one picked while a chat of another is open", () => {
+    expect(shown("a1", { id: "b", at: "a1" })).toBe("b");
+  });
+  test("goes along with what is opened", () => {
+    expect(shown("b1", { id: "a", at: null })).toBe("b");
+    expect(shown("b1-t", { id: "a", at: "a1" })).toBe("b");
+  });
+  test("stays when what is opened is in no list, or the bot left the one picked", () => {
+    expect(shown("old", { id: "b", at: "b1" })).toBe("b");
+    expect(shown(null, { id: "gone", at: null })).toBe("a");
   });
 });

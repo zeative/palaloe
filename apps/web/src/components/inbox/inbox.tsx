@@ -326,8 +326,9 @@ export function Inbox({ platform }: { platform?: TPlatform }) {
         </div>
 
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[7px] pb-[calc(var(--tab-bar)+0.5rem)]">
-          {inRooms ? (
+          {inRooms && account ? (
             <DiscordTree
+              accountId={account.id}
               tree={tree}
               search={search}
               unread={url.unread}

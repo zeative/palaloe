@@ -536,9 +536,10 @@ Check a new screen at 360px and at 390px, with a finger.
   (`disconnected.tsx`).
 - **Two WhatsApps, two logos** (`logoOf`). With Meta's blue mark it goes through Meta; without
   it is linked by its QR code, and can do less.
-- **Discord looks like Discord** (`inbox/discord`). Its list is a tree: servers, their categories, each
+- **Discord looks like Discord** (`inbox/discord`). Its list is one server at a time: its name on top is
+  the switch to the others (`ServerSwitch`), with what is unread in them. Under it the categories, each
   channel with the sign Discord has for it, its threads on a line under it; private chats are a tab
-  beside it. New things make a name bold, with the count at the end. A forum opens as a list of its
+  beside it. A search, and "Only unread", look in every server. New things make a name bold, with the count at the end. A forum opens as a list of its
   posts where a chat would be. A channel is everyone's, so nobody takes it or ends it. A program's
   card keeps the line in its own colour: the one colour in a bubble that is not ours.
 - **The sample shop's do not count.** Its chats are in the inbox; nobody added

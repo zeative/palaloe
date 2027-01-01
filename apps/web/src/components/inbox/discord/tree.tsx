@@ -6,6 +6,7 @@ import {
   type TDiscordServer,
   holdsPosts,
 } from "@palaloe/contracts";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { EmptyState } from "@/components/empty-state";
@@ -15,17 +16,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 import type { useDiscordTree } from "@/services/discord";
 import { cn } from "@/utils/classname";
-import { ContactAvatar } from "../contact-avatar";
 import { UnreadCount } from "../conversation-row";
 import { RoomGlyph } from "./room";
+import { ServerSwitch, type TServerPick, serverShown } from "./server-switch";
 
-/** Folded servers and categories, kept in this browser. */
+/** Folded categories, and the server on screen for each bot. Kept in this browser. */
 const useFolds = create<{
   folded: Record<string, boolean>;
   turn: (id: string) => void;
+  servers: Record<string, TServerPick>;
+  show: (accountId: string, pick: TServerPick) => void;
 }>()(
   persist(
     (set) => ({
+      servers: {},
+      show: (accountId, pick) =>
+        set(({ servers }) => ({ servers: { ...servers, [accountId]: pick } })),
       folded: {},
       turn: (id) =>
         set(({ folded }) => ({ folded: { ...folded, [id]: !folded[id] } })),
@@ -120,12 +126,10 @@ const unreadIn = (channels: TDiscordChannel[]) =>
       threads.reduce((all, thread) => all + thread.unread, sum + unread),
     0,
   );
+const unreadOf = ({ categories }: TDiscordServer) =>
+  categories.reduce((sum, { channels }) => sum + unreadIn(channels), 0);
 export const unreadInServers = (servers: TDiscordServer[] = []) =>
-  servers.reduce(
-    (sum, { categories }) =>
-      categories.reduce((all, { channels }) => all + unreadIn(channels), sum),
-    0,
-  );
+  servers.reduce((sum, server) => sum + unreadOf(server), 0);
 
 /** What fits the search, and "Only unread": a channel stays for its threads. */
 function narrowed(
@@ -152,18 +156,31 @@ function narrowed(
   });
 }
 
-/** A bot's servers the way Discord lists them. */
+/** A bot's servers the way Discord lists them, one at a time; a search looks in all. */
 export function DiscordTree({
+  accountId,
   tree: { data, isError, refetch },
   search,
   unread,
   ...pick
 }: TPick & {
+  accountId: string;
   tree: ReturnType<typeof useDiscordTree>;
   search: string;
   unread: boolean;
 }) {
-  const { folded, turn } = useFolds();
+  const { folded, turn, servers: picks, show } = useFolds();
+  const current = serverShown(
+    data?.servers ?? [],
+    pick.openId,
+    picks[accountId],
+  );
+  // Kept, for what is opened next may be in no list: an old post of a forum.
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId && currentId !== useFolds.getState().servers[accountId]?.id)
+      show(accountId, { id: currentId, at: pick.openId });
+  }, [accountId, currentId, pick.openId, show]);
   if (isError && !data)
     return (
       <ErrorState
@@ -185,7 +202,14 @@ export function DiscordTree({
       </div>
     );
   const isNarrowed = search.trim() !== "" || unread;
-  const servers = narrowed(data.servers, search, unread);
+  // The one that was on screen comes first among those that have what is asked for.
+  const servers = isNarrowed
+    ? narrowed(data.servers, search, unread).toSorted(
+        (a, b) => Number(b.id === current?.id) - Number(a.id === current?.id),
+      )
+    : current
+      ? [current]
+      : [];
   if (servers.length === 0)
     return (
       <EmptyState
@@ -210,67 +234,52 @@ export function DiscordTree({
       />
     );
 
-  return servers.map((server) => {
-    const isFolded = !isNarrowed && !!folded[server.id];
-    return (
-      <section key={server.id} aria-label={server.name} className="pb-3">
-        {/* Stays while its channels go by. */}
-        <button
-          type="button"
-          aria-expanded={!isFolded}
-          onClick={() => turn(server.id)}
-          className="bg-sidebar group/server focus-visible:ring-sidebar-ring/50 sticky top-0 z-10 flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none max-md:h-11 max-md:text-base"
-        >
-          <ContactAvatar
-            name={server.name}
-            src={server.icon}
-            size={20}
-            className="rounded-md text-[9px]!"
-          />
-          <span className="min-w-0 flex-1 truncate">{server.name}</span>
-          <Chevron isFolded={isFolded} />
-        </button>
-        {isFolded
-          ? null
-          : server.categories.map(({ id, name, channels }) => {
-              const isShut = !isNarrowed && !!name && !!folded[id];
-              return (
-                <section key={id} aria-label={name ?? undefined}>
-                  {name ? (
-                    <button
-                      type="button"
-                      aria-expanded={!isShut}
-                      onClick={() => turn(id)}
-                      className="group/server text-subtle-foreground hover:text-foreground focus-visible:ring-sidebar-ring/50 mt-2 flex h-7 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:h-9 max-md:text-sm"
-                    >
-                      <span className="min-w-0 truncate">{name}</span>
-                      <Chevron isFolded={isShut} />
-                      {isShut ? (
-                        <UnreadCount
-                          count={unreadIn(channels)}
-                          className="ml-auto"
-                        />
-                      ) : null}
-                    </button>
-                  ) : null}
-                  {isShut ? null : (
-                    <ul className="flex flex-col gap-px">
-                      {channels.map((channel) => (
-                        <Channel
-                          key={channel.id}
-                          channel={channel}
-                          isNarrowed={isNarrowed}
-                          {...pick}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              );
-            })}
-      </section>
-    );
-  });
+  return servers.map((server) => (
+    <section key={server.id} aria-label={server.name} className="pb-3">
+      {/* Stays while its channels go by. */}
+      <div className="bg-sidebar sticky top-0 z-10">
+        <ServerSwitch
+          servers={isNarrowed ? [server] : data.servers}
+          current={server}
+          unreadOf={unreadOf}
+          onPick={(id) => show(accountId, { id, at: pick.openId })}
+        />
+      </div>
+      {server.categories.map(({ id, name, channels }) => {
+        const isShut = !isNarrowed && !!name && !!folded[id];
+        return (
+          <section key={id} aria-label={name ?? undefined}>
+            {name ? (
+              <button
+                type="button"
+                aria-expanded={!isShut}
+                onClick={() => turn(id)}
+                className="group/category text-subtle-foreground hover:text-foreground focus-visible:ring-sidebar-ring/50 mt-2 flex h-7 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:h-9 max-md:text-sm"
+              >
+                <span className="min-w-0 truncate">{name}</span>
+                <Chevron isFolded={isShut} />
+                {isShut ? (
+                  <UnreadCount count={unreadIn(channels)} className="ml-auto" />
+                ) : null}
+              </button>
+            ) : null}
+            {isShut ? null : (
+              <ul className="flex flex-col gap-px">
+                {channels.map((channel) => (
+                  <Channel
+                    key={channel.id}
+                    channel={channel}
+                    isNarrowed={isNarrowed}
+                    {...pick}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </section>
+  ));
 }
 
 const Chevron = ({ isFolded }: { isFolded: boolean }) => (
@@ -280,7 +289,7 @@ const Chevron = ({ isFolded }: { isFolded: boolean }) => (
       "text-subtle-foreground size-3.5 shrink-0 transition-[rotate,opacity] duration-(--duration-fast)",
       isFolded
         ? "-rotate-90"
-        : "opacity-0 group-hover/server:opacity-100 pointer-coarse:opacity-100",
+        : "opacity-0 group-hover/category:opacity-100 pointer-coarse:opacity-100",
     )}
     aria-hidden
   />

@@ -2,6 +2,14 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.18.1 - 2027-01-01
+
+### Better
+
+- **One Discord server at a time.** A bot in many servers made one endless list. The name of the server is
+  now the switch to the others: it says what is unread in them, and has a search once there are eight.
+  Searching for a channel still looks in every server.
+
 ## 0.18.0 - 2027-01-01
 
 **Discord is here the way you know it:** servers, categories, channels, forums and threads, and
