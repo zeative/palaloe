@@ -30,8 +30,6 @@ const PILL =
 const SIZE = {
   normal: "",
   mini: "h-[13px] min-w-4 rounded-[4px] px-[3px] text-[9px] leading-none",
-  micro:
-    "h-[11px] min-w-[14px] rounded-[3px] px-[2.5px] text-[8px] leading-none tracking-normal",
 };
 
 /**

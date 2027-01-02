@@ -18,13 +18,20 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { starsOf } from "@/components/github-star";
 import { ContactAvatar } from "@/components/inbox/contact-avatar";
 import { chooseLanguage } from "@/components/language";
+import {
+  isSilent,
+  useNotificationPrefs,
+} from "@/components/notifications/notification-prefs";
 import { REPOSITORY } from "@/constants/brand";
 import { inWords, language, t } from "@/i18n";
-import { useAuth } from "@/stores/auth";
+import { useAuth, useMay } from "@/stores/auth";
 import { useSite } from "@/stores/site";
 import { signOut } from "@/services/account";
+import { GUIDE_STEPS, stepsDone, useOnboarding } from "@/services/onboarding";
+import { GUIDE_AREA, isOpen } from "../_constants/nav";
 import LogoutDialog from "./logout-dialog";
 
 const THEME_OPTIONS = inWords(
@@ -39,10 +46,21 @@ const THEME_OPTIONS = inWords(
   ],
 );
 
-/** Your picture at the foot of the rail: profile, appearance, sign out. */
+const Note = ({ children }: { children: React.ReactNode }) => (
+  <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+    {children}
+  </span>
+);
+
+/** Your picture at the foot of the rail: what is yours, and what is rarely opened. */
 export function AccountMenu() {
-  const { showGithub } = useSite().shown;
+  const { stars, shown } = useSite();
   const { user } = useAuth();
+  const may = useMay();
+  const isQuiet = isSilent(useNotificationPrefs()[0]);
+  const { data: onboarding } = useOnboarding();
+  const done = onboarding ? stepsDone(onboarding) : GUIDE_STEPS.length;
+  const [guide] = GUIDE_AREA().items;
   const { preference, setTheme } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const name = user.fullName;
@@ -86,6 +104,17 @@ export function AccountMenu() {
                 aria-hidden
               />
               {t("Sign-in")}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/profile/notifications">
+              <Icon
+                icon={isQuiet ? "solar:bell-off-linear" : "solar:bell-linear"}
+                className="size-4"
+                aria-hidden
+              />
+              {t("Notifications")}
+              {isQuiet ? <Note>{t("off")}</Note> : null}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSub>
@@ -132,11 +161,27 @@ export function AccountMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          {showGithub ? (
+          {done < GUIDE_STEPS.length && isOpen(guide, may) ? (
+            <DropdownMenuItem asChild>
+              <Link href={guide.url}>
+                <Icon icon={guide.icon} className="size-4" aria-hidden />
+                {guide.title}
+                <Note>
+                  {done}/{GUIDE_STEPS.length}
+                </Note>
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {shown.showGithub ? (
             <DropdownMenuItem asChild>
               <a href={REPOSITORY} target="_blank" rel="noreferrer">
-                <Icon icon="solar:code-linear" className="size-4" aria-hidden />
+                <Icon
+                  icon="tabler:brand-github"
+                  className="size-4"
+                  aria-hidden
+                />
                 {t("Source code")}
+                {stars === null ? null : <Note>{starsOf(stars)}</Note>}
               </a>
             </DropdownMenuItem>
           ) : null}

@@ -40,7 +40,7 @@ const { people, rooms, guilds, roles, roleKey, authorKey } = Discord.Names;
 
 // --- Every bot that is connected -------------------------------------------------------
 
-type TLive = { token: string; stop: () => void };
+type TLive = { token: string; stop: () => void; done: () => Promise<void> };
 const live = new Map<string, TLive>();
 
 const TROUBLE: Record<Discord.TTrouble, string> = {
@@ -97,6 +97,7 @@ export function watchAll(): void {
     };
     const one: TLive = {
       token: keys.token,
+      done: () => tail,
       stop: Discord.listen(keys.token, {
         event: (type, data) => {
           if (type === "READY") {
@@ -136,6 +137,11 @@ export function watchAll(): void {
     };
     live.set(bot, one);
   }
+}
+
+/** When all that came in so far was dealt with. */
+export async function settled(): Promise<void> {
+  await Promise.all([...live.values()].map(({ done }) => done()));
 }
 
 export function stopWatching(): void {

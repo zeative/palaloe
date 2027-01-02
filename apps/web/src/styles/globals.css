@@ -8,6 +8,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A window as low as a small laptop leaves it. */
+@custom-variant low (@media (max-height: 47rem));
+
 /* Pressed with a finger: every phone, and a tablet however wide it is. */
 @custom-variant touch {
   @media (pointer: coarse), (width < 48rem) {
@@ -629,12 +632,58 @@ a {
   animation-range: 0 1rem;
 }
 
+/*
+ * A list without a scrollbar: it fades at an edge that has more behind it, and
+ * at none when all of it is there, as its timeline then does nothing.
+ */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes fade-edges {
+  from {
+    --fade-end: 1.75rem;
+  }
+  10%,
+  90% {
+    --fade-start: 1.75rem;
+    --fade-end: 1.75rem;
+  }
+  to {
+    --fade-start: 1.75rem;
+  }
+}
+.fade-edges {
+  mask-image: linear-gradient(
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+/* Elsewhere the animation would be over at once, and the top faded for good. */
+@supports (animation-timeline: scroll(self)) {
+  .fade-edges {
+    animation: fade-edges linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
 @layer components {
   .custom-scrollbar::-webkit-scrollbar {
     display: none;
   }
 
   .custom-scrollbar {
+    /* What is only for a screen reader is `absolute`: from anywhere but here it would
+       stay where its row was, and make the window as long as the list. */
+    position: relative;
     -ms-overflow-style: none;
     scrollbar-width: none;
   }

@@ -6,6 +6,11 @@ import {
   can,
 } from "@palaloe/contracts";
 import {
+  byPlatform,
+  type TChannelEntry,
+} from "../src/app/(protected)/_components/channel-entries";
+import {
+  CHANNEL_AREAS,
   INBOX_AREA,
   SETTINGS_AREA,
   WORKSPACE_AREAS,
@@ -82,4 +87,36 @@ test("everyone has somewhere to start", () => {
     "/knowledgebase/documents",
   );
   expect(firstPage(() => false)).toBe("/profile");
+});
+
+test("a platform is one logo, however many accounts it has", () => {
+  const entry = (channel: string, key: string): TChannelEntry => {
+    const area = CHANNEL_AREAS().find(({ id }) => id === channel)!;
+    return {
+      key,
+      area,
+      href: `/${channel}?account=${key}`,
+      logo: area.icon,
+      title: key,
+      accountId: key,
+      isOff: false,
+      active: false,
+      isLast: false,
+    };
+  };
+  const platforms = byPlatform([
+    entry("whatsapp", "a"),
+    entry("whatsapp", "b"),
+    entry("whatsapp", "c"),
+    entry("discord", "d"),
+  ]);
+  expect(
+    platforms.map(({ area, entries }) => [
+      area.id,
+      entries.map(({ key }) => key),
+    ]),
+  ).toEqual([
+    ["whatsapp", ["a", "b", "c"]],
+    ["discord", ["d"]],
+  ]);
 });
