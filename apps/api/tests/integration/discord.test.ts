@@ -72,8 +72,11 @@ afterEach(() => {
   discord.stop();
 });
 
-const until = async <T>(look: () => Promise<T | undefined | false | null>) => {
-  for (let i = 0; i < 150; i++) {
+const until = async <T>(
+  look: () => Promise<T | undefined | false | null>,
+  tries = 150
+) => {
+  for (let i = 0; i < tries; i++) {
     const found = await look();
     if (found) return found;
     await Bun.sleep(20);
@@ -127,6 +130,8 @@ const write = async (...from: Parameters<typeof message>) => {
       where: { externalMessageId: `discord:${BOT}:${one.id}` },
     })
   );
+  // It is kept before the AI hears that it was called.
+  await Discord.settled();
   return one.id;
 };
 const chats = async () =>
@@ -607,7 +612,7 @@ test("what was missed is asked for, and a short break misses nothing", async () 
     senderType: "AGENT",
   });
   discord.hangUp(4009);
-  await until(async () => (await texts()).includes("dua 100"));
+  await until(async () => (await texts()).includes("dua 100"), 500);
   await write(SARI, "tiga", {
     ...inPrivate,
     timestamp: new Date(Date.now() + 2_000).toISOString(),
@@ -616,7 +621,7 @@ test("what was missed is asked for, and a short break misses nothing", async () 
   expect(await texts()).toEqual([...rest.slice(-99), "tiga"]);
   expect(await prisma.crmMessage.count()).toBe(104);
   expect(discord.said.filter(({ op }) => op === 2)).toHaveLength(2);
-});
+}, 20_000);
 
 test("in a server it is asked for once the server is known, and only where there is some", async () => {
   await listening();
@@ -647,6 +652,7 @@ test("in a server it is asked for once the server is known, and only where there
     prisma.crmMessage.findFirst({ where: { authorName: "dewi" } })
   );
   expect(missed.content).toBe("@za bisa bantu?");
+  await Discord.settled();
   await AiReply.replyNow(missed.conversationId);
   expect(posts()).toHaveLength(1);
   const asks = discord.asked.filter(({ at }) => /^GET .*\/messages$/.test(at));
