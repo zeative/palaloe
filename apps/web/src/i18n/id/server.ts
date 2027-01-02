@@ -972,8 +972,6 @@ export const server: Record<string, string> = {
   "Choose at least one channel": "Pilih minimal satu channel",
   "They work in channels that you do not":
     "Mereka memegang channel yang tidak Anda pegang",
-  "You cannot change your own channels":
-    "Anda tidak bisa mengubah channel Anda sendiri",
   "They do not work in this channel": "Dia tidak memegang channel ini",
   "This is not here, or not yours to see":
     "Ini tidak ada, atau bukan untuk Anda lihat",

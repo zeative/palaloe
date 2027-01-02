@@ -19,7 +19,7 @@ import { log } from "$pkg/logger";
 import { prisma } from "$pkg/prisma";
 import type * as ConversationRepository from "./conversation.repository";
 import { redeemTicket, type TTicketSession } from "./realtime-ticket";
-import { NOWHERE } from "./sight";
+import { shutWith } from "./sight";
 
 /**
  * Palaloe's live inbox: every admin with Palaloe open holds a socket on
@@ -145,7 +145,7 @@ const frame = (event: string, data: unknown) =>
 /** Where something is: its account, and what it is in there. */
 type TPlace = { channelId: string; within: string[] };
 const WHERE = { channelId: true, within: true } as const;
-/** Which account a chat is in never changes; where on Discord it is can. */
+/** Which account a chat is in never changes, and what it is there; on Discord it can. */
 const placeOfChat = new Map<string, TPlace>();
 const CHATS_KEPT = 5_000;
 async function placeOf(conversationId: string): Promise<TPlace | null> {
@@ -155,7 +155,8 @@ async function placeOf(conversationId: string): Promise<TPlace | null> {
     where: { id: conversationId },
     select: WHERE,
   });
-  if (!chat || chat.within.length > 0) return chat;
+  // What is not Discord's own says what it is of: "dm:", "group:", "chat:".
+  if (!chat?.within.every((one) => one.includes(":"))) return chat;
   if (placeOfChat.size >= CHATS_KEPT) placeOfChat.clear();
   placeOfChat.set(conversationId, chat);
   return chat;
@@ -173,7 +174,7 @@ async function aboutWhom(
     return { places: place ? [place] : [] };
   };
   if ("conversation" in data) return ofChat(data.conversation.id);
-  if ("call" in data) return ofAccount(data.call.channelId);
+  if ("call" in data) return ofChat(data.call.conversationId);
   if ("channelId" in data) return ofAccount(data.channelId);
   if ("conversationId" in data) return ofChat(data.conversationId);
   if ("contactId" in data) {
@@ -232,14 +233,14 @@ async function publishToSome(
   for (const ws of sockets) {
     const { channels, closed, userId } = ws.data;
     if (!isLimited(ws)) continue;
-    const shut = [...closed, NOWHERE];
+    const shut = shutWith(closed);
     const isTheirs =
       about === "everyone" ||
       (about.ownerId != null && about.ownerId === userId) ||
       about.places.some(
         ({ channelId, within }) =>
           (channels?.includes(channelId) ?? true) &&
-          !(closed.length > 0 && within.some((one) => shut.includes(one)))
+          !within.some((one) => shut.includes(one))
       );
     if (isTheirs) ws.send(message);
   }

@@ -42,6 +42,7 @@ import { inWords, t, tn } from "@/i18n";
 import { useChannels } from "@/services/channels";
 import { useRoleActions, useRoles } from "@/services/roles";
 import { CanEditProvider, useAuth } from "@/stores/auth";
+import { ChatPlaces } from "./chat-places";
 import { DiscordPlaces } from "./discord-places";
 
 const BACK = inWords(() => ({ href: "/roles", label: t("Roles") }));
@@ -87,6 +88,7 @@ export function RolePage({ id, from }: { id: string | null; from?: string }) {
           channels: copied?.channels ?? EVERYWHERE.channels,
           closed: copied?.closed ?? EVERYWHERE.closed,
         }}
+        savedAs={id ?? copied?.id}
         isOwner={user.role === OWNER}
       />
     </CanEditProvider>
@@ -102,47 +104,55 @@ const isSamePlace = (a: TRolePlaces, b: TRolePlaces) => {
   return all(a) === all(b);
 };
 
-/** Which accounts someone with it works in, and what of a Discord server is not theirs. */
+/** Which accounts someone with it works in, and what in those is not theirs. */
 function Places({
   value,
+  savedAs,
   onChange,
   disabled,
 }: {
   value: TRolePlaces;
+  /** The role that has them like this, or had when it was copied. */
+  savedAs: string | undefined;
   onChange: (value: TRolePlaces) => void;
   disabled: boolean;
 }) {
   const { data: accounts = [] } = useChannels();
   const { channels, closed } = value;
-  const bots = accounts.filter(
-    ({ id, type, sample }) =>
-      type === "DISCORD" && !sample && (channels?.includes(id) ?? true),
+  const open = accounts.filter(
+    ({ id, sample }) => !sample && (channels?.includes(id) ?? true),
   );
+  const places = {
+    closed: new Set(closed),
+    disabled,
+    onTurn: (id: string) =>
+      onChange({
+        ...value,
+        closed: closed.includes(id)
+          ? closed.filter((one) => one !== id)
+          : [...closed, id],
+      }),
+  };
   return (
     <Section title={t("Channels")}>
       <div className="flex flex-col gap-3">
         <ChannelPicker
           value={channels}
           onChange={(next) => onChange({ ...value, channels: next })}
-          mayHaveAll
           disabled={disabled}
         />
-        {bots.map((account) => (
-          <DiscordPlaces
-            key={account.id}
-            account={account}
-            closed={new Set(closed)}
-            disabled={disabled}
-            onTurn={(id) =>
-              onChange({
-                ...value,
-                closed: closed.includes(id)
-                  ? closed.filter((one) => one !== id)
-                  : [...closed, id],
-              })
-            }
-          />
-        ))}
+        {open.map((account) =>
+          account.type === "DISCORD" ? (
+            <DiscordPlaces key={account.id} account={account} {...places} />
+          ) : (
+            <ChatPlaces
+              key={account.id}
+              account={account}
+              role={savedAs}
+              {...places}
+            />
+          ),
+        )}
       </div>
     </Section>
   );
@@ -151,10 +161,12 @@ function Places({
 function RoleForm({
   role,
   start,
+  savedAs,
   isOwner,
 }: {
   role: TTeamRoleInUse | null;
   start: Pick<TTeamRole, "name" | "access"> & TRolePlaces;
+  savedAs: string | undefined;
   isOwner: boolean;
 }) {
   const router = useRouter();
@@ -267,7 +279,12 @@ function RoleForm({
           </Section>
         )}
         {role?.id === OWNER ? null : (
-          <Places value={places} onChange={setPlaces} disabled={isFixed} />
+          <Places
+            value={places}
+            savedAs={savedAs}
+            onChange={setPlaces}
+            disabled={isFixed}
+          />
         )}
         {FEATURE_GROUPS().map((group) => (
           <Section key={group.name} title={group.name}>

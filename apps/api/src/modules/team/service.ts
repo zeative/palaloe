@@ -36,30 +36,7 @@ const NOT_FOUND = () => fail("That person is not on the team", 404);
 const TOO_MUCH = () => fail("This role may do more than yours", 403);
 const TOO_FAR = () => fail("They work in channels that you do not", 403);
 
-type TPlaces = { allChannels: boolean; channelIds: string[] };
-
-/** The accounts they are to work in, as they are kept. The owner has them all. */
-async function placesIn(
-  role: string,
-  channels: string[] | null
-): Promise<Result<TPlaces>> {
-  if (role === OWNER || channels === null) {
-    return ok({ allChannels: true, channelIds: [] });
-  }
-  const ids = [...new Set(channels)];
-  const there = await prisma.crmChannel.findMany({
-    where: { id: { in: ids } },
-    select: { id: true },
-  });
-  const channelIds = ids.filter((id) => there.some((one) => one.id === id));
-  return channelIds.length > 0
-    ? ok({ allChannels: false, channelIds })
-    : fail("Choose at least one channel", 422, [
-        { field: "channels", message: "Choose at least one channel" },
-      ]);
-}
-
-/** Where someone works, all told: their role, and what was chosen for them. */
+/** Where someone works, as their role has it. */
 type TReach = { channels: string[] | null; closed: string[] };
 const reachOf = (who: Parameters<typeof Sessions.channelsOf>[0]): TReach => ({
   channels: Sessions.channelsOf(who),
@@ -70,16 +47,6 @@ const isWithinReach = (caller: TReach, theirs: TReach): boolean =>
   (caller.channels === null ||
     (theirs.channels?.every((id) => caller.channels?.includes(id)) ?? false)) &&
   caller.closed.every((place) => theirs.closed.includes(place));
-
-/** What the list of who did what says of it. */
-async function placeNames({ allChannels, channelIds }: TPlaces) {
-  if (allChannels) return "Every channel";
-  const rows = await prisma.crmChannel.findMany({
-    where: { id: { in: channelIds } },
-    select: { name: true },
-  });
-  return rows.map(({ name }) => name).join(" + ");
-}
 
 /** Whether `caller` may hand out this role, or change someone who has it. */
 async function mayHandle(
@@ -94,24 +61,10 @@ async function mayHandle(
   }
   if (caller.role === OWNER) return ok(null);
   const theirs = accessOf(role.id, role.access);
-  return role.id !== OWNER && isWithin(theirs, caller.access)
+  if (role.id === OWNER || !isWithin(theirs, caller.access)) return TOO_MUCH();
+  return isWithinReach(caller, reachOf({ role: role.id, teamRole: role }))
     ? ok(null)
-    : TOO_MUCH();
-}
-
-/** Where they would work with this role, and these chosen for them. */
-async function reachWith(
-  role: string,
-  channels: string[] | null
-): Promise<TReach> {
-  const found = await Roles.find(role);
-  const teamRole = found ?? { allChannels: true, channelIds: [], closed: [] };
-  return reachOf({
-    role,
-    teamRole,
-    allChannels: channels === null,
-    channelIds: channels ?? [],
-  });
+    : TOO_FAR();
 }
 
 export async function list(caller: Sessions.Caller): Promise<Result<TUser[]>> {
@@ -135,8 +88,6 @@ export async function add(
 ): Promise<Result<TUser>> {
   const allowed = await mayHandle(caller, data.role);
   if (!allowed.ok) return allowed;
-  const reach = await reachWith(data.role, data.channels);
-  if (!isWithinReach(caller, reach)) return TOO_FAR();
   return Activity.noted(
     await create(data),
     "member_added",
@@ -145,20 +96,14 @@ export async function add(
 }
 
 /** Without asking who does it: for the first owner. */
-export async function create({
-  channels = null,
-  ...data
-}: Omit<z.output<typeof addMemberSchema>, "channels"> & {
-  channels?: string[] | null;
-}): Promise<Result<TUser>> {
+export async function create(
+  data: z.output<typeof addMemberSchema>
+): Promise<Result<TUser>> {
   if (await isEmailTaken(data.email)) return EMAIL_TAKEN();
-  const places = await placesIn(data.role, channels);
-  if (!places.ok) return places;
   const user = await prisma.user.create({
     data: {
       id: ulid(),
       ...data,
-      ...places.data,
       password: await hashPassword(data.password),
     },
     include: Sessions.WITH_ROLE,
@@ -169,7 +114,7 @@ export async function create({
 export async function update(
   caller: Sessions.Caller,
   id: string,
-  { password, channels, ...data }: z.output<typeof updateMemberSchema>
+  { password, ...data }: z.output<typeof updateMemberSchema>
 ): Promise<Result<TUser>> {
   const member = await prisma.user.findUnique({
     where: { id },
@@ -183,25 +128,7 @@ export async function update(
   if (id === caller.id && password) {
     return fail("Change your own password from your profile", 422);
   }
-  const before = reachOf(member);
-  const role = data.role ?? member.role;
-  const own = member.allChannels ? null : member.channelIds;
-  const places = await placesIn(role, channels === undefined ? own : channels);
-  if (!places.ok) return places;
-  const isMoved =
-    places.data.allChannels !== (own === null) ||
-    places.data.channelIds.toSorted().join() !== (own ?? []).toSorted().join();
-  if (id === caller.id && isMoved && channels !== undefined) {
-    return fail("You cannot change your own channels", 422);
-  }
   if (id !== caller.id) {
-    const after = await reachWith(
-      role,
-      places.data.allChannels ? null : places.data.channelIds
-    );
-    if (!isWithinReach(caller, before) || !isWithinReach(caller, after)) {
-      return TOO_FAR();
-    }
     for (const role of new Set([member.role, data.role ?? member.role])) {
       const allowed = await mayHandle(caller, role);
       if (!allowed.ok) return allowed;
@@ -213,13 +140,12 @@ export async function update(
     where: { id },
     data: {
       ...data,
-      ...(isMoved ? places.data : {}),
       ...(password ? { password: await hashPassword(password) } : {}),
     },
     include: Sessions.WITH_ROLE,
   });
   // What they cannot open any more goes back to everyone who can.
-  if (isMoved || role !== member.role) await giveBack(id, reachOf(user));
+  if (user.role !== member.role) await giveBack(id, reachOf(user));
   if (password || data.email) await dropResetLinks(id);
   if (password) await Sessions.endAll(id);
   const changes = [
@@ -227,7 +153,6 @@ export async function update(
       `${member.teamRole.name} to ${user.teamRole.name}`,
     password && "New password",
     user.email !== member.email && `${member.email} to ${user.email}`,
-    isMoved && `Works in: ${await placeNames(places.data)}`,
     user.fullName !== member.fullName && `Was ${member.fullName}`,
   ].filter(Boolean);
   if (changes.length > 0) {
@@ -249,7 +174,6 @@ export async function turnOffTwoStep(
     include: Sessions.WITH_ROLE,
   });
   if (!member) return NOT_FOUND();
-  if (!isWithinReach(caller, reachOf(member))) return TOO_FAR();
   const allowed = await mayHandle(caller, member.role);
   return allowed.ok ? TwoStep.turnOff(id, member.fullName) : allowed;
 }
@@ -264,7 +188,6 @@ export async function remove(
     include: Sessions.WITH_ROLE,
   });
   if (!member) return NOT_FOUND();
-  if (!isWithinReach(caller, reachOf(member))) return TOO_FAR();
   const allowed = await mayHandle(caller, member.role);
   if (!allowed.ok) return allowed;
   if (await names({ user: id })) {

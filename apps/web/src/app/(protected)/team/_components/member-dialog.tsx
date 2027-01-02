@@ -9,11 +9,10 @@ import {
 } from "@palaloe/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AccessStrip } from "@/components/access-strip";
-import { ChannelPicker } from "@/components/channel-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,20 +43,16 @@ import { PasswordInput } from "@/components/user-shared";
 import { roleName } from "@/constants/features";
 import { t } from "@/i18n";
 import { TEAM_KEY, addMember, updateMember } from "@/services/account";
-import { useChannels } from "@/services/channels";
 import { useRoles } from "@/services/roles";
 import { useAuth } from "@/stores/auth";
 import type { TApiError } from "@/utils/api";
 
 /** Editing leaves the password as it is while the field is empty. */
 const editSchema = updateMemberSchema
-  .required({ fullName: true, email: true, role: true, channels: true })
+  .required({ fullName: true, email: true, role: true })
   .extend({
     password: z.union([z.literal(""), addMemberSchema.shape.password]),
   });
-const addSchema = addMemberSchema.extend({
-  channels: editSchema.shape.channels,
-});
 type TValues = z.input<typeof editSchema>;
 
 export function MemberDialog({
@@ -73,36 +68,34 @@ export function MemberDialog({
   const client = useQueryClient();
   const { user } = useAuth();
   const { data: all = [] } = useRoles();
-  const { data: accounts = [] } = useChannels();
-  const hasChoice = accounts.some(({ sample }) => !sample);
   // Nobody hands out more than they have; one they have already stays listed.
   const roles = all.filter(
-    ({ id, access }) =>
+    ({ id, access, channels }) =>
       user.role === OWNER ||
       id === member?.role ||
-      (id !== OWNER && isWithin(access, user.access)),
+      (id !== OWNER &&
+        isWithin(access, user.access) &&
+        (user.channels === null ||
+          !!channels?.every((one) => user.channels?.includes(one)))),
   );
   const form = useForm<TValues>({
-    resolver: zodResolver(member ? editSchema : addSchema),
+    resolver: zodResolver(member ? editSchema : addMemberSchema),
     defaultValues: {
       fullName: member?.fullName ?? "",
       email: member?.email ?? "",
       role: member?.role ?? "",
-      // Of someone new it is asked; with no account there is nothing to ask.
-      channels: member ? member.ownChannels : hasChoice ? [] : null,
       password: "",
     },
   });
   const save = useMutation({
-    mutationFn: ({ password, channels, ...values }: TValues) =>
+    mutationFn: ({ password, ...values }: TValues) =>
       member
         ? updateMember({
             id: member.id,
             ...values,
-            ...(isSelf ? {} : { channels }),
             ...(password ? { password } : {}),
           })
-        : addMember({ ...values, channels, password }),
+        : addMember({ ...values, password }),
     onSuccess: ({ fullName }) => {
       void client.invalidateQueries({ queryKey: TEAM_KEY });
       toast.success(
@@ -119,15 +112,6 @@ export function MemberDialog({
     },
   });
 
-  const roleId = useWatch({ control: form.control, name: "role" });
-  const isOwner = roleId === OWNER;
-  /** Of a role that is kept to some, only those are to choose from. */
-  const channelsOf = (role: string) =>
-    all.find(({ id }) => id === role)?.channels ?? null;
-  const ofRole = channelsOf(roleId);
-  const mayHaveAll =
-    user.channels === null ||
-    !!ofRole?.every((one) => user.channels?.includes(one));
   const access = (id: string | undefined) => {
     const role = roles.find((one) => one.id === id);
     return role ? <AccessStrip access={role.access} className="pt-1" /> : null;
@@ -143,11 +127,7 @@ export function MemberDialog({
         <Form {...form}>
           <form
             id="member"
-            onSubmit={(event) => {
-              // The owner has every channel, whatever was chosen before.
-              if (isOwner) form.setValue("channels", null);
-              void form.handleSubmit((values) => save.mutate(values))(event);
-            }}
+            onSubmit={form.handleSubmit((values) => save.mutate(values))}
             className="flex flex-col gap-4"
             noValidate
           >
@@ -187,16 +167,7 @@ export function MemberDialog({
                       <FormLabel>{t("Role")}</FormLabel>
                       <Select
                         value={field.value}
-                        onValueChange={(next) => {
-                          field.onChange(next);
-                          const theirs = channelsOf(next);
-                          const chosen = form.getValues("channels");
-                          if (theirs && chosen)
-                            form.setValue(
-                              "channels",
-                              chosen.filter((one) => theirs.includes(one)),
-                            );
-                        }}
+                        onValueChange={field.onChange}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -216,27 +187,6 @@ export function MemberDialog({
                     </FormItem>
                   )}
                 />
-                {hasChoice && !isOwner ? (
-                  <FormField
-                    control={form.control}
-                    name="channels"
-                    render={({ field }) => (
-                      <FormItem>
-                        <p id="member-channels" className="text-sm font-medium">
-                          {t("Channels")}
-                        </p>
-                        <ChannelPicker
-                          labelledBy="member-channels"
-                          value={field.value}
-                          onChange={field.onChange}
-                          mayHaveAll={mayHaveAll}
-                          only={ofRole}
-                        />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                ) : null}
                 <FormField
                   control={form.control}
                   name="password"

@@ -41,10 +41,9 @@ export type Caller = {
   createdAt: Date;
 };
 
-type TChosen = { allChannels: boolean; channelIds: string[] };
-type TPlaces = TChosen & {
+type TPlaces = {
   role: string;
-  teamRole: TChosen & { closed: string[] };
+  teamRole: { allChannels: boolean; channelIds: string[]; closed: string[] };
 };
 type TSessionRow = Omit<Caller, "sessionExpiresAt" | "channels" | "closed"> &
   TPlaces & {
@@ -52,20 +51,9 @@ type TSessionRow = Omit<Caller, "sessionExpiresAt" | "channels" | "closed"> &
     lastSeenAt: Date;
   };
 
-const chosen = ({ allChannels, channelIds }: TChosen) =>
-  allChannels ? null : channelIds;
-/**
- * The accounts someone works in: those of their role, and of these the ones chosen for
- * them. The owner has them all.
- */
-export const channelsOf = (who: TPlaces): string[] | null => {
-  if (who.role === OWNER) return null;
-  const ofRole = chosen(who.teamRole);
-  const own = chosen(who);
-  return ofRole && own
-    ? own.filter((id) => ofRole.includes(id))
-    : (ofRole ?? own);
-};
+/** The accounts someone works in: those of their role. The owner has them all. */
+export const channelsOf = ({ role, teamRole }: TPlaces): string[] | null =>
+  role === OWNER || teamRole.allChannels ? null : teamRole.channelIds;
 /** What of those is closed to them. */
 export const closedOf = ({ role, teamRole }: TPlaces): string[] =>
   role === OWNER ? [] : teamRole.closed;
@@ -102,7 +90,7 @@ export async function find(token: string): Promise<Caller | null> {
   // starts here.
   const [session] = await prisma.$queryRaw<TSessionRow[]>`
     SELECT u.id, u."fullName", u.email, u.role, u.language, u."createdAt",
-      u."allChannels", u."channelIds", r.name AS "roleName", r.access,
+      r.name AS "roleName", r.access,
       json_build_object('allChannels', r."allChannels", 'channelIds', r."channelIds",
         'closed', r.closed) AS "teamRole",
       s.id AS "sessionId", s."expiresAt", s."lastSeenAt", s."provenAt"
@@ -183,12 +171,7 @@ export async function stillLive(ids: string[]): Promise<Map<string, TSight>> {
     select: {
       id: true,
       user: {
-        select: {
-          role: true,
-          allChannels: true,
-          channelIds: true,
-          teamRole: true,
-        },
+        select: { role: true, teamRole: true },
       },
     },
   });
@@ -218,7 +201,6 @@ export const userView = ({
   language,
   createdAt,
   teamRole,
-  ...places
 }: {
   id: string;
   fullName: string;
@@ -227,15 +209,14 @@ export const userView = ({
   language: string | null;
   createdAt: Date;
   teamRole: { name: string; access: unknown } & TPlaces["teamRole"];
-} & TChosen): TUser => ({
+}): TUser => ({
   id,
   fullName,
   email,
   role,
   roleName: teamRole.name,
   access: accessOf(role, teamRole.access),
-  channels: channelsOf({ role, teamRole, ...places }),
-  ownChannels: chosen(places),
+  channels: channelsOf({ role, teamRole }),
   createdAt: createdAt.toISOString(),
   language: isLanguage(language) ? language : null,
 });
@@ -244,13 +225,11 @@ export const userView = ({
 export const callerView = (caller: Caller): TUser =>
   userView({
     ...caller,
-    allChannels: caller.channels === null,
-    channelIds: caller.channels ?? [],
     teamRole: {
       name: caller.roleName,
       access: caller.access,
-      allChannels: true,
-      channelIds: [],
+      allChannels: caller.channels === null,
+      channelIds: caller.channels ?? [],
       closed: caller.closed,
     },
   });

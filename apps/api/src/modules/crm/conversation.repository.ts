@@ -1,5 +1,8 @@
 import {
   CRM_PLATFORMS,
+  dmsOf,
+  groupsOf,
+  oneChat,
   type TCrmConversationCounts,
   type TCrmConversationQueue,
   type TShownNative,
@@ -71,6 +74,15 @@ const queueFilters = (callerId: string) =>
     ai: { status: "AI_HANDLED" },
   }) satisfies Record<TCrmConversationQueue, Prisma.CrmConversationWhereInput>;
 
+/** The single chats that are closed to a role. */
+const shutTo = async (role: string) =>
+  (
+    await prisma.teamRole.findUnique({
+      where: { id: role },
+      select: { closed: true },
+    })
+  )?.closed.filter((one) => one.startsWith(oneChat(""))) ?? [];
+
 export async function list(query: TConversationListQuery, callerId: string) {
   const where: Prisma.CrmConversationWhereInput = {
     AND: [
@@ -80,6 +92,7 @@ export async function list(query: TConversationListQuery, callerId: string) {
   };
   if (query.unread) where.unreadCount = { gt: 0 };
   if (query.channelId) where.channelId = query.channelId;
+  if (query.closedTo) where.within = { hasSome: await shutTo(query.closedTo) };
   if (query.status) where.status = query.status;
   if (query.platform) where.platform = query.platform;
   if (query.kind) where.contact = { isGroup: query.kind === "groups" };
@@ -260,7 +273,25 @@ export async function statusOf(id: string) {
   return row?.status ?? null;
 }
 
-export async function create(data: {
+/**
+ * What a chat is in (crm/sight.ts): whether it is with one person or many, and itself.
+ * Where on Discord one is, whoever opens it says.
+ */
+async function placesOf(id: string, channelId: string, contactId: string) {
+  const contact = await prisma.crmContact.findUnique({
+    where: { id: contactId },
+    select: { isGroup: true },
+  });
+  return [
+    contact?.isGroup ? groupsOf(channelId) : dmsOf(channelId),
+    oneChat(id),
+  ];
+}
+
+export async function create({
+  within,
+  ...data
+}: {
   platform: CrmPlatform;
   externalId: string;
   contactId: string;
@@ -268,8 +299,16 @@ export async function create(data: {
   status: CrmConversationStatus;
   lastMessageAt: Date;
   lastInboundAt: Date | null;
+  within?: string[];
 }) {
-  return prisma.crmConversation.create({ data: { id: nextId(), ...data } });
+  const id = nextId();
+  return prisma.crmConversation.create({
+    data: {
+      id,
+      ...data,
+      within: within ?? (await placesOf(id, data.channelId, data.contactId)),
+    },
+  });
 }
 
 /** `doer` when it is not whoever asked for it. */

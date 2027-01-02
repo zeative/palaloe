@@ -16,11 +16,13 @@ model TeamRole {
   name      String   @unique
   /// { inbox: "edit", … }: a level for each of FEATURES.
   access    Json     @default("{}")
-  /// Whether they work in every account there is, or in these.
+  /// Whether they work in every account there is, also those that come later. If not,
+  /// in these (CrmChannel.id); one that is gone just stays in the list.
   allChannels Boolean  @default(true)
   channelIds  String[] @default([])
   /// What of those is closed to them: a server, a category or a channel of Discord by
-  /// its number, "dm:<channel>" for the private chats of a bot.
+  /// its number, "dm:<channel>" and "group:<channel>" for all private chats and groups of
+  /// an account, "chat:<conversation>" for one.
   closed    String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -40,10 +42,6 @@ model User {
   role        String
   /// What they read the app in (contracts, LANGUAGES). Null: not chosen.
   language    String?
-  /// Whether they work in every account there is, also those that come later. If not,
-  /// in these (CrmChannel.id); one that is gone just stays in the list.
-  allChannels Boolean  @default(true)
-  channelIds  String[] @default([])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -666,8 +664,9 @@ model CrmConversation {
   /// Customer messages since the team last opened or answered the thread.
   /// Shared by the team: one person reading it clears it for everyone.
   unreadCount         Int                   @default(0)
-  /// On Discord, what it is in: its server, category, channel, and itself. "dm:<channel>"
-  /// for a private one, "?" as long as that is not known (crm/sight.ts).
+  /// What it is in, for whoever some of an account is closed to: "dm:<channel>" or
+  /// "group:<channel>", and itself as "chat:<id>". On Discord its server, category,
+  /// channel, and itself, or "?" as long as that is not known (crm/sight.ts).
   within              String[]              @default([])
   /// Its messages were thrown away here then: what came before is not fetched again.
   clearedAt           DateTime?

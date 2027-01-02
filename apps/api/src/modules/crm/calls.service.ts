@@ -791,14 +791,15 @@ export async function stopAll(): Promise<void> {
 
 const NO_CALL = () => fail("This call is over", 404);
 
-Sight.whenAskedOfCalls((id) => live.get(id)?.call.channelId ?? null);
+Sight.whenAskedOfCalls((id) => live.get(id)?.call.conversationId ?? null);
 
-export const now = (): Result<TCall[]> =>
-  ok(
-    [...live.values()]
-      .filter((one) => !one.isQuiet && Sight.seesAccount(one.call.channelId))
-      .map(({ call }) => call)
-  );
+export async function now(): Promise<Result<TCall[]>> {
+  const calls = [...live.values()]
+    .filter((one) => !one.isQuiet)
+    .map(({ call }) => call);
+  const seen = await Sight.seenOf(calls.map((call) => call.conversationId));
+  return ok(calls.filter((call) => seen.has(call.conversationId)));
+}
 
 export async function answer(
   id: string,
