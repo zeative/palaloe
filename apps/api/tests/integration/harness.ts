@@ -19,6 +19,20 @@ export const app = createApp();
 
 export const PASSWORD = "correct horse battery";
 
+/**
+ * What the test before this one left running may still read a table this locks.
+ * Postgres then ends one of the two, and when that is us we ask again.
+ */
+async function empty(tables: string, tries = 5): Promise<void> {
+  try {
+    await prisma.$executeRawUnsafe(`TRUNCATE ${tables} CASCADE`);
+  } catch (error) {
+    const isDeadlock = String(error).includes("40P01");
+    if (!isDeadlock || tries <= 1) throw error;
+    await empty(tables, tries - 1);
+  }
+}
+
 /** Call at the top of a test file: hooks belong to the file that adds them. */
 export function useDatabase() {
   beforeAll(async () => {
@@ -38,7 +52,7 @@ export function useDatabase() {
       SELECT tablename FROM pg_tables
       WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
     const list = tables.map((row) => `"${row.tablename}"`).join(", ");
-    await prisma.$executeRawUnsafe(`TRUNCATE ${list} CASCADE`);
+    await empty(list);
     await Roles.ensureDefaults();
     KnowledgeIndexer.invalidateIndex();
     AiSpent.forget();
