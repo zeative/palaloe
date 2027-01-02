@@ -142,7 +142,6 @@ export const settings: TWords = {
   "Bring your team": "Ajak tim Anda",
   "Couldn't load your progress": "Gagal memuat progres Anda",
   "Loading your progress": "Memuat progres Anda",
-  "Hide from the side bar": "Sembunyikan dari menu samping",
   "Look around first?": "Mau lihat-lihat dulu?",
   "Six made-up chats. Nothing is sent.":
     "Enam chat buatan. Tidak ada yang terkirim.",

@@ -1,6 +1,6 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { CHANNEL_PLATFORM } from "@/constants/platforms";
+import { CHANNEL_PLATFORM, logoOf } from "@/constants/platforms";
 import { useAddedChannels, useChannels } from "@/services/channels";
 import { useChannel } from "@/stores/channel";
 import { accountAddress, besideLogo } from "@/utils/account-tags";
@@ -11,6 +11,8 @@ export type TChannelEntry = {
   key: string;
   area: TNavArea;
   href: string;
+  /** WhatsApp has two: a number of Meta's, and one linked by its QR code. */
+  logo: string;
   /** To read beside its logo. */
   title: string;
   /** Its number or handle, where the title is another name. */
@@ -20,11 +22,27 @@ export type TChannelEntry = {
   /** Nothing goes in or out of it now. */
   isOff: boolean;
   active: boolean;
+  /** Of several, the one its logo opens: here, or the one that was open last. */
+  isLast: boolean;
 };
 
+/** One logo on the rail, and the accounts behind it. */
+export type TPlatformEntries = { area: TNavArea; entries: TChannelEntry[] };
+
+export function byPlatform(entries: TChannelEntry[]): TPlatformEntries[] {
+  const platforms = new Map<string, TPlatformEntries>();
+  for (const entry of entries) {
+    const known = platforms.get(entry.area.id);
+    if (known) known.entries.push(entry);
+    else platforms.set(entry.area.id, { area: entry.area, entries: [entry] });
+  }
+  return [...platforms.values()];
+}
+
 /**
- * What stands for the channels in the navigation: a logo for each account, so
- * two numbers are two of them, told apart by their tags.
+ * What stands for the channels in the navigation: every account, so two numbers
+ * are two of them, told apart by their tags. The rail puts those of a platform
+ * behind one logo (`byPlatform`); a phone's menu has room for each.
  */
 export function useChannelEntries(): TChannelEntry[] {
   const pathname = usePathname();
@@ -58,10 +76,12 @@ export function useChannelEntries(): TChannelEntry[] {
                 key: area.id,
                 area,
                 href: base,
+                logo: area.icon,
                 title: area.title,
                 address: accounts[0] && accountAddress(accounts[0]),
                 isOff: accounts.length === 1 && !accounts[0].canSend,
                 active: isHere,
+                isLast: true,
               },
             ];
           const wanted = asked ?? last[channel];
@@ -76,11 +96,13 @@ export function useChannelEntries(): TChannelEntry[] {
               key: id,
               area,
               href: `${base}?account=${id}`,
+              logo: logoOf(account),
               title,
               address: title.includes(address) ? undefined : address,
               accountId: id,
               isOff: !canSend,
               active: isHere && id === open,
+              isLast: id === open,
             };
           });
         }),

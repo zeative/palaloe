@@ -2,6 +2,19 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.22.0 - 2027-01-02
+
+**A side bar that stays short, however many accounts you have.**
+
+### Changed
+
+- **One logo for each platform.** Three WhatsApp numbers are one logo now, with a 3 in its corner. Hold the
+  mouse over it for the list, with what waits in each; press it for the one you had open last. On a tablet,
+  tap it.
+- **Settings and your picture are always there.** In a low window the icons move closer together first. What
+  still does not fit scrolls between them and the logo.
+- **Notifications, Get started and the source code** are in the menu on your picture.
+
 ## 0.21.1 - 2027-01-02
 
 **Long names stay inside their dialog.**

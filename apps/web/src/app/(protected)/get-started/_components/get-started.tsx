@@ -20,7 +20,6 @@ import {
   GUIDE_STEPS,
   type TGuideStep,
   stepsDone,
-  useGuide,
   useOnboarding,
 } from "@/services/onboarding";
 import { cn } from "@/utils/classname";
@@ -44,7 +43,6 @@ export function GetStarted({
 }) {
   // The steps finish elsewhere: on the server, on a phone, in another tab.
   const { data, isError, refetch } = useOnboarding({ live: true });
-  const { hidden, setHidden } = useGuide();
   const [picked, setPicked] = useState<TGuideStep | "none" | null>(null);
 
   if (!data)
@@ -86,17 +84,7 @@ export function GetStarted({
           <Button asChild size="sm">
             <Link href="/inbox">{t("Open the inbox")}</Link>
           </Button>
-        ) : hidden ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            // It has none on a phone; there the menu has it until it is done.
-            className="max-md:hidden"
-            onClick={() => setHidden(true)}
-          >
-            {t("Hide from the side bar")}
-          </Button>
-        )
+        ) : undefined
       }
     >
       {data.sample.available ? (

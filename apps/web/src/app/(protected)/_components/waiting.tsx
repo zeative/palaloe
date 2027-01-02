@@ -32,12 +32,31 @@ export function useWaiting() {
     if (accountId) return counts.accounts[accountId] ?? NOTHING;
     if (area.channel) return counts.platforms[CHANNEL_PLATFORM[area.channel]];
     if (area.id !== INBOX_AREA().id) return NOTHING;
-    return Object.values(counts.platforms).reduce((sum, platform) => ({
-      unread: sum.unread + platform.unread,
-      escalated: sum.escalated + platform.escalated,
-    }));
+    return together(Object.values(counts.platforms));
   };
 }
+
+/** What waits in several places together. */
+export const together = (all: TWaiting[]): TWaiting =>
+  all.reduce(
+    (sum, one) => ({
+      unread: sum.unread + one.unread,
+      escalated: sum.escalated + one.escalated,
+    }),
+    NOTHING,
+  );
+
+/** That something waits, where how many is a press or a tooltip away. */
+export const WaitingDot = ({ waiting }: { waiting: TWaiting }) =>
+  waiting.escalated || waiting.unread ? (
+    <span
+      aria-hidden
+      className={cn(
+        "ring-rail absolute top-1 right-1 size-2 rounded-full ring-2",
+        waitingLook(waiting),
+      )}
+    />
+  ) : null;
 
 /** How many are waiting. One number at a time, the more urgent one. */
 export function WaitingCount({

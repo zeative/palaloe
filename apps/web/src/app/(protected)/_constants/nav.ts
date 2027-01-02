@@ -293,7 +293,7 @@ export const WORKSPACE_AREAS = inWords((): TNavArea[] => [
   },
 ]);
 
-/** On the rail until every step is done or someone hides it (see app-sidebar). */
+/** In the menu on your picture until every step is done (see account-menu). */
 export const GUIDE_AREA = inWords((): TNavArea => ({
   id: "get-started",
   title: t("Get started"),
@@ -350,7 +350,7 @@ export const SETTINGS_AREA = inWords((): TNavArea => ({
         icon: "solar:clipboard-text-linear",
         iconOn: "solar:clipboard-text-bold",
       },
-      // Always here, for whoever hid it from the rail.
+      // Always here, also once it is done.
       ...GUIDE_AREA().items,
     ),
     ...inGroup(

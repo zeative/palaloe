@@ -45,7 +45,7 @@ export const shell: TWords = {
   "Find a setting": "Cari pengaturan",
   Areas: "Bagian",
   "{name}, go to the first page": "{name}, ke halaman pertama",
-  "· {done} of {total} done": "· {done} dari {total} selesai",
+  "{name}, {n} accounts": "{name}, {n} akun",
   "Open source on GitHub": "Kode sumber di GitHub",
   "· {version} is out": "· {version} sudah rilis",
   "Close the side panel": "Tutup panel",

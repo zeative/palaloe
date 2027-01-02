@@ -427,10 +427,15 @@ bubble. Every sound is a part of that phrase, so the app is known by ear.
 ## Getting around
 
 - **The rail** (56px) is on every page: the logo, the inbox of every channel,
-  one icon for each account someone added and a "+" to add another, the workspace
-  (contacts, deals, tasks, automations, dashboard, AI, snippets), then the source on GitHub, notifications, settings
-  and your account. Every icon has a tooltip. Where you are is white, with its
-  icon filled.
+  one logo for each platform someone added and a "+" to add another, the workspace
+  (contacts, deals, tasks, automations, dashboard, AI, snippets), then find, settings
+  and your picture. Every icon has a tooltip. Where you are is white, with its
+  icon filled. What is opened once in a while (notifications, the guide, the source on
+  GitHub) is in the menu on your picture, not an icon more.
+- **It fits.** The logo and the foot of the rail stay where they are; the middle gets lower and
+  closer in a low window (`low`), and only then scrolls, fading where there is more
+  (`fade-edges`). With seven platforms all of it is there from 650px up: count again when
+  something is added.
 - **What waits** is one number, on the inbox: red for escalated chats, or saffron
   for unread ones when none are escalated. A channel gets a dot of the same
   colour, and its tooltip the numbers. On the tasks red is late, and saffron is for today.
@@ -528,10 +533,10 @@ Check a new screen at 360px and at 390px, with a finger.
   contact) asks which only when both are added (`useMetaChoice`).
 - **Several of one.** An account with a neighbour on its platform has a tag, two or three
   letters on a bright colour (`AccountTag`), right after the logo: in the list of every
-  channel, over a chat, wherever accounts are picked. On the rail each account is a logo
-  of its own with the tag as a speck in its corner (`micro`), so there is no menu to
-  choose one from. One on its own has none, and neither has a
-  list of only one. The app picks letters and
+  channel, over a chat, wherever accounts are picked. On the rail they are behind one logo
+  with their number in its corner (`RailPlatform`), so ten of them make it no longer: the
+  list opens beside it under the mouse, and a press goes to the one that was open last. One
+  on its own has no tag, and neither has a list of only one. The app picks letters and
   colour and never the same twice; pressing it in Connections changes them. These eight
   colours are the only bright fills there are, on accounts, stages and tags alike, and none
   of them is saffron.
@@ -667,8 +672,8 @@ Someone who just installed Palaloe has no account, no channel and no chats.
 - **One step at a time.** The first page makes the owner, then Get started opens
   the first step that is not done. Steps read the real state and tick
   themselves off: there is no box to tick, and nothing to click "Done" on.
-- **Optional steps say "optional".** The rail shows the guide until every step
-  is done or someone hides it; Settings always has it.
+- **Optional steps say "optional".** The menu on your picture has the guide until every
+  step is done; Settings always has it.
 - **Look before you connect.** The sample shop is offered wherever an empty
   inbox is explained. While it is open, a strip above every page says so.
 - **Setting up a channel** is one drawer, `ChannelSetupSheet`, wherever it opens:
@@ -714,8 +719,8 @@ find out which kind of empty it is:
 - 16px in buttons, menus and fields; 18px in the side panel; 20px on the rail;
   14px inside badges and dense rows; 40px on an empty page.
 - Icon-only buttons always have an `aria-label` and a tooltip.
-- **On the rail** the channels are their own logos, never an outline in ink: with two
-  letters in the corner an outline cannot be told from the next. They are softened
+- **On the rail** the channels are their own logos, never an outline in ink: an outline
+  cannot be told from the next. They are softened
   (`SOFT_LOGO`), and in full colour under the mouse and where you are, so a column of them
   stays calm. One that is off is grey.
 - **Channel logos** are the platforms' own marks (`logos:whatsapp-icon`,
