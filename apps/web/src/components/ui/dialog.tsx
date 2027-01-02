@@ -66,7 +66,7 @@ function DialogContent({
           data-rises={rises ? "" : undefined}
           onOpenAutoFocus={focusOnOpen(onOpenAutoFocus)}
           className={cn(
-            "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 shadow-elevated z-50 grid w-full max-w-lg gap-4 p-5 duration-200 max-md:pt-6 md:relative md:my-8 md:rounded-2xl",
+            "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 shadow-elevated z-50 grid w-full max-w-lg grid-cols-1 gap-4 p-5 wrap-break-word duration-200 max-md:pt-6 md:relative md:my-8 md:rounded-2xl",
             className,
           )}
           {...props}

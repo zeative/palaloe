@@ -2,6 +2,16 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.21.1 - 2027-01-02
+
+**Long names stay inside their dialog.**
+
+### Fixed
+
+- **Import contacts:** with long names or many tags in the file, the preview and the Import button ran out of
+  the dialog. They stay inside now, in every dialog.
+- A name or an address that is one very long word goes on to the next line when a dialog asks to delete it.
+
 ## 0.21.0 - 2027-01-02
 
 **Choose which chats a role may open, on every channel.**
