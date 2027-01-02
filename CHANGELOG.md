@@ -15,6 +15,11 @@ What changed for whoever runs or uses Palaloe. The app shows it under Settings, 
   still does not fit scrolls between them and the logo.
 - **Notifications, Get started and the source code** are in the menu on your picture.
 
+### Fixed
+
+- **Discord:** with something unread far down the list of channels, the whole page could be scrolled and left
+  an empty strip at the bottom of the window.
+
 ## 0.21.1 - 2027-01-02
 
 **Long names stay inside their dialog.**

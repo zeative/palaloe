@@ -73,7 +73,8 @@ export function AppShell({
       {may("calls", "edit") ? <CallCenter /> : null}
       {isFullBleedRoute(pathname) && canOpen ? (
         // An inbox brings its own sheet, for the chat; the strip stays above it.
-        <SidebarInset className="h-(--view-height) bg-transparent max-md:fixed max-md:inset-x-0 max-md:top-(--view-top) md:h-svh">
+        // Its lists scroll, the window never does.
+        <SidebarInset className="h-(--view-height) bg-transparent max-md:fixed max-md:inset-x-0 max-md:top-(--view-top) md:h-svh md:overflow-clip">
           <SampleShopStrip className="md:shadow-panel md:mt-2 md:mr-2 md:rounded-xl md:border-b-0" />
           <div className="relative min-h-0 flex-1">{page}</div>
         </SidebarInset>

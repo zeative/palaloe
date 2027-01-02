@@ -681,6 +681,9 @@ a {
   }
 
   .custom-scrollbar {
+    /* What is only for a screen reader is `absolute`: from anywhere but here it would
+       stay where its row was, and make the window as long as the list. */
+    position: relative;
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
