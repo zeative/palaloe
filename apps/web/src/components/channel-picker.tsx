@@ -18,31 +18,19 @@ const look = (isOn: boolean) =>
       : "border-input text-muted-foreground hover:bg-accent/60",
   );
 
-/** The accounts someone works in: some of them, or `null` for every one there is. */
+/** The accounts a role works in: some of them, or `null` for every one there is. */
 export function ChannelPicker({
-  id,
   value,
   onChange,
-  mayHaveAll,
-  only = null,
   disabled,
-  labelledBy,
 }: {
-  id?: string;
   value: string[] | null;
   onChange: (value: string[] | null) => void;
-  /** Nobody gives away more than they have. */
-  mayHaveAll: boolean;
-  /** Those of their role: with no others is there a choice. */
-  only?: string[] | null;
   disabled?: boolean;
-  labelledBy?: string;
 }) {
   const { data = [] } = useChannels();
   const accounts = data.filter(
-    (one) =>
-      (!one.sample || !!value?.includes(one.id)) &&
-      (only?.includes(one.id) ?? true),
+    (one) => !one.sample || !!value?.includes(one.id),
   );
   const toggle = (account: string) => {
     const now = value ?? [];
@@ -54,22 +42,19 @@ export function ChannelPicker({
   };
   return (
     <div
-      id={id}
       role="group"
-      aria-labelledby={labelledBy}
+      aria-label={t("Channels")}
       className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto"
     >
-      {mayHaveAll ? (
-        <button
-          type="button"
-          aria-pressed={value === null}
-          disabled={disabled}
-          onClick={() => onChange(value === null ? [] : null)}
-          className={look(value === null)}
-        >
-          {t("All|channels someone works in")}
-        </button>
-      ) : null}
+      <button
+        type="button"
+        aria-pressed={value === null}
+        disabled={disabled}
+        onClick={() => onChange(value === null ? [] : null)}
+        className={look(value === null)}
+      >
+        {t("All|channels someone works in")}
+      </button>
       {accounts.map((account) => {
         const isOn = !!value?.includes(account.id);
         return (

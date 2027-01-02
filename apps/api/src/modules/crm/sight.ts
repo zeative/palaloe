@@ -14,8 +14,14 @@ import { prisma } from "$pkg/prisma";
  * systems, see everything.
  */
 
-/** On a chat of Discord as long as nobody knows where it is: closed, to be sure. */
+/** On a chat of Discord as long as nobody knows where it is. */
 export const NOWHERE = "?";
+/**
+ * What is not to be seen of these. Whoever something of a server is closed to does not
+ * see a chat either that may be in it.
+ */
+export const shutWith = (shut: string[]): string[] =>
+  shut.some((one) => /^\d/.test(one)) ? [...shut, NOWHERE] : shut;
 
 /** What whoever asks may not see of the accounts they work in, as it is on `within`. */
 export const closed = (): string[] => requestContext.getStore()?.closed ?? [];
@@ -40,7 +46,7 @@ export function ofAccounts(): { channelId?: { in: string[] } } {
   return mine ? { channelId: { in: mine } } : {};
 }
 
-/** Chats as well have places in them that can be closed: a category of a server. */
+/** Of chats some can be closed as well: a category of a server, the groups, or one. */
 export const ofChats = (): Prisma.CrmConversationWhereInput =>
   chatsOf(accounts(), closed());
 /** The chats someone sees who works in these, and to whom that is closed. */
@@ -49,9 +55,7 @@ export const chatsOf = (
   shut: string[]
 ): Prisma.CrmConversationWhereInput => ({
   ...(channels ? { channelId: { in: channels } } : {}),
-  ...(shut.length > 0
-    ? { NOT: { within: { hasSome: [...shut, NOWHERE] } } }
-    : {}),
+  ...(shut.length > 0 ? { NOT: { within: { hasSome: shutWith(shut) } } } : {}),
 });
 
 /** Whoever wrote there, and whom they look after themselves. */
@@ -95,7 +99,7 @@ export function andOfChats(chat: string): Prisma.Sql {
     mine ? Prisma.sql`AND ${of}."channelId" = ANY(${mine})` : Prisma.empty
   } ${
     shut.length > 0
-      ? Prisma.sql`AND NOT ${of}."within" && ${[...shut, NOWHERE]}::text[]`
+      ? Prisma.sql`AND NOT ${of}."within" && ${shutWith(shut)}::text[]`
       : Prisma.empty
   }`;
 }
@@ -150,9 +154,19 @@ const chat = async (id: string) =>
   );
 
 /** Which of them is a live one is for the calls to say (calls.service.ts). */
-let accountOfCall: (id: string) => string | null = () => null;
-export function whenAskedOfCalls(find: typeof accountOfCall) {
-  accountOfCall = find;
+let chatOfCall: (id: string) => string | null = () => null;
+export function whenAskedOfCalls(find: typeof chatOfCall) {
+  chatOfCall = find;
+}
+
+/** Which of these chats are there for whoever asks. */
+export async function seenOf(ids: string[]): Promise<Set<string>> {
+  if (!isLimited() || ids.length === 0) return new Set(ids);
+  const rows = await prisma.crmConversation.findMany({
+    where: { AND: [{ id: { in: ids } }, ofChats()] },
+    select: { id: true },
+  });
+  return new Set(rows.map(({ id }) => id));
 }
 
 async function note(id: string) {
@@ -184,8 +198,8 @@ const REACHES = {
   account: async (id: string) => seesAccount(id),
   // One that is over is nobody's, and says so itself.
   call: async (id: string) => {
-    const account = accountOfCall(id);
-    return account === null || seesAccount(account);
+    const of = chatOfCall(id);
+    return of === null || chat(of);
   },
 } satisfies Record<string, (id: string) => Promise<boolean>>;
 export type TThing = keyof typeof REACHES;

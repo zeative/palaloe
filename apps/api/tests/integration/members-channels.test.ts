@@ -25,7 +25,7 @@ import {
   useDatabase,
 } from "./harness";
 
-/** Someone who works in one of the shop's numbers, next to one who works in all. */
+/** Someone whose role works in one of the shop's numbers, next to one who has all. */
 
 useDatabase();
 typingTime.scale = 0;
@@ -43,6 +43,11 @@ let token: string;
 /** Sari wrote to the number Agus works in, Budi to the other one. */
 let sari: { id: string; contactId: string; channelId: string };
 let budi: { id: string; contactId: string; channelId: string };
+
+const worksIn = async (channels: string[] | null, role = "MANAGER") => {
+  const { status } = await owner("PATCH", team.roleById(role), { channels });
+  expect(status).toBe(200);
+};
 
 beforeEach(async () => {
   await addPerson("OWNER", "maya@shop.test");
@@ -70,12 +75,12 @@ beforeEach(async () => {
     });
   sari = await chatOf(SARI);
   budi = await chatOf(BUDI);
+  await worksIn([numberA]);
   const added = await owner<TUser>("POST", team.list, {
     fullName: "Agus",
     email: "agus@shop.test",
     role: "MANAGER",
     password: PASSWORD,
-    channels: [numberA],
   });
   expect(added.status).toBe(201);
   expect(added.content.channels).toEqual([numberA]);
@@ -231,8 +236,8 @@ describe("what someone with one channel sees", () => {
   });
 });
 
-describe("giving someone channels", () => {
-  test("is for whoever has them, and gives back what they held", async () => {
+describe("the channels of a role", () => {
+  test("count at once, and what they held goes back", async () => {
     await owner("PATCH", crm.conversationStatus(budi.id), {
       status: "AGENT_HANDLED",
       assignedTo: agentId,
@@ -242,10 +247,7 @@ describe("giving someone channels", () => {
       assignedTo: agentId,
     }).then(({ status }) => expect(status).toBe(200));
     // Somewhere else from now on.
-    const moved = await owner<TUser>("PATCH", team.byId(agentId), {
-      channels: [budi.channelId],
-    });
-    expect(moved.content.channels).toEqual([budi.channelId]);
+    await worksIn([budi.channelId]);
     expect(ids(await agent<TEntries>("GET", crm.conversations))).toEqual([
       budi.id,
     ]);
@@ -253,33 +255,30 @@ describe("giving someone channels", () => {
       where: { id: sari.id },
     });
     expect(chat.assignedTo).toBeNull();
-    const all = await owner<TUser>("PATCH", team.byId(agentId), {
-      channels: null,
-    });
-    expect(all.content.channels).toBeNull();
+    await worksIn(null);
     expect(ids(await agent<TEntries>("GET", crm.conversations))).toHaveLength(
       2
     );
   });
 
-  test("stops at their own", async () => {
+  test("nobody hands out a role with more than theirs", async () => {
     const someone = { fullName: "Dewi", role: "AGENT", password: PASSWORD };
-    const tries = [
-      [{ ...someone, email: "a@shop.test", channels: null }, 403],
-      [{ ...someone, email: "b@shop.test", channels: [budi.channelId] }, 403],
-      [{ ...someone, email: "c@shop.test", channels: [] }, 400],
-      [{ ...someone, email: "d@shop.test", channels: ["gone"] }, 403],
-      [{ ...someone, email: "e@shop.test", channels: [sari.channelId] }, 201],
-    ] as const;
-    for (const [body, status] of tries) {
-      const answer = await agent("POST", team.list, body);
-      expect([body.email, answer.status]).toEqual([body.email, status]);
-    }
-    expect(
-      (await agent("PATCH", team.byId(agentId), { channels: null })).status
-    ).toBe(422);
+    const add = async (email: string) =>
+      (await agent("POST", team.list, { ...someone, email })).status;
+    expect(await add("a@shop.test")).toBe(403);
+    await worksIn([budi.channelId], "AGENT");
+    expect(await add("b@shop.test")).toBe(403);
+    await worksIn([sari.channelId], "AGENT");
+    expect(await add("c@shop.test")).toBe(201);
     const { content } = await agent<{ user: TUser }>("GET", auth.session);
     expect(content.user.channels).toEqual([sari.channelId]);
+  });
+
+  test("are chosen for a role, not for one person", async () => {
+    const { status } = await owner("PATCH", team.byId(agentId), {
+      channels: null,
+    });
+    expect(status).toBe(400);
   });
 
   test("the owner has them all", async () => {

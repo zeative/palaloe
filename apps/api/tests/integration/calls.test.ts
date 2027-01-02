@@ -11,6 +11,7 @@ import { createHmac } from "node:crypto";
 import {
   apiUrl,
   CALL_FRAME,
+  oneChat,
   type TCall,
   type TCallReadiness,
   type TCrmConversation,
@@ -33,7 +34,7 @@ import { addPerson, app, type as, signIn, useDatabase } from "./harness";
 
 useDatabase();
 
-const { crm, connections, site } = apiUrl;
+const { crm, connections, site, team } = apiUrl;
 const PHONE = "6281234567890";
 const CUSTOMER = "6285550001111@s.whatsapp.net";
 let owner: ReturnType<typeof as>;
@@ -156,6 +157,38 @@ const listen = async (call: string) => {
 };
 
 describe("someone calls", () => {
+  test("it does not ring for whom the chat is closed to", async () => {
+    expect(await setCalls("TEAM")).toBe(200);
+    await addPerson("AGENT", "agus@shop.test");
+    const { call: agent } = await signIn("agus@shop.test");
+    await rings("CALL0");
+    const [first] = await now();
+    const callsOf = async () =>
+      (await agent<TCall[]>("GET", crm.callsNow)).content.length;
+    expect(await callsOf()).toBe(1);
+    await owner("PATCH", team.roleById("AGENT"), {
+      closed: [oneChat(first?.conversationId as string)],
+    });
+    expect(await callsOf()).toBe(0);
+    const id = first?.id as string;
+    expect((await agent("POST", crm.callAnswer(id))).status).toBe(404);
+
+    const { content } = await agent<{ ticket: string }>("GET", site.realtime);
+    const socket = new WebSocket(
+      `ws://127.0.0.1:${server.port}${site.realtime}?ticket=${content.ticket}`
+    );
+    const told: string[] = [];
+    socket.onmessage = ({ data }) => told.push(JSON.parse(String(data)).event);
+    await until(() => told.includes("connected"));
+    await owner("POST", crm.callEnd(id));
+    await until(async () => (await now()).length === 0);
+    // Something everyone is told of: whatever came before it has arrived.
+    Realtime.publish("WHATSAPP", "channels_changed", {});
+    await until(() => told.includes("whatsapp:channels_changed"));
+    expect(told).toEqual(["connected", "whatsapp:channels_changed"]);
+    socket.close();
+  });
+
   test("it rings here, is picked up, and both are heard", async () => {
     expect(await setCalls("TEAM")).toBe(200);
     await rings();

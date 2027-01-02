@@ -35,6 +35,8 @@ export const conversationListQuerySchema = z.object({
   queue: z.enum(CRM_CONVERSATION_QUEUES).optional(),
   /** With one person each, or with many. */
   kind: z.enum(["people", "groups"]).optional(),
+  /** Those a role does not see, one by one: for the page of that role. */
+  closedTo: z.string().trim().max(64).optional(),
   unread: z
     .enum(["true", "false"])
     .optional()

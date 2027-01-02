@@ -60,13 +60,18 @@ export type TRolePlaces = {
   channels: string[] | null;
   /**
    * What of those is closed to them: a server, a category or a channel of Discord by its
-   * number, with whatever comes into it later, or the private chats of a bot (`dmsOf`).
+   * number, all private chats (`dmsOf`) or groups (`groupsOf`) of an account, each with
+   * whatever comes into it later, or a single chat (`oneChat`).
    */
   closed: string[];
 };
 export const EVERYWHERE: TRolePlaces = { channels: null, closed: [] };
-/** The private chats of a bot, by its channel here. */
+/** The private chats of an account, by its channel here. */
 export const dmsOf = (channelId: string) => `dm:${channelId}`;
+/** Its groups. What Discord has instead goes by a number of its own. */
+export const groupsOf = (channelId: string) => `group:${channelId}`;
+/** One chat, which is not on Discord, with a person or a group. */
+export const oneChat = (conversationId: string) => `chat:${conversationId}`;
 export type TTeamRoleInUse = TTeamRole & {
   /** How many people have it. One in use cannot be deleted. */
   people: number;
@@ -197,8 +202,8 @@ const placesSchema = {
     .nullable()
     .optional(),
   closed: z
-    .array(z.string().regex(/^(\d{1,20}|dm:[0-9A-Za-z_-]{1,64})$/))
-    .max(1000)
+    .array(z.string().regex(/^(\d{1,20}|(dm|group|chat):[0-9A-Za-z_-]{1,64})$/))
+    .max(2000)
     .optional(),
 };
 export const addRoleSchema = z.strictObject({

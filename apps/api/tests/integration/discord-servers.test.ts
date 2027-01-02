@@ -546,8 +546,11 @@ describe("posts and threads", () => {
 });
 
 test("whoever works in another channel has none of it", async () => {
-  const { id } = await addPerson("AGENT", "budi@shop.test");
-  await prisma.user.update({ where: { id }, data: { allChannels: false } });
+  await addPerson("AGENT", "budi@shop.test");
+  await prisma.teamRole.update({
+    where: { id: "AGENT" },
+    data: { allChannels: false },
+  });
   const { call } = await signIn("budi@shop.test");
   for (const path of [
     crm.discordTree(channelId),

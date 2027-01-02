@@ -472,9 +472,10 @@ A role gives each part of the app one of three levels: none, view, edit (contrac
   nothing for it. On the API it is `proven` after `signedIn`, on what a stranger at an open
   laptop could keep an account with.
 - **`AccessStrip`** is a role at a glance: a dark tile is to change, a light one to look at.
-- **Which channels** a role works in stands above what it may do there. A bot is one folded row
-  (`DiscordPlaces`): dozens of servers stay out of the way until someone looks for one. It comes
-  unfolded where something is closed. What is closed is struck through, and what is in it stands
+- **Which channels** a role works in stands above what it may do there, and is chosen nowhere
+  else. Each account is one folded row (`PlacesOf`) with its servers (`DiscordPlaces`) or its
+  groups and chats (`ChatPlaces`): hundreds of them stay out of the way until someone looks for
+  one. It comes unfolded where something is closed, with that first. What is closed is struck through, and what is in it stands
   still with it.
 
 ## On a phone

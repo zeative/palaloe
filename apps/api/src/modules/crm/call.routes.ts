@@ -20,7 +20,7 @@ router.get(
     send(c, await Calls.history(page, rows))
   )
 );
-router.get(paths.callsNow, (c) => send(c, Calls.now()));
+router.get(paths.callsNow, async (c) => send(c, await Calls.now()));
 router.post(paths.callAnswer, async (c) =>
   send(c, await Calls.answer(idOf(c), callerOf(c).id))
 );

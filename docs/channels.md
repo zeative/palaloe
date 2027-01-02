@@ -396,7 +396,7 @@ connection open itself.
   choose. A thread or a post in a forum is a chat of its own. It starts out like the channel it is
   in when that one has a chat here, and like **New ones** when not.
 - **Not for everyone on your team?** Close a server, a category or a channel to
-  [a role](self-hosting.md#channels-for-a-role-or-for-one-person).
+  [a role](self-hosting.md#channels-and-chats-for-a-role).
 - **A private channel** is only seen once the bot was added to it.
 - **Files up to 10 MB** go out, and what is larger as a link, which works for a day when the file is
   on this server. A message has 2000 characters at most; a longer answer of the AI goes out in several.

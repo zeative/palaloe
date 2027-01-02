@@ -121,7 +121,7 @@ export type TInbound = {
   sender: CrmSender;
   /** The AI stays out of it: mail nobody wrote. */
   isForPeople?: boolean;
-  /** What it is in, where a part of an account can be closed (crm/sight.ts). */
+  /** Where on Discord it is, as parts of a server can be closed (crm/sight.ts). */
   within?: string[];
 };
 

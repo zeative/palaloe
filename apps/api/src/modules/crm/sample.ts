@@ -1,4 +1,4 @@
-import type { TCrmMessageSource } from "@palaloe/contracts";
+import { dmsOf, oneChat, type TCrmMessageSource } from "@palaloe/contracts";
 import type { Prisma } from "$generated/prisma/client/client";
 import { fail, ok, type Result } from "$lib/result";
 import { languageOf } from "$pkg/install";
@@ -387,6 +387,7 @@ function shop(
       externalId: chat.handle,
       contactId,
       channelId: channels[chat.channel].id,
+      within: [dmsOf(channels[chat.channel].id), oneChat(conversationId)],
       status: chat.status,
       assignedTo: chat.mine ? ownerId : null,
       escalationReason: chat.escalation ?? null,

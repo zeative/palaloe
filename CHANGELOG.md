@@ -2,6 +2,28 @@
 
 What changed for whoever runs or uses Palaloe. The app shows it under Settings, Updates.
 
+## 0.21.0 - 2027-01-02
+
+**Choose which chats a role may open, on every channel.**
+
+### New
+
+- **Chats of a role.** Under Settings, Roles, unfold a WhatsApp number, an Instagram account, a mailbox or
+  any other channel, and switch off the chats that are not for them. On a number linked by its QR code you can
+  also switch off all groups, or all private chats. Whoever has that role sees nothing of it: not in the
+  inbox, the search, the contacts, the numbers or the live updates, and it does not ring for them either.
+
+### Changed
+
+- **Channels are chosen for a role only,** no longer for one person under Settings, Team. For someone who
+  needs others, duplicate their role and give them the copy.
+
+### Good to know
+
+- Everyone keeps the channels they had. Where people with the same role had different ones, the update
+  makes a copy of that role for them, named after its channels: "Agent: Shop".
+- A chat with someone new is open until you close it, unless all groups or all private chats are closed.
+
 ## 0.20.0 - 2027-01-01
 
 **Choose what of Discord a role may open.**
